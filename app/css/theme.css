@@ -1,0 +1,25 @@
+/* Every colour the interface uses. Light is the base; dark applies when the user picks it, or when they
+   leave the theme on System and their computer is in dark mode. */
+:root {
+  color-scheme: light dark;
+  --bg: #f3f1ea; --bar: #e9e5d9; --panel: #fffdf8; --ink: #20242a; --muted: #67685f; --line: #dcd7c9;
+  --accent: #98c6c3; --accent-ink: #12303a;
+  --map-track: #ece8dc; --map-line: #8a8b82; --map-stroke: rgba(0, 0, 0, .35); --map-text: #20242a; --sel: rgba(152, 198, 195, .45);
+  --primer: #2f78bd; --site-bg: rgba(168, 214, 184, .6); --site: #20242a; --row: #f5f2e9; --row-on: #dcefe9; --error: #b42318;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #16181c; --bar: #101215; --panel: #1e2126; --ink: #ebe9e3; --muted: #a09d94; --line: #2f3238;
+  --accent: #98c6c3; --accent-ink: #12303a;
+  --map-track: #272a30; --map-line: #77746b; --map-stroke: rgba(255, 255, 255, .3); --map-text: #ebe9e3; --sel: rgba(152, 198, 195, .30);
+  --primer: #7db8ec; --site-bg: rgba(168, 214, 184, .3); --site: #ebe9e3; --row: #25282e; --row-on: #28443f; --error: #ff8a80;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --bg: #16181c; --bar: #101215; --panel: #1e2126; --ink: #ebe9e3; --muted: #a09d94; --line: #2f3238;
+    --accent: #98c6c3; --accent-ink: #12303a;
+    --map-track: #272a30; --map-line: #77746b; --map-stroke: rgba(255, 255, 255, .3); --map-text: #ebe9e3; --sel: rgba(152, 198, 195, .30);
+    --primer: #7db8ec; --site-bg: rgba(168, 214, 184, .3); --site: #ebe9e3; --row: #25282e; --row-on: #28443f; --error: #ff8a80;
+  }
+}

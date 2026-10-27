@@ -1,0 +1,672 @@
+[
+{
+"seq": "TTCCTCATGCAATTCAAAACCATGTCCGTAATGTAGGCGAAA",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 74.5627
+},
+{
+"seq": "GTAAACCATTTTACGGAGGA",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 57.8999
+},
+{
+"seq": "CCAAATTCCTCCTTATTCAGG",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 56.6145
+},
+{
+"seq": "CTAACCTGAGGTAAACCAGGTCTCTCC",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 67.6066
+},
+{
+"seq": "CCCCTTATAAAAGCTGTTGCACCTAGCC",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 67.7095
+},
+{
+"seq": "GTTCAACGGCAGCTGCAA",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 64.6393
+},
+{
+"seq": "GAAATAGGCAATGACGGATATATATTAAAAAGTGTT",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 64.8023
+},
+{
+"seq": "AAGATACATTGAGGCCCGTTCGTGCTCCTCGCCCTGAAGCATT",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 80.8539
+},
+{
+"seq": "TTTGTGAAGAGGGACTTCAGCCAATAG",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 65.1136
+},
+{
+"seq": "CTGCATACCGGCTCATTCTTCATGTG",
+"cond": {
+"mono": 50,
+"mg": 0,
+"dntp": 0,
+"conc": 250
+},
+"tm": 60.0642
+},
+{
+"seq": "ACCTAGGGAGAATGTGTACA",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 60.0115
+},
+{
+"seq": "CGCTCTTACTGCGGTC",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 58.7088
+},
+{
+"seq": "GTCTAATAATATACATTTGCTTC",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 52.9557
+},
+{
+"seq": "TGACTAGCAACCCAGGGCTATAGCTATTCCCCCCGCGGCCC",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 80.9765
+},
+{
+"seq": "CCAGTATTCCTAACGGAGCATA",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 59.7037
+},
+{
+"seq": "TCCCACCCGAACTAAG",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 57.4564
+},
+{
+"seq": "TGTCGAACCTTGGTCCAAGATCGGGACTCGGTCTCCAGGTAAG",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.6,
+"conc": 50
+},
+"tm": 76.4535
+},
+{
+"seq": "CGGGCTCATTCATAAAC",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 54.2526
+},
+{
+"seq": "TACTAAGGGGTATAATCTTCTATTTGTGGGTGGGAACACTTA",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 71.6915
+},
+{
+"seq": "AGACTTGCAATCCAATTACAGCAGTCTTGTGCGCCTAGG",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 76.4729
+},
+{
+"seq": "CGCCCCAAAGGTAAACGAACCGTTGCGGTCA",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 75.5188
+},
+{
+"seq": "CTTGTCGCGGCTGATGAATTTGAAGCAGTGGCCGGGAGTGTG",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 80.7278
+},
+{
+"seq": "CTCAGGAGTTCGTCCCATGACACGATAGAGAGAG",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 71.0897
+},
+{
+"seq": "CATCCTGTTGGGCTT",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.6,
+"conc": 50
+},
+"tm": 49.1823
+},
+{
+"seq": "ATGATATAGAATTCCCTC",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 48.4837
+},
+{
+"seq": "TTGGATGAGCCATATAGACCGCCTCTC",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 69.4367
+},
+{
+"seq": "CGTGTTGATCTACCTGACATGTCTCTCGCGCGACCACCC",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 77.4479
+},
+{
+"seq": "GATTAGACTCATCATTCGGGTAGTAGACATTATATT",
+"cond": {
+"mono": 50,
+"mg": 0,
+"dntp": 0,
+"conc": 250
+},
+"tm": 57.6344
+},
+{
+"seq": "ATACCGTGGTAGCCTAGGGTGTTAACACCCCT",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 72.5917
+},
+{
+"seq": "AACACATTAGTCCCTTGTATGCAGGCGGTATCGGACGGCGCCC",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.6,
+"conc": 50
+},
+"tm": 78.6887
+},
+{
+"seq": "CACCTTGGAGGTATC",
+"cond": {
+"mono": 50,
+"mg": 0,
+"dntp": 0,
+"conc": 250
+},
+"tm": 42.7781
+},
+{
+"seq": "GCGCAAGGCGCCATATCC",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 66.2511
+},
+{
+"seq": "ACCTTACTATCGCGCGAACTTATGTTGTTTTAAGTTAG",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 68.1975
+},
+{
+"seq": "TTGGACATCTATACGTCAGTCCTAAACATAGC",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 67.7228
+},
+{
+"seq": "GCATTTCGCAGATGG",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 53.7059
+},
+{
+"seq": "CTCCGACGGTACCCCAAGGGTCGTTACCGACGCCGGGACGCCGCA",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 87.6045
+},
+{
+"seq": "TAAAGGTACGCCCGACCA",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.6,
+"conc": 50
+},
+"tm": 57.8897
+},
+{
+"seq": "TATACAGGTAGCCATCTGCGTCTGACATCGCATTTGAAACCCA",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 77.2421
+},
+{
+"seq": "AGGTACTGCCTTAGTTGCACTCCTAACTCATGTTAACGGAC",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 74.7508
+},
+{
+"seq": "ACGGGCACTAGCTTCTTACTGCCCTCTCTGTTTCTCTTAAGGG",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.6,
+"conc": 50
+},
+"tm": 74.5061
+},
+{
+"seq": "CGTCGAGACGCCAAG",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 60.0295
+},
+{
+"seq": "ATGGAGTCTACCCACGTTTCGGTTCCGTTCTGCAGGGCCAAT",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.6,
+"conc": 50
+},
+"tm": 77.5809
+},
+{
+"seq": "GACGAGCGATATTA",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 47.1438
+},
+{
+"seq": "GGTGCCTCTCGCAGTCTGGATAGATGATTGTGGAAAGG",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 76.1421
+},
+{
+"seq": "GCTTGGACAATTAGATTTTACGGTGTACCGCGC",
+"cond": {
+"mono": 50,
+"mg": 0,
+"dntp": 0,
+"conc": 250
+},
+"tm": 64.7925
+},
+{
+"seq": "TACTAGGGAAGCTC",
+"cond": {
+"mono": 50,
+"mg": 0,
+"dntp": 0,
+"conc": 250
+},
+"tm": 39.0122
+},
+{
+"seq": "CGTGGTGGTCCGGCCAAAGATTAC",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.6,
+"conc": 50
+},
+"tm": 65.9654
+},
+{
+"seq": "TAGGTTGGGGCGCCTCGCCCTGCCATCGGTGTTCACAACG",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 84.512
+},
+{
+"seq": "TGATCGAGTGCTTCTCGCTCA",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.6,
+"conc": 50
+},
+"tm": 61.5498
+},
+{
+"seq": "TTACGAGCGTGGCATCGGACAAGAACGTCC",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 75.3315
+},
+{
+"seq": "ATGTACGGCGCTACACAAGGAGATACAGAGCTTGATTTGAACCG",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 76.8564
+},
+{
+"seq": "GGTGGGAGAGGCCCACGCCGACCGGCTAATATAGCAC",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 81.3503
+},
+{
+"seq": "AGTTCTTCGATGCGACTA",
+"cond": {
+"mono": 50,
+"mg": 0,
+"dntp": 0,
+"conc": 250
+},
+"tm": 49.7385
+},
+{
+"seq": "TTAATTTTTCTAATTGAAGCTGGGCTTACTACCCAA",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.6,
+"conc": 50
+},
+"tm": 65.2084
+},
+{
+"seq": "GACAGGGTCATCTGCAATTCATAACGCAGA",
+"cond": {
+"mono": 100,
+"mg": 2,
+"dntp": 0.4,
+"conc": 200
+},
+"tm": 70.6206
+},
+{
+"seq": "GATCTATTAACGCTTAGGGCCCCCTACG",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 68.0942
+},
+{
+"seq": "GGGCAACGGTCCAGTGTGTCAAGTCTAGAG",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 71.5334
+},
+{
+"seq": "CTTCTCTAGTGGTGGACATGCGTTGGAAATCAGAGAGACTAGC",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 75.5602
+},
+{
+"seq": "TACATTCAAATTCCTGCTAAACGTATTCAGGAAG",
+"cond": {
+"mono": 20,
+"mg": 3,
+"dntp": 1,
+"conc": 1000
+},
+"tm": 67.4217
+},
+{
+"seq": "AGAACCAGGGCCTTACTCATC",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 61.9187
+},
+{
+"seq": "GATCGATC",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 18.4825
+},
+{
+"seq": "CCGGCCGG",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 42.2554
+},
+{
+"seq": "GAATTCGAATTC",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 35.3964
+},
+{
+"seq": "AGCTAGCT",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 21.8632
+},
+{
+"seq": "GTAAAACGACGGCCAGT",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 58.0038
+},
+{
+"seq": "AGCGGATAACAATTTCACACAGGA",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 63.1512
+},
+{
+"seq": "CAGGAAACAGCTATGAC",
+"cond": {
+"mono": 50,
+"mg": 1.5,
+"dntp": 0.8,
+"conc": 500
+},
+"tm": 52.383
+}
+]

@@ -1,0 +1,15 @@
+/* seq additions */
+/* a gap in the primer: a red dash in the primer row */
+.sv-pl.d { font-weight: 700; }
+/* a bulge: extra primer letters, a small red-outlined box over (forward) or under (reverse) the place they interrupt */
+.sv-pbulge { position: absolute; z-index: 2; height: 12px; box-sizing: border-box; text-align: center; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--error) 18%, var(--panel)); color: var(--error); font: 700 9.5px/10px "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace; letter-spacing: .02em; cursor: pointer; white-space: nowrap; overflow: hidden; transform: translateY(0); }
+.sv-pbulge.f::after, .sv-pbulge.r::after { content: ''; position: absolute; left: 50%; margin-left: -3px; width: 0; height: 0; border-left: 3px solid transparent; border-right: 3px solid transparent; }
+/* introns: a thick black line with the name in a gap */
+.sv-feat.sv-intron { background: transparent !important; box-shadow: none; padding: 0; border-radius: 0; height: 18px; overflow: visible; text-align: center; pointer-events: auto; }
+.sv-feat.sv-intron::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--ink, #20242a); }
+.sv-feat.sv-intron span { position: absolute; left: 50%; top: 0; transform: translateX(-50%); padding: 0 9px; max-width: 100%; background: var(--bg, #fff); color: var(--ink, #20242a); font-weight: 500; box-sizing: border-box; border: 1.5px solid var(--ink, #20242a); border-radius: 9px; line-height: 15px; height: 18px; }
+.sv-feat.sv-intron.sv-fwd::after, .sv-feat.sv-intron.sv-rev::after { display: none; }
+/* the dashed line that joins the segments of one annotation */
+.sv-seg-link { position: absolute; z-index: 0; height: 7px; margin-top: -7px; box-sizing: border-box; border: 1.5px solid var(--muted); border-bottom: 0; border-radius: 9px 9px 0 0; pointer-events: none; }   /* an arch over the gap, like a splice */
+.sv-pbulge.f::after { top: 100%; border-top: 3px solid color-mix(in srgb, var(--error) 18%, var(--panel)); }
+.sv-pbulge.r::after { bottom: 100%; border-bottom: 3px solid color-mix(in srgb, var(--error) 18%, var(--panel)); }

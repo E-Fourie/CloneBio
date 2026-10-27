@@ -1,0 +1,8 @@
+LOCUS       tinyPlasmid               24 bp    DNA     circular SYN 21-OCT-2026
+DEFINITION  Test sequence.
+FEATURES             Location/Qualifiers
+     misc_feature    1..6
+                     /label=test
+ORIGIN
+        1 atgaaagggc ccttttgaca ttag
+//

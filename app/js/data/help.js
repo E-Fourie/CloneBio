@@ -1,0 +1,182 @@
+// The user guide shown in Help > User Guide. Each topic is { id, title, html }. Plain HTML, written for people who do not code.
+// "Cmd" is the Mac key, "Ctrl" the Windows one.
+(function (root) {
+  const topics = [
+    { id: 'start', title: 'Getting started', html: `
+      <p>CloneBio opens each sequence as an item in the sidebar and shows it as a plasmid map and an editable sequence side by side, with a dock of tools below (cuts, digest and gel, primers, aligned reads, features, protein). Nothing needs to be installed beside it.</p>
+      <h3>Opening files</h3>
+      <ul>
+        <li>Drag files onto the window, or choose <b>File &gt; Open</b>, or double-click a file in your folder.</li>
+        <li>It reads GenBank (<code>.gbk</code>, <code>.gb</code>), EMBL (<code>.embl</code>), DDBJ (<code>.ddbj</code>), GFF3 with its sequence (<code>.gff3</code>), FASTA (several records open as several tabs), plain text (<code>.txt</code>), protein files, <code>.dna</code> files, <code>.ab1</code> Sanger traces and, in the desktop app, BAM files.</li>
+        <li><b>File &gt; Open Recent</b> reopens one of the last ten files you opened (the desktop app).</li>
+        <li><b>File &gt; Open Folder</b> lists every sequence file in a folder in a side pane; click one to open it.</li>
+        <li>The <b>+</b> button starts a new blank sequence.</li>
+      </ul>
+      <h3>Saving</h3>
+      <ul>
+        <li>Save writes GenBank (<code>.gbk</code>), or the format you last chose for that sequence. <b>Save As</b> lets you pick the file type: GenBank, EMBL, DDBJ, GFF3 (annotations with the sequence), FASTA or plain text (the last two keep only the sequence). EMBL, DDBJ and GFF3 are for DNA; a protein saves as GenBank, FASTA or plain text. CloneBio never writes <code>.dna</code> files and never changes the file you opened unless you save over it.</li>
+        <li>Closing an item with unsaved changes asks first.</li>
+      </ul>
+      <h3>The sidebar and benches</h3>
+      <p>Everything you have open is listed in the sidebar. Click an item to show it, drag to reorder, and right-click for <i>Close</i>, <i>Close Others</i>, <i>Close Saved</i> and <i>Pin to the top</i> (pinned items become tiles at the top). The dots at the bottom are <b>benches</b>, groups of items like projects: click a dot to switch bench (or swipe sideways with two fingers over the sidebar), <b>+</b> to make one, right-click a dot to rename, recolour or delete it, and drag an item onto a dot to move it there. Click the bench's name to rename it. <kbd>Cmd/Ctrl</kbd> + <kbd>B</kbd> hides the sidebar, and <kbd>Cmd/Ctrl</kbd> + <kbd>K</kbd> opens the command box: type a name to jump to an item, or a command, or a base number to go to.</p>
+      <p>Press <kbd>Cmd/Ctrl</kbd> + <kbd>/</kbd> for the full list of keyboard shortcuts.</p>` },
+
+    { id: 'install', title: 'Installing and first launch', html: `
+      <p>CloneBio is free and needs nothing else installed: no Python, no Node, no internet (only the optional BLAST search uses the internet). It is not signed with a paid developer certificate, so your computer shows a one-time warning the first time you open it. This is expected.</p>
+      <h3>Mac</h3>
+      <ol>
+        <li>Open the <code>.dmg</code> and drag <b>CloneBio</b> into <b>Applications</b>.</li>
+        <li>Open CloneBio. macOS says it could not verify that CloneBio is free of malware. This is because the app is not notarised by Apple. Click <b>Done</b> (not Move to Bin).</li>
+        <li>Apple menu &gt; System Settings &gt; Privacy &amp; Security, scroll down to Security, click <b>Open Anyway</b> next to CloneBio, enter your password and click <b>Open</b>.</li>
+        <li>On older versions of macOS you can instead right-click CloneBio and choose <b>Open</b>.</li>
+      </ol>
+      <p>After that it opens by double-click like any other app. If Open Anyway never appears, run this once in Terminal: <code>xattr -dr com.apple.quarantine /Applications/CloneBio.app</code></p>
+      <h3>Windows</h3>
+      <ol>
+        <li>Double-click the installer (<code>.exe</code>). If a blue <b>Windows protected your PC</b> box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
+        <li>Follow the installer. CloneBio appears in the Start menu. It installs for your user and needs no admin rights.</li>
+      </ol>
+      <h3>Choosing CloneBio for your files</h3>
+      <p>CloneBio offers itself for <code>.gbk</code>, <code>.gb</code>, <code>.embl</code>, <code>.ddbj</code>, <code>.gff3</code>, <code>.fa</code>, <code>.fasta</code>, <code>.dna</code> and <code>.ab1</code> files. If another program already owns a type, your computer may ask which program to use the first time: choose CloneBio and tick "Always". To change it later, right-click a file, choose <b>Get Info</b> (Mac) or <b>Properties</b> (Windows) and set <b>Open with</b>. CloneBio never changes these settings by itself.</p>` },
+
+    { id: 'map', title: 'The map and the sequence', html: `
+      <p>A DNA item shows the map and the sequence together; the buttons above choose <b>Map</b>, <b>Map and sequence</b> or <b>Sequence</b>, and the bar between them can be dragged. The <b>Display</b> button holds the choices for what is drawn. The tools sit in the dock along the bottom: click a name (Cuts, Digest and gel, Primers, Align, Features, Protein) to open it, and click it again to close it. Details of a selected feature, primer or enzyme float over the stage.</p>
+      <h3>Overview</h3>
+      <ul>
+        <li>Circular and linear sequences are drawn the same way: a thin backbone, thick bars for features with their names inside, enzyme sites labelled outside.</li>
+        <li>The name and size of a circular sequence sit in the middle. The <b>Zoom</b> slider (under Display) enlarges the map; it stays centred.</li>
+        <li>Click a feature to select it; double-click it to edit it. Drag along the map to select a stretch of sequence.</li>
+        <li>With many enzymes, the map shows the 50 rarest cutters and says so; the Sequence view shows all of them.</li>
+        <li>Linear or Circular is a choice under Display, which also has <b>Save map as PNG</b>.</li>
+      </ul>
+      <h3>Sequence view</h3>
+      <ul>
+        <li>Both strands are shown. Click to place the cursor, drag or Shift-click to select. Type to add bases; Backspace and Delete remove them. Only the DNA letters (A C G T and the codes B D H K M N R S V W Y) are accepted.</li>
+        <li>Amino acids are shown under coding features. Click one to select its three bases; Shift-click another to select everything between.</li>
+        <li>Enzyme names sit above the sequence with a thin line to the cut. Hover over a name to see its site highlighted.</li>
+        <li>Primers appear as arrows: forward primers above the top strand, reverse primers below, with any non-binding tail dashed.</li>
+        <li>The bar at the bottom shows where the selection is, its length, GC content and melting temperature. If the selection is next to a coding sequence, it also shows the selection read in that gene's frame, so you can check an added tag or linker stays in frame.</li>
+      </ul>` },
+
+    { id: 'edit', title: 'Editing', html: `
+      <ul>
+        <li><b>Typing, deleting, cut, copy and paste</b> work in the Sequence view, with undo and redo (<kbd>Cmd/Ctrl</kbd> + <kbd>Z</kbd>, and <kbd>Cmd/Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd> or <kbd>Ctrl</kbd> + <kbd>Y</kbd>). Features move with the edit.</li>
+        <li>Before an edit is applied, a small window describes what will change (the bases added or removed, their GC, melting temperature and what happens to features) so you can check it.</li>
+        <li><b>Copy</b> puts plain DNA letters on the clipboard. Features come along when you paste into CloneBio; copy a feature on one map and paste it on another, or select a feature on the second map first to replace it.</li>
+        <li><b>Right-click</b> on the map or the sequence for actions that fit what you clicked.</li>
+        <li><b>Double-click a feature or primer</b> to edit its name, type, direction, colour, positions and notes, or delete it.</li>
+        <li><b>Find</b> (<kbd>Cmd/Ctrl</kbd> + <kbd>F</kbd>) searches both strands and can allow mismatches to find similar sequences.</li>
+      </ul>` },
+
+    { id: 'enzymes', title: 'Enzymes and digests', html: `
+      <h3>Which enzymes are shown</h3>
+      <p>The <b>Which enzymes</b> choice under Display picks a list: unique cutters, unique and dual cutters, the Common Lab Set, Golden Gate enzymes, NEB enzymes, or a list of your own. In <b>Settings &gt; Enzymes</b> you can hide lists you never use and make your own (type enzyme names separated by commas or spaces).</p>
+      <p>The Cuts tab in the dock lists every site; type in its box to find an enzyme, tick enzymes to show them on the map and the sequence.</p>
+      <h3>Methylation</h3>
+      <p>Many enzymes will not cut where the DNA is methylated. In <b>Settings &gt; Enzymes</b> say whether your DNA carries Dam and Dcm methylation; sites that would be blocked are marked with an asterisk and can be treated as not cut in digests and gels.</p>
+      <h3>Digest and gel</h3>
+      <p>Pick one or several enzymes to see every fragment with its size, position and ends, and a small gel beside it. Type enzyme names and press Enter to add them as chips (each shows how many times it cuts; click × to remove one). Partial digests are available, and <b>Save picture</b> saves the gel. <b>Send to gel</b> puts the digest in a lane of the Gel tab.</p>` },
+
+    { id: 'gel', title: 'Simulate Gel', html: `
+      <p><b>Tools &gt; Simulate Gel</b> opens a gel simulator. The first lane holds the ladder; the other lanes can hold digests from any open sequence, PCR products or sizes you type. A gel always shows at least six lanes; <b>Clear lanes</b> leaves the ladder and empty lanes.</p>
+      <ul>
+        <li>Agarose from 0.5% to 3%, several ladders and stains; set your favourites in <b>Settings &gt; Simulate Gel</b>.</li>
+        <li>Band positions and brightness are a guide, not a measurement. Save the picture as PNG; gels are not saved with a project.</li>
+      </ul>` },
+
+    { id: 'gelimages', title: 'Gel Image Editor', html: `
+      <p>Open a gel photograph (<code>.tif</code>, <code>.png</code>, <code>.jpg</code>, <code>.webp</code> or <code>.bmp</code>) from <b>File &gt; Open</b>, or drag it into CloneBio, and it opens in the <b>Gel Image Editor</b>. Each picture is a tab of its own, like a sequence. <b>Tools &gt; Gel Image Editor</b> opens an empty one.</p>
+      <ul>
+        <li><b>Image</b>: levels (black point, white point, gamma, Auto), invert, a clipping warning, rotate, straighten, crop, and what the picture is saved as.</li>
+        <li><b>Lanes &amp; bands</b>: <b>Detect lanes</b> finds the wells and lanes (type the real number of lanes for the best fit), <b>Detect bands</b> marks the bands in each lane, and you can drag the boxes to correct them. <b>Bands are</b> (in the bar over the picture) says whether the bands are dark on light or light on dark. Leave it on <b>Auto-detect</b> and CloneBio works it out from the picture and tells you what it chose, for example <i>Auto: dark bands on light</i>; if it ever says <i>not sure</i>, or is wrong, choose it yourself.</li>
+        <li><b>Markup</b>: text, arrows, lines, boxes and ellipses, lane labels, and size labels along the ladder.</li>
+        <li><b>Saving</b>: <b>File &gt; Save</b> (<kbd>Cmd/Ctrl</kbd> + <kbd>S</kbd>) and <b>Save As</b> write TIFF, PNG or JPEG. The first save always asks where and suggests <code>name_edited</code>, so your original photograph is never written over; after that Save writes to the same file. An edited picture shows the unsaved dot in the sidebar. <b>Export bands (CSV)</b> saves the band table, and <b>Copy image</b> puts the picture, with its markup, on the clipboard.</li>
+        <li><b>Settings &gt; Gel images</b> sets what a new picture starts with: the band direction, detection sensitivity, label angle, and how it is saved.</li>
+      </ul>
+      <p>Lane and band finding is automatic but not magic: check the boxes before you rely on the numbers, and fix them by hand where they are off.</p>` },
+
+    { id: 'primers', title: 'Primers and PCR', html: `
+      <h3>Primers on a sequence</h3>
+      <p>A primer is stored on the sequence as a primer feature (this is how GenBank files carry them). The <b>Primers</b> tab lists them with melting temperature, GC, warnings and where each binds. Select some DNA and press <kbd>Cmd/Ctrl</kbd> + <kbd>R</kbd> (or right-click &gt; New primer) to make a primer from the selection; choose forward or reverse, and a picture shows where it binds on the DNA, including any tail that does not bind.</p>
+      <h3>PCR</h3>
+      <p>Choose primers and see every product with its size and position, including products over the origin of a plasmid. Open a product as a new sequence or send it to a gel. A primer binds where at least 12 bases at its 3′ end match exactly.</p>
+      <h3>Design and mutagenesis</h3>
+      <ul>
+        <li><b>Design:</b> primer pairs for the selected region, ranked, with optional 5′ tails such as restriction sites.</li>
+        <li><b>Mutagenesis:</b> primers for a substitution, insertion or deletion, back to back or overlapping, and the changed sequence opened as a copy.</li>
+      </ul>
+      <p>Reaction conditions (salt, primer concentration) are in <b>Settings &gt; Primers</b>.</p>` },
+
+    { id: 'cloning', title: 'Cloning', html: `
+      <p><b>Tools &gt; Cloning Wizards</b> opens a window with the wizards. A step bar at the top and a Vector + Fragment = Product picture along the bottom show which part you are working on. Pick a method, choose sequences (anything open, or press <b>Add files…</b> or drop files in), and run it. Each product opens as a new sequence, shown with a picture of the pieces it is made of.</p>
+      <p><b>Restriction cloning from the map:</b> shift-click two enzyme sites on one map to select and copy between them, then on another map shift-click two sites and paste: the wizard opens with that stretch as the insert and the two sites as the cut sites, and shows the products.</p>
+      <ul>
+        <li><b>Restriction cloning:</b> click up to two enzyme sites on each map (or type enzymes), then see the cut pieces and the products.</li>
+        <li><b>Golden Gate:</b> each sequence is cut with one Type IIS enzyme; the pieces join through their matching overhangs. The first sequence is the destination vector.</li>
+        <li><b>Overlap assembly:</b> list the pieces in order. <i>Assemble</i> joins pieces that already share a matching end; <i>Design primers</i> adds the overlapping tails needed.</li>
+        <li><b>TA / blunt:</b> open the vector at one place and put the insert in.</li>
+        <li><b>Ligation calculator:</b> how much insert to add for the molar ratio you want.</li>
+      </ul>
+      <p>You can also use a protein tab as a source: it is turned into DNA with the codons of the host chosen in the window (default in <b>Settings &gt; Codons and proteins</b>), avoiding the enzyme sites you list.</p>` },
+
+    { id: 'align', title: 'Alignment', html: `
+      <h3>Reads under your sequence</h3>
+      <p>Open the <b>Align</b> tool in the dock under a sequence and press <b>Import reads or sequences…</b>: a FASTA or multi-FASTA file is lined up with the sequence and each read is drawn as a line under it, with dots where it agrees, its own base where it differs and a dash where it is missing. Hide, reorder or remove reads in the list. Reads are removed if you edit the sequence.</p>
+      <h3>The Alignment tool</h3>
+      <p>For two sequences with no reference, proteins, or a closer look at the differences, use <b>Tools &gt; Alignment</b>. Open the sequence you want to align against first: that sequence becomes the reference. That sequence becomes the reference. Use <b>Import FASTA or multi-FASTA</b> to bring in the sequences to align to it, or tick other open sequences, or paste one in.</p>
+      <ul>
+        <li><b>Reads against a reference:</b> reads are turned round if they fit the other strand; differences are listed. <b>Show under</b> puts them under the sequence itself.</li>
+        <li><b>Whole sequences:</b> global alignment of two, or a progressive alignment of several.</li>
+        <li><b>Best matching part:</b> local alignment of two sequences.</li>
+        <li>Traces you have open can be aligned too, using their called bases.</li>
+        <li><b>BAM file:</b> shows the reads of a BAM file against the reference (see BAM reads).</li>
+      </ul>` },
+
+    { id: 'traces', title: 'Sanger traces', html: `
+      <p>An <code>.ab1</code> file opens in a trace viewer: the four colour traces with the base calls above their peaks and a quality bar per base.</p>
+      <ul>
+        <li>Zoom, switch channels off, show the reverse complement and set the quality (Q) that counts as reliable; the unreliable ends are shaded.</li>
+        <li><b>Compare with</b> a reference chosen from your open sequences: every difference is marked on the read and listed with its quality. A difference at low quality is more likely a miscall than a real change.</li>
+        <li>Buttons open all the called bases, or just the reliable part, as a new sequence.</li>
+      </ul>` },
+
+    { id: 'bam', title: 'BAM reads', html: `
+      <p>BAM reads are part of the Alignment tool. Open the sequence your reads were aligned to, choose <b>Tools &gt; Alignment</b> (or <b>Sequence &gt; Align Reads from a BAM File</b>), pick <b>BAM file</b> at the top, choose the reference sequence and then the BAM file (desktop app only).</p>
+      <ul>
+        <li>The top track is read depth; below it, variants called from the reads, the reference letters (when zoomed in) and the reads stacked, with differences coloured.</li>
+        <li>Click a row in the variants table to jump there. Ctrl/Cmd + mouse wheel zooms.</li>
+        <li>Duplicate, secondary and supplementary reads are left out. Differences only count for bases at or above the quality you set. At most 6,000 reads are drawn, but depth and variant calls use every read.</li>
+        <li>It is made for plasmid-sized references (up to 2 Mbp).</li>
+      </ul>` },
+
+    { id: 'features', title: 'Features and proteins', html: `
+      <h3>Detecting features</h3>
+      <p><b>Sequence &gt; Find Known Features</b> looks for common features (promoters, origins, resistance genes, tags and more) on both strands, peptide tags and protease sites in any reading frame, and coding sequences by their protein whatever codons they use: Cas9 (named dead or nickase from its active-site changes), Cas12a, GFP, Cre and others. Tick what you want and add it. You can also list open reading frames of a size you choose.</p>
+      <h3>Proteins</h3>
+      <p>The <b>Protein</b> tab gives mass, charge, pI, extinction coefficient and more for a protein or a coding feature, a hydropathy plot, how well the codons suit a host, the protein as a new tab, and DNA re-coded for another host. Codon tables for 26 organisms are built in.</p>` },
+
+    { id: 'blast', title: 'BLAST', html: `
+      <p><b>Tools &gt; BLAST This Sequence</b> sends the sequence (or your selection) to NCBI's online BLAST when you press the search button, and shows the matches. It needs an internet connection and only works in the desktop app. Nothing is sent until you press the button. A contact email is optional (<b>Settings &gt; BLAST</b>); it is only sent with a search.</p>` },
+
+    { id: 'settings', title: 'Settings and updates', html: `
+      <p><b>Settings</b> (the cog in the top bar, or <kbd>Cmd/Ctrl</kbd> + <kbd>,</kbd>) has a page for each area: General (theme, update check), Enzymes, Simulate Gel, Gel images, Primers, Cloning, Codons and proteins, Alignment and BLAST. Every choice there is the default used when a tool opens. <b>Revert Settings</b> on a page puts that page's choices back to the original ones.</p>
+      <p>Settings are stored only on this computer. CloneBio looks for a newer version about once a day (switch it off in General); that asks GitHub for the latest release and sends nothing about you or your files. <b>Help &gt; Check for Updates</b> checks now. The version number and licence are under <b>Settings &gt; About</b>.</p>` },
+
+    { id: 'trouble', title: 'Troubleshooting', html: `
+      <ul>
+        <li><b>The computer warns about an unknown developer:</b> expected the first time; see Installing and first launch.</li>
+        <li><b>A file will not open:</b> CloneBio reads GenBank, EMBL, DDBJ, GFF3, FASTA, plain text, protein, <code>.dna</code> and <code>.ab1</code>. A text file with another layout can usually be opened by pasting into a new sequence.</li>
+        <li><b>I cannot save as .dna:</b> CloneBio only reads that format. Save GenBank, which most programs can open.</li>
+        <li><b>Upper and lower case changed:</b> sequences are stored in capitals.</li>
+        <li><b>Enzyme labels crowd on the map:</b> use a shorter enzyme list or the Zoom slider.</li>
+        <li><b>BLAST says it cannot connect:</b> it needs the internet and NCBI to be reachable; searches can queue for a few minutes.</li>
+        <li><b>Check every result:</b> CloneBio is provided as is. Verify primers, digests and assemblies before relying on them at the bench.</li>
+      </ul>` },
+
+    { id: 'privacy', title: 'Privacy and citing', html: `
+      <p>CloneBio has no accounts and sends no usage data. The only network uses are the optional update check and the BLAST search you start yourself.</p>
+      <p>If you use CloneBio in work you publish or present, please cite it (<b>Settings &gt; About</b> has the citation with a Copy button). It is free software under the Apache License 2.0 (shown there); you own your files and everything you make with it.</p>` }
+  ];
+  if (typeof module === 'object' && module.exports) module.exports = topics;
+  else (root.CloneBioData = root.CloneBioData || {}).help = topics;
+})(typeof self !== 'undefined' ? self : this);

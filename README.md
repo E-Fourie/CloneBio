@@ -1,0 +1,60 @@
+# CloneBio
+
+Free desktop software for sequence work at the bench: plasmid maps, sequence editing, restriction digests and gels, primers and PCR, cloning wizards, alignments, Sanger traces and BAM reads. It runs on Mac and Windows, needs nothing else installed, and sends nothing anywhere unless you press a button for it. The user guide is built into the app (Help > User Guide, or F1).
+
+> **Licence.** CloneBio is free software under the [Apache License 2.0](LICENSE). Anyone may use, change and share it, and you own your files and everything you make with it. It is provided as is, with no warranty: you are responsible for checking every result. It is for research and teaching, not for diagnosis or safety decisions. Please read [RESPONSIBILITIES.md](RESPONSIBILITIES.md), which the app also shows next to the licence.
+
+## Install
+
+Download the installer for your computer from the [Releases page](../../releases/latest). CloneBio is not signed with a paid developer certificate, so your computer shows a one-time warning the first time you open it. This is expected.
+
+**Mac:** open the `.dmg` and drag CloneBio into Applications, then open it. macOS says it "could not verify CloneBio is free of malware": click **Done**, then go to Apple menu > System Settings > Privacy & Security, scroll down to Security, click **Open Anyway** next to CloneBio, enter your password and click **Open**. You only do this once. (On older macOS, right-click the app and choose Open instead.) If Open Anyway does not appear, run `xattr -dr com.apple.quarantine /Applications/CloneBio.app` in Terminal once.
+
+**Windows:** double-click the installer. If a blue "Windows protected your PC" box appears, click **More info**, then **Run anyway**. It installs for your user and needs no admin rights.
+
+CloneBio offers itself as the program for `.gbk`, `.gb`, `.embl`, `.ddbj`, `.gff3`, `.fa`, `.fasta`, `.dna` and `.ab1` files. If another program already owns a type, your computer may ask which to use the first time: choose CloneBio and tick "Always". It never changes these settings by itself.
+
+## What it does
+
+- **Workspace:** a sidebar of benches (projects) and open items, a stage that shows the map and the sequence together, a dock of tools along the bottom, a command box (Cmd/Ctrl K), and cloning wizards in a window.
+- **Sequences:** GenBank, EMBL, DDBJ, GFF3, FASTA, plain text, protein, `.dna` (read only) and `.ab1`. Circular and linear maps, an editable sequence view with amino acids, annotations, undo and redo. Saves GenBank by default, and EMBL, DDBJ, GFF3, FASTA or plain text from Save As; never writes `.dna`.
+- **Enzymes, digests and gels:** a virtual digest with several enzymes (Dam and Dcm blocking optional) and a gel simulator (Simulate Gel), plus a Gel Image Editor for real gel photographs: levels, crop, automatic lane and band finding, and markup.
+- **Primers and PCR:** primer checks, PCR products, pair design with tails, mutagenesis primers.
+- **Cloning:** restriction cloning, Golden Gate, overlap assembly, TA/blunt, and a ligation calculator.
+- **Alignment:** pairwise, several sequences at once, and reads lined up as lines under the sequence they were aligned to.
+- **Traces and reads:** Sanger traces with quality and a comparison with a reference; BAM reads shown as coverage, variants and a stacked pileup.
+- **Features and proteins:** detects common elements, peptide tags and coding sequences by their protein (Cas9 and whether it is dead, Cas12a, GFP and others); protein properties and codon tables for 26 organisms.
+- **BLAST:** an optional online search at NCBI, only when you press its button.
+
+## Privacy
+
+No accounts and no usage data. The only network uses are the update check (about once a day, switchable off in Settings) and a BLAST search you start yourself.
+
+## Citing
+
+If you use CloneBio in work you publish or present, please cite it (see [CITATION.cff](CITATION.cff), or Settings > About in the app, which has a Copy button):
+
+> Fourie E (2026). CloneBio (version 0.1.0) [Computer software]. https://github.com/E-Fourie/CloneBio
+
+Please also cite the sources behind what you used: REBASE for enzymes, SantaLucia (1998) for melting temperatures, and NCBI BLAST if you used it. Full references and credits are in [NOTICE.md](NOTICE.md).
+
+## Develop
+
+Needs Node 20 or later.
+
+```bash
+npm install
+npm start          # run the desktop app
+npm test
+npm run dist       # installers for the current OS into dist/
+```
+
+Push a tag like `v0.1.0` and GitHub Actions builds the Mac and Windows installers and attaches them to a release.
+
+```
+electron/   Desktop shell: window, menus, file dialogs, BLAST, updates, BAM reading
+app/        The interface (plain JavaScript, no build step)
+scripts/    Build and data helpers
+build/      Icon source
+test/       Tests
+```

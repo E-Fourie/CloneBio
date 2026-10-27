@@ -1,0 +1,124 @@
+{
+  "name": "clonebio",
+  "productName": "CloneBio",
+  "version": "0.1.0",
+  "description": "Sequence viewing, virtual digests, gels, primers and alignments for the molecular biology bench.",
+  "author": "Elliott Fourie",
+  "license": "Apache-2.0",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "icons": "node scripts/make-icons.js",
+    "dist": "electron-builder --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "prestart": "node scripts/gen-license.js",
+    "predist": "node scripts/gen-license.js",
+    "predist:mac": "node scripts/gen-license.js",
+    "predist:win": "node scripts/gen-license.js"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "electron": "^44.9.2",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "au.clonebio.app",
+    "productName": "CloneBio",
+    "copyright": "Copyright (c) Elliott Fourie",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "app/**",
+      "LICENSE",
+      "RESPONSIBILITIES.md",
+      "NOTICE.md",
+      "package.json"
+    ],
+    "compression": "maximum",
+    "afterSign": "scripts/adhoc-sign.js",
+    "fileAssociations": [
+      {
+        "ext": [
+          "gbk",
+          "gb",
+          "gbff",
+          "genbank",
+          "gp",
+          "fa",
+          "fas",
+          "fasta",
+          "fna",
+          "faa",
+          "prot",
+          "protein",
+          "embl",
+          "ddbj",
+          "gff3",
+          "gff"
+        ],
+        "name": "Sequence file",
+        "icon": "doc",
+        "description": "Sequence file",
+        "role": "Editor",
+        "rank": "Default"
+      },
+      {
+        "ext": [
+          "dna",
+          "ab1"
+        ],
+        "name": "Sequence or trace file",
+        "icon": "doc",
+        "description": "Sequence or trace file",
+        "role": "Viewer",
+        "rank": "Default"
+      }
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.education",
+      "electronLanguages": ["en-US", "en"],
+      "identity": null,
+      "hardenedRuntime": false
+    },
+    "dmg": {
+      "sign": false
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "artifactName": "CloneBio-${version}-${os}-${arch}.${ext}"
+  }
+}

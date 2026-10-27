@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+<title>CloneBio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%2398c6c3'/%3E%3Ccircle cx='256' cy='256' r='136' fill='none' stroke='%2312303a' stroke-width='40' stroke-dasharray='760 94' stroke-linecap='round' transform='rotate(-70 256 256)'/%3E%3Ccircle cx='256' cy='256' r='60' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/views.css">
+<link rel="stylesheet" href="css/seq-extra.css">
+<link rel="stylesheet" href="css/align-extra.css">
+<link rel="stylesheet" href="css/clone-extra.css">
+<link rel="stylesheet" href="css/gel-image.css">
+</head>
+<body>
+<div class="app" id="app">
+<aside class="sidebar" id="sidebar" aria-label="Benches and open items">
+  <div class="sb-top">
+    <span class="tb-brand"><span class="logo" data-icon="logo" aria-hidden="true"></span><span class="tb-name">CloneBio</span></span>
+    <button id="btn-sidebar" class="icon-btn" type="button" aria-label="Hide the sidebar" title="Hide the sidebar"><span data-icon="sidebar"></span></button>
+  </div>
+  <button id="btn-cmd" class="sb-cmd" type="button" aria-label="Search or run a command"><span data-icon="search" aria-hidden="true"></span><span class="sb-cmd-text">Search or run a command</span><kbd id="cmd-kbd">Ctrl K</kbd></button>
+  <div class="sb-scroll">
+    <div id="sb-pinned" class="sb-pinned" hidden aria-label="Pinned"></div>
+    <div class="sb-head"><span id="sb-space-name" class="sb-label"></span><button id="btn-new" class="icon-btn" type="button" aria-label="New sequence" title="New sequence"><span data-icon="plus"></span></button></div>
+    <div id="tabbar" class="sb-list" role="tablist" aria-orientation="vertical" aria-label="Open items"></div>
+    <div class="sb-label sb-tools-label">Tools</div>
+    <div class="sb-tools">
+      <button id="btn-gel" class="sb-tool" type="button"><span data-icon="gel" aria-hidden="true"></span>Simulate Gel</button>
+      <button id="btn-gelimg" class="sb-tool" type="button"><span data-icon="gelimg" aria-hidden="true"></span>Gel Image Editor</button>
+      <button id="btn-align" class="sb-tool" type="button"><span data-icon="align" aria-hidden="true"></span>Alignment</button>
+      <button id="btn-cloning" class="sb-tool" type="button"><span data-icon="cloning" aria-hidden="true"></span>Cloning wizards</button>
+    </div>
+    <aside id="folder-pane" class="folder-pane" hidden aria-label="Folder"></aside>
+  </div>
+  <div class="sb-bottom">
+    <div id="sb-spaces" class="sb-spaces" role="tablist" aria-label="Benches"></div>
+    <nav class="sb-actions" aria-label="App">
+      <button id="btn-open" class="icon-btn" type="button" aria-label="Open files" title="Open files"><span data-icon="open"></span></button>
+      <button id="btn-folder" class="icon-btn" type="button" aria-label="Open a folder" title="Open a folder"><span data-icon="folders"></span></button>
+      <button id="btn-help" class="icon-btn" type="button" aria-label="User guide" title="User guide"><span data-icon="help"></span></button>
+      <button id="btn-keys" class="icon-btn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><span data-icon="keys"></span></button>
+      <button id="btn-settings" class="icon-btn" type="button" aria-label="Settings" title="Settings"><span data-icon="gear"></span></button>
+    </nav>
+  </div>
+</aside>
+<div class="main">
+<header class="topbar no-tabs" id="topbar">
+  <button id="btn-sidebar-open" class="icon-btn" type="button" aria-label="Show the sidebar" title="Show the sidebar"><span data-icon="sidebar"></span></button>
+  <div class="tb-title"><span id="tb-name" class="tb-doc"></span><span id="tb-meta" class="tb-meta"></span></div>
+  <div class="tb-spacer"></div>
+  <nav class="tb-actions" aria-label="Document">
+    <button id="btn-save" class="icon-btn" type="button" aria-label="Save as GenBank" title="Save" disabled><span data-icon="save"></span></button>
+  </nav>
+</header>
+<div id="update-bar" class="update-bar" role="status" hidden><span id="update-text"></span> <button id="update-get" type="button" class="primary">Download</button> <button id="update-later" type="button">Later</button></div>
+<main id="workspace">
+  <section id="welcome" class="welcome">
+    <h1><span class="logo logo-xl" data-icon="logo" aria-hidden="true"></span> Welcome to CloneBio</h1>
+    <p>Open GenBank (.gbk), FASTA, protein, .dna or .ab1 files to begin. You can open several at once and switch between them in the sidebar, or double-click a file in your folder. Use New (+) to start a blank sequence.</p>
+    <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop sequence files here, or press to choose files">
+      <strong>Drop sequence files here</strong>
+      <span>GenBank, FASTA, protein, .dna or .ab1 files, several at once if you like</span>
+      <button id="btn-open-big" type="button" class="primary">Or choose files…</button>
+      <button id="btn-folder-big" type="button">Open a folder…</button>
+    </div>
+  </section>
+</main>
+</div>
+</div>
+
+<dialog id="dlg-license" class="license">
+  <h2>Licence and notices</h2>
+  <pre id="license-text" tabindex="0"></pre>
+  <div class="row"><button id="btn-license-close" type="button" class="primary">Close</button></div>
+</dialog>
+
+<dialog id="dlg-edit" class="edit-dlg" aria-labelledby="edit-title">
+  <h2 id="edit-title"></h2>
+  <div id="edit-body"></div>
+  <div class="row"><button id="edit-cancel" type="button">Cancel</button><button id="edit-apply" type="button" class="primary">Apply</button></div>
+</dialog>
+
+<dialog id="dlg-insert" class="insert-dlg" aria-labelledby="ins-title">
+  <h2 id="ins-title">Insert bases</h2>
+  <p id="ins-where" class="ins-where"></p>
+  <div class="ins-modes" role="radiogroup" aria-label="What to insert">
+    <label class="ins-mode"><input type="radio" name="ins-mode" value="seq" checked> Type or paste a sequence</label>
+    <label class="ins-mode"><input type="radio" name="ins-mode" value="n"> Insert unknown bases (N)<input id="ins-ncount" class="ins-n" type="number" min="1" max="100000" value="100" aria-label="How many N"></label>
+  </div>
+  <textarea id="ins-text" class="st-text mono" rows="7" spellcheck="false" placeholder="ATGC… (any DNA letters, spaces and numbers are ignored)"></textarea>
+  <label class="wb-check"><input id="ins-rc" type="checkbox"> Insert the reverse complement</label>
+  <div id="ins-banner" class="ins-banner" aria-live="polite"></div>
+  <div class="row"><button id="ins-cancel" type="button">Cancel</button><button id="ins-apply" type="button" class="primary">Insert</button></div>
+</dialog>
+
+<dialog id="dlg-primer" class="primer-dlg" aria-labelledby="pd-title">
+  <h2 id="pd-title">Primer</h2>
+  <div id="pd-body"></div>
+  <div class="row" id="pd-actions"></div>
+</dialog>
+
+<dialog id="dlg-feature" class="feature-dlg" aria-labelledby="fd-title">
+  <h2 id="fd-title">Annotation</h2>
+  <div id="fd-body"></div>
+  <div class="row fd-actions"><button id="fd-delete" type="button" class="danger">Delete</button><span class="tb-spacer"></span><button id="fd-cancel" type="button">Cancel</button><button id="fd-save" type="button" class="primary">Save</button></div>
+</dialog>
+
+<dialog id="dlg-settings" class="settings-dlg" aria-labelledby="st-title">
+  <h2 id="st-title">Settings</h2>
+  <div id="st-body"></div>
+  <div class="row"><button id="st-close" type="button" class="primary">Done</button></div>
+</dialog>
+
+
+<dialog id="dlg-help" class="settings-dlg" aria-labelledby="help-title">
+  <h2 id="help-title">User guide</h2>
+  <div id="help-body"></div>
+  <div class="row"><button id="help-close" type="button" class="primary">Close</button></div>
+</dialog>
+
+<dialog id="dlg-keys" class="keys">
+  <h2>Keyboard shortcuts</h2>
+  <div id="keys-body"></div>
+  <div class="row"><button id="btn-keys-close" type="button" class="primary">Close</button></div>
+</dialog>
+
+<dialog id="dlg-egg" class="egg">
+  <svg viewBox="0 0 120 200" width="90" height="150" aria-hidden="true" id="helix"></svg>
+  <p><strong>Made by E. Fourie</strong></p>
+  <p class="hint">You found it.</p>
+  <button id="btn-egg-close" type="button">Back to the bench</button>
+</dialog>
+
+<script src="js/data/license.js"></script>
+<script src="js/data/enzyme-sets.js"></script>
+<script src="js/data/enzymes.js"></script>
+<script src="js/core/dna.js"></script>
+<script src="js/core/layout.js"></script>
+<script src="js/core/enzymes.js"></script>
+<script src="js/core/methylation.js"></script>
+<script src="js/core/digest.js"></script>
+<script src="js/core/gel.js"></script>
+<script src="js/core/enzymelists.js"></script>
+<script src="js/core/primers.js"></script>
+<script src="js/core/pcr.js"></script>
+<script src="js/data/blosum62.js"></script>
+<script src="js/data/feature-library.js"></script>
+<script src="js/data/protein-features.js"></script>
+<script src="js/data/protein-tags.js"></script>
+<script src="js/data/help.js"></script>
+<script src="js/core/featuredetect.js"></script>
+<script src="js/core/align.js"></script>
+<script src="js/core/tracks.js"></script>
+<script src="js/core/abif.js"></script>
+<script src="js/vendor/pako_inflate.min.js"></script>
+<script src="js/vendor/UTIF.js"></script>
+<script src="js/core/gel-image.js"></script>
+<script src="js/data/protein-constants.js"></script>
+<script src="js/data/codon-usage.js"></script>
+<script src="js/core/protein.js"></script>
+<script src="js/core/aacodes.js"></script>
+<script src="js/core/codon.js"></script>
+<script src="js/core/assembly.js"></script>
+<script src="js/core/cloning.js"></script>
+<script src="js/core/primeralign.js"></script>
+<script src="js/core/primerlist.js"></script>
+<script src="js/core/formats.js"></script>
+<script src="js/core/edit.js"></script>
+<script src="js/core/clip.js"></script>
+<script src="js/core/find.js"></script>
+<script src="js/core/orfs.js"></script>
+<script src="js/views/map-view.js"></script>
+<script src="js/views/sequence-view.js"></script>
+<script src="js/views/gel-view.js"></script>
+<script src="js/views/cloning-tab.js"></script>
+<script src="js/views/alignment-tab.js"></script>
+<script src="js/views/trace-view.js"></script>
+<script src="js/views/gel-tab.js"></script>
+<script src="js/views/gel-image-tab.js"></script>
+<script src="js/views/primers-pane.js"></script>
+<script src="js/views/enzyme-chips.js"></script>
+<script src="js/views/insert-dialog.js"></script>
+<script src="js/views/site-picker.js"></script>
+<script src="js/views/fragment-strip.js"></script>
+<script src="js/views/help-dialog.js"></script>
+<script src="js/views/feature-detect.js"></script>
+<script src="js/views/bam-view.js"></script>
+<script src="js/views/feature-dialog.js"></script>
+<script src="js/views/blast-pane.js"></script>
+<script src="js/views/protein-pane.js"></script>
+<script src="js/views/edit-dialog.js"></script>
+<script src="js/views/settings-dialog.js"></script>
+<script src="js/views/workbench.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/host.js"></script>
+<script src="js/ctxmenu.js"></script>
+<script src="js/library-store.js"></script>
+<script src="js/defaults.js"></script>
+<script src="js/folder-pane.js"></script>
+<script src="js/egg.js"></script>
+<script src="js/palette.js"></script>
+<script src="js/dropdown.js"></script>
+<script src="js/dialog-windows.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

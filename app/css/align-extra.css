@@ -1,0 +1,10 @@
+/* align additions */
+
+/* dropping files on the Alignment tab */
+.al { position: relative; }
+.al-droptip { display: none; position: absolute; inset: 8px; z-index: 20; align-items: center; justify-content: center; border: 2px dashed var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--ink); font-weight: 600; font-size: 15px; pointer-events: none; }
+.al.al-dropping .al-droptip { display: flex; }
+/* the BAM view */
+.bv-canvas { cursor: crosshair; }
+.bv-hint { color: var(--muted); font-size: 12px; }
+.al-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); color: var(--ink); font-size: 12.5px; }

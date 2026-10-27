@@ -1,0 +1,103 @@
+// Editing a sequence: insert, delete and replace, with every feature and primer binding site moved so it
+// keeps marking the same bases, plus an undo history. Documents are never changed in place; each edit
+// returns a new document.
+//
+// Rules for an edit that replaces bases [from, to) with `L` new ones (from === to is a pure insertion):
+//   - Bases typed inside a feature become part of it. Typed exactly at its start or its end, they do not.
+//   - A feature after the edit moves by the change in length.
+//   - A feature that straddles the edit grows or shrinks with it.
+//   - A feature whose bases are all removed disappears. One whose bases are all replaced stays, now over
+//     the new bases.
+//   - A stale /translation note is dropped from any feature the edit touches.
+(function (root, factory) {
+  const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
+  const api = factory(dna);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else (root.CloneBio = root.CloneBio || {}).edit = api;
+})(typeof self !== 'undefined' ? self : this, function (dna) {
+  // Where a start or an end boundary lands after replacing [from, to) with L bases.
+  function mapStart(a, from, to, L) {
+    if (from === to) return a >= from ? a + L : a;
+    return a <= from ? a : a >= to ? a + L - (to - from) : from;
+  }
+  function mapEnd(b, from, to, L) {
+    if (from === to) return b > from ? b + L : b;
+    return b <= from ? b : b >= to ? b + L - (to - from) : from + L;
+  }
+
+  // One location { from, to, strand } → [location] (empty when its bases are gone). A location over the
+  // origin is handled as its two pieces and joined again if they still meet at the origin.
+  function mapLocation(loc, from, to, L, oldN, newN) {
+    const one = (a, b) => {
+      const a2 = mapStart(a, from, to, L), b2 = mapEnd(b, from, to, L);
+      return a2 < b2 ? { from: a2, to: b2 } : null;
+    };
+    if (loc.from <= loc.to) {
+      const m = one(loc.from, loc.to);
+      return m ? [Object.assign({}, loc, m)] : [];
+    }
+    const p1 = one(loc.from, oldN), p2 = one(0, loc.to);
+    if (p1 && p2 && p1.to === newN && p2.from === 0) {
+      // still one wrapped range; if the gap between its ends was removed it now covers everything
+      return [Object.assign({}, loc, p1.from === p2.to ? { from: 0, to: newN } : { from: p1.from, to: p2.to })];
+    }
+    return [p1, p2].filter(Boolean).map(m => Object.assign({}, loc, m));
+  }
+
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  // Replaces bases [from, to) (0 <= from <= to <= length) with `text` and returns the new document.
+  function replaceRange(doc, from, to, text) {
+    const oldN = doc.seq.length;
+    if (from < 0 || to < from || to > oldN) throw new Error('That range is outside the sequence.');
+    const L = text.length;
+    const seq = doc.seq.slice(0, from) + text + doc.seq.slice(to);
+    const newN = seq.length;
+    const features = [];
+    for (const f of doc.features) {
+      const locations = [].concat(...f.locations.map(l => mapLocation(l, from, to, L, oldN, newN)));
+      if (!locations.length) continue;
+      const g = Object.assign({}, f, { locations, qualifiers: clone(f.qualifiers) });
+      const touched = f.locations.some(l => {
+        const a = l.from, b = l.from > l.to ? oldN + l.to : l.to;
+        return from < b && to > a || (from === to && from > a && from < b);
+      });
+      if (touched) delete g.qualifiers.translation;
+      features.push(g);
+    }
+    const primers = (doc.primers || []).map(p => Object.assign({}, p, {
+      binding: [].concat(...(p.binding || []).map(l => mapLocation(l, from, to, L, oldN, newN)))
+    }));
+    return Object.assign({}, doc, { seq, features, primers });
+  }
+
+  const insert = (doc, pos, text) => replaceRange(doc, pos, pos, text);
+  const remove = (doc, from, to) => replaceRange(doc, from, to, '');
+
+  // Text typed or pasted into a document, checked against its alphabet. Returns { text, rejected } where
+  // `rejected` lists the characters that cannot go in (nothing is dropped silently).
+  function checkInsert(doc, raw) {
+    const letters = String(raw).replace(/[\s\d]/g, '').toUpperCase();
+    const ok = doc.molecule === 'protein' ? /[A-Z*]/ : /[ACGTRYSWKMBDHVN]/;
+    let text = '';
+    const rejected = [];
+    for (const ch of letters) { if (ok.test(ch)) text += ch; else if (!rejected.includes(ch)) rejected.push(ch); }
+    return { text, rejected };
+  }
+
+  // Undo history. Each state keeps the document and the selection to show when it is restored.
+  function createHistory(doc, selection, limit) {
+    const max = limit || 300;
+    let states = [{ doc, selection: selection || null }], at = 0;
+    return {
+      commit(next, sel) { states = states.slice(0, at + 1); states.push({ doc: next, selection: sel || null }); if (states.length > max) states.shift(); at = states.length - 1; },
+      undo() { if (at === 0) return null; at--; return states[at]; },
+      redo() { if (at >= states.length - 1) return null; at++; return states[at]; },
+      canUndo: () => at > 0,
+      canRedo: () => at < states.length - 1,
+      current: () => states[at]
+    };
+  }
+
+  return { replaceRange, insert, remove, checkInsert, createHistory, mapStart, mapEnd };
+});

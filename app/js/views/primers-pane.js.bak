@@ -1,0 +1,473 @@
+// The Primers tab of a sequence: the primers on it, a check-and-add form, PCR simulation, primer design for
+// a region, and mutagenesis primers.
+//
+//   const pane = CloneBio.views.createPrimersPane(container, api);
+//   pane.refresh();       call after the sequence or its annotations change
+//   api: { getDoc(), getSelection(), select(range), addFeatures(features), removeFeature(id), openDoc(doc),
+//          sendSizes({ label, sizes }), notify(text), store }
+(function (root) {
+  const CB = root.CloneBio, dna = CB.dna, pr = CB.primers, pcr = CB.pcr, PL = CB.primerlist, layout = CB.layout, edit = CB.edit, fmt = CB.formats;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = n => Number(n).toLocaleString('en-US');
+  const deg = v => (Number.isFinite(v) ? v.toFixed(1) + ' °C' : '—');
+
+  function createPrimersPane(container, api) {
+    const store = api.store;
+    const state = { sub: 'list', chosen: null, extra: [], minExact: 12, maxProduct: 20000, products: null, pairs: null, mut: null,
+      design: { targetTm: 60, minLen: 18, maxLen: 30, fwdTail: '', revTail: '', exact: false }, mutForm: { replacement: '', mode: 'back-to-back' }, add: { name: '', seq: '' } };
+    container.innerHTML =
+      '<div class="pp"><div class="pp-cond"></div><div class="pp-subtabs" role="tablist"></div><div class="pp-body"></div></div>';
+    const condEl = container.querySelector('.pp-cond'), subEl = container.querySelector('.pp-subtabs'), body = container.querySelector('.pp-body');
+    const SUBS = [['list', 'Primers'], ['pcr', 'PCR'], ['design', 'Design'], ['mut', 'Mutagenesis']];
+    for (const [id, label] of SUBS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.sub = id; b.textContent = label; b.setAttribute('role', 'tab'); subEl.appendChild(b); }
+
+    const doc = () => api.getDoc();
+    const cond = () => store.getConditions();
+    const seqHtml = (seq, tail) => (tail ? '<span class="pp-tail">' + esc(seq.slice(0, tail)) + '</span>' : '') + esc(seq.slice(tail));
+    const rangeOf = (a, b) => layout.rangeText({ from: a, to: b }, doc().seq.length);
+
+    // ── conditions ──
+    function renderConditions() {
+      condEl.hidden = true; condEl.innerHTML = '';   // the reaction conditions are set in Settings, not on this tab
+      return;
+      const c = cond();
+      condEl.innerHTML = '<span class="pp-cond-title">Reaction</span>' +
+        ['mono:Na⁺ / K⁺ (mM)', 'mg:Mg²⁺ (mM)', 'dntp:dNTPs total (mM)', 'conc:Primer (nM)'].map(x => { const [k, label] = x.split(':'); return '<label>' + label + ' <input type="number" step="any" min="0" data-cond="' + k + '" value="' + c[k] + '"></label>'; }).join('') +
+        '<span class="pp-cond-note" title="Melting temperatures use the nearest-neighbour values of SantaLucia (1998) with the salt correction used by Primer3. Other calculators, and polymerase vendors\' own, use other models and will differ by a few degrees.">Melting temperatures: SantaLucia 1998, Primer3 salt correction</span>';
+    }
+
+    // ── shared bits ──
+    function primerRowInfo(p) {
+      const annealed = p.seq.slice(p.tail || 0);
+      const d = pr.describe(annealed, cond());
+      return { annealed, d };
+    }
+    function chosenKeys(entries) {
+      if (state.chosen) return state.chosen;
+      const own = entries.filter(e => e.src === 'sequence');
+      const f = own.find(e => e.strand > 0), r = own.find(e => e.strand < 0);
+      return new Set([f, r].filter(Boolean).map(e => e.key));
+    }
+    function entries() {
+      const own = PL.primersOf(doc()).filter(p => p.bound).map(p => ({ key: 's:' + p.key, name: p.name, seq: p.seq, src: 'sequence', strand: p.strand, from: p.from, to: p.to, tail: p.tail }));
+      return own.concat(state.extra);
+    }
+    function addToSequence(name, seq) {
+      const sites = pcr.bindingSites(doc(), seq, { minExact: 12, conditions: cond() });
+      if (!sites.length) { api.notify('"' + name + '" does not bind this sequence: it needs at least 12 matching bases at its 3′ end.'); return false; }
+      api.addFeatures(sites.map(s => PL.primerFeature(name, seq, s)));
+      api.notify('Added ' + name + ' at ' + sites.length + ' site' + (sites.length === 1 ? '' : 's') + '.');
+      return true;
+    }
+    const warnTitle = d => esc(d.warnings.join(' '));
+
+    // ── Primers sub-tab ──
+    function renderList() {
+      const list = PL.primersOf(doc());
+      let h = '<div class="pp-section"><div class="pp-head"><h3>Primers on this sequence</h3><button type="button" class="primary" data-act="new-primer">New primer… <span class="pp-keyhint">' + (/Mac/.test(navigator.platform) ? '⌘R' : 'Ctrl+R') + '</span></button></div>';
+      if (!list.length) h += '<p class="pp-empty">None yet. Choose New primer to check one and see where it binds, or design a pair on the Design tab.</p>';
+      else {
+        const N = doc().seq.length;
+        h += '<div class="pp-cards">';
+        for (const p of list) {
+          const { d } = primerRowInfo(p);
+          const sites = p.bound ? pcr.bindingSites(doc(), p.seq, { minExact: 12 }) : [];
+          const extra = Math.max(0, sites.length - 1);
+          // a thin picture of the whole sequence with this primer's place and direction marked on it
+          const strip = p.bound ? (() => {
+            const x1 = (p.from / N) * 300, x2 = Math.max(x1 + 4, (p.to / N) * 300), fwd = p.strand > 0;
+            return '<svg class="pp-strip" viewBox="0 0 300 20" preserveAspectRatio="none" role="img" aria-label="Where ' + esc(p.name) + ' binds"><rect x="0" y="9" width="300" height="2" rx="1" class="pp-strip-line"/><rect x="' + x1.toFixed(1) + '" y="5" width="' + (x2 - x1).toFixed(1) + '" height="10" rx="3" class="pp-strip-mark"/><path d="' + (fwd ? 'M' + (x2 - 1).toFixed(1) + ' 3 L' + (x2 + 6).toFixed(1) + ' 10 L' + (x2 - 1).toFixed(1) + ' 17Z' : 'M' + (x1 + 1).toFixed(1) + ' 3 L' + (x1 - 6).toFixed(1) + ' 10 L' + (x1 + 1).toFixed(1) + ' 17Z') + '" class="pp-strip-mark"/></svg>';
+          })() : '';
+          h += '<article class="pp-card" data-key="' + p.key + '"><header class="pp-card-head"><button type="button" class="pp-link pp-card-name" data-act="view-primer" title="Show where this primer binds">' + esc(p.name) + '</button>' +
+            (d.warnings.length ? '<span class="pp-warn-pill" title="' + warnTitle(d) + '">⚠ ' + d.warnings.length + '</span>' : '') +
+            '<span class="pp-actions">' + (p.bound ? '<button type="button" data-act="select">Select</button>' : '') + (p.featureId ? '<button type="button" data-act="remove" aria-label="Remove ' + esc(p.name) + '">×</button>' : '') + '</span></header>' +
+            '<div class="mono pp-seq pp-card-seq">' + seqHtml(p.seq, p.tail) + '</div>' + strip +
+            '<div class="pp-chips"><span>' + p.seq.length + ' nt</span><span>Tm ' + deg(d.tm) + '</span><span>GC ' + d.gc.toFixed(0) + '%</span>' +
+            (p.bound ? '<span class="pp-where">' + (p.strand > 0 ? '→ ' : '← ') + rangeOf(p.from, p.to) + '</span>' + (sites.length > 1 ? '<span class="pp-warn-pill" title="This primer binds in ' + sites.length + ' places. Click its name to see them all.">+' + extra + ' more</span>' : '') : '<span class="pp-where off">not on this sequence</span>') + '</div></article>';
+        }
+        h += '</div><p class="pp-hint">Tm is for the part of the primer that pairs with this sequence (a 5′ tail, shown dimmed, is not counted). ⚠ marks a quality warning. Click a primer\'s name for all the places it binds.</p>';
+      }
+      body.innerHTML = h + '</div>';
+    }
+
+    // ── PCR sub-tab ──
+    function renderPcr() {
+      const all = entries(), keys = chosenKeys(all);
+      let h = '<div class="pp-section"><h3>Primers in the reaction</h3>';
+      if (!all.length) h += '<p class="pp-empty">No primers yet. Add primers to this sequence or type one below.</p>';
+      else {
+        h += '<div class="pp-checks">';
+        for (const e of all) {
+          const d = /^[ACGT]+$/.test(e.seq.slice(e.tail || 0)) ? pr.tm(e.seq.slice(e.tail || 0), cond()) : NaN;
+          h += '<label class="pp-check"><input type="checkbox" data-key="' + esc(e.key) + '"' + (keys.has(e.key) ? ' checked' : '') + '><span class="pp-check-name">' + esc(e.name) + '</span><span class="pp-check-src">' + (e.src === 'sequence' ? 'on sequence' : 'typed') + '</span><span class="mono pp-check-seq">' + esc(e.seq.length > 34 ? e.seq.slice(0, 32) + '…' : e.seq) + '</span><span class="wb-muted">' + deg(d) + '</span></label>';
+        }
+        h += '</div>';
+      }
+      h += '<div class="pp-form"><input class="wb-search" data-f="xname" placeholder="Name"><input class="wb-search pp-wide mono" data-f="xseq" placeholder="Type another primer 5′→3′"><button type="button" data-act="add-extra">Use this primer</button></div>' +
+        '<div class="pp-form pp-opts"><label>Pairs at least <input type="number" min="6" max="30" data-opt="minExact" value="' + state.minExact + '"> matching bases at the 3′ end</label><label>Largest product <input type="number" min="100" step="100" data-opt="maxProduct" value="' + state.maxProduct + '"> bp</label></div></div>';
+      h += '<div class="pp-section"><h3>Products</h3><div class="pp-products"></div></div>';
+      body.innerHTML = h;
+      renderProducts();
+    }
+
+    function renderProducts() {
+      const el = body.querySelector('.pp-products');
+      if (!el) return;
+      const all = entries(), keys = chosenKeys(all);
+      const use = all.filter(e => keys.has(e.key));
+      if (use.length < 1) { el.innerHTML = '<p class="pp-empty">Tick at least a forward and a reverse primer above.</p>'; state.products = []; return; }
+      const prods = pcr.pcr(doc(), use.map(e => ({ name: e.name, seq: e.seq })), { minExact: state.minExact, maxProduct: state.maxProduct, conditions: cond() });
+      state.products = prods;
+      if (!prods.length) {
+        const bound = use.map(e => pcr.bindingSites(doc(), e.seq, { minExact: state.minExact }).length);
+        el.innerHTML = '<p class="pp-empty">No product. ' + (bound.every(n => n === 0) ? 'None of these primers bind this sequence.' : 'A forward primer and a reverse primer must bind facing each other, within ' + num(state.maxProduct) + ' bp.') + '</p>';
+        return;
+      }
+      let h = '<p class="pp-summary">' + prods.length + ' product' + (prods.length === 1 ? '' : 's') + (prods.length > 1 ? ' — more than one means some primer binds more than one place, or several pairs are present.' : '.') + '</p>' +
+        '<table class="wb-table pp-table"><thead><tr><th>#</th><th>Size</th><th>Primers</th><th>Position on the template</th><th>Tm</th><th>Notes</th><th></th></tr></thead><tbody>';
+      for (const p of prods) {
+        const notes = [];
+        if (p.tailF || p.tailR) notes.push('tails add ' + (p.tailF.length + p.tailR.length) + ' bp');
+        if (!p.fwd.site.perfect || !p.rev.site.perfect) notes.push('5′ tail on a primer');
+        const dim = pr.dimerEstimate(p.fwd.seq, p.rev.seq);
+        if (dim.dg <= -9 || (dim.endsAt3 && dim.dg <= -6)) notes.push('primers can pair with each other (about ' + dim.dg.toFixed(1) + ' kcal/mol)');
+        h += '<tr data-pid="' + p.id + '"><td>' + p.id + '</td><td><b>' + num(p.size) + ' bp</b></td><td>' + esc(p.fwd.name) + ' → ← ' + esc(p.rev.name) + '</td><td>' + rangeOf(p.from, p.to) + '</td><td>' + deg(p.fwd.site.tm) + ' / ' + deg(p.rev.site.tm) + '</td><td class="pp-note">' + esc(notes.join('; ')) + '</td><td class="pp-actions"><button type="button" data-act="p-select">Select</button><button type="button" data-act="p-open">Open</button><button type="button" data-act="p-gel">Gel</button></td></tr>';
+      }
+      const lowTm = Math.min(...prods.map(p => Math.min(p.fwd.site.tm, p.rev.site.tm)).filter(Number.isFinite));
+      h += '</tbody></table>' + (Number.isFinite(lowTm) ? '<p class="pp-hint">The lower primer Tm is ' + deg(lowTm) + '. A common starting point for the annealing step is 3–5 °C below it; check your polymerase\'s own advice, since its buffer changes the effective Tm.</p>' : '');
+      el.innerHTML = h;
+    }
+
+    // ── Design sub-tab ──
+    function regionOfSelection() {
+      const r = api.getSelection(), n = doc().seq.length;
+      if (r && r.from < r.to) return { from: r.from, to: r.to, whole: false };
+      return { from: 0, to: n, whole: true };
+    }
+    function renderDesign() {
+      const d = state.design, reg = regionOfSelection();
+      let h = '<div class="pp-section"><h3>Design primers to amplify a region</h3>' +
+        '<p class="pp-hint">' + (reg.whole ? 'No region is selected, so the whole sequence will be amplified. Select a region in the Sequence or Map view first to amplify just that.' : 'Region: <b>' + rangeOf(reg.from, reg.to) + '</b> (' + num(reg.to - reg.from) + ' bp). The product will include all of it.') + '</p>' +
+        '<div class="pp-form pp-opts">' +
+        '<label>Target Tm <input type="number" step="0.5" min="40" max="80" data-d="targetTm" value="' + d.targetTm + '"> °C</label>' +
+        '<label>Length <input type="number" min="14" max="40" data-d="minLen" value="' + d.minLen + '"> to <input type="number" min="14" max="45" data-d="maxLen" value="' + d.maxLen + '"></label>' +
+        '<label>Forward tail <input class="mono" data-d="fwdTail" value="' + esc(d.fwdTail) + '" placeholder="e.g. GGTCTC"></label><label>Reverse tail <input class="mono" data-d="revTail" value="' + esc(d.revTail) + '" placeholder="e.g. GGTCTC"></label>' +
+        '<label class="wb-check"><input type="checkbox" data-d="exact"' + (d.exact ? ' checked' : '') + '> Primers must start exactly at the ends of the region</label>' +
+        '<button type="button" class="primary" data-act="design">Design primers</button></div><div class="pp-pairs"></div></div>';
+      body.innerHTML = h;
+      renderPairs();
+    }
+    function renderPairs() {
+      const el = body.querySelector('.pp-pairs');
+      if (!el) return;
+      if (state.pairs === 'working') { el.innerHTML = '<p class="pp-hint">Designing…</p>'; return; }
+      if (state.pairs === null) { el.innerHTML = ''; return; }
+      if (typeof state.pairs === 'string') { el.innerHTML = '<p class="wb-flag">' + esc(state.pairs) + '</p>'; return; }
+      if (!state.pairs.length) { el.innerHTML = '<p class="pp-empty">No suitable pair was found. Try a wider length range, a different Tm, or allow primers to start outside the region.</p>'; return; }
+      let h = '<table class="wb-table pp-table"><thead><tr><th>#</th><th>Forward 5′→3′</th><th>Tm</th><th>Reverse 5′→3′</th><th>Tm</th><th>Product</th><th>Notes</th><th></th></tr></thead><tbody>';
+      state.pairs.forEach((p, i) => {
+        const ft = p.fwd.full.length - p.fwd.binding.length, rt = p.rev.full.length - p.rev.binding.length;
+        h += '<tr data-i="' + i + '"><td>' + (i + 1) + '</td><td class="mono pp-seq">' + seqHtml(p.fwd.full, ft) + '</td><td>' + deg(p.fwd.info.tm) + '</td><td class="mono pp-seq">' + seqHtml(p.rev.full, rt) + '</td><td>' + deg(p.rev.info.tm) + '</td><td>' + num(p.size) + ' bp</td><td class="pp-note">' + esc(p.notes.join('; ') || (p.tmDiff < 1 ? 'Tm matched within 1 °C' : '')) + '</td><td class="pp-actions"><button type="button" data-act="use-pair">Add to sequence</button></td></tr>';
+      });
+      el.innerHTML = h + '</tbody></table><p class="pp-hint">Ranked best first. Each pair was checked for uniqueness on this sequence, 3′ end strength, runs, hairpins and primer-dimers (estimates). Tm is for the pairing part; tails are not counted.</p>';
+    }
+    function runDesign() {
+      const d = state.design, reg = regionOfSelection();
+      if (d.minLen > d.maxLen) { state.pairs = 'The shortest length is larger than the longest.'; renderPairs(); return; }
+      state.pairs = 'working'; renderPairs();
+      setTimeout(() => {
+        try { state.pairs = pcr.designPair(doc(), reg, { targetTm: d.targetTm, minLen: d.minLen, maxLen: d.maxLen, slide: d.exact ? 0 : 40, fwdTail: d.fwdTail, revTail: d.revTail, conditions: cond() }); }
+        catch (e) { state.pairs = e.message; }
+        if (state.sub === 'design') renderPairs();
+      }, 20);
+    }
+
+    // ── Mutagenesis sub-tab ──
+    function renderMut() {
+      const d = doc(), r = api.getSelection(), f = state.mutForm;
+      let h = '<div class="pp-section"><h3>Mutagenesis primers</h3>';
+      if (!d.circular) h += '<p class="pp-empty">Mutagenesis primers are designed for a circular plasmid; this sequence is linear. You can make it circular from the properties panel.</p>';
+      else {
+        const sel = r ? (r.from === r.to ? 'Insert at ' + layout.rangeText(r, d.seq.length) : 'Replace ' + rangeOf(r.from, r.to) + ' (' + (r.to - r.from) + ' bp)') : null;
+        h += '<p class="pp-hint">' + (sel ? '<b>' + esc(sel) + '</b>.' : 'Select the bases to change in the Sequence view (or click between two bases to insert).') + ' Type the new bases below; leave it empty to delete the selection.</p>' +
+          '<div class="pp-form pp-opts"><label>New bases <input class="wb-search mono" data-m="replacement" value="' + esc(f.replacement) + '" placeholder="e.g. GCC (empty = delete)"></label>' +
+          '<label>Style <select class="wb-select" data-m="mode"><option value="back-to-back"' + (f.mode === 'back-to-back' ? ' selected' : '') + '>Back to back, non-overlapping (Q5-style)</option><option value="overlap"' + (f.mode === 'overlap' ? ' selected' : '') + '>Overlapping pair (QuikChange-style)</option></select></label>' +
+          '<label>Target Tm <input type="number" step="0.5" data-d="targetTm" value="' + state.design.targetTm + '"> °C</label>' +
+          '<button type="button" class="primary" data-act="mut-design"' + (r ? '' : ' disabled') + '>Design primers</button></div><div class="pp-mut"></div>';
+      }
+      body.innerHTML = h + '</div>';
+      renderMutResult();
+    }
+    function renderMutResult() {
+      const el = body.querySelector('.pp-mut');
+      if (!el) return;
+      const m = state.mut;
+      if (!m) { el.innerHTML = ''; return; }
+      if (typeof m === 'string') { el.innerHTML = '<p class="wb-flag">' + esc(m) + '</p>'; return; }
+      let h = '<table class="wb-table pp-table"><thead><tr><th>Primer</th><th>Sequence 5′→3′</th><th>Length</th><th>Tm (pairing part)</th><th>Role</th></tr></thead><tbody>';
+      for (const p of m.primers) h += '<tr><td>' + esc(p.name) + '</td><td class="mono pp-seq">' + esc(p.seq) + '</td><td>' + p.length + '</td><td>' + deg(p.tm) + '</td><td>' + esc(p.role) + '</td></tr>';
+      h += '</tbody></table>';
+      if (m.warnings.length) h += '<ul class="pp-warn">' + m.warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>';
+      h += '<p class="pp-hint">' + (m.mode === 'overlap' ? 'Use both primers in a PCR on the plasmid, then remove the original (methylated) template with DpnI before transforming.' : 'Amplify the whole plasmid with these two primers, then ligate the ends (a kinase, ligase and DpnI step) before transforming. The new bases are on the 5′ end of the forward primer.') + ' The sequence will change by ' + (m.delta >= 0 ? '+' : '') + m.delta + ' bp.</p>' +
+        '<div class="pp-actions"><button type="button" data-act="mut-open">Open the changed sequence</button></div>';
+      el.innerHTML = h;
+    }
+    function runMut() {
+      const r = api.getSelection(), f = state.mutForm;
+      if (!r) return;
+      const rep = PL.cleanSeq(f.replacement);
+      if (rep.length !== f.replacement.replace(/\s/g, '').length) { state.mut = 'The new bases can only use A, C, G, T and ambiguity codes.'; renderMutResult(); return; }
+      if (r.from === r.to && !rep) { state.mut = 'Click between two bases and type the bases to insert.'; renderMutResult(); return; }
+      if (r.from > r.to) { state.mut = 'Choose bases that do not cross the start of the sequence.'; renderMutResult(); return; }
+      try { state.mut = pcr.designMutagenesis(doc(), { from: r.from, to: r.to, replacement: rep }, { mode: f.mode, targetTm: state.design.targetTm, conditions: cond() }); state.mut.change = { from: r.from, to: r.to, replacement: rep }; }
+      catch (e) { state.mut = e.message; }
+      renderMutResult();
+    }
+
+    // ── pop-up windows for a primer ──
+    // One window serves two jobs: checking a new primer before adding it, and looking at one already on the sequence.
+    // Either way it lists every place the primer binds, so a primer that binds twice cannot go unnoticed.
+    const pd = { el: null };
+    // Where a primer sits on the DNA: the template's two strands with the primer drawn on the strand it is the same as, the part
+    // that pairs with the template lined up with it and any 5′ tail hanging off the end.
+    function bindingPicture(site, index, primer, total) {
+      const d = doc(), seq = d.seq, n = seq.length, ctx = 14, k = site.matched, tail = site.tail, fwd = site.strand > 0;
+      const at = i => (d.circular ? seq[((i % n) + n) % n] : (i >= 0 && i < n ? seq[i] : ' '));
+      const len = site.to > site.from ? site.to - site.from : site.to + n - site.from;
+      const left = fwd ? Math.max(ctx, tail) : ctx, right = fwd ? ctx : Math.max(ctx, tail);
+      const cols = left + len + right, pad = ch => ch.padEnd(cols);
+      let top = '', bottom = '';
+      for (let i = -left; i < len + right; i++) { const b = at(site.from + i); top += b; bottom += dna.COMPLEMENT[b] || ' '; }
+      const annealed = primer.slice(primer.length - k), tailSeq = primer.slice(0, primer.length - k);
+      // the primer line, placed in the same columns as the template
+      let line;
+      if (fwd) line = ' '.repeat(left - tail) + tailSeq + annealed;
+      else line = ' '.repeat(left) + annealed.split('').reverse().join('') + tailSeq.split('').reverse().join('');
+      const mark = (text, from, to, cls) => esc(text.slice(0, from)) + '<mark class="' + cls + '">' + esc(text.slice(from, to)) + '</mark>' + esc(text.slice(to));
+      const row = (label, html) => '<div class="pd-row"><span class="pd-lab">' + label + '</span><span class="pd-dna">' + html + '</span></div>';
+      const topHtml = mark(pad(top), left, left + len, 'pd-bind'), botHtml = mark(pad(bottom), left, left + len, 'pd-bind');
+      const tailCols = fwd ? [left - tail, left] : [left + len, left + len + tail];
+      const primerHtml = (fwd ? '' : '') + esc(line.slice(0, tailCols[0])) + (tail ? '<span class="pd-tail">' + esc(line.slice(tailCols[0], tailCols[1])) + '</span>' : '') + esc(line.slice(tailCols[1]));
+      const primerRow = row('primer ' + (fwd ? '5′→3′ →' : '3′←5′ ←'), '<span class="pd-primer">' + (fwd ? primerHtml : primerHtml) + '</span>');
+      return '<div class="pd-pic"><div class="pd-pic-head">' + (total > 1 ? 'Site ' + (index + 1) + ' · ' : '') + (fwd ? 'forward' : 'reverse') + ' · bases ' + (site.from + 1) + '–' + (site.to === 0 ? n : site.to) + (tail ? ' · ' + tail + '-base tail' : '') + '</div>' +
+        (fwd ? primerRow : '') + row('top 5′→3′', topHtml) + row('bottom 3′←5′', botHtml) + (fwd ? '' : primerRow) + '</div>';
+    }
+    function siteRow(site, idx, opts) {
+      const where = (site.strand > 0 ? '→ ' : '← ') + rangeOf(site.from, site.to);
+      const kind = site.tail ? '5′ tail of ' + site.tail + (site.tail === 1 ? ' base' : ' bases') : 'whole primer pairs';
+      return '<tr data-site="' + idx + '"><td>' + (opts.check ? '<input type="checkbox" data-pdc="' + idx + '"' + (opts.checked ? ' checked' : '') + ' aria-label="Add this binding site">' : '') + '</td><td>' + (idx + 1) + '</td><td>' + where + '</td><td>' + (site.strand > 0 ? 'top strand (forward)' : 'bottom strand (reverse)') + '</td><td>' + site.matched + ' of ' + site.length + ' bases</td><td>' + esc(kind) + '</td><td>' + deg(site.tm) + '</td><td class="pp-actions"><button type="button" data-pda="show">Show</button>' + (opts.annotate && !site.annotated ? '<button type="button" data-pda="annotate">Annotate</button>' : '') + '</td></tr>' +
+        (opts.annotate ? '' : '');
+    }
+    function openPrimerDialog(cfg) {
+      const dlg = document.getElementById('dlg-primer');
+      if (!dlg) return;
+      pd.el = dlg;
+      const isNew = cfg.mode === 'new' || cfg.mode === 'edit';
+      const editing = cfg.mode === 'edit' ? cfg.primer : null;       // changing a primer that is already on the sequence: its name or its letters
+      // A highlighted stretch of DNA can be made into a primer: the same letters (forward) or their reverse complement (reverse).
+      const sel = isNew && cfg.selection && cfg.selection.seq ? cfg.selection : null;
+      const st = { name: editing ? editing.name : cfg.name || '', seq: editing ? editing.seq : cfg.seq || '', checked: new Set(), sites: [], existing: cfg.primer || null, dir: 'F' };
+      const fromSelection = () => { const s = PL.cleanSeq(sel.seq); return st.dir === 'F' ? s : dna.reverseComplement(s); };
+      const nameFromSelection = () => (doc().name || 'primer').replace(/\s+/g, '_').slice(0, 20) + '_' + st.dir + '_' + (sel.from + 1) + '_' + sel.to;
+      if (sel) { st.seq = fromSelection(); st.name = nameFromSelection(); }
+      const title = dlg.querySelector('#pd-title'), bodyEl = dlg.querySelector('#pd-body'), actions = dlg.querySelector('#pd-actions');
+      title.textContent = editing ? 'Edit primer' : isNew ? 'New primer' : (st.existing.name || 'Primer');
+      // for an edit, tick the binding site closest to where the primer was; for a new primer, every site
+      const tickDefault = () => {
+        st.checked = new Set();
+        if (!editing) { st.sites.forEach((_, i) => st.checked.add(i)); return; }
+        let best = -1, bd = Infinity;
+        st.sites.forEach((x, i) => { const d = Math.abs(x.from - editing.from) + (x.strand === editing.strand ? 0 : 1e6); if (d < bd) { bd = d; best = i; } });
+        if (best >= 0) st.checked.add(best);
+      };
+
+      const analyse = () => {
+        const seq = PL.cleanSeq(isNew ? st.seq : st.existing.seq);
+        const sites = seq.length >= 12 ? pcr.bindingSites(doc(), seq, { minExact: 12, conditions: cond() }) : [];
+        // mark the sites that already carry an annotation of this primer
+        if (!isNew) {
+          const here = PL.primersOf(doc()).filter(p => p.bound && p.seq === seq);
+          for (const x of sites) x.annotated = here.some(p => p.from === x.from && p.to === x.to && p.strand === x.strand);
+        }
+        st.sites = sites;
+        return { seq, sites };
+      };
+      const renderAnalysis = () => {
+        const { seq, sites } = analyse();
+        const el = dlg.querySelector('#pd-analysis');
+        if (seq.length < 8) { el.innerHTML = '<p class="pp-hint">Type or paste the primer to see its melting temperature, quality checks and everywhere it binds.</p>'; actions.querySelector('[data-pda=add]') && (actions.querySelector('[data-pda=add]').disabled = true); return; }
+        const annealed = sites.length ? seq.slice(seq.length - sites[0].matched) : seq;
+        const d = /^[ACGT]+$/.test(annealed) ? pr.describe(annealed, cond()) : null;
+        let h = '<div class="pp-facts"><span><b>' + seq.length + '</b> bases</span>' + (d ? '<span>Tm <b>' + deg(d.tm) + '</b>' + (sites.length && sites[0].tail ? ' (pairing part)' : '') + '</span><span>GC <b>' + d.gc.toFixed(0) + '%</b></span>' : '<span class="wb-muted">Tm needs A, C, G, T only</span>') + '</div>';
+        if (d && d.warnings.length) h += '<ul class="pp-warn">' + d.warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>';
+        if (!sites.length) h += '<p class="pp-hint">This primer does not bind this sequence: it needs ' + 12 + ' or more matching bases at its 3′ end.</p>';
+        else {
+          if (sites.length > 1) h += '<p class="pp-multi">⚠ This primer binds in <b>' + sites.length + ' places</b>. In a PCR it will prime from every one of them. Tick the sites you want to annotate.</p>';
+          else h += '<p class="pp-ok">Binds in one place.</p>';
+          h += '<table class="wb-table pp-table pp-sites"><thead><tr><th></th><th>#</th><th>Position</th><th>Strand</th><th>Pairs</th><th>Tail</th><th>Tm</th><th></th></tr></thead><tbody>' + sites.map((x, i) => siteRow(x, i, { check: isNew, checked: st.checked.has(i), annotate: !isNew })).join('') + '</tbody></table>' + sites.slice(0, 4).map((x, i) => bindingPicture(x, i, seq, sites.length)).join('');
+        }
+        el.innerHTML = h;
+        const add = actions.querySelector('[data-pda=add]');
+        if (add) add.disabled = !(sites.length && (st.checked.size || !isNew));
+      };
+
+      bodyEl.innerHTML = isNew
+        ? '<div class="pp-form"><input id="pd-name" class="wb-search" placeholder="Name, e.g. M13F" value="' + esc(st.name) + '" aria-label="Primer name"><input id="pd-seq" class="wb-search pp-wide mono" placeholder="Sequence 5′→3′ (A C G T; ambiguity codes allowed)" value="' + esc(st.seq) + '" aria-label="Primer sequence" autocomplete="off" spellcheck="false"></div>' + (sel ? '<div class="pd-dir" role="radiogroup" aria-label="Direction"><span>The highlighted ' + PL.cleanSeq(sel.seq).length + ' bases as a</span><label class="wb-check"><input type="radio" name="pd-dir" value="F" checked> Forward primer (same letters as the DNA)</label><label class="wb-check"><input type="radio" name="pd-dir" value="R"> Reverse primer (reverse complement)</label></div>' : '') + '<div id="pd-analysis"></div>'
+        : '<div class="pd-seq mono">' + seqHtml(st.existing.seq, st.existing.tail || 0) + '</div><div id="pd-analysis"></div>';
+      actions.innerHTML = isNew
+        ? (editing ? '<button type="button" data-pda="remove-edit">Remove primer</button>' : '') + '<button type="button" data-pda="cancel">Cancel</button><button type="button" class="primary" data-pda="add" disabled>' + (editing ? 'Save changes' : 'Add to this sequence') + '</button>'
+        : '' + (st.existing.featureId ? '<button type="button" data-pda="remove">Remove from sequence</button>' : '') + '<button type="button" class="primary" data-pda="cancel">Close</button>';
+
+      // by default every site found is ticked; the user unticks the ones they do not want
+      const firstRun = () => { analyse(); tickDefault(); };
+      if (!isNew) analyse();
+      renderAnalysis();
+
+      const close = () => { dlg.removeEventListener('click', onClick); dlg.removeEventListener('input', onInput); dlg.removeEventListener('change', onChange); dlg.removeEventListener('keydown', onKey); dlg.removeEventListener('cancel', onCancel); if (dlg.open) dlg.close(); };
+      const onCancel = e => { e.preventDefault(); close(); };
+      const currentSeq = () => PL.cleanSeq(isNew ? st.seq : st.existing.seq);
+      const finishAdd = () => {
+        const seq = currentSeq(), name = (isNew ? st.name.trim() : st.existing.name) || 'primer';
+        const chosen = st.sites.filter((_, i) => st.checked.has(i));
+        if (!chosen.length) { api.notify('Tick at least one binding site to add.'); return; }
+        if (editing) { api.replaceFeature(editing.featureId, chosen.map(x => PL.primerFeature(name, seq, x))); api.notify('Saved ' + name + '.', true); close(); return; }
+        api.addFeatures(chosen.map(x => PL.primerFeature(name, seq, x)));
+        api.notify('Added ' + name + ' at ' + chosen.length + ' site' + (chosen.length === 1 ? '' : 's') + '.', true);
+        close();
+      };
+      const onClick = e => {
+        const t = e.target, a = t.dataset && t.dataset.pda;
+        if (!a) return;
+        const row = t.closest('tr[data-site]'), site = row && st.sites[Number(row.dataset.site)];
+        if (a === 'cancel') close();
+        else if (a === 'add') finishAdd();
+        else if (a === 'remove') { api.removeFeature(st.existing.featureId); close(); }
+        else if (a === 'remove-edit') { api.removeFeature(editing.featureId); close(); }
+        else if (a === 'show' && site) { api.select({ from: site.from, to: site.to }); api.notify('Showing ' + (site.strand > 0 ? 'forward' : 'reverse') + ' binding site ' + (Number(row.dataset.site) + 1) + '.', true); }
+        else if (a === 'annotate' && site) { api.addFeatures([PL.primerFeature(st.existing.name, st.existing.seq, site)]); close(); }
+      };
+      const onInput = e => {
+        if (e.target.id === 'pd-name') st.name = e.target.value;
+        else if (e.target.id === 'pd-seq') { st.seq = e.target.value; analyse(); tickDefault(); renderAnalysis(); }
+      };
+      const onChange = e => {
+        if (sel && e.target.name === 'pd-dir') {
+          st.dir = e.target.value; st.seq = fromSelection(); st.name = nameFromSelection();
+          dlg.querySelector('#pd-seq').value = st.seq; dlg.querySelector('#pd-name').value = st.name;
+          st.checked = new Set(); analyse(); st.sites.forEach((_, i) => st.checked.add(i)); renderAnalysis();
+          return;
+        }
+        const i = e.target.dataset && e.target.dataset.pdc;
+        if (i == null) return;
+        if (e.target.checked) st.checked.add(Number(i)); else st.checked.delete(Number(i));
+        const add = actions.querySelector('[data-pda=add]'); if (add) add.disabled = !st.checked.size;
+      };
+      const onKey = e => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && isNew) { e.preventDefault(); finishAdd(); }
+        else if (e.key === 'Enter' && e.target.id === 'pd-name') { e.preventDefault(); dlg.querySelector('#pd-seq').focus(); }
+      };
+      dlg.addEventListener('click', onClick); dlg.addEventListener('input', onInput); dlg.addEventListener('change', onChange); dlg.addEventListener('keydown', onKey); dlg.addEventListener('cancel', onCancel);
+      dlg.showModal();
+      if (isNew) { firstRun(); renderAnalysis(); dlg.querySelector('#pd-name').focus(); }
+    }
+
+    // ── events ──
+    function renderBody() {
+      for (const b of subEl.children) { const on = b.dataset.sub === state.sub; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); }
+      ({ list: renderList, pcr: renderPcr, design: renderDesign, mut: renderMut })[state.sub]();
+    }
+    function render() { renderConditions(); renderBody(); }
+
+    container.addEventListener('click', e => {
+      const t = e.target;
+      if (t.dataset.sub) { state.sub = t.dataset.sub; render(); return; }
+      const act = t.dataset.act;
+      if (!act) return;
+      const row = t.closest('tr'), d = doc();
+      if (act === 'new-primer') openPrimerDialog({ mode: 'new' });
+      else if (act === 'view-primer') { const p = PL.primersOf(d).find(x => x.key === row.dataset.key); if (p) openPrimerDialog({ mode: 'view', primer: p }); }
+      else if (act === 'add-extra') {
+        const inputs = body.querySelectorAll('[data-f=xname], [data-f=xseq]');
+        const seq = PL.cleanSeq(inputs[1].value);
+        if (seq.length < 12) { api.notify('A primer needs at least 12 bases.'); return; }
+        const e2 = { key: 'x:' + (state.extra.length + 1), name: inputs[0].value.trim() || 'typed ' + (state.extra.length + 1), seq, src: 'typed' };
+        state.extra.push(e2);
+        state.chosen = new Set(chosenKeys(entries())); state.chosen.add(e2.key);
+        renderPcr();
+      }
+      else if (act === 'select' || act === 'remove') {
+        const p = PL.primersOf(d).find(x => x.key === row.dataset.key);
+        if (!p) return;
+        if (act === 'select') api.select({ from: p.from, to: p.to });
+        else if (act === 'remove') api.removeFeature(p.featureId);
+      }
+      else if (act.startsWith('p-')) {
+        const p = (state.products || []).find(x => x.id === Number(row.dataset.pid));
+        if (!p) return;
+        if (act === 'p-select') api.select(p.from < p.to ? { from: p.from, to: p.to } : { from: p.from, to: p.to });
+        else if (act === 'p-open') api.openDoc(fmt.makeDoc(pcr.productDoc(d, p, d.name + ' PCR ' + p.size + ' bp')));
+        else if (act === 'p-gel') api.sendSizes({ label: d.name + ' PCR: ' + p.fwd.name + ' + ' + p.rev.name, sizes: [p.size] });
+      }
+      else if (act === 'design') runDesign();
+      else if (act === 'use-pair') {
+        const p = state.pairs[Number(row.dataset.i)];
+        if (!p) return;
+        const nm = (d.name || 'seq').slice(0, 14).replace(/\s+/g, '_');
+        { const used = new Set(PL.primersOf(d).map(x => x.name)); let k = 1; while (used.has(nm + '_F' + k)) k++; if (addToSequence(nm + '_F' + k, p.fwd.full)) addToSequence(nm + '_R' + k, p.rev.full); }
+      }
+      else if (act === 'mut-design') runMut();
+      else if (act === 'mut-open') {
+        const m = state.mut;
+        if (m && m.change) { const mutated = edit.replaceRange(d, m.change.from, m.change.to, m.change.replacement); api.openDoc(Object.assign({}, mutated, { name: d.name + ' mutant', primers: [] })); }
+      }
+    });
+
+    container.addEventListener('input', e => {
+      const t = e.target;
+      if (t.dataset.cond) { const c = cond(); c[t.dataset.cond] = Number(t.value); store.setConditions(c); }
+      else if (t.dataset.opt) { state[t.dataset.opt] = Number(t.value) || state[t.dataset.opt]; renderProducts(); }
+      else if (t.dataset.d && state.sub === 'design') {
+        const k = t.dataset.d;
+        state.design[k] = t.type === 'checkbox' ? t.checked : (k === 'fwdTail' || k === 'revTail') ? PL.cleanSeq(t.value) : Number(t.value);
+      } else if (t.dataset.d === 'targetTm') state.design.targetTm = Number(t.value);
+      else if (t.dataset.m === 'replacement') state.mutForm.replacement = t.value;
+    });
+    container.addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset.key) {
+        const all = entries(), keys = new Set(chosenKeys(all));
+        if (t.checked) keys.add(t.dataset.key); else keys.delete(t.dataset.key);
+        state.chosen = keys;
+        renderProducts();
+      } else if (t.dataset.m === 'mode') state.mutForm.mode = t.value;
+      else if (t.dataset.d === 'exact') state.design.exact = t.checked;
+    });
+
+    // The reaction conditions are shared with Settings, so a change there redraws here.
+    // While someone types in a reaction box, leave that box alone and only redraw what depends on it.
+    const stop = store.onChange(() => {
+      if (!container.isConnected || container.closest('[hidden]')) return;
+      if (!condEl.contains(document.activeElement)) renderConditions();
+      renderBody();
+    });
+
+    render();
+    return {
+      // `keep` is for annotation-only changes: designed pairs and mutagenesis primers are still valid then.
+      // double-click on a primer: change its name or its letters
+      editPrimer(featureId) {
+        const p = PL.primersOf(doc()).find(x => x.featureId === featureId);
+        if (!p) return false;
+        state.sub = 'list'; render(); openPrimerDialog({ mode: 'edit', primer: p });
+        return true;
+      },
+      newPrimer(cfg) { state.sub = 'list'; render(); openPrimerDialog(Object.assign({ mode: 'new' }, cfg || {})); },
+      refresh(opts) { if (!(opts && opts.keep)) { state.pairs = null; state.mut = null; } state.products = null; render(); },
+      show() { render(); },
+      selectionChanged() { if (state.sub === 'design' || state.sub === 'mut') renderBody(); },
+      destroy() { stop(); container.textContent = ''; }
+    };
+  }
+
+  (CB.views = CB.views || {}).createPrimersPane = createPrimersPane;
+})(self);

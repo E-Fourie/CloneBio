@@ -1,0 +1,513 @@
+// The Cloning tab: plan a construct from the sequences that are open. Four methods:
+//   restriction  cut a vector and an insert with enzymes and ligate them
+//   golden       Type IIS assembly of several parts (the first is the destination vector)
+//   overlap      homology (overlap) assembly, and primers with the overlapping tails it needs
+//   ends         TA or blunt insertion into a vector at a chosen place
+// Nothing here changes an open sequence: each product is offered as a new, unsaved sequence.
+//
+//   const c = CloneBio.views.createCloningTab(host, { getSequences() -> [{ tabId, name, doc }], openDoc(doc) });
+//   c.refresh();  c.destroy();
+(function (root) {
+  const CB = root.CloneBio, V = (CB.views = CB.views || {});
+  const dna = CB.dna, enz = CB.enzymes, A = CB.assembly, C = CB.cloning, K = CB.codon, M = CB.methylation;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = n => Number(n).toLocaleString('en-US');
+
+  const METHODS = [
+    ['restriction', 'Restriction cloning'],
+    ['golden', 'Golden Gate'],
+    ['overlap', 'Overlap assembly'],
+    ['ends', 'TA / blunt'],
+    ['ligation', 'Ligation calculator']
+  ];
+  // what each wizard does, in a few words, and a small picture of it
+  const SVG = body => '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+  const ABOUT = {
+    restriction: ['Cut with enzymes and join the ends that match', SVG('<path d="M3 8h7M14 8h7M3 16h7M14 16h7"/><path d="M12 4v16" stroke-dasharray="2 2.4"/>')],
+    golden: ['Several parts joined through their overhangs', SVG('<rect x="2.5" y="8" width="5.5" height="8" rx="1.5"/><rect x="9.25" y="8" width="5.5" height="8" rx="1.5"/><rect x="16" y="8" width="5.5" height="8" rx="1.5"/>')],
+    overlap: ['Pieces that share matching ends', SVG('<rect x="2.5" y="5.5" width="13" height="5.5" rx="2.5"/><rect x="8.5" y="13" width="13" height="5.5" rx="2.5"/>')],
+    ends: ['Put an insert into one opened place', SVG('<path d="M8 5.2A8 8 0 1 0 16 5.2"/><rect x="9.5" y="2.5" width="5" height="5" rx="1.2"/>')],
+    ligation: ['How much insert to add', SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>')]
+  };
+
+  function createCloningTab(host, options) {
+    const lookup = new Map(enz.catalog.map(e => [e.name.toLowerCase(), e.name]));
+    if (!document.getElementById('cb-enzymes')) {
+      const dl = document.createElement('datalist');
+      dl.id = 'cb-enzymes';
+      for (const e of enz.catalog) dl.appendChild(new Option(e.name));
+      document.body.appendChild(dl);
+    }
+    const state = {
+      method: 'restriction',
+      restriction: { vector: '', vEnz: '', insert: '', iEnz: '', vPick: null, iPick: null, n: 1 },
+      codon: { host: CB.defaults.get('codonHost'), mode: CB.defaults.get('codonMode'), seed: Number(CB.defaults.get('codonSeed')) || 1, avoid: CB.defaults.get('codonAvoid') },
+      golden: { enzyme: CB.defaults.get('ggEnzyme') || 'BsaI', parts: [{ tabId: '', pick: null, left: '', right: '' }, { tabId: '', pick: null, left: '', right: '' }] },
+      overlap: { overlap: Number(CB.defaults.get('overlapBases')) || 30, minOverlap: Number(CB.defaults.get('overlapMin')) || 15, pieces: [{ tabId: '', from: '', to: '', flip: false, mode: 'pcr' }, { tabId: '', from: '', to: '', flip: false, mode: 'pcr' }] },
+      ends: { vector: '', insert: '', mode: 'ta', pos: 1, remove: 0 },
+      ligation: { vectorBp: 3000, vectorNg: 50, insertBp: 1000, ratio: 3 }
+    };
+    let result = null;   // { html, products: [doc] } for the method on show
+
+    host.textContent = '';
+    const rootEl = document.createElement('div');
+    rootEl.className = 'cl';
+    host.appendChild(rootEl);
+    rootEl.innerHTML = '<header class="cl-top"><div><h2>Cloning wizards</h2><p class="cl-sub">Plan a construct on screen: pick the sequences, choose how to join them, and see the pieces and the result.</p></div>' + (options.onClose ? '<button type="button" class="cl-close" data-cl="close" aria-label="Close">×</button>' : '') + '</header>' +
+      '<div class="cl-scroll"><div class="cl-methods" role="tablist" aria-label="Cloning method"></div>' +
+      '<ol class="cl-steps" aria-label="Steps"></ol>' +
+      '<section class="cl-card cl-sources" aria-label="Sequences to use"></section>' +
+      '<section class="cl-card cl-form"></section><div class="cl-result" aria-live="polite"></div></div>' +
+      '<footer class="cl-foot" aria-label="What is being built"></footer>';
+    const methodsEl = rootEl.querySelector('.cl-methods'), formEl = rootEl.querySelector('.cl-form'), resultEl = rootEl.querySelector('.cl-result'), sourcesEl = rootEl.querySelector('.cl-sources'), stepsEl = rootEl.querySelector('.cl-steps'), footEl = rootEl.querySelector('.cl-foot');
+
+    // DNA tabs can be used as they are. Protein tabs are turned into DNA here with the codon choice below, so a protein can go
+    // straight into a wizard.
+    // sequences from the open tabs, and files brought in here with "Add files" (they are not opened as tabs)
+    const files = [];
+    let nextFile = 1;
+    const everything = () => options.getSequences().concat(files);
+    const seqs = () => everything().filter(s => s.doc.molecule !== 'protein');
+    const proteins = () => everything().filter(s => s.doc.molecule === 'protein');
+    const isProteinTab = id => proteins().some(s => String(s.tabId) === String(id));
+    const rawTab = id => everything().find(s => String(s.tabId) === String(id));
+    const avoidNames = extra => [...new Set(enzNames(state.codon.avoid).names.concat(extra || []))];
+    // The DNA made for a protein tab, wrapped for the method that will use it (`wrap(cds)` -> { dna, warnings }).
+    function derive(entry, wrap, avoid) {
+      const c = state.codon;
+      const r = K.backTranslate(entry.doc.seq, { table: c.host, mode: c.mode, seed: Number(c.seed) || 1, avoid: avoidNames(avoid), stop: true });
+      const w = wrap ? wrap(r.dna) : { dna: r.dna, warnings: [] };
+      const doc = { name: entry.name + ' (' + K.table(c.host).name.split(' ').slice(0, 2).join(' ') + ' codons)', molecule: 'DNA', circular: false, seq: w.dna, primers: [], meta: {},
+        features: [{ id: 1, type: 'CDS', name: entry.name, strand: 1, locations: [{ from: w.dna.indexOf(r.dna), to: w.dna.indexOf(r.dna) + r.dna.length, strand: 1 }], qualifiers: {}, color: CB.formats.colorForType('CDS') }] };
+      derivedNotes.push(entry.name + ': protein turned into ' + fmt(r.dna.length) + ' bp of DNA for ' + K.table(c.host).name + ' (codon adaptation ' + r.cai.toFixed(2) + ', GC ' + r.gc.toFixed(1) + '%' + (r.changed ? ', ' + r.changed + ' codon' + (r.changed === 1 ? '' : 's') + ' changed to avoid sites' : '') + ').');
+      for (const x of r.remaining) derivedNotes.push(entry.name + ': could not avoid a ' + x.enzyme + ' site at ' + (x.from + 1) + '.');
+      for (const x of w.warnings) derivedNotes.push(entry.name + ': ' + x);
+      return { tabId: entry.tabId, name: doc.name, doc };
+    }
+    let derivedNotes = [];
+    // a sequence by tab: proteins are turned into DNA using the wrapper given by the method
+    const byTab = (id, wrap, avoid) => {
+      const raw = rawTab(id);
+      if (!raw) return undefined;
+      return raw.doc.molecule === 'protein' ? derive(raw, wrap, avoid) : raw;
+    };
+    const enzNames = text => {
+      const names = [], bad = [];
+      for (const w of String(text || '').split(/[\s,;]+/).filter(Boolean)) { const n = lookup.get(w.toLowerCase()); if (n) { if (!names.includes(n)) names.push(n); } else bad.push(w); }
+      return { names, bad };
+    };
+    // `kind` is 'vector' when only DNA makes sense there
+    function seqSelect(field, selected, noProtein) {
+      const list = seqs(), prots = noProtein ? [] : proteins();
+      if (!list.length && !prots.length) return '<select class="wb-select" disabled><option>(no sequences open)</option></select>';
+      const opt = (s, unit) => '<option value="' + s.tabId + '"' + (String(s.tabId) === String(selected) ? ' selected' : '') + '>' + esc(s.name) + ' · ' + fmt(s.doc.seq.length) + unit + '</option>';
+      return '<select class="wb-select" ' + field + '>' + list.map(s => opt(s, ' bp ' + (s.doc.circular ? '(circular)' : '(linear)'))).join('') +
+        (prots.length ? '<optgroup label="Proteins (turned into DNA here)">' + prots.map(s => opt(s, ' aa')).join('') + '</optgroup>' : '') + '</select>';
+    }
+    // a chosen sequence that is still open, or the first open one
+    function valid(id, fallbackIndex) { const s = rawTab(id) || seqs()[fallbackIndex || 0]; return s ? String(s.tabId) : ''; }
+
+    function drawMethods() {
+      methodsEl.textContent = '';
+      for (const [id, label] of METHODS) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.setAttribute('role', 'tab');
+        b.innerHTML = '<span class="cl-m-icon">' + ABOUT[id][1] + '</span><span class="cl-m-text"><b>' + label + '</b><small>' + ABOUT[id][0] + '</small></span>';
+        b.className = 'cl-method' + (state.method === id ? ' active' : '');
+        b.setAttribute('aria-selected', String(state.method === id));
+        b.onclick = () => { state.method = id; result = null; draw(); };
+        methodsEl.appendChild(b);
+      }
+    }
+
+    // The restriction wizard takes several inserts. Insert 1 keeps the original field names (insert, iEnz, iPick) and the later
+    // ones add a number (insert2, iEnz2, iPick2, ...), so they all go through the same handlers.
+    const insKeys = k => (k === 0 ? { tab: 'insert', enz: 'iEnz', pick: 'iPick' } : { tab: 'insert' + (k + 1), enz: 'iEnz' + (k + 1), pick: 'iPick' + (k + 1) });
+    const resetPicks = () => { const r = state.restriction; r.vPick = null; for (let k = 0; k < r.n; k++) r[insKeys(k).pick] = null; };
+
+    // ── forms ──
+    function formHtml() {
+      const m = state.method;
+      if (m === 'ligation') {
+        const s = state.ligation, r = C.ligation({ vectorBp: Number(s.vectorBp), vectorNg: Number(s.vectorNg), insertBp: Number(s.insertBp), ratio: Number(s.ratio) });
+        return '<p class="cl-help">How much insert to add to a ligation for the molar ratio you want (1 bp of double-stranded DNA is taken as 650 g/mol).</p>' +
+          '<div class="cl-grid"><label>Vector length (bp)<input class="wb-search" type="number" min="1" data-l="vectorBp" value="' + esc(s.vectorBp) + '"></label><label>Vector amount (ng)<input class="wb-search" type="number" min="0" step="any" data-l="vectorNg" value="' + esc(s.vectorNg) + '"></label>' +
+          '<label>Insert length (bp)<input class="wb-search" type="number" min="1" data-l="insertBp" value="' + esc(s.insertBp) + '"></label><label>Insert : vector molar ratio<input class="wb-search" type="number" min="0" step="any" data-l="ratio" value="' + esc(s.ratio) + '"></label></div>' +
+          '<div class="cl-product">' + (r ? '<b>Insert needed: ' + r.insertNg.toFixed(r.insertNg < 10 ? 2 : 1) + ' ng</b> (' + r.insertPmol.toFixed(3) + ' pmol) with ' + r.vectorPmol.toFixed(3) + ' pmol of vector.' : 'Enter all four numbers.') + '</div>';
+      }
+      if (!seqs().length && !proteins().length) return '<p class="cl-note">Open the sequences you want to join (as tabs) and come back here.</p>';
+      if (m === 'restriction') {
+        const s = state.restriction;
+        const pane = (label, field, enzKey, sel, noProtein, role, tools) => '<div class="cl-pane" data-role="' + (role || field) + '"><div class="cl-pane-head"><span>' + label + '</span>' + (tools || '') + '</div><label class="cl-pane-sel">' + seqSelect('data-f="' + field + '"', sel, noProtein) + '</label>' +
+          (isProteinTab(sel) ? '<p class="cl-help">This protein is turned into DNA with the enzyme sites added at its ends.</p>' : '<div class="cl-picker" data-picker="' + field + '" data-enz="' + enzKey + '"></div>') +
+          '<label>Cut with' + CB.views.enzymeChipsHtml('data-f="' + enzKey + '"', s[enzKey]) + '</label></div>';
+        const many = s.n > 1;
+        const insertPanes = Array.from({ length: s.n }, (_, k) => {
+          const key = insKeys(k);
+          const tools = many ? '<span class="cl-pane-tools"><button type="button" data-ins-move="' + k + ':-1" aria-label="Move this insert earlier"' + (k === 0 ? ' disabled' : '') + '>↑</button><button type="button" data-ins-move="' + k + ':1" aria-label="Move this insert later"' + (k === s.n - 1 ? ' disabled' : '') + '>↓</button>' + (k > 0 ? '<button type="button" data-ins-del="' + k + '" aria-label="Remove this insert">×</button>' : '') + '</span>' : '';
+          return pane(many ? 'Insert ' + (k + 1) : 'Insert', key.tab, key.enz, s[key.tab], false, 'insert', tools);
+        }).join('');
+        return '<p class="cl-help">Click up to two enzyme sites on each map (or type enzymes below), then find the products: each sequence is cut and the pieces whose ends match are joined. Add more inserts to join several pieces in one ligation: they go in between the vector\'s ends in the order shown (use the arrows to change it), each with its own enzymes. Dam/Dcm methylation is not applied to the cutting here; any enzyme that would be blocked is flagged in the result.</p>' +
+          '<div class="cl-split cl-split-many' + (many ? ' multi' : '') + '">' + pane('Vector', 'vector', 'vEnz', s.vector, true) + insertPanes + '</div>' +
+          '<div class="cl-actions"><button type="button" data-add-ins="1"' + (s.n >= 6 ? ' disabled' : '') + '>+ Add another insert</button><button type="button" class="primary" data-run="1">Find products</button></div>';
+      }
+      if (m === 'golden') {
+        const s = state.golden;
+        return '<p class="cl-help">Each sequence is cut with a Type IIS enzyme: the shared one below, or its own if you choose one for that row (for example when the vector needs a different enzyme from the parts). The piece that has lost every site is kept, and pieces join through their matching overhangs. The first sequence is the destination vector; the others are parts.</p>' +
+          '<div class="cl-grid"><label>Enzyme<input class="wb-search" list="cb-enzymes" data-f="enzyme" value="' + esc(s.enzyme) + '"></label></div>' +
+          '<div class="cl-rows">' + s.parts.map((p, i) => '<div class="cl-row"><span class="cl-n">' + (i === 0 ? 'Vector' : 'Part ' + i) + '</span>' + seqSelect('data-part="' + i + '"', p.tabId, i === 0) + '<label class="cl-mini">enzyme<select class="wb-select" data-part="' + i + '" data-pf3="enzyme"><option value="">same as above</option>' + CB.enzymelists.GG.map(n => '<option' + (n === p.enzyme ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' + (i > 0 && isProteinTab(p.tabId) ? '<label class="cl-mini">left overhang<input class="wb-search" data-part="' + i + '" data-pf2="left" maxlength="4" placeholder="4 bases" value="' + esc(p.left || '') + '"></label><label class="cl-mini">right overhang<input class="wb-search" data-part="' + i + '" data-pf2="right" maxlength="4" placeholder="4 bases" value="' + esc(p.right || '') + '"></label>' : '') + (s.parts.length > 2 ? '<button type="button" data-del-part="' + i + '" aria-label="Remove this part">×</button>' : '') + '</div>').join('') + '</div>' +
+          '<div class="cl-actions"><button type="button" data-add-part="1">+ Add a part</button><button type="button" class="primary" data-run="1">Assemble</button></div>';
+      }
+      if (m === 'overlap') {
+        const s = state.overlap;
+        return '<p class="cl-help">List the pieces in the order they should join around the circle. <b>Assemble</b> joins pieces that already share a matching end. <b>Design primers</b> adds the overlapping tails needed to make pieces amplified by PCR join their neighbours.</p>' +
+          '<div class="cl-grid"><label>Overlap at each joint (bases)<input class="wb-search" type="number" min="10" max="80" data-o="overlap" value="' + s.overlap + '"></label><label>Smallest overlap to accept (bases)<input class="wb-search" type="number" min="8" max="60" data-o="minOverlap" value="' + s.minOverlap + '"></label></div>' +
+          '<div class="cl-rows">' + s.pieces.map((p, i) => '<div class="cl-row cl-piece">' + '<span class="cl-n">' + (i + 1) + '</span>' + seqSelect('data-piece="' + i + '" data-pf="tabId"', p.tabId) +
+            '<label class="cl-mini">from<input class="wb-search" data-piece="' + i + '" data-pf="from" placeholder="1" value="' + esc(p.from) + '"></label><label class="cl-mini">to<input class="wb-search" data-piece="' + i + '" data-pf="to" placeholder="end" value="' + esc(p.to) + '"></label>' +
+            '<label class="wb-check"><input type="checkbox" data-piece="' + i + '" data-pf="flip"' + (p.flip ? ' checked' : '') + '> reverse</label>' +
+            '<select class="wb-select" data-piece="' + i + '" data-pf="mode"><option value="pcr"' + (p.mode === 'pcr' ? ' selected' : '') + '>amplify by PCR</option><option value="fixed"' + (p.mode === 'fixed' ? ' selected' : '') + '>use as it is</option></select>' +
+            (s.pieces.length > 2 ? '<button type="button" data-del-piece="' + i + '" aria-label="Remove this piece">×</button>' : '') + '</div>').join('') + '</div>' +
+          '<div class="cl-actions"><button type="button" data-add-piece="1">+ Add a piece</button><button type="button" data-run="assemble">Assemble</button><button type="button" class="primary" data-run="primers">Design primers</button></div>';
+      }
+      const s = state.ends;
+      return '<p class="cl-help">Open the vector at one place (optionally removing some bases) and put the insert in. TA cloning needs a single 3′ A on the insert (as Taq makes) and 3′ T ends on the vector.</p>' +
+        '<div class="cl-grid"><label>Vector' + seqSelect('data-e="vector"', s.vector, true) + '</label><label>Insert' + seqSelect('data-e="insert"', s.insert) + '</label>' +
+        '<label>Open the vector after base<input class="wb-search" type="number" min="0" data-e="pos" value="' + s.pos + '"></label><label>Bases to remove there<input class="wb-search" type="number" min="0" data-e="remove" value="' + s.remove + '"></label>' +
+        '<label>Ends<select class="wb-select" data-e="mode"><option value="ta"' + (s.mode === 'ta' ? ' selected' : '') + '>TA (single A / T overhang)</option><option value="blunt"' + (s.mode === 'blunt' ? ' selected' : '') + '>Blunt</option></select></label></div>' +
+        '<div class="cl-actions"><button type="button" class="primary" data-run="1">Find products</button></div>';
+    }
+
+    // The codon choice shown when a protein is among the chosen sources.
+    function usesProtein() {
+      const m = state.method;
+      if (m === 'restriction') return Array.from({ length: state.restriction.n }, (_, k) => isProteinTab(state.restriction[insKeys(k).tab])).some(Boolean);
+      if (m === 'golden') return state.golden.parts.some((p, i) => i > 0 && isProteinTab(p.tabId));
+      if (m === 'overlap') return state.overlap.pieces.some(p => isProteinTab(p.tabId));
+      return isProteinTab(state.ends.insert);
+    }
+    function codonPanel() {
+      const c = state.codon;
+      return '<div class="cl-codon"><h3>Codon choice for the protein</h3><p class="cl-help">A protein is turned into DNA for the host below. Sites of the enzymes this method uses are avoided automatically, and you can add more.' + (state.method === 'golden' ? ' Each protein part gets the enzyme\'s sites and the two overhangs you type, so cutting releases it ready to join.' : '') + (state.method === 'restriction' ? ' The insert gets the first insert enzyme\'s site at its start and the second\'s at its end.' : '') + '</p><div class="cl-grid">' +
+        '<label>Host<select class="wb-select" data-c="host">' + K.list().map(t => '<option value="' + t.id + '"' + (t.id === c.host ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select></label>' +
+        '<label>Codon choice<select class="wb-select" data-c="mode"><option value="most"' + (c.mode === 'most' ? ' selected' : '') + '>Always the favourite codon</option><option value="weighted"' + (c.mode === 'weighted' ? ' selected' : '') + '>Mixed in proportion to host use</option></select></label>' +
+        (c.mode === 'weighted' ? '<label>Seed<input class="wb-search" type="number" min="1" data-c="seed" value="' + c.seed + '"></label>' : '') +
+        '<label>Also avoid sites of' + CB.views.enzymeChipsHtml('data-c="avoid"', c.avoid) + '</label></div></div>';
+    }
+
+    function fixDefaults() {
+      const r = state.restriction;
+      r.vector = valid(r.vector, 0); for (let k = 0; k < r.n; k++) { const key = insKeys(k).tab; r[key] = valid(r[key], 1 + k); }
+      state.golden.parts.forEach((p, i) => { p.tabId = valid(p.tabId, i); });
+      state.overlap.pieces.forEach((p, i) => { p.tabId = valid(p.tabId, i); });
+      state.ends.vector = valid(state.ends.vector, 0); state.ends.insert = valid(state.ends.insert, 1);
+    }
+
+    // ── running a method ──
+    const note = t => '<li>' + esc(t) + '</li>';
+    const notes = list => list && list.length ? '<ul class="cl-notes">' + list.map(note).join('') + '</ul>' : '';
+    const methWarnings = (doc, names, label) => {
+      const st = CB.libraryStore, opts = st ? M.fromSettings((k, d) => st.getSetting(k, d)) : {}, out = [];
+      for (const nm of names) {
+        const e = enz.byName[nm]; if (!e) continue;
+        const bl = M.annotate(doc.seq, !!doc.circular, enz.findSites(doc.seq, !!doc.circular, e), nm, opts).filter(s => s.blocked.length);
+        if (bl.length) out.push(nm + ' is blocked by ' + [...new Set(bl.flatMap(s => s.blocked))].join('/') + ' methylation at ' + bl.length + ' site' + (bl.length === 1 ? '' : 's') + ' in ' + label + ' if that DNA came from a dam+ / dcm+ strain.');
+      }
+      return out;
+    };
+    function fragTable(frags, field, pick) {
+      return '<table class="wb-table cl-table"><thead><tr><th>Use</th><th>Length</th><th>Left end</th><th>Right end</th></tr></thead><tbody>' + frags.map((f, k) => {
+        const l = A.endInfo(f, 'left'), r = A.endInfo(f, 'right');
+        const e = x => x.kind === 'blunt' ? 'blunt' : x.kind + '′ ' + esc(x.seq);
+        return '<tr><td><input type="radio" name="' + field + '" data-pick="' + field + '" value="' + k + '"' + (k === pick ? ' checked' : '') + ' aria-label="Use this piece"></td><td>' + fmt(f.top.length) + ' bp</td><td class="mono">' + e(l) + '</td><td class="mono">' + e(r) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    }
+    // pictures of the sequences being cut: the pieces left, the one kept in colour, and the enzymes that made the cuts
+    function stripsHtml(items) {
+      const out = items.filter(it => it.fragments && it.fragments.length).map((it, i) => {
+        const o0 = it.fragments[0].origin, n = o0.doc.seq.length;
+        const pieces = it.fragments.map((f, k) => ({ from: f.origin.from, to: f.origin.to, length: f.top.length, used: k === it.pick, left: f.origin.left, right: f.origin.right }));
+        return '<div><p class="cl-strip-title">' + esc(it.name) + '</p>' + CB.views.fragmentStrip({ name: it.name, length: n, circular: !!o0.doc.circular, pieces, color: it.color }) + '</div>';
+      });
+      return out.length ? '<h3>Cutting</h3><div class="cl-strips">' + out.join('') + '</div>' : '';
+    }
+    function productsHtml(list, extra) {
+      if (!list.length) return '<p class="cl-none">No product forms.</p>';
+      diagrams = list.map(diagramDoc);
+      return list.map((p, i) => '<div class="cl-product"><div class="cl-ptitle"><b>' + esc(p.doc.name) + '</b> · ' + fmt(p.seq.length) + ' bp · circular' + (p.orientationText ? ' · ' + esc(p.orientationText) : p.orientation ? ' · insert ' + p.orientation : '') + '</div>' + (diagrams[i] ? '<div class="cl-diagram" data-diagram="' + i + '" role="img" aria-label="The pieces of this product and where they join"></div>' : '') + notes(p.notes) +
+        '<button type="button" data-open="' + i + '">Open as a new sequence</button></div>').join('');
+    }
+
+    function run(kind) {
+      const m = state.method;
+      let html = '', products = [];
+      derivedNotes = [];
+      try {
+        if (m === 'restriction') {
+          const s = state.restriction, ve = enzNames(s.vEnz);
+          const ies = Array.from({ length: s.n }, (_, k) => enzNames(s[insKeys(k).enz]));
+          const v = byTab(s.vector);
+          const ins = ies.map((ie, k) => byTab(s[insKeys(k).tab], ie.names.length ? cds => C.restrictionInsert({ enzymes: ie.names, cds }) : null, ie.names));
+          if (!v || ins.some(x => !x)) { show('<p class="cl-none">Choose a vector and ' + (s.n > 1 ? 'every insert' : 'an insert') + '.</p>'); return; }
+          const badNames = ve.bad.concat(...ies.map(x => x.bad));
+          const problems = [].concat(badNames.length ? ['Not an enzyme: ' + badNames.join(', ')] : [], !ve.names.length ? ['Enter at least one enzyme for the vector.'] : [], ies.map((ie, k) => (ie.names.length ? null : 'Enter at least one enzyme for ' + (s.n > 1 ? 'insert ' + (k + 1) : 'the insert') + '.')).filter(Boolean));
+          if (problems.length) { show(notes(problems)); return; }
+          if (s.n === 1) {
+            const ie = ies[0], ins0 = ins[0];
+            const r = C.restrictionClone({ vector: { doc: v.doc, enzymes: ve.names, pick: s.vPick }, insert: { doc: ins0.doc, enzymes: ie.names, pick: s.iPick } });
+            s.vPick = r.vectorPick != null ? r.vectorPick : null; s.iPick = r.insertPick != null ? r.insertPick : null;
+            html += notes(derivedNotes.concat(r.notes, methWarnings(v.doc, ve.names, v.name), methWarnings(ins0.doc, ie.names, ins0.name)));
+            html += stripsHtml([{ name: v.name, fragments: r.vectorFragments, pick: r.vectorPick, color: PASTEL[0] }, { name: ins0.name, fragments: r.insertFragments, pick: r.insertPick, color: PASTEL[1] }]);
+            if (r.vectorFragments.length) html += '<h3>Vector pieces</h3>' + fragTable(r.vectorFragments, 'vPick', r.vectorPick);
+            if (r.insertFragments.length) html += '<h3>Insert pieces</h3>' + fragTable(r.insertFragments, 'iPick', r.insertPick);
+            html += '<h3>Products</h3>' + productsHtml(r.products);
+            products = r.products.map(p => p.doc);
+          } else {
+            // several inserts: joined vector → insert 1 → insert 2 → … in the order shown
+            const r = C.restrictionClone({ vector: { doc: v.doc, enzymes: ve.names, pick: s.vPick, name: v.name }, inserts: ins.map((x, k) => ({ doc: x.doc, enzymes: ies[k].names, pick: s[insKeys(k).pick], name: x.name })) });
+            s.vPick = r.vectorPick != null ? r.vectorPick : null;
+            r.insertSets.forEach((set, k) => { s[insKeys(k).pick] = set.pick != null ? set.pick : null; });
+            html += notes(derivedNotes.concat(r.notes, methWarnings(v.doc, ve.names, v.name), ...ins.map((x, k) => methWarnings(x.doc, ies[k].names, x.name))));
+            html += stripsHtml([{ name: v.name, fragments: r.vectorFragments, pick: r.vectorPick, color: PASTEL[0] }].concat(r.insertSets.map((set, k) => ({ name: 'Insert ' + (k + 1) + ': ' + ins[k].name, fragments: set.fragments, pick: set.pick, color: PASTEL[(k + 1) % PASTEL.length] }))));
+            if (r.junctions.length) html += '<h3>Joints</h3><ul class="cl-notes cl-joints">' + r.junctions.map((j, i) => '<li class="' + (j.ok ? 'ok' : 'bad') + '"><b>' + (j.ok ? '✓' : '✗') + ' Joint ' + (i + 1) + ' · ' + esc(j.label) + '</b> ' + esc(j.text) + '</li>').join('') + '</ul>';
+            if (r.vectorFragments.length) html += '<h3>Vector pieces</h3>' + fragTable(r.vectorFragments, 'vPick', r.vectorPick);
+            r.insertSets.forEach((set, k) => { if (set.fragments.length) html += '<h3>Insert ' + (k + 1) + ' pieces</h3>' + fragTable(set.fragments, insKeys(k).pick, set.pick); });
+            html += '<h3>Products</h3>' + productsHtml(r.products);
+            products = r.products.map(p => p.doc);
+          }
+        } else if (m === 'golden') {
+          const s = state.golden, e = enzNames(s.enzyme);
+          if (!e.names.length) { show(notes(['Choose a Type IIS enzyme such as BsaI, BsmBI, BbsI or SapI.'])); return; }
+          const parts = s.parts.map((p, i) => { const d = byTab(p.tabId, cds => C.goldenGatePart({ enzyme: p.enzyme || e.names[0], cds, left: p.left, right: p.right }), e.names.concat(p.enzyme ? [p.enzyme] : [])); return { doc: (d || {}).doc, name: (d || {}).name, pick: p.pick, enzyme: p.enzyme || undefined }; }).filter(p => p.doc);
+          if (parts.length < 2) { show(notes(['Choose a vector and at least one part.'])); return; }
+          const r = C.goldenGate({ enzyme: e.names[0], parts });
+          html += notes(derivedNotes.concat(r.errors, r.notes));
+          html += stripsHtml(r.parts.map((p, i) => ({ name: p.name + (p.enzyme ? ' (' + p.enzyme + ')' : ''), fragments: p.fragments, pick: p.pick, color: PASTEL[i % PASTEL.length] })));
+          if (r.parts.length) html += '<h3>Pieces used</h3><table class="wb-table cl-table"><thead><tr><th></th><th>Sequence</th><th>Cuts</th><th>Piece kept</th><th>Left overhang</th><th>Right overhang</th></tr></thead><tbody>' + r.parts.map((p, i) => {
+            const L = r.ends.find(x => x.part === i && x.side === 'left'), R = r.ends.find(x => x.part === i && x.side === 'right');
+            const e2 = x => !x ? '' : x.kind === 'blunt' ? 'blunt' : '<span class="mono">' + esc(x.seq) + '</span>' + (x.partners.length ? '' : ' <span class="wb-flag">no match</span>');
+            return '<tr><td>' + (i === 0 ? 'Vector' : 'Part ' + i) + '</td><td>' + esc(p.name) + '</td><td>' + (p.sites != null ? p.sites + ' site' + (p.sites === 1 ? '' : 's') : '') + '</td><td>' + (p.pick != null ? fmt(p.fragments[p.pick].top.length) + ' bp' : esc(p.problem)) + '</td><td>' + e2(L) + '</td><td>' + e2(R) + '</td></tr>';
+          }).join('') + '</tbody></table>';
+          html += '<h3>Products</h3>' + productsHtml(r.products);
+          products = r.products.map(p => p.doc);
+        } else if (m === 'overlap') {
+          const s = state.overlap;
+          const pieces = s.pieces.map((p, i) => {
+            const d = byTab(p.tabId, null, []); if (!d) return null;
+            const n = d.doc.seq.length, from = p.from === '' ? 0 : Math.max(0, parseInt(p.from, 10) - 1), to = p.to === '' ? n : Math.min(n, parseInt(p.to, 10));
+            return { doc: d.doc, from, to, flip: !!p.flip, mode: p.mode, name: d.name + (p.from !== '' || p.to !== '' ? ' ' + (from + 1) + '..' + to : '') };
+          });
+          if (pieces.some(p => !p || !(p.to > p.from))) { show(notes(['Check the piece ranges: each needs a start before its end.'])); return; }
+          if (kind === 'primers') {
+            const r = C.designOverlapPrimers(pieces, { overlap: Number(s.overlap) || 30 });
+            html += notes(derivedNotes.concat(r.notes));
+            html += '<h3>Primers</h3><table class="wb-table cl-table"><thead><tr><th>Piece</th><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Tail</th><th>Binds</th><th>Tm</th></tr></thead><tbody>' + r.pieces.map(p => p.fwd ? [['fwd', p.fwd], ['rev', p.rev]].map(([k, x]) => '<tr><td>' + esc(p.name) + '</td><td>' + esc(x.name) + '</td><td class="mono">' + esc(x.seq) + '</td><td class="mono cl-tail">' + esc(x.tail) + '</td><td class="mono">' + esc(x.binding) + '</td><td>' + (isFinite(x.tm) ? x.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') : '<tr><td>' + esc(p.name) + '</td><td colspan="5">' + (p.mode === 'fixed' ? 'used as it is, no primers' : 'no primers could be made') + '</td></tr>').join('') + '</tbody></table>';
+            html += '<h3>Joints</h3><table class="wb-table cl-table"><thead><tr><th>Between</th><th>Shared overlap</th><th>Tm</th></tr></thead><tbody>' + r.junctions.map(j => '<tr><td>' + (j.between[0] + 1) + ' → ' + (j.between[1] + 1) + '</td><td class="mono">' + esc(j.overlap || '') + (j.note ? ' <span class="cl-note">' + esc(j.note) + '</span>' : '') + '</td><td>' + (isFinite(j.tm) ? j.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') + '</tbody></table>';
+          } else {
+            const frags = pieces.map(p => { const f = A.bluntFragment(p.doc, p.from, p.to, p.name); return p.flip ? A.flip(f) : f; });
+            const rings = C.overlapAssemble(frags, { minOverlap: Number(s.minOverlap) || 15 });
+            const out = rings.map((r, i) => ({ doc: A.buildDoc(r, 'Overlap assembly' + (rings.length > 1 ? ' ' + (i + 1) : '')), seq: r.seq, notes: ['Overlaps (bases): ' + r.overlaps.join(', ')] }));
+            html += notes(derivedNotes);
+            html += rings.length ? '' : notes(['These pieces do not form a ring: each needs an end of at least ' + (Number(s.minOverlap) || 15) + ' bases matching the start of the next. Use Design primers to add the overlaps.']);
+            html += '<h3>Products</h3>' + productsHtml(out);
+            products = out.map(p => p.doc);
+          }
+        } else {
+          const s = state.ends, v = byTab(s.vector), ins = byTab(s.insert, null, []);
+          if (!v || !ins) { show('<p class="cl-none">Choose a vector and an insert.</p>'); return; }
+          const n = v.doc.seq.length, pos = Math.min(Math.max(0, parseInt(s.pos, 10) || 0), n), rem = Math.min(Math.max(0, parseInt(s.remove, 10) || 0), n - 1);
+          const r = C.endClone({ vector: { doc: v.doc, from: pos, to: (pos + rem) % n }, insert: { doc: ins.doc }, mode: s.mode });
+          html += notes(derivedNotes.concat(r.notes)) + '<h3>Products</h3>' + productsHtml(r.products);
+          products = r.products.map(p => p.doc);
+        }
+      } catch (e) {
+        console.error(e);
+        html = '<p class="cl-none">CloneBio could not work this one out. Check the sequences and settings.</p>';
+      }
+      show(html, products);
+    }
+    function show(html, products) { result = { products: products || [] }; resultEl.innerHTML = html; mountDiagrams(); diagrams = []; drawProgress(); }
+
+    // ── events ──
+    function onChange(e) {
+      const t = e.target, m = state.method;
+      if (t.dataset.f) { const s = state[m]; s[t.dataset.f] = t.value; if (m === 'restriction') { resetPicks(); draw(true); return; } }
+      else if (t.dataset.c) { state.codon[t.dataset.c] = t.dataset.c === 'seed' ? Number(t.value) || 1 : t.value; if (t.dataset.c === 'mode') draw(true); }
+      else if (t.dataset.pf3) state.golden.parts[Number(t.dataset.part)].enzyme = t.value;
+      else if (t.dataset.pf2) state.golden.parts[Number(t.dataset.part)][t.dataset.pf2] = t.value.toUpperCase();
+      else if (t.dataset.part != null) { state.golden.parts[Number(t.dataset.part)].tabId = t.value; draw(true); }
+      else if (t.dataset.pf) { const p = state.overlap.pieces[Number(t.dataset.piece)]; p[t.dataset.pf] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.pf === 'tabId') draw(true); }
+      else if (t.dataset.o) state.overlap[t.dataset.o] = t.value;
+      else if (t.dataset.l) { state.ligation[t.dataset.l] = t.value; draw(true); }
+      else if (t.dataset.e) { state.ends[t.dataset.e] = t.value; if (t.dataset.e === 'insert') draw(true); }
+      else if (t.dataset.pick) { state.restriction[t.dataset.pick] = Number(t.value); run(); }
+    }
+    function onClick(e) {
+      const t = e.target.closest('button');
+      if (!t) return;
+      const m = state.method;
+      if (t.dataset.run) run(t.dataset.run === 'primers' ? 'primers' : 'assemble');
+      else if (t.dataset.addIns) { const r = state.restriction; if (r.n < 6) { r.n++; r[insKeys(r.n - 1).tab] = valid('', r.n); r[insKeys(r.n - 1).enz] = ''; resetPicks(); draw(true); } }
+      else if (t.dataset.insDel != null) { const r = state.restriction, at = Number(t.dataset.insDel); for (let i = at; i < r.n - 1; i++) { const a = insKeys(i), b = insKeys(i + 1); r[a.tab] = r[b.tab]; r[a.enz] = r[b.enz]; } const last = insKeys(r.n - 1); delete r[last.tab]; delete r[last.enz]; delete r[last.pick]; r.n--; resetPicks(); draw(true); }
+      else if (t.dataset.insMove) { const r = state.restriction, [k, d] = t.dataset.insMove.split(':').map(Number), j = k + d; if (j >= 0 && j < r.n) { const a = insKeys(k), b = insKeys(j); [r[a.tab], r[b.tab]] = [r[b.tab], r[a.tab]]; [r[a.enz], r[b.enz]] = [r[b.enz], r[a.enz]]; resetPicks(); draw(true); } }
+      else if (t.dataset.addPart) { state.golden.parts.push({ tabId: valid('', state.golden.parts.length), pick: null }); draw(true); }
+      else if (t.dataset.delPart) { state.golden.parts.splice(Number(t.dataset.delPart), 1); draw(true); }
+      else if (t.dataset.addPiece) { state.overlap.pieces.push({ tabId: valid('', state.overlap.pieces.length), from: '', to: '', flip: false, mode: 'pcr' }); draw(true); }
+      else if (t.dataset.delPiece) { state.overlap.pieces.splice(Number(t.dataset.delPiece), 1); draw(true); }
+      else if (t.dataset.open != null && result) { const d = result.products[Number(t.dataset.open)]; if (d) options.openDoc(d); }
+    }
+    rootEl.addEventListener('change', onChange);
+    rootEl.addEventListener('click', onClick);
+
+    function draw(keepResult) {
+      fixDefaults();
+      drawMethods();
+      for (const p of pickers.splice(0)) p.destroy();
+      drawSources();
+      formEl.innerHTML = formHtml() + (usesProtein() ? codonPanel() : '');
+      if (!keepResult) { resultEl.textContent = ''; result = null; }
+      mountPickers();
+      drawProgress();
+    }
+    // the sequences available to the wizards: chips for each, and a place to add files
+    function drawSources() {
+      const list = everything();
+      sourcesEl.innerHTML = '<div class="cl-src-head"><b>Sequences</b><span class="cl-src-hint">Open tabs and added files are all available below.</span>' +
+        '<button type="button" class="cl-add" data-cl="import">Add files…</button></div>' +
+        '<div class="cl-chips">' + (list.length ? list.map(s => '<span class="cl-chip' + (s.doc.molecule === 'protein' ? ' prot' : '') + '" title="' + esc(s.name) + '"><span class="cl-chip-name">' + esc(s.name) + '</span><span class="cl-chip-meta">' + fmt(s.doc.seq.length) + (s.doc.molecule === 'protein' ? ' aa' : ' bp' + (s.doc.circular ? ' · circular' : ' · linear')) + '</span>' +
+          (s.file ? '<button type="button" class="cl-chip-x" data-cl-del="' + esc(s.tabId) + '" aria-label="Remove ' + esc(s.name) + '">×</button>' : '<span class="cl-chip-tag">tab</span>') + '</span>').join('') :
+          '<span class="cl-src-empty">No sequences yet. Open sequences as tabs, or press <b>Add files…</b> (or drop files here) to bring in GenBank, FASTA, protein or .dna files.</span>') + '</div>';
+    }
+    async function addFiles(list) {
+      let added = 0, problem = '';
+      for (const f of list || []) {
+        try {
+          const r = CB.formats.parse(f.name, f.bytes);
+          for (const d of r.docs) if (d.seq) { files.push({ tabId: 'f' + (nextFile++), name: d.name || f.name, doc: d, file: true }); added++; }
+        } catch (e) { problem = f.name + ': ' + e.message; }
+      }
+      if (!added && !problem) problem = 'No sequences were found in that file.';
+      draw(true);
+      if (problem) { const p = document.createElement('p'); p.className = 'cl-problem'; p.textContent = problem; sourcesEl.appendChild(p); }
+    }
+    rootEl.addEventListener('click', e => {
+      if (e.target.closest('[data-cl=import]')) { if (options.importFiles) options.importFiles().then(addFiles); return; }
+      if (e.target.closest('[data-cl=close]')) { options.onClose(); return; }
+      const del = e.target.closest('[data-cl-del]');
+      if (del) { const i = files.findIndex(x => x.tabId === del.dataset.clDel); if (i >= 0) { files.splice(i, 1); draw(true); } }
+    });
+    // files dropped on the wizards are added to them, not opened as tabs
+    for (const ev of ['dragenter', 'dragover']) rootEl.addEventListener(ev, e => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); e.stopPropagation(); rootEl.classList.add('dropping'); } });
+    rootEl.addEventListener('dragleave', e => { if (!rootEl.contains(e.relatedTarget)) rootEl.classList.remove('dropping'); });
+    rootEl.addEventListener('drop', async e => {
+      if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+      e.preventDefault(); e.stopPropagation(); rootEl.classList.remove('dropping');
+      const got = [];
+      for (const f of e.dataTransfer.files) got.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+      addFiles(got);
+    });
+    // ── where you are: the steps, and a picture of what is being built with the part you are on lit up ──
+    const STEPS = {
+      restriction: ['Choose the vector', 'Choose the insert', 'See the product'], ends: ['Choose the vector', 'Choose the insert', 'See the product'],
+      golden: ['Choose the vector', 'Choose the parts', 'See the product'], overlap: ['Choose the pieces', 'Set the overlaps', 'See the product'], ligation: ['Enter the numbers']
+    };
+    let focusRole = 'vector';
+    const roleOf = el => {
+      const holder = el.closest && el.closest('[data-role]');
+      if (holder) return holder.dataset.role;
+      if (el.dataset && (el.dataset.e === 'insert' || el.dataset.e === 'vector')) return el.dataset.e;
+      if (el.dataset && el.dataset.part != null) return Number(el.dataset.part) === 0 ? 'vector' : 'insert';
+      if (el.dataset && el.dataset.piece != null) return 'insert';
+      return null;
+    };
+    rootEl.addEventListener('focusin', e => { const r = roleOf(e.target); if (r && r !== focusRole) { focusRole = r; if (!result) drawProgress(); } });
+    rootEl.addEventListener('pointerdown', e => { const r = roleOf(e.target); if (r && r !== focusRole) { focusRole = r; if (!result) drawProgress(); } });
+    function drawProgress() {
+      const m = state.method, steps = (STEPS[m] || []).map(t => (m === 'restriction' && state.restriction.n > 1 ? t.replace('the insert', 'the inserts') : t)), done = !!(result && result.products && result.products.length);
+      const at = done ? steps.length - 1 : (m === 'ligation' ? 0 : focusRole === 'insert' && steps.length > 2 ? 1 : 0);
+      stepsEl.innerHTML = steps.map((t, i) => '<li class="' + (i === at ? 'on' : i < at ? 'done' : '') + '"><span class="cl-step-n">' + (i < at ? '✓' : i + 1) + '</span>' + t + '</li>').join('');
+      if (m === 'ligation') { footEl.innerHTML = ''; footEl.hidden = true; return; }
+      footEl.hidden = false;
+      const hi = (on, dim) => (on ? ' on' : dim ? ' dim' : '');
+      const v = !done && focusRole === 'vector', f = !done && focusRole !== 'vector';
+      const n = m === 'restriction' ? state.restriction.n : m === 'golden' ? Math.max(2, state.golden.parts.length - 1) : m === 'overlap' ? Math.max(2, state.overlap.pieces.length) : 1;
+      const f1c = v => Math.round(v * 10) / 10;
+      const ring = (cx, cls, gap) => '<g class="cl-sch ' + cls + '"><circle cx="' + cx + '" cy="38" r="22" fill="none" stroke-width="9"' + (gap ? ' stroke-dasharray="118 20" stroke-dashoffset="-10"' : '') + '/></g>';
+      let svg;
+      if (m === 'overlap') {
+        const pieces = Array.from({ length: n }, (_, i) => '<rect class="cl-sch ' + hi(!done, done ? false : false) + '" x="' + (30 + i * 52) + '" y="30" width="44" height="16" rx="8"/>').join('');
+        svg = '<svg viewBox="0 0 560 76" role="img" aria-label="Pieces joined into a ring">' + pieces + '<text x="' + (36 + n * 52) + '" y="43" class="cl-arrow">→</text>' + ring(Math.max(200, 100 + n * 52 + 90), 'prod' + hi(done, !done), false) + '<text x="' + Math.max(200, 100 + n * 52 + 90) + '" y="72" text-anchor="middle" class="cl-lab">Product</text></svg>';
+      } else {
+        const parts = Array.from({ length: n }, (_, i) => '<rect class="cl-sch frag' + hi(f && (m !== 'golden' || true), !f && !done) + '" x="' + (190 + i * 62) + '" y="31" width="52" height="14" rx="5"/>').join('');
+        const px = 190 + n * 62 + 70;
+        svg = '<svg viewBox="0 0 ' + (px + 130) + ' 76" role="img" aria-label="Vector plus fragment gives the product">' + ring(70, 'vec' + hi(v, !v && !done), true) + '<text x="70" y="72" text-anchor="middle" class="cl-lab">Vector</text>' +
+          '<text x="140" y="43" class="cl-arrow">+</text>' + parts + '<text x="' + (190 + n * 62 / 2 - 4) + '" y="72" text-anchor="middle" class="cl-lab">' + (m === 'golden' ? 'Parts' : 'Fragment') + '</text>' +
+          '<text x="' + (px - 38) + '" y="43" class="cl-arrow">→</text>' + ring(px + 20, 'prod' + hi(done, !done), false) + '<path class="cl-sch frag' + hi(done, !done) + '" style="fill:none" stroke-width="9" d="M' + f1c(px + 20 - 12.6) + ' 20A22 22 0 0 1 ' + f1c(px + 20 + 12.6) + ' 20"/><text x="' + (px + 20) + '" y="72" text-anchor="middle" class="cl-lab">Product</text></svg>';
+      }
+      footEl.innerHTML = svg;
+    }
+    // the little maps where sites are clicked (restriction cloning)
+    const pickers = [];
+    function mountPickers() {
+      if (state.method !== 'restriction') return;
+      for (const box of formEl.querySelectorAll('.cl-picker')) {
+        const entry = rawTab(state.restriction[box.dataset.picker]);
+        if (!entry || entry.doc.molecule === 'protein') continue;
+        const key = box.dataset.enz;
+        try {
+          pickers.push(CB.views.createSitePicker(box, { getDoc: () => entry.doc, selected: enzNames(state.restriction[key]).names, max: 2, onChange: names => { state.restriction[key] = names.join(' '); resetPicks(); draw(true); } }));
+        } catch (e) { console.error(e); box.textContent = 'The map could not be drawn.'; }
+      }
+    }
+    // a picture of each product: the pieces it is made of and where they joined
+    const PASTEL = ['#cfe3f5', '#f5d9c4', '#d6efd4', '#ead6f2', '#fbeec0', '#f7d4dc'];
+    let diagrams = [];
+    function diagramDoc(p) {
+      if (!p.ring || !p.ring.frags) return null;
+      const n = p.seq.length, label = idx => (state.method === 'restriction' ? (idx === 0 ? 'Vector backbone' : state.restriction.n > 1 ? 'Insert ' + idx : 'Insert') : (idx === 0 ? 'Vector' : 'Part ' + idx));
+      let at = 0;
+      const features = [], sites = [];
+      p.ring.frags.forEach((f, k) => {
+        const len = f.top.length, o = p.ring.order[k], j = p.ring.junctions && p.ring.junctions[k];
+        features.push({ id: k + 1, type: 'misc_feature', name: label(o.index) + (o.flipped ? ' (turned round)' : ''), strand: 0, color: PASTEL[o.index % PASTEL.length], locations: [{ from: at, to: at + len, strand: 0 }], qualifiers: {} });
+        at += len;
+        if (j) sites.push({ name: j.kind === 'blunt' ? 'blunt joint' : j.overhang + ' joint', pos: at % n, count: 1 });
+      });
+      return { doc: { name: p.doc.name, molecule: 'DNA', circular: true, seq: p.seq, features, primers: [], meta: {} }, sites };
+    }
+    function mountDiagrams() {
+      diagrams.forEach((d, i) => {
+        const box = resultEl.querySelector('[data-diagram="' + i + '"]');
+        if (!d || !box) return;
+        try { const m = CB.views.createMapView(box, { maxSites: 20 }); m.setDoc(d.doc); m.setSites(d.sites); } catch (e) { console.error(e); box.remove(); }
+      });
+    }
+    draw();
+
+    return {
+      // Called when the tab is shown, in case sequences were opened or closed meanwhile.
+      // choose which wizard is showing (from the Tools > Cloning menu)
+      setMethod(id) { if (METHODS.some(m => m[0] === id)) { state.method = id; result = null; draw(); } },
+      // open with sequences and enzymes already chosen: { method, vector: { name, doc, enzymes }, insert: { ... } }
+      usePreset(spec) {
+        const find = x => { const hit = everything().find(s => s.doc.seq === x.doc.seq); if (hit) return String(hit.tabId); files.push({ tabId: 'f' + (nextFile++), name: x.name || x.doc.name, doc: x.doc, file: true }); return 'f' + (nextFile - 1); };
+        state.method = spec.method || 'restriction'; result = null;
+        if (spec.vector) { state.restriction.vector = find(spec.vector); state.restriction.vEnz = (spec.vector.enzymes || []).join(' '); }
+        if (spec.insert) { state.restriction.insert = find(spec.insert); state.restriction.iEnz = (spec.insert.enzymes || []).join(' '); }
+        draw();
+        if (spec.run) run();
+      },
+      refresh() {
+        fixDefaults();
+        for (const p of pickers.splice(0)) p.destroy();
+        drawSources();
+        formEl.innerHTML = formHtml() + (usesProtein() ? codonPanel() : '');
+        mountPickers();
+        drawProgress();
+        if (!seqs().length && !proteins().length) { resultEl.textContent = ''; result = null; }
+      },
+      destroy() { rootEl.removeEventListener('change', onChange); rootEl.removeEventListener('click', onClick); host.textContent = ''; }
+    };
+  }
+
+  V.createCloningTab = createCloningTab;
+})(self);
