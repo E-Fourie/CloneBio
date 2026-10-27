@@ -90,9 +90,70 @@
         }
       ],
       "category": "public.app-category.education",
-      "electronLanguages": ["en-US", "en"],
+      "electronLanguages": [
+        "en-US",
+        "en"
+      ],
       "identity": null,
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "UTExportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "au.clonebio.sequence",
+            "UTTypeDescription": "Sequence file",
+            "UTTypeConformsTo": [
+              "public.plain-text"
+            ],
+            "UTTypeIconFile": "doc.icns",
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "fa",
+                "fas",
+                "fasta",
+                "fna",
+                "faa",
+                "prot",
+                "protein",
+                "embl",
+                "ddbj",
+                "gff3",
+                "gff"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "biosequence.genbank",
+            "UTTypeDescription": "Sequence file",
+            "UTTypeConformsTo": [
+              "public.plain-text"
+            ],
+            "UTTypeIconFile": "doc.icns",
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "gbk",
+                "gb",
+                "gbff",
+                "genbank",
+                "gp"
+              ]
+            }
+          },
+          {
+            "UTTypeIdentifier": "au.clonebio.trace",
+            "UTTypeDescription": "Sequence or trace file",
+            "UTTypeConformsTo": [
+              "public.data"
+            ],
+            "UTTypeIconFile": "doc.icns",
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "dna",
+                "ab1"
+              ]
+            }
+          }
+        ]
+      }
     },
     "dmg": {
       "sign": false
@@ -112,7 +173,7 @@
           ]
         }
       ],
-      "signAndEditExecutable": false
+      "signExecutable": false
     },
     "nsis": {
       "oneClick": false,

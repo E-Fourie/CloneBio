@@ -36,7 +36,7 @@
       'dialog.in-window.edit-dlg, dialog.in-window.insert-dlg, dialog.in-window.primer-dlg, dialog.in-window.feature-dlg, dialog.in-window.keys { display: block; }';
     st.textContent += 'dialog.in-window { padding-top: 62px !important; } dialog.in-window.settings-dlg { padding-top: 46px !important; }' +
       'dialog.in-window > h2:first-of-type { display: none !important; }' +
-      '.dlg-titlebar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: 46px; display: flex; align-items: center; padding: 0 16px; box-sizing: border-box; background: var(--bg, #f3f1ea); border-bottom: 1px solid var(--line, #dcd7c9); font: 600 14px system-ui, -apple-system, sans-serif; color: var(--ink, #20242a); -webkit-app-region: drag; user-select: none; }' +
+      '.dlg-titlebar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: 46px; display: flex; align-items: center; padding: 0 16px; box-sizing: border-box; background: var(--bg, #ffffff); border-bottom: 1px solid var(--line, #dcd7c9); font: 600 14px system-ui, -apple-system, sans-serif; color: var(--ink, #20242a); -webkit-app-region: drag; user-select: none; }' +
       'html.platform-darwin .dlg-titlebar { padding-left: 84px; }' +
       'html.platform-win32 .dlg-titlebar { padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 8px); }';
     to.head.appendChild(st);
