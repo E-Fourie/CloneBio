@@ -33,6 +33,8 @@ jobs:
           path: |
             dist/*.dmg
             dist/*.exe
+            dist/latest*.yml
+            dist/*.blockmap
           if-no-files-found: error
 
   release:
@@ -41,12 +43,21 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
+      - name: Checksums
+        run: cd artifacts && shasum -a 256 *.dmg *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            artifacts/*.dmg
+            artifacts/*.exe
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --prerelease --title "CloneBio $GITHUB_REF_NAME (v0 beta)" --notes "This is a v0 beta for feedback, so please report anything odd. CloneBio is released under the Apache License 2.0; see LICENSE and RESPONSIBILITIES.md in this repository. See the README for the one-time steps to open the app the first time."
+        run: gh release create "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --prerelease --title "CloneBio $GITHUB_REF_NAME (v0 beta)" --notes "This is a v0 beta for feedback, so please report anything odd. CloneBio is released under the Apache License 2.0; see LICENSE and RESPONSIBILITIES.md in this repository. See the README for the one-time steps to open the app the first time (Mac: right-click > Open, or System Settings > Privacy & Security > Open Anyway; Windows: More info > Run anyway). To check your download, compare its SHA-256 with SHA256SUMS.txt: shasum -a 256 <file> on Mac, Get-FileHash <file> in PowerShell on Windows."

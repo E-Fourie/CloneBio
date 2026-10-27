@@ -16,6 +16,7 @@ CloneBio, Copyright 2026 Elliott Fourie, is licensed under the Apache License 2.
 |---|---|
 | Electron | MIT |
 | electron-builder | MIT |
+| electron-updater | MIT |
 | @resvg/resvg-js (build-time icon rendering only) | MPL-2.0 |
 
 The top-bar icons are simple line drawings made for CloneBio (`app/js/icons.js`); no outside icon set is used.

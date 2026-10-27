@@ -74,6 +74,7 @@
 
   window.CloneBioHost = {
     checkForUpdates: native && native.checkForUpdates ? () => native.checkForUpdates() : null,
+    installUpdate: native && native.installUpdate ? () => native.installUpdate() : null,
     openUpdatePage: native && native.openUpdatePage ? url => native.openUpdatePage(url) : () => {},
     // online BLAST (desktop only)
     blast: native && native.blastRun ? { run: q => native.blastRun(q), cancel: () => native.blastCancel(), onProgress: cb => native.onBlastProgress(cb) } : null,

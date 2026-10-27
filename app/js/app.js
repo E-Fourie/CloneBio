@@ -342,11 +342,14 @@
   //  - A trackpad gesture is the run of wheel events up to a 0.2 s pause. The bench it started on is fixed for the whole gesture. The
   //    lists follow your fingers side by side and the whole sidebar's colour fades from one bench's to the other's; when you let go,
   //    past a third of the way the new bench is chosen at once and slides the rest of the way in (it is usable straight away).
-  //  - Swiping on past the LAST bench fills a little lab bench (swiping back empties it); when full, a new bench is made. That needs a
-  //    swipe that starts on the last bench, so the swipe that gets you there never also makes one, and each swipe makes at most one.
+  //  - Making a bench takes TWO separate swipes past the LAST bench. The first only shows the lab-bench card ("Swipe again", it resists and
+  //    springs back, and stays armed for ARM_MS). The second, a new gesture inside that window, fills the bench by distance; when full a new
+  //    bench is made. A gesture is told from the momentum tail of the one before it (see `lock`), so one flick can never do both.
   //  - A mouse wheel does not drag anything: one notch, one bench.
   const PUSH_PX = 700, PUSH_CAP = 25;
-  const SW = { phase: 'idle', i0: 0, px: 0, push: null, done: false, last: 0, timer: 0, quietUntil: 0 };
+  const SW = { phase: 'idle', i0: 0, px: 0, push: null, done: false, last: 0, timer: 0, gen: 0, lock: false, prevAbs: 0, fill: false, armedUntil: 0, armTimer: 0 };
+  const ARM_MS = 3000;
+  const armed = () => Date.now() < SW.armedUntil;
   let noSlide = false;
   const sidebarEl = () => document.getElementById('sidebar');
   const scrollEl = () => document.querySelector('#sidebar .sb-scroll:not(.bench-peek-clone)');
@@ -368,16 +371,42 @@
     if (box) { box.style.transform = box.style.opacity = ''; box.classList.toggle('done', !!done); box.classList.remove('on'); setTimeout(() => box.classList.remove('done'), 600); }
     SW.push = null;
   }
-  function pushPastEnd(dx, cap) {
+  const ARM_TEXT = 'Swipe again to add a bench';
+  // the card at rest: "armed", waiting for the second swipe (the list springs back). `extend` restarts the window.
+  function showArmed(extend) {
+    const box = chargeUi(), sc = scrollEl();
+    if (extend) SW.armedUntil = Date.now() + ARM_MS;
+    clearTimeout(SW.armTimer); SW.armTimer = setTimeout(expireArm, Math.max(0, SW.armedUntil - Date.now()));
+    box.classList.add('on'); box.classList.remove('full', 'done');
+    const clip = box.querySelector('.bc-clip'); if (clip) clip.setAttribute('width', '0');
+    const txt = box.querySelector('.bc-text'); if (txt) txt.textContent = ARM_TEXT;
+    box.style.transform = box.style.opacity = '';
+    if (sc) { sc.style.transition = 'transform .3s ' + EASE; sc.style.transform = ''; }
+    SW.push = null;
+  }
+  function expireArm() {
+    if (SW.phase === 'drag' && SW.push) { SW.armTimer = setTimeout(expireArm, 500); return; }          // never pull the card away mid-swipe
+    disarm();
+  }
+  function disarm() { clearTimeout(SW.armTimer); SW.armedUntil = 0; if (!SW.push) hideCharge(false); }
+  function pushPastEnd(dx, cap, fill) {
     const box = chargeUi();
     if (!SW.push) { if (dx <= 0) return; box.classList.add('on'); SW.push = { amount: 0 }; }
     SW.push.amount = Math.max(0, SW.push.amount + Math.max(-cap, Math.min(cap, dx)));
-    if (SW.push.amount === 0) { hideCharge(false); return; }
-    const frac = Math.min(1, SW.push.amount / PUSH_PX);
-    const clip = box.querySelector('.bc-clip'); if (clip) clip.setAttribute('width', String(frac * 64));
+    const amt = SW.push.amount, sc = scrollEl(), clip = box.querySelector('.bc-clip'), txt = box.querySelector('.bc-text');
+    if (!fill) {                                                      // first swipe: only the card, and the list resists
+      const r = Math.min(1, amt / 150);
+      if (clip) clip.setAttribute('width', '0'); if (txt) txt.textContent = ARM_TEXT; box.classList.remove('full');
+      if (sc) { sc.style.transition = 'none'; sc.style.transform = 'translateX(' + (-r * 24) + 'px)'; }
+      box.style.transform = 'translateX(' + ((1 - r) * 60) + 'px)'; box.style.opacity = String(0.3 + 0.7 * r);
+      return;
+    }
+    if (amt === 0) { showArmed(false); return; }
+    const frac = Math.min(1, amt / PUSH_PX);
+    if (clip) clip.setAttribute('width', String(frac * 64));
     box.classList.toggle('full', frac >= 1);
-    const txt = box.querySelector('.bc-text'); if (txt) txt.textContent = frac >= 1 ? 'New bench!' : 'Keep swiping for a new bench';
-    const sc = scrollEl(); if (sc) { sc.style.transition = 'none'; sc.style.transform = 'translateX(' + (-frac * 56) + 'px)'; }
+    if (txt) txt.textContent = frac >= 1 ? 'New bench!' : 'Keep swiping for a new bench';
+    if (sc) { sc.style.transition = 'none'; sc.style.transform = 'translateX(' + (-frac * 56) + 'px)'; }
     box.style.transform = 'translateX(' + ((1 - frac) * 60) + 'px)'; box.style.opacity = String(0.3 + 0.7 * frac);
     if (frac >= 1 && !SW.done) { SW.done = true; hideCharge(true); newBench(); }
   }
@@ -424,7 +453,8 @@
     sc.style.transition = 'transform .3s ' + EASE; sc.style.transform = '';
     if (pk) { pk.style.transition = 'transform .3s ' + EASE; pk.style.transform = 'translateX(' + (Math.sign(SW.px) * sc.offsetWidth) + 'px)'; }
     sb.style.transition = 'background .3s'; sb.style.setProperty('--space-c', spaceOf(activeSpace).color);
-    setTimeout(() => { if (SW.phase === 'settle') { resetLook(); SW.phase = 'idle'; } }, 330);
+    const g = SW.gen;
+    setTimeout(() => { if (g === SW.gen && SW.phase === 'settle') { resetLook(); SW.phase = 'idle'; } }, 330);
   }
   // the new bench is chosen right now (its dots and list are live at once) and its list finishes sliding in over the old one
   function commit(i, px) {
@@ -440,15 +470,20 @@
     sc.style.transition = old.style.transition = 'transform .3s ' + EASE;
     sc.style.transform = ''; old.style.transform = 'translateX(' + (-side * W) + 'px)';
     sb.style.transition = 'background .3s'; sb.style.setProperty('--space-c', nb.color);
-    setTimeout(() => { old.remove(); sc.style.transition = ''; if (SW.phase === 'settle') SW.phase = 'idle'; sb.style.transition = ''; }, 330);
+    const g = SW.gen;
+    setTimeout(() => { old.remove(); if (g !== SW.gen) return; sc.style.transition = ''; if (SW.phase === 'settle') SW.phase = 'idle'; sb.style.transition = ''; }, 330);
   }
   function release() {
-    const i = SW.i0, px = SW.px, W = scrollEl().offsetWidth;
-    SW.phase = 'settle'; SW.quietUntil = Date.now() + 70;
-    if (SW.push) { hideCharge(false); }
-    clearTimeout(SW.watchdog); SW.watchdog = setTimeout(() => { resetLook(); SW.phase = 'idle'; }, 900);       // whatever happens, nothing stays stuck
+    const i = SW.i0, px = SW.px, W = scrollEl().offsetWidth, g = ++SW.gen;
+    SW.phase = 'settle'; SW.lock = true;                                                 // whatever still arrives is the tail of this swipe until proven otherwise
+    if (SW.pushing && SW.push) {
+      if (SW.fill) showArmed(false);                                                     // an unfinished second swipe: card stays, bar empties
+      else if (SW.push.amount >= 40) showArmed(true);                                    // a real first swipe: armed
+      else hideCharge(false);
+    }
+    clearTimeout(SW.watchdog); SW.watchdog = setTimeout(() => { if (g === SW.gen) { resetLook(); SW.phase = 'idle'; } }, 900);       // whatever happens, nothing stays stuck
     const nb = spaces[i + Math.sign(px)];
-    if (SW.pushing) setTimeout(() => { if (SW.phase === 'settle') { resetLook(); SW.phase = 'idle'; } }, 320);
+    if (SW.pushing) setTimeout(() => { if (g === SW.gen && SW.phase === 'settle') { resetLook(); SW.phase = 'idle'; } }, 320);
     else if (nb && Math.abs(px) >= W * 0.33) commit(i, px);
     else if (Math.abs(px) > 0 || document.getElementById('bench-peek')) springBack();
     else { resetLook(); SW.phase = 'idle'; }
@@ -467,24 +502,37 @@
       const i = spaces.findIndex(z => z.id === activeSpace), step = Math.sign(dx) * 120;
       if (now - mouseAt > 400) mouseSpent = false; mouseAt = now;
       if (mouseSpent || SW.phase === 'settle') return;
-      if (i === spaces.length - 1 && step > 0) { pushPastEnd(step, 120); if (SW.done) { SW.done = false; mouseSpent = true; } clearTimeout(SW.timer); SW.timer = setTimeout(() => hideCharge(false), 900); return; }
+      if (i === spaces.length - 1 && step > 0) {
+        clearTimeout(SW.timer);
+        if (!armed()) { showArmed(true); mouseSpent = true; return; }                  // first burst only arms; it needs a pause and a second burst
+        SW.fill = true; pushPastEnd(step, 120, true); if (SW.done) { SW.done = false; mouseSpent = true; }
+        SW.timer = setTimeout(() => { if (SW.push) showArmed(false); }, 900); return;
+      }
       if (SW.push) hideCharge(false);
+      disarm();
       const k = i + Math.sign(step);
       if (k >= 0 && k < spaces.length) { mouseSpent = true; switchSpace(spaces[k].id); setTimeout(() => { mouseSpent = false; }, 250); }
       return;
     }
-    if (now < SW.quietUntil) { SW.last = now; return; }                               // the very tail of the last swipe
+    const abs = Math.abs(dx), gap = now - SW.last, prev = SW.prevAbs;
+    SW.prevAbs = abs;
+    if (SW.lock) {                                                                       // the tail of the last swipe: events that only fade, with no pause, are momentum
+      if (gap >= 140 || (abs >= 10 && abs > prev + 6)) SW.lock = false;                  // a pause, or a fresh push that grows, is a new swipe
+      else { SW.last = now; return; }
+    }
     if (SW.phase === 'settle') {                                                         // a new swipe while the last bench is still sliding in: finish that at once, so you can swipe straight back
       clearTimeout(SW.watchdog); resetLook(); SW.phase = 'idle'; SW.last = 0;
     }
     if (SW.phase === 'idle') {                                                         // a new gesture starts here
-      if (now - SW.last < 90) { SW.last = now; return; }                               // momentum from a swipe that already ended
+      SW.gen++; clearTimeout(SW.watchdog);
       SW.phase = 'drag'; SW.i0 = spaces.findIndex(z => z.id === activeSpace); SW.px = 0; SW.done = false;
       SW.pushing = SW.i0 === spaces.length - 1 && dx > 0;                               // started on the last bench, going on past it
+      SW.fill = SW.pushing && armed();                                                   // second swipe fills, first only arms
+      if (!SW.pushing) disarm();
     }
     SW.last = now;
     const W = scrollEl().offsetWidth;
-    if (SW.pushing) { if (!SW.done) pushPastEnd(dx, PUSH_CAP); }
+    if (SW.pushing) { if (!SW.done) pushPastEnd(dx, PUSH_CAP, SW.fill); }
     else { SW.px = Math.max(-W, Math.min(W, SW.px + dx)); dragTo(SW.i0, SW.px); }
     // Lifting your fingers sends no event, only the trailing flick dies away. So the swipe is over a moment after the last event: very soon
     // once the flick has faded to almost nothing, a little later while it is still moving. Pushing past the last bench holds its progress longer.
@@ -494,6 +542,7 @@
   }, { passive: false });
   function switchSpace(id) {
     if (id === activeSpace) { renameSpace(id); return; }
+    disarm();
     spaceOf(activeSpace).last = activeId;
     const dir = spaces.findIndex(z => z.id === id) > spaces.findIndex(z => z.id === activeSpace) ? 'next' : 'prev';
     activeSpace = id;
@@ -506,6 +555,7 @@
     if (sc && !noSlide) { sc.classList.remove('slide-next', 'slide-prev'); void sc.offsetWidth; sc.classList.add('slide-' + dir); }
   }
   function newBench() {
+    clearTimeout(SW.armTimer); SW.armedUntil = 0;
     const id = 's' + Date.now();
     spaces.push({ id, name: 'Bench ' + (spaces.length + 1), color: BENCH_COLOURS[(spaces.length * 3 + 7) % 16] });
     saveSpaces();
@@ -976,7 +1026,10 @@
     const bar = $('update-bar');
     if (r.state === 'available') {
       $('update-text').textContent = 'CloneBio ' + r.version + ' is available.';
-      $('update-get').onclick = () => Host.openUpdatePage(r.url);
+      $('update-get').textContent = r.canInstall && Host.installUpdate ? 'Update now' : r.download ? 'Download' : 'Open page';
+      $('update-get').onclick = r.canInstall && Host.installUpdate
+        ? async () => { $('update-text').textContent = 'Downloading CloneBio ' + r.version + '…'; $('update-get').hidden = true; const x = await Host.installUpdate(); if (x && x.error) { $('update-text').textContent = x.error; $('update-get').hidden = false; $('update-get').textContent = 'Open page'; $('update-get').onclick = () => Host.openUpdatePage(r.url); } }
+        : () => Host.openUpdatePage(r.download || r.url);
       $('update-later').onclick = () => { bar.hidden = true; };
       bar.hidden = false;
     } else if (manual) {

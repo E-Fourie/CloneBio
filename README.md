@@ -12,6 +12,10 @@ Download the installer for your computer from the [Releases page](../../releases
 
 **Windows:** double-click the installer. If a blue "Windows protected your PC" box appears, click **More info**, then **Run anyway**. It installs for your user and needs no admin rights.
 
+**Check your download (optional).** Each release has a `SHA256SUMS.txt`. Compare it with your file: on Mac run `shasum -a 256 CloneBio-*.dmg` in Terminal, on Windows run `Get-FileHash CloneBio-*-setup.exe` in PowerShell. The two values must match. Releases also carry a GitHub build attestation (`gh attestation verify <file> --repo E-Fourie/CloneBio`).
+
+**Updates.** CloneBio checks for a newer release about once a day (switch off in Settings). On an installed Windows copy, **Update now** downloads and installs it. On Mac (and the portable Windows file) **Download** fetches the new installer and you install it as before, because silent updates need a paid Apple signature.
+
 CloneBio offers itself as the program for `.gbk`, `.gb`, `.embl`, `.ddbj`, `.gff3`, `.fa`, `.fasta`, `.dna` and `.ab1` files. If another program already owns a type, your computer may ask which to use the first time: choose CloneBio and tick "Always". It never changes these settings by itself.
 
 ## What it does

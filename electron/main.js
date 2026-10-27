@@ -259,8 +259,27 @@ function buildMenu() {
 // folder chosen this session can be read back, so a page can never read other files.
 // Update check: asks GitHub for the newest release, and opens only CloneBio's own GitHub pages.
 const updates = require('./updates.js');
-ipcMain.handle('update:check', () => updates.check(app.getVersion()));
+const portableWin = !!process.env.PORTABLE_EXECUTABLE_FILE;
+// Only an installed (NSIS) Windows copy can replace itself unsigned; Mac needs a signed app, so there the new .dmg is fetched in one click.
+const canSelfUpdate = process.platform === 'win32' && !portableWin && app.isPackaged;
+ipcMain.handle('update:check', async () => {
+  const r = await updates.check(app.getVersion(), undefined, { platform: process.platform, portable: portableWin });
+  if (r.state === 'available') r.canInstall = canSelfUpdate;
+  return r;
+});
 ipcMain.on('update:open', (_e, url) => { if (typeof url === 'string' && url.startsWith(updates.PAGE_PREFIX)) shell.openExternal(url); });
+ipcMain.handle('update:install', async () => {
+  if (!canSelfUpdate) return { error: 'This copy cannot update itself.' };
+  try {
+    const { autoUpdater } = require('electron-updater');
+    autoUpdater.autoDownload = false; autoUpdater.allowPrerelease = true;
+    const found = await autoUpdater.checkForUpdates();
+    if (!found || !found.updateInfo) return { error: 'No update file was found on the release.' };
+    await autoUpdater.downloadUpdate();
+    setImmediate(() => autoUpdater.quitAndInstall(false, true));
+    return { ok: true };
+  } catch (err) { return { error: 'The update could not be installed: ' + (err && err.message ? err.message : err) }; }
+});
 
 // Online BLAST (NCBI), run only when the person asks. One search at a time.
 const blastLib = require('./blast.js');

@@ -23,3 +23,18 @@ test('the same or an older release means up to date; problems are reported', asy
   assert.strictEqual((await up.check('0.1.0', reply(404, {}))).state, 'error');
   assert.strictEqual((await up.check('0.1.0', async () => { throw new Error('offline'); })).state, 'error');
 });
+
+test('the download button picks the right release file, and only from CloneBio\'s own downloads', async () => {
+  const base = 'https://github.com/E-Fourie/CloneBio/releases/download/v0.2.0/';
+  const assets = [
+    { name: 'CloneBio-0.2.0-mac-universal.dmg', browser_download_url: base + 'CloneBio-0.2.0-mac-universal.dmg' },
+    { name: 'CloneBio-0.2.0-win-x64-setup.exe', browser_download_url: base + 'CloneBio-0.2.0-win-x64-setup.exe' },
+    { name: 'CloneBio-0.2.0-win-x64-portable.exe', browser_download_url: base + 'CloneBio-0.2.0-win-x64-portable.exe' },
+    { name: 'x.dmg', browser_download_url: 'https://evil.example/x.dmg' },
+  ];
+  assert.ok(up.pickAsset(assets, 'darwin').endsWith('mac-universal.dmg'));
+  assert.ok(up.pickAsset(assets, 'win32', false).endsWith('setup.exe'));
+  assert.ok(up.pickAsset(assets, 'win32', true).endsWith('portable.exe'));
+  assert.strictEqual(up.pickAsset([assets[3]], 'darwin'), null);
+  assert.strictEqual(up.pickAsset(undefined, 'linux'), null);
+});

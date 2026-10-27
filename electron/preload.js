@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('cloneBioHost', {
   openFiles: () => ipcRenderer.invoke('file:open'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   openUpdatePage: url => ipcRenderer.send('update:open', url),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
   blastRun: q => ipcRenderer.invoke('blast:run', q),
   blastCancel: () => ipcRenderer.send('blast:cancel'),
   onBlastProgress: cb => { const f = (_e, p) => cb(p); ipcRenderer.on('blast:progress', f); return () => ipcRenderer.removeListener('blast:progress', f); },

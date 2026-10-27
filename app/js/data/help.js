@@ -36,6 +36,9 @@
         <li>Double-click the installer (<code>.exe</code>). If a blue <b>Windows protected your PC</b> box appears, click <b>More info</b>, then <b>Run anyway</b>.</li>
         <li>Follow the installer. CloneBio appears in the Start menu. It installs for your user and needs no admin rights.</li>
       </ol>
+      <h3>Checking your download and updating</h3>
+      <p>Each release has a <code>SHA256SUMS.txt</code>. On a Mac run <code>shasum -a 256 CloneBio-*.dmg</code> in Terminal; on Windows run <code>Get-FileHash CloneBio-*-setup.exe</code> in PowerShell. The value must match the one in the file.</p>
+      <p>CloneBio looks for a newer release about once a day (switch it off in Settings). On an installed Windows copy, <b>Update now</b> installs it. On a Mac, <b>Download</b> fetches the new installer and you install it as before.</p>
       <h3>Choosing CloneBio for your files</h3>
       <p>CloneBio offers itself for <code>.gbk</code>, <code>.gb</code>, <code>.embl</code>, <code>.ddbj</code>, <code>.gff3</code>, <code>.fa</code>, <code>.fasta</code>, <code>.dna</code> and <code>.ab1</code> files. If another program already owns a type, your computer may ask which program to use the first time: choose CloneBio and tick "Always". To change it later, right-click a file, choose <b>Get Info</b> (Mac) or <b>Properties</b> (Windows) and set <b>Open with</b>. CloneBio never changes these settings by itself.</p>` },
 

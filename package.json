@@ -178,8 +178,20 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "CloneBio-${version}-win-x64-setup.${ext}"
     },
-    "artifactName": "CloneBio-${version}-${os}-${arch}.${ext}"
+    "artifactName": "CloneBio-${version}-${os}-${arch}.${ext}",
+    "publish": {
+      "provider": "github",
+      "owner": "E-Fourie",
+      "repo": "CloneBio"
+    },
+    "portable": {
+      "artifactName": "CloneBio-${version}-win-x64-portable.${ext}"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
