@@ -347,7 +347,7 @@
   //    bench is made. A gesture is told from the momentum tail of the one before it (see `lock`), so one flick can never do both.
   //  - A mouse wheel does not drag anything: one notch, one bench.
   const PUSH_PX = 700, PUSH_CAP = 25;
-  const SW = { phase: 'idle', i0: 0, px: 0, push: null, done: false, last: 0, timer: 0, gen: 0, lock: false, prevAbs: 0, fill: false, armedUntil: 0, armTimer: 0 };
+  const SW = { phase: 'idle', i0: 0, px: 0, push: null, done: false, last: 0, timer: 0, gen: 0, lock: false, prevAbs: 0, prevSign: 0, fill: false, armedUntil: 0, armTimer: 0 };
   const ARM_MS = 3000;
   const armed = () => Date.now() < SW.armedUntil;
   let noSlide = false;
@@ -514,10 +514,10 @@
       if (k >= 0 && k < spaces.length) { mouseSpent = true; switchSpace(spaces[k].id); setTimeout(() => { mouseSpent = false; }, 250); }
       return;
     }
-    const abs = Math.abs(dx), gap = now - SW.last, prev = SW.prevAbs;
-    SW.prevAbs = abs;
+    const abs = Math.abs(dx), gap = now - SW.last, prev = SW.prevAbs, flipped = Math.sign(dx) !== SW.prevSign;
+    SW.prevAbs = abs; SW.prevSign = Math.sign(dx);
     if (SW.lock) {                                                                       // the tail of the last swipe: events that only fade, with no pause, are momentum
-      if (gap >= 140 || (abs >= 10 && abs > prev + 6)) SW.lock = false;                  // a pause, or a fresh push that grows, is a new swipe
+      if (gap >= 110 || (flipped && abs >= 4)) SW.lock = false;                          // only a real pause (the tail has died and fingers came back) or a clear reversal is a new swipe; jitter in a long flick never is
       else { SW.last = now; return; }
     }
     if (SW.phase === 'settle') {                                                         // a new swipe while the last bench is still sliding in: finish that at once, so you can swipe straight back
@@ -537,8 +537,10 @@
     // Lifting your fingers sends no event, only the trailing flick dies away. So the swipe is over a moment after the last event: very soon
     // once the flick has faded to almost nothing, a little later while it is still moving. Pushing past the last bench holds its progress longer.
     // (once it is past the point where the new bench will be chosen there is no reason to wait for the tail of the flick)
-    const past = !SW.pushing && Math.abs(SW.px) >= W * 0.33;
-    clearTimeout(SW.timer); SW.timer = setTimeout(release, SW.pushing ? 900 : past ? (Math.abs(dx) <= 6 ? 0 : 35) : Math.abs(dx) <= 4 ? 70 : 170);
+    const past = !SW.pushing && spaces[SW.i0 + Math.sign(SW.px)] && Math.abs(SW.px) >= W * 0.33;
+    clearTimeout(SW.timer);
+    if (past) { release(); return; }                                                     // far enough: choose the bench now, the rest of the flick is ignored
+    SW.timer = setTimeout(release, SW.pushing ? (SW.fill ? 260 : 130) : Math.abs(dx) <= 4 ? 70 : 150);
   }, { passive: false });
   function switchSpace(id) {
     if (id === activeSpace) { renameSpace(id); return; }
