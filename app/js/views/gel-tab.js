@@ -146,11 +146,13 @@
         else if (t.dataset.act === 'down' && i < state.lanes.length - 1) [state.lanes[i + 1], state.lanes[i]] = [state.lanes[i], state.lanes[i + 1]];
         draw(true);
       } else if (t.dataset.g === 'clear') { state.lanes = [newLane('ladder')]; draw(true); }
-      else if (t.dataset.g === 'export') {
-        if (!state.lanes.length) { say('Add a lane first.'); return; }
-        canvas.toPng().then(bytes => options.saveImage('gel', bytes)).then(r => { if (r) say('Saved ' + r.name); }, err => say(err.message));
-      }
+      else if (t.dataset.g === 'export') savePicture();
     });
+
+    function savePicture() {
+      if (!state.lanes.length) { say('Add a lane first.'); return; }
+      canvas.toPng().then(bytes => options.saveImage('gel', bytes)).then(r => { if (r) say('Saved ' + r.name); }, err => say(err.message));
+    }
 
     function onField(e) {
       const t = e.target;
@@ -179,6 +181,8 @@
     return {
       // Called when the tab is shown, in case sequences were opened, closed or edited meanwhile.
       refresh() { draw(true); },
+      // Cmd/Ctrl-S and Cmd/Ctrl-Shift-S save the gel as a picture.
+      savePicture,
       // Fragment sizes sent from another tab, such as the products of a PCR.
       addSizes(setup) {
         if (!state.lanes.length) state.lanes.push(newLane('ladder'));

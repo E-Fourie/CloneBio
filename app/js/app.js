@@ -32,7 +32,7 @@
   async function openSettings(page) {
     let version = '';
     try { version = (await Host.info()).version || ''; } catch (_) { /* the version is a nicety */ }
-    const cite = 'Fourie E (' + new Date().getFullYear() + '). CloneBio (version ' + (version || '0.1.0') + ') [Computer software]. https://github.com/E-Fourie/CloneBio';
+    const cite = 'Fourie E (' + new Date().getFullYear() + '). CloneBio (version ' + (version || '0.1.1') + ') [Computer software]. https://github.com/E-Fourie/CloneBio';
     CB.views.openSettings({ store: CB.libraryStore, theme: { get: () => themeMode, set: setTheme }, showLicense, checkUpdates: () => checkUpdates(true), version, cite, page: typeof page === 'string' ? page : undefined });
   }
 
@@ -802,9 +802,10 @@
   // .gp, EMBL, DDBJ, GFF3, FASTA, plain text). A .dna or .protein file belongs to other software, so Save asks where to put a GenBank
   // (or, for a protein, GenPept) copy instead. Save As always asks.
   const WRITABLE = /\.(gb|gbk|gbff|genbank|gp|embl|ddbj|gff3|gff|fa|fas|fasta|fna|faa|txt|seq)$/i;
-  const canSave = t => !!(t && (t.doc || (t.gelimage && t.bench && t.bench.hasImage())));
+  const canSave = t => !!(t && (t.doc || t.gel || (t.gelimage && t.bench && t.bench.hasImage())));
   async function saveActive(askWhere) {
     const t = activeTab();
+    if (t && t.gel && t.bench) { t.bench.savePicture(); return; }
     if (t && t.gelimage && t.bench && t.bench.hasImage()) {
       // Save writes straight back to the picture's own file (or the one last saved to); only Save As asks where
       const own = t.savePath || (t.path && /\.(tiff?|png|jpe?g)$/i.test(t.path) ? t.path : null);

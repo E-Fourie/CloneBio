@@ -436,7 +436,7 @@
         const f = state.doc.features.find(x => x.id === Number(fe.getAttribute('data-fid')));
         if (f) {
           const parts = f.locations;
-          onSelect(parts.length === 1 ? { from: parts[0].from, to: parts[0].to } : { from: Math.min(...parts.map(p => p.from)), to: Math.max(...parts.map(p => p.to)) }, { feature: f });
+          onSelect(parts.length === 1 ? { from: parts[0].from, to: parts[0].to } : { from: Math.min(...parts.map(p => p.from)), to: Math.max(...parts.map(p => p.to)) }, { feature: f, shift: ev.shiftKey });
         }
         return;
       }

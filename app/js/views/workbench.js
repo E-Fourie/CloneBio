@@ -74,6 +74,11 @@
 
     // ── shared selection ──
     function select(range, info) {
+      // Shift-click a feature to extend the selection to it, taking in everything between the two.
+      if (info && info.feature && info.shift && range && state.selection) {
+        range = { from: Math.min(range.from, state.selection.from), to: Math.max(range.to, state.selection.to) };
+        info = {};
+      }
       state.selection = range || null;
       state.info = info || {};
       if (!(info && info.re)) state.reSel = null;
