@@ -191,7 +191,7 @@
         const pj = posT(o.after);
         bulges.push({ after: o.after, seq: P[o.p], b: fwd ? pj + 1 : pj });
       }
-      return { f, l, len: len - trim, fwd, P, own: !!own, aln, T, posT, tailPos, bulges };
+      return { f, l, len: len - trim, fullLen: len, fwd, P, own: !!own, aln, T, posT, tailPos, bulges };
     }
     function primersHtml(list, fwd, a, b, gx, y) {
       const n = state.doc.seq.length, cw = state.cw;
@@ -231,7 +231,8 @@
             html += '<span class="sv-pbulge ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" title="' + esc('Bulge: ' + bg.seq.length + ' extra base' + (bg.seq.length > 1 ? 's' : '') + ' in the primer (' + bg.seq + ')') + '" style="left:' + f1(x - w / 2) + 'px;top:' + by + 'px;width:' + f1(w) + 'px">' + esc(bg.seq) + '</span>';
           }
           // the 3′ end: an arrowhead and the name
-          const endX = fwd ? pa.posT(pa.len - 1) : pa.posT(pa.len - 1), ec = endX - a;
+          // the 3′ end is the last base of the stretch the primer was drawn against, wherever the paired part starts
+          const endX = pa.posT(pa.fullLen - 1), ec = endX - a;
           if (ec >= 0 && endX < b) {
             html += '<span class="sv-pa ' + (fwd ? 'f' : 'r') + '" style="left:' + (gx + colX(ec) + (fwd ? cw + 10 : -cw - 10)) + 'px;top:' + top + 'px;width:' + cw + 'px">' + (fwd ? '›' : '‹') + '</span>' +
               '<span class="sv-pn ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + (gx + colX(ec) + (fwd ? 2 * cw + 14 : -cw - 14)) + 'px;top:' + top + 'px">' + esc(f.name) + '</span>';
