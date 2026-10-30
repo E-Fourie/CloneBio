@@ -647,7 +647,7 @@ label.st-grid input[type=email] { width: 100%; min-width: 320px; }
 .map-callout-primer rect { fill: var(--panel); stroke: var(--primer); stroke-width: 1.2; }
 .map-callout-primer text { font: 600 11.5px system-ui, sans-serif; fill: var(--primer); }
 
-.sv-pbox { position: absolute; height: 19px; box-sizing: border-box; border: 1.5px solid var(--primer); border-radius: 6px; pointer-events: auto; cursor: pointer; }
+.sv-pbox { position: absolute; height: 21px; margin-top: -1px; box-sizing: border-box; border: 1.5px solid var(--primer); border-radius: 8px; pointer-events: auto; cursor: pointer; }
 .sv-pbox.b { background: color-mix(in srgb, var(--primer) 9%, transparent); }
 .sv-pbox.t { border-style: dashed; opacity: .6; }
 .sv-pl.b.f, .sv-pl.b.r { background: none; box-shadow: none; border-radius: 0; }

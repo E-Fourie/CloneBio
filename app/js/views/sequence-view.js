@@ -215,9 +215,12 @@
           for (const kind of ['b', 't']) {
             const g = span[kind];
             if (g[1] < 0) continue;
-            // a little room round the letters; the tail box stops short of the paired part, so the two boxes do not run into each other
-            const PAD = 3, GAP = 3, shrink = kind === 't' ? GAP : 0;
-            const left = gx + colX(g[0]) - PAD + (kind === 't' && !fwd ? shrink : 0), width = colX(g[1]) - colX(g[0]) + cw + 2 * PAD - shrink;
+            // room round the letters on the outer sides; where the tail meets the paired part the boxes stop just short of the neighbouring
+            // letters, so a box never covers the last letter of the other
+            const PAD = 6, NEAR = -1, hasTail = span.t[1] >= 0;
+            const padL = kind === 'b' ? (hasTail && fwd ? NEAR : PAD) : (fwd ? PAD : NEAR);
+            const padR = kind === 'b' ? (hasTail && !fwd ? NEAR : PAD) : (fwd ? NEAR : PAD);
+            const left = gx + colX(g[0]) - padL, width = colX(g[1]) - colX(g[0]) + cw + padL + padR;
             html += '<div class="sv-pbox ' + kind + ' ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + left + 'px;width:' + width + 'px;top:' + top + 'px"></div>';
           }
           // bulges: the extra letters in a small red box above (forward primers) or below (reverse) the place they interrupt
@@ -230,8 +233,8 @@
           // the 3′ end: an arrowhead and the name
           const endX = fwd ? pa.posT(pa.len - 1) : pa.posT(pa.len - 1), ec = endX - a;
           if (ec >= 0 && endX < b) {
-            html += '<span class="sv-pa ' + (fwd ? 'f' : 'r') + '" style="left:' + (gx + colX(ec) + (fwd ? cw + 7 : -cw - 7)) + 'px;top:' + top + 'px;width:' + cw + 'px">' + (fwd ? '›' : '‹') + '</span>' +
-              '<span class="sv-pn ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + (gx + colX(ec) + (fwd ? 2 * cw + 10 : -cw - 10)) + 'px;top:' + top + 'px">' + esc(f.name) + '</span>';
+            html += '<span class="sv-pa ' + (fwd ? 'f' : 'r') + '" style="left:' + (gx + colX(ec) + (fwd ? cw + 10 : -cw - 10)) + 'px;top:' + top + 'px;width:' + cw + 'px">' + (fwd ? '›' : '‹') + '</span>' +
+              '<span class="sv-pn ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + (gx + colX(ec) + (fwd ? 2 * cw + 14 : -cw - 14)) + 'px;top:' + top + 'px">' + esc(f.name) + '</span>';
           }
           continue;
         }
