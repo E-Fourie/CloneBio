@@ -43,7 +43,7 @@
 
     // A site's label: the names that are shown in bold, then (when asked for) other enzymes that cut the same place.
     const siteName = s => s.name + (s.others && s.others.length ? ' ' + s.others.join(' ') : '');
-    const siteHtml = s => '<tspan class="map-site-main">' + esc(s.name) + '</tspan>' + (s.others && s.others.length ? ' <tspan class="map-alt">' + esc(s.others.join(' ')) + '</tspan>' : '') + ' (' + s.pos + ')';
+    const siteHtml = s => '<tspan class="map-site-main' + (s.count === 1 ? ' uniq' : '') + '">' + esc(s.name) + '</tspan>' + (s.others && s.others.length ? ' <tspan class="map-alt">' + esc(s.others.join(' ')) + '</tspan>' : '') + ' (' + s.pos + ')';
 
     // dark text on a light feature, white text on a dark one
     const inkOn = c => { const h = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!h) return '#26303c'; const v = parseInt(h[1], 16), l = (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; return l < 0.55 ? '#fff' : '#26303c'; };

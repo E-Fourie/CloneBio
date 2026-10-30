@@ -32,7 +32,7 @@
   async function openSettings(page) {
     let version = '';
     try { version = (await Host.info()).version || ''; } catch (_) { /* the version is a nicety */ }
-    const cite = 'Fourie E (' + new Date().getFullYear() + '). CloneBio (version ' + (version || '0.1.1') + ') [Computer software]. https://github.com/E-Fourie/CloneBio';
+    const cite = 'Fourie E (' + new Date().getFullYear() + '). CloneBio (version ' + (version || '0.1.2') + ') [Computer software]. https://github.com/E-Fourie/CloneBio';
     CB.views.openSettings({ store: CB.libraryStore, theme: { get: () => themeMode, set: setTheme }, showLicense, checkUpdates: () => checkUpdates(true), version, cite, page: typeof page === 'string' ? page : undefined });
   }
 
@@ -138,6 +138,31 @@
       { label: 'Clear selection', onClick: () => { picked.clear(); renderTabs(); } }
     ], x, y);
   }
+  // Renaming edits the name in the tab itself. It is the sequence's own name, so it is saved with the file.
+  let lastTabClick = { id: null, at: 0 };   // a second click on the same tab, soon after, renames it (a redraw can swallow 'dblclick')
+  function renameTab(t) {
+    const row = [...document.querySelectorAll('.sb-item')].find(r => r.querySelector('.sb-name') && r.title === (t.path || t.name));
+    const label = row && row.querySelector('.sb-name');
+    if (!label || label.querySelector('input')) return;
+    const input = el('input', { className: 'sb-rename', type: 'text', value: t.name, maxLength: 60 });
+    input.setAttribute('aria-label', 'Sequence name');
+    label.textContent = ''; label.appendChild(input);
+    input.focus(); input.select();
+    let finished = false;
+    const done = ok => {
+      if (finished) return; finished = true;
+      const name = input.value.trim();
+      if (ok && name && name !== t.name) {
+        t.name = name;
+        if (t.bench && t.bench.setName) t.bench.setName(name); else if (t.doc) t.doc = Object.assign({}, t.doc, { name });
+      }
+      render();
+    };
+    input.onkeydown = e => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); e.stopPropagation(); };
+    input.onblur = () => done(true);
+    input.onclick = e => e.stopPropagation();
+    input.ondblclick = e => e.stopPropagation();
+  }
   function tabMenu(t, x, y) {
     const i = tabs.indexOf(t), saved = x => !x.dirty;
     CB.contextMenu.show([
@@ -150,7 +175,7 @@
       ...(spaces.length > 1 ? [{ separator: true }, ...benchItems([t])] : []),
       { separator: true },
       { label: t.pinned ? 'Unpin' : 'Pin to the top', onClick: () => { t.pinned = !t.pinned; if (t.pinned) pins.add(pinKey(t)); else pins.delete(pinKey(t)); save(PINS_KEY, [...pins]); render(); } },
-      ...(t.doc ? [{ separator: true }, { label: 'Save', hint: MOD + ' S', onClick: () => saveActive(false) }, { label: 'Save As…', hint: MOD + ' ⇧ S', onClick: () => saveActive(true) }] : [])
+      ...(t.doc ? [{ separator: true }, { label: 'Rename…', onClick: () => renameTab(t) }, { label: 'Save', hint: MOD + ' S', onClick: () => saveActive(false) }, { label: 'Save As…', hint: MOD + ' ⇧ S', onClick: () => saveActive(true) }] : [])
     ], x, y);
   }
   function closeTab(id) {
@@ -236,7 +261,7 @@
       row.appendChild(x);
     } else if (t.dirty) row.classList.add('dirty');
     if (picked.has(t.id) && picked.size > 1) row.classList.add('picked');
-    row.onclick = e => { if (!compact && (e.shiftKey || e.metaKey || e.ctrlKey)) { pickClick(t, e); return; } picked.clear(); pickAnchor = t.id; activeId = t.id; render(); };
+    row.onclick = e => { if (!compact && (e.shiftKey || e.metaKey || e.ctrlKey)) { pickClick(t, e); return; } picked.clear(); pickAnchor = t.id; activeId = t.id; const again = t.doc && !compact && lastTabClick.id === t.id && Date.now() - lastTabClick.at < 450 && !e.target.closest('.tab-close'); lastTabClick = { id: t.id, at: Date.now() }; render(); if (again) { lastTabClick = { id: null, at: 0 }; renameTab(t); } };
     row.onauxclick = e => { if (e.button === 1) closeTab(t.id); };
     row.oncontextmenu = e => {
       e.preventDefault();
@@ -625,7 +650,18 @@
       const file = await f.read(e);
       addFiles([file]);
       folderUi.refreshMarks();
-    }
+    },
+    // right-click a file: open it, or open it and put it on the gel straight away (no need to have it open first)
+    onContext: (e, f, x, y) => CB.contextMenu.show([
+      { label: 'Open', onClick: async () => { const file = await f.read(e); addFiles([file]); folderUi.refreshMarks(); } },
+      { label: 'Open and add to gel', onClick: async () => {
+        const file = await f.read(e);
+        await addFiles([file]);
+        folderUi.refreshMarks();
+        const t = tabs.find(z => z.doc && (e.path ? z.path === e.path : z.name === e.name.replace(/\.[A-Za-z0-9]+$/, '') || z.name === e.name));
+        if (t) sendToGel(t, { enzymes: [], partial: false, docName: t.name }); else if (activeTab() && activeTab().bench) activeTab().bench.say('Only DNA sequences can go on the gel.');
+      } }
+    ], x, y)
   });
   async function openFolder() {
     const f = await Host.openFolder();
@@ -725,7 +761,7 @@
         try { t.bench = CB.views.createTraceView(t.host, { trace: t.trace, name: t.name, openDoc: openDocTab, compare: openAlignment, getReferences: () => tabs.filter(x => x.doc && x.doc.molecule === 'DNA').map(x => ({ label: x.name, seq: (x.bench ? x.bench.getDoc() : x.doc).seq })) }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not draw this trace.'; }
       } else if (t.alignment) {
-        try { t.bench = CB.views.createAlignmentTab(t.host, { getSequences: () => sequencesForAlign(t.space), referenceTab: t.refTab, startMode: t.startMode, showOnReference: ({ tabId, reads }) => { const rt = tabs.find(x => x.id === tabId); if (rt && rt.bench && rt.bench.addAligned) { activeId = rt.id; render(); rt.bench.addAligned(reads); } }, importFiles: () => Host.openFiles(), bam: Host.bam ? { choose: () => Host.bam.choose(), analyze: q => Host.bam.analyze(q) } : null, saveFile: (name, bytes, ext) => Host.saveBinary(name, bytes, ext) }); }
+        try { t.bench = CB.views.createAlignmentTab(t.host, { getSequences: () => sequencesForAlign(t.space), openFile: openFilesBehind, referenceTab: t.refTab, startMode: t.startMode, showOnReference: ({ tabId, reads }) => { const rt = tabs.find(x => x.id === tabId); if (rt && rt.bench && rt.bench.addAligned) { activeId = rt.id; render(); rt.bench.addAligned(reads); } }, importFiles: () => Host.openFiles(), bam: Host.bam ? { choose: () => Host.bam.choose(), analyze: q => Host.bam.analyze(q) } : null, saveFile: (name, bytes, ext) => Host.saveBinary(name, bytes, ext) }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start alignment.'; }
       } else if (t.cloning) {
         try { t.bench = CB.views.createCloningTab(t.host, { getSequences: () => sequencesForAlign(t.space), openDoc: openDocTab, importFiles: () => Host.openFiles() }); }
@@ -740,10 +776,10 @@
           if (t.pending) { t.bench.loadFile(t.pending); t.pending = null; }
         } catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start the gel image tool.'; }
       } else if (t.gel) {
-        try { t.bench = CB.views.createGelTab(t.host, { getSequences: () => sequencesForGel(t.space), saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png') }); }
+        try { t.bench = CB.views.createGelTab(t.host, { getSequences: () => sequencesForGel(t.space), openFile: openFilesBehind, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png') }); }
         catch (e) { t.host.textContent = 'CloneBio could not start the gel.'; }
       } else if (t.doc) {
-        try { t.bench = CB.views.createWorkbench(t.host, t.doc, { startDirty: !!t.startDirty, onOpenDoc: openDocTab, onCloneFromSites: spec => openCloning(null, spec), importFiles: () => Host.openFiles(), onOpenAlignment: () => { activeId = t.id; openAlignment(); }, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), onSendSizesToGel: sendSizesToGel, onSendToGel: setup => sendToGel(t, setup), onChange: info => { t.dirty = info.dirty; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = false; } }); }
+        try { t.bench = CB.views.createWorkbench(t.host, t.doc, { startDirty: !!t.startDirty, onOpenDoc: openDocTab, onCloneFromSites: spec => openCloning(null, spec), importFiles: () => Host.openFiles(), onOpenAlignment: () => { activeId = t.id; openAlignment(); }, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), onSendSizesToGel: sendSizesToGel, onSendToGel: setup => sendToGel(t, setup), onChange: info => { t.dirty = info.dirty; if (info.name) t.name = info.name; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = false; } }); }
         catch (e) { console.error(e); t.host.textContent = ''; t.host.appendChild(el('p', { className: 'error', textContent: 'CloneBio could not display this sequence.' })); }
       } else {
         t.host.appendChild(el('h2', { textContent: t.name }));
@@ -784,7 +820,7 @@
   const MENU_TO_BENCH = {
     'detect-features': b => b.detectFeatures(), 'toggle-topology': b => b.toggleTopology(), 'save-map-png': b => b.saveMapPng(),
     'view-map': b => b.showTab('map'), 'view-sequence': b => b.showTab('sequence'), 'view-enzymes': b => b.showTab('enzymes'), 'view-digest': b => b.showTab('digest'),
-    'view-primers': b => b.showTab('primers'), 'view-protein': b => b.showTab('protein'), 'view-blast': b => b.showTab('blast'), 'view-features': b => b.showTab('features')
+    'view-primers': b => b.showTab('primers'), 'view-protein': b => b.showTab('protein'), 'view-blast': b => b.showTab('blast'), 'view-features': b => b.showTab('features'), 'view-history': b => b.showTab('history')
   };
   for (const [id, label] of Object.entries(OPTION)) MENU_TO_BENCH[id] = b => b.toggleOption(label);
 
@@ -797,6 +833,12 @@
 
   // ── opening and saving ───────────────────────────────────
   async function openFiles() { addFiles(await Host.openFiles()); }
+  // From the gel or alignment tab: the chosen files open as tabs in this bench, and the person stays where they were
+  async function openFilesBehind() {
+    const keep = activeId;
+    addFiles(await Host.openFiles());
+    if (tabs.some(t => t.id === keep)) { activeId = keep; render(); }
+  }
 
   // Save writes back to the file the sequence came from or was last saved to, when that is an open format (GenBank .gb/.gbk, GenPept
   // .gp, EMBL, DDBJ, GFF3, FASTA, plain text). A .dna or .protein file belongs to other software, so Save asks where to put a GenBank
@@ -830,6 +872,9 @@
     const ownFile = res.path && (res.path === t.path || res.path === t.savePath);
     const loses = (current.features && current.features.length) || (current.primers && current.primers.length);
     if (flat && !ownFile && loses) { if (t.bench) t.bench.say('Saved ' + res.name + (res.format === 'fa' ? ' as FASTA' : ' as plain text') + ' (sequence only; annotations and primers are not kept).'); return; }
+    // the tab takes the name of the file it was saved as
+    const stem = res.name && res.name.replace(/\.[A-Za-z0-9]+$/, '');
+    if (stem && stem !== t.name) t.name = stem;
     t.saveFormat = res.format || first;          // Save keeps using the format chosen last for this sequence
     t.savePath = res.path || null;
     if (t.bench) { t.bench.markSaved(); t.bench.say('Saved ' + res.name); }
@@ -882,6 +927,7 @@
         add('Find known features', () => t.bench.detectFeatures(), { hint: MOD + ' ⇧ D' });
         add('Find in sequence', () => t.bench.find(), { hint: MOD + ' F' });
         add('Insert bases…', () => t.bench.insertBases(), { hint: MOD + ' I' });
+        add('New annotation from selection', () => t.bench.newAnnotation && t.bench.newAnnotation(), { hint: MOD + ' T' });
         add('New primer from selection', () => t.bench.newPrimer && t.bench.newPrimer(), { hint: MOD + ' R' });
         for (const [id, label] of [['enzymes', 'Cuts and enzymes'], ['digest', 'Digest and gel'], ['primers', 'Primers'], ['features', 'Features list'], ['protein', 'Protein']]) add('Show ' + label, () => t.bench.showTab(id));
       }
@@ -929,13 +975,16 @@
     else if (id === 'license') showLicense();
     else if (id === 'insert-bases') { if (t && t.bench && t.bench.insertBases) t.bench.insertBases(); }
     else if (id === 'new-primer') { if (t && t.bench && t.bench.newPrimer) t.bench.newPrimer(); }
+    else if (id === 'new-annotation') { if (t && t.bench && t.bench.newAnnotation) t.bench.newAnnotation(); }
     else if (/^copy-(aa1|aa3|tr1|tr3)$/.test(id)) { if (t && t.bench && t.bench.copyAs) t.bench.copyAs(id.slice(5)); }
     else if (id === 'copy-rc') { if (t && t.bench && t.bench.copyReverseComplement) t.bench.copyReverseComplement(); }
     else if (id === 'select-all') { if (inField()) document.activeElement.select(); else if (t && t.bench) t.bench.selectAll(); }
     else if (id === 'undo' || id === 'redo') {
       // in a search box the browser's own undo applies; elsewhere it is the sequence's history
-      if (inField()) { document.execCommand(id); return; }
-      if (t && t.bench) t.bench[id]();
+      // a box with something typed in it keeps the browser's own undo; an empty one (the focus was just left there) does not
+      const a = document.activeElement;
+      if (inField() && a.value !== '') { document.execCommand(id); return; }
+      if (t && t.bench && t.bench[id]) t.bench[id]();
     } else if (/^tab-\d$/.test(id)) {
       const k = Number(id.slice(4));
       const target = k === 9 ? tabs[tabs.length - 1] : tabs[k - 1];   // the last one, as in most tabbed programs
@@ -947,7 +996,7 @@
   const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
   const MOD = MAC ? '⌘' : 'Ctrl';
   const SHORTCUTS = [
-    ['Files', [['New sequence', MOD + ' N'], ['New protein sequence', MOD + ' Shift N'], ['New gel', MOD + ' Shift G'], ['Cloning', MOD + ' Shift K'], ['Alignment', MOD + ' Shift A'], ['New primer (check where it binds)', MOD + ' R'], ['Insert bases (type or paste a sequence)', MOD + ' I'], ['Settings', MOD + ' ,'], ['Open files', MOD + ' O'], ['Open a folder', MOD + ' Shift O'], ['Save (to the file you last saved)', MOD + ' S'], ['Save as…', MOD + (MAC ? ' Shift S' : ' Shift S')], ['Export as FASTA', MOD + ' Shift E'], ['Close tab', MOD + ' W']]],
+    ['Files', [['New sequence', MOD + ' N'], ['New protein sequence', MOD + ' Shift N'], ['New gel', MOD + ' Shift G'], ['Cloning', MOD + ' Shift K'], ['Alignment', MOD + ' Shift A'], ['New annotation from selection', MOD + ' T'], ['New primer (check where it binds)', MOD + ' R'], ['Insert bases (type or paste a sequence)', MOD + ' I'], ['Settings', MOD + ' ,'], ['Open files', MOD + ' O'], ['Open a folder', MOD + ' Shift O'], ['Save (to the file you last saved)', MOD + ' S'], ['Save as…', MOD + (MAC ? ' Shift S' : ' Shift S')], ['Export as FASTA', MOD + ' Shift E'], ['Close tab', MOD + ' W']]],
     ['Around the app', [['Search or run a command', MOD + ' K'], ['Show or hide the sidebar', MOD + ' B']]],
     ['Tabs', [['Next tab', 'Ctrl Tab'], ['Previous tab', 'Ctrl Shift Tab'], ['Go to tab 1–8 (9 is the last)', (Host.isDesktop ? MOD : 'Alt') + ' 1…9']]],
     ['Editing the sequence', [['Type bases at the cursor', 'A C G T …'], ['Delete before / after the cursor', 'Backspace / Delete'], ['Undo / redo', MOD + ' Z / ' + (MAC ? '⇧⌘Z' : 'Ctrl Y')], ['Cut, copy, paste (copy is plain DNA letters; annotations come along when pasted into CloneBio)', MOD + ' X / C / V'], ['Copy the reverse complement', MOD + ' Shift C']]],
@@ -965,7 +1014,7 @@
       table.appendChild(tb);
       body.appendChild(table);
     }
-    if (!Host.isDesktop) body.appendChild(el('p', { className: 'hint', textContent: 'In a web browser some keys (New, Close tab, Ctrl+Tab) belong to the browser, so use the buttons or the desktop app for those.' }));
+    if (!Host.isDesktop) body.appendChild(el('p', { className: 'hint', textContent: 'In a web browser some keys (New, New annotation, Close tab, Ctrl+Tab) belong to the browser, so use the buttons or the desktop app for those.' }));
     $('dlg-keys').showModal();
   }
 
@@ -973,7 +1022,7 @@
   if (!Host.isDesktop) {
     document.addEventListener('keydown', e => {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-      const inField = e.target && e.target.tagName === 'INPUT';
+      const inField = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.value !== '';
       let id = null;
       if (mod && !e.shiftKey && k === 'o') id = 'open';
       else if (mod && e.shiftKey && k === 'o') id = 'open-folder';
@@ -988,6 +1037,7 @@
       else if (mod && !e.shiftKey && k === 'f') id = 'find';
       else if (mod && e.shiftKey && k === 'c') id = 'copy-rc';
       else if (mod && !e.shiftKey && k === 'r') id = 'new-primer';
+      else if (mod && !e.shiftKey && k === 't') id = 'new-annotation';
       else if (mod && !e.shiftKey && k === 'i') id = 'insert-bases';
       else if (mod && !e.shiftKey && k === 'k') id = 'palette';
       else if (mod && !e.shiftKey && k === 'b') id = 'toggle-sidebar';

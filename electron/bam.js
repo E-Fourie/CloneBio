@@ -111,7 +111,7 @@ function analyze(path, opts) {
   const o = Object.assign({ minBq: 20, maxReads: 6000, minVarFreq: 0.05, minVarReads: 2, minVarDepth: 10 }, opts || {});
   const refSeq = o.refSeq ? String(o.refSeq).toUpperCase() : null;
   let references = null, target = -1, length = 0;
-  let coverage = null, counts = null, dels = null;      // counts: 5 per position (A C G T N)
+  let coverage = null, counts = null, dels = null, inss = null;      // counts: 5 per position (A C G T N)
   let reads = 0, used = 0, kept = 0;
   const sample = [], rand = rng(12345);
   const BASE = { A: 0, C: 1, G: 2, T: 3 };
@@ -124,7 +124,7 @@ function analyze(path, opts) {
     if (!refs.length) throw new Error('This BAM file has no reference sequences.');
     length = refs[target].length;
     if (length > MAX_REF) throw new Error('The reference "' + refs[target].name + '" is ' + length.toLocaleString('en-US') + ' bp. CloneBio\'s BAM view is made for plasmid-sized references (up to 2 Mbp).');
-    coverage = new Int32Array(length); counts = new Int32Array(length * 5); dels = new Int32Array(length);
+    coverage = new Int32Array(length); counts = new Int32Array(length * 5); dels = new Int32Array(length); inss = new Int32Array(length + 1);
   }, rec => {
     if (rec.refID !== target) return;
     reads++;
@@ -147,7 +147,7 @@ function analyze(path, opts) {
           }
         }
         ref += len; q += len;
-      } else if (c === 'I') { insertions.push(ref); q += len; }
+      } else if (c === 'I') { insertions.push(ref); if (ref >= 0 && ref <= length) inss[ref]++; q += len; }
       else if (c === 'S') q += len;
       else if (c === 'D') { for (let i = 0; i < len; i++) if (ref + i >= 0 && ref + i < length) dels[ref + i]++; ref += len; }
       else if (c === 'N') ref += len;
@@ -172,6 +172,12 @@ function analyze(path, opts) {
     }
     if (dels[p] >= o.minVarReads && dels[p] / (depth + dels[p]) >= o.minVarFreq) variants.push({ pos: p, type: 'deletion', ref: refSeq ? refSeq[p] : '', alt: '-', count: dels[p], depth: depth + dels[p], frequency: dels[p] / (depth + dels[p]) });
   }
+  // insertions: extra bases between position p - 1 and p, in enough of the reads covering that place
+  for (let p = 1; p < length; p++) {
+    const depth = Math.max(coverage[p - 1], coverage[p]);
+    if (depth >= o.minVarDepth && inss[p] >= o.minVarReads && inss[p] / depth >= o.minVarFreq) variants.push({ pos: p, type: 'insertion', ref: '', alt: '+', count: inss[p], depth, frequency: inss[p] / depth });
+  }
+  variants.sort((a, b) => a.pos - b.pos);
   return { references, refIndex: target, name: references[target].name, length, reads, used, coverage, variants, sample };
 }
 

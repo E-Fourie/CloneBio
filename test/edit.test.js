@@ -82,6 +82,7 @@ test('primer binding sites move with the sequence', () => {
 test('typed text is checked against the alphabet and nothing is dropped silently', () => {
   const dnaDoc = make('ACGT', []), prot = fmt.makeDoc({ name: 'p', molecule: 'protein', seq: 'MKT' });
   assert.deepStrictEqual(edit.checkInsert(dnaDoc, 'ac gt\n12'), { text: 'ACGT', rejected: [] });
+  assert.deepStrictEqual(edit.checkInsert(dnaDoc, 'acgu'), { text: 'ACGT', rejected: [] });   // RNA pasted into DNA reads as T
   assert.deepStrictEqual(edit.checkInsert(dnaDoc, 'ACXQE'), { text: 'AC', rejected: ['X', 'Q', 'E'] });
   assert.deepStrictEqual(edit.checkInsert(prot, 'mkx*'), { text: 'MKX*', rejected: [] });
   assert.deepStrictEqual(edit.checkInsert(prot, 'm-k'), { text: 'MK', rejected: ['-'] });

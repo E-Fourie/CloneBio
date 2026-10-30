@@ -10,7 +10,9 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   // Band sizes in bp as published by the manufacturers. Check them against the datasheet for your lot, and
   // use a custom ladder if yours differs.
+  // `bright` lists band sizes loaded as reference bands, which show brighter than the rest.
   const LADDERS = [
+    { id: 'invitrogen-1kb-plus', name: 'Invitrogen 1 Kb Plus', bands: [15000, 10000, 8000, 7000, 6000, 5000, 4000, 3000, 2000, 1500, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100], bright: [1500] },
     { id: 'neb-1kb-plus', name: 'NEB 1 kb Plus', bands: [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500, 1200, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100] },
     { id: 'neb-1kb', name: 'NEB 1 kb', bands: [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500, 1000, 500] },
     { id: 'neb-100bp', name: 'NEB 100 bp', bands: [1517, 1200, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100] },
@@ -69,12 +71,16 @@
 
   // Ladder lane: bands at fixed brightness, since each ladder is loaded by mass.
   function ladderLane(ladder) {
-    return ladder.bands.map(size => ({ size, count: 1, mass: size, intensity: 0.75 }));
+    const bright = new Set(ladder.bright || []);
+    return ladder.bands.map(size => ({ size, count: 1, mass: size, intensity: bright.size ? (bright.has(size) ? 1 : 0.62) : 0.75 }));
   }
 
   // Everything a drawing needs: lanes [{ label, kind, bands:[{size,count,intensity,y}] }] placed in a gel of `percent`.
-  function layout(lanes, percent) {
-    return lanes.map(l => Object.assign({}, l, { bands: l.bands.map(b => Object.assign({}, b, { y: migration(b.size, percent) })) }));
+  // `spread` (1 = as the gel runs) stretches the picture away from the wells (more than 1) or squeezes it towards them (less than 1), the way a longer or
+  // shorter run would; bands never run off the front.
+  function layout(lanes, percent, spread) {
+    const k = spread > 0 ? spread : 1, at = y => (k === 1 ? y : Math.min(0.985, LEAD + (y - LEAD) * k));
+    return lanes.map(l => Object.assign({}, l, { bands: l.bands.map(b => Object.assign({}, b, { y: at(migration(b.size, percent)) })) }));
   }
 
   // Reads "1000, 500; 250 100" into sizes. Returns { sizes, rejected }.

@@ -19,6 +19,25 @@
     misc_recomb: '#bfe3fb', enhancer: '#ffe0b3', mRNA: '#d3f0df', tag: '#d7c9f2', source: '#e9ecf0'
   };
   const colorForType = type => TYPE_COLORS[type] || TYPE_COLORS.misc_feature;
+  // The record of what has been done to a sequence travels in the file: one /clonebio_history="time|what" qualifier per step on the
+  // source feature. Other programs keep or drop an unknown qualifier without showing it; CloneBio reads it back into meta.history.
+  const HISTORY_KEY = 'clonebio_history', HISTORY_MAX = 1000;
+  function pullHistory(meta) {
+    const q = meta.source && meta.source.qualifiers && meta.source.qualifiers[HISTORY_KEY];
+    if (!q) return;
+    meta.history = q.map(v => { const i = String(v).indexOf('|'); return i < 0 ? null : { at: String(v).slice(0, i), label: String(v).slice(i + 1) }; }).filter(Boolean);
+    delete meta.source.qualifiers[HISTORY_KEY];
+  }
+  const sourceWithHistory = meta => {
+    const h = (meta.history || []).slice(-HISTORY_MAX);
+    if (!meta.source && !h.length) return null;
+    const qualifiers = Object.assign({}, meta.source ? meta.source.qualifiers : {});
+    delete qualifiers[HISTORY_KEY];
+    if (h.length) qualifiers[HISTORY_KEY] = h.map(x => x.at + '|' + String(x.label).replace(/[\r\n]+/g, ' '));
+    return { qualifiers };
+  };
+  // GenBank and EMBL feature keys are one word of up to 15 characters; any other type is written as misc_feature.
+  const featureKey = f => (/^[A-Za-z0-9_'*-]{1,15}$/.test(f.type) ? f.type : 'misc_feature');
 
   function makeDoc(p) {
     const doc = {
@@ -109,6 +128,8 @@
         // GenBank cannot say "no direction"; CloneBio notes it in a qualifier so a saved file reads back the same.
         const undirected = q.clonebio_direction && q.clonebio_direction[0] === 'none';
         delete q.clonebio_direction;
+        // a feature type that is not a valid GenBank key was saved as misc_feature, with its own name kept alongside
+        if (q.clonebio_type) { cur.type = q.clonebio_type[0]; delete q.clonebio_type; }
         if (undirected) parts.forEach(p => { p.strand = 0; });
         const strand = strandOf(parts);
         const color = (strand < 0 ? (q.ApEinfo_revcolor || q.ApEinfo_fwdcolor) : (q.ApEinfo_fwdcolor || q.ApEinfo_revcolor));
@@ -154,7 +175,8 @@
       if (com) meta.comment = com[1].replace(/^ {12}/gm, '').trim();
       const table = parseFeatureTable(featureLines);
       if (table.source) meta.source = table.source;
-      const doc = makeDoc({ name: locus[1], molecule: protein ? 'protein' : 'DNA', seq, circular: !protein && /\bcircular\b/i.test(locus[4]), features: table.features, meta });
+      pullHistory(meta);
+      const doc = makeDoc({ name: locus[1], molecule: protein ? 'protein' : 'DNA', seq, circular: !protein && /\bcircular\b/i.test(locus[4]), features: protein ? table.features : dropUnpairedPrimers(table.features, seq), meta });
       meta.declaredLength = Number(locus[2]);
       docs.push(doc);
     }
@@ -213,20 +235,22 @@
     if (o.ddbj) out.push('KEYWORDS    .');
     if (meta.comment) out.push('COMMENT     ' + meta.comment.split('\n').join('\n            '));
     out.push('FEATURES             Location/Qualifiers');
-    if (meta.source) {
+    const srcOut = sourceWithHistory(meta);
+    if (srcOut) {
       out.push('     source          1..' + n);
-      for (const key of Object.keys(meta.source.qualifiers)) for (const v of meta.source.qualifiers[key]) for (const l of wrapQualifier(v === '' ? '/' + key : '/' + key + '="' + String(v).replace(/"/g, '""') + '"', key, 58)) out.push(' '.repeat(21) + l);
+      for (const key of Object.keys(srcOut.qualifiers)) for (const v of srcOut.qualifiers[key]) for (const l of wrapQualifier(v === '' ? '/' + key : '/' + key + '="' + String(v).replace(/"/g, '""') + '"', key, 58)) out.push(' '.repeat(21) + l);
     }
     for (const f of doc.features) {
       const loc = locationText(f, n);
       const locLines = wrapText(loc, 58);
-      out.push('     ' + f.type.padEnd(16) + locLines[0]);
+      out.push('     ' + featureKey(f).padEnd(16) + locLines[0]);
       for (const l of locLines.slice(1)) out.push(' '.repeat(21) + l);
       const q = Object.assign({}, f.qualifiers);
       delete q.ApEinfo_fwdcolor; delete q.ApEinfo_revcolor;
       if (f.color && f.color !== colorForType(f.type)) { q.ApEinfo_fwdcolor = [f.color]; q.ApEinfo_revcolor = [f.color]; }
       if (!q.label && !q.gene && !q.product && f.name && f.name !== f.type) q.label = [f.name];
       if (f.strand === 0) q.clonebio_direction = ['none'];
+      if (featureKey(f) !== f.type) q.clonebio_type = [f.type];
       for (const key of Object.keys(q)) {
         for (const v of q[key]) {
           const val = (UNQUOTED.has(key) && /^\d+$/.test(v)) || v === '' ? v : '"' + String(v).replace(/"/g, '""') + '"';
@@ -299,16 +323,18 @@
         }
       }
     };
-    if (meta.source) { out.push('FT   ' + 'source'.padEnd(16) + '1..' + n); quals(meta.source.qualifiers); }
+    const srcOut = sourceWithHistory(meta);
+    if (srcOut) { out.push('FT   ' + 'source'.padEnd(16) + '1..' + n); quals(srcOut.qualifiers); }
     for (const f of doc.features) {
       const locLines = wrapText(locationText(f, n), 58);
-      out.push('FT   ' + f.type.padEnd(16) + locLines[0]);
+      out.push('FT   ' + featureKey(f).padEnd(16) + locLines[0]);
       for (const l of locLines.slice(1)) out.push('FT' + ' '.repeat(19) + l);
       const q = Object.assign({}, f.qualifiers);
       delete q.ApEinfo_fwdcolor; delete q.ApEinfo_revcolor;
       if (f.color && f.color !== colorForType(f.type)) { q.ApEinfo_fwdcolor = [f.color]; q.ApEinfo_revcolor = [f.color]; }
       if (!q.label && !q.gene && !q.product && f.name && f.name !== f.type) q.label = [f.name];
       if (f.strand === 0) q.clonebio_direction = ['none'];
+      if (featureKey(f) !== f.type) q.clonebio_type = [f.type];
       quals(q);
     }
     out.push('XX');
@@ -340,9 +366,10 @@
       // the feature table, with the FT prefix turned to spaces, is laid out exactly as a GenBank one
       const table = parseFeatureTable(lines.filter(l => /^FT/.test(l)).map(l => '  ' + l.slice(2)));
       if (table.source) meta.source = table.source;
+      pullHistory(meta);
       const iSq = lines.findIndex(l => /^SQ\s/.test(l));
       const seq = iSq < 0 ? '' : dna.cleanDna(lines.slice(iSq + 1).join('').replace(/[^A-Za-z]/g, '')).seq;
-      docs.push(makeDoc({ name: id[1], molecule: 'DNA', seq, circular: /circular/i.test(id[2] || ''), features: table.features, meta }));
+      docs.push(makeDoc({ name: id[1], molecule: 'DNA', seq, circular: /circular/i.test(id[2] || ''), features: dropUnpairedPrimers(table.features, seq), meta }));
     }
     return docs;
   }
@@ -544,7 +571,29 @@
   // Primer records list every place the primer could bind, including weak partial matches. Only sites where
   // most of the primer pairs are kept. A site's `location` counts from 0 and includes its last base, unlike
   // a feature's range, which counts from 1.
-  function parseDnaPrimers(xml, n) {
+  function threePrimePairs(primer, template, from, to, strand) {
+    const K = Math.min(4, primer.length), tail = primer.slice(primer.length - K).toUpperCase();
+    const site = strand > 0 ? template.slice(Math.max(0, to - K), to) : template.slice(from, from + K);
+    if (site.length !== K) return false;
+    // primers may carry ambiguity codes (N, R, Y ...), so a letter pairs when the template base is one the code allows
+    for (let i = 0; i < K; i++) {
+      const code = strand > 0 ? tail[i] : tail[K - 1 - i];
+      const base = strand > 0 ? site[i].toUpperCase() : (dna.COMPLEMENT[site[i].toUpperCase()] || 'N');
+      if (!dna.matchesCode(base, code)) return false;
+    }
+    return true;
+  }
+  // A primer feature in a GenBank or EMBL file whose own letters are in its note: when its 3′ end does not pair with the DNA there it is
+  // not a place the primer can be extended from, so it is not kept as a primer site.
+  function dropUnpairedPrimers(features, template) {
+    return features.filter(f => {
+      if (f.type !== 'primer_bind' || f.locations.length !== 1 || f.locations[0].from >= f.locations[0].to) return true;
+      const m = /primer\s+([A-Za-z]+)/.exec(((f.qualifiers && f.qualifiers.note) || [''])[0] || '');
+      if (!m || m[1].length < 8) return true;
+      return threePrimePairs(m[1], template, f.locations[0].from, f.locations[0].to, f.strand >= 0 ? 1 : -1);
+    });
+  }
+  function parseDnaPrimers(xml, n, template) {
     const primers = [];
     const re = /<Primer\b([^>]*?)(?:\/>|>([\s\S]*?)<\/Primer>)/g;
     let m;
@@ -561,7 +610,10 @@
         const from = Number(r[1]), to = Number(r[2]) + 1;
         const annealed = ba.annealedBases ? ba.annealedBases.length : to - from;
         if (to > n || annealed < Math.max(12, 0.6 * seq.length)) continue;     // a weak partial match, not a binding site
-        binding.push({ from, to, strand: ba.boundStrand === '1' ? -1 : 1 });
+        const strand = ba.boundStrand === '1' ? -1 : 1;
+        // a primer is extended from its 3′ end, so a site where the 3′ end does not pair is not a place it can prime
+        if (template && !threePrimePairs(seq, template, from, to, strand)) continue;
+        binding.push({ from, to, strand });
       }
       primers.push({ name: a.name || 'primer', seq, binding });
     }
@@ -602,7 +654,7 @@
     const meta = {};
     const src = all.find(f => f.type === 'source');
     if (src) meta.source = { qualifiers: src.qualifiers };
-    const primers = parseDnaPrimers(primersXml, seq.length);
+    const primers = parseDnaPrimers(primersXml, seq.length, seq);
     const features = all.filter(f => f.type !== 'source');
     // a primer's binding sites are drawn as primer_bind features, which GenBank also understands
     for (const p of primers) for (const b of p.binding) {

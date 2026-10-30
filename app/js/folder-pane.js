@@ -1,6 +1,6 @@
 // The folder pane: a list of the sequence files in a folder, beside the tabs. Clicking a file opens it in a tab.
 //
-//   const p = CloneBio.folderPane(aside, { onOpen(entry, folder), onClose(), isOpen(entry, folder) -> bool });
+//   const p = CloneBio.folderPane(aside, { onOpen(entry, folder), onClose(), isOpen(entry, folder) -> bool, onContext(entry, folder, x, y) });
 //   p.show(folder)   folder as returned by CloneBioHost.openFolder()
 //   p.refreshMarks() redraw which files are open
 (function (root) {
@@ -32,6 +32,13 @@
       if (f && folder) options.onOpen(folder.entries[Number(f.dataset.i)], folder);
       else if (b && b.dataset.fp === 'close') options.onClose();
       else if (b && b.dataset.fp === 'refresh' && folder) { const next = await folder.refresh(); if (next) { folder = next; draw(); } }
+    });
+    // right-click a file for more than "open"
+    aside.addEventListener('contextmenu', e => {
+      const f = e.target.closest('.fp-file');
+      if (!f || !folder || !options.onContext) return;
+      e.preventDefault();
+      options.onContext(folder.entries[Number(f.dataset.i)], folder, e.clientX, e.clientY);
     });
     aside.addEventListener('keydown', e => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;

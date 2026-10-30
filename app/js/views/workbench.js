@@ -22,9 +22,18 @@
     const isDna = doc.molecule === 'DNA';
     let n = doc.seq.length;
     const history = edit.createHistory(doc, null);
+    // What was done to this sequence in earlier sessions, read from the file; this session's steps are added on top when it is saved
+    const persisted = ((startDoc.meta && startDoc.meta.history) || []).slice();
+    const historyRecord = () => {
+      const cur = history.list().findIndex(r => r.current);
+      return persisted.concat(history.list().filter(r => r.index >= 1 && r.index <= cur).map(r => ({ at: new Date(r.at).toISOString(), label: r.label })));
+    };
+    const withHistory = d => { const h = historyRecord(); return h.length ? Object.assign({}, d, { meta: Object.assign({}, d.meta, { history: h }) }) : d; };
     let savedDoc = options && options.startDirty ? null : doc;
-    const notifyChange = () => { if (options && options.onChange) options.onChange({ dirty: doc !== savedDoc }); };
-    const state = { digest: { enzymes: [], partial: false, singles: false, ladder: root.CloneBio.defaults.get('gelLadder'), percent: Number(root.CloneBio.defaults.get('gelPercent')) || 1.0, stain: root.CloneBio.defaults.get('gelStain') }, show: { enzymes: true, features: true, primers: true, alts: false, seqFeatures: true, seqPrimers: true }, selection: null, info: {}, tab: null, dockOpen: false, layout: 'both', filter: 'unique6', extra: new Set(), hide: new Set(), search: '', featSearch: '', translations: true };
+    // `name` is given when the sequence's own name changed (renamed, or the rename undone), so the tab can follow it
+    let lastName = startDoc.name;
+    const notifyChange = () => { const renamed = doc.name !== lastName; lastName = doc.name; if (options && options.onChange) options.onChange({ dirty: doc !== savedDoc, name: renamed ? doc.name : undefined }); };
+    const state = { digest: { enzymes: [], partial: false, singles: false, ladder: root.CloneBio.defaults.get('gelLadder'), percent: Number(root.CloneBio.defaults.get('gelPercent')) || 1.0, stain: root.CloneBio.defaults.get('gelStain') }, show: { enzymes: true, features: true, primers: true, alts: false, seqFeatures: true, seqPrimers: true }, selection: null, info: {}, mapAbove: false, spaced: true, tab: null, dockOpen: false, layout: 'both', filter: 'unique6', extra: new Set(), hide: new Set(), search: '', featSearch: '', translations: true };
     { const pref = root.CloneBio.defaults.get('enzymeFilter'); if (pref && pref !== state.filter && EL.options(store() ? store().getSetting('hiddenLists', []) : [], store() ? store().getSetting('enzymeLists', []) : []).some(o => o[0] === pref)) state.filter = pref; }
 
     const presetSet = new Set(((root.CloneBioData.enzymeSets || []).find(s => s.id === 'common-lab') || { enzymes: [] }).enzymes);
@@ -36,6 +45,7 @@
     // The stage shows the map and the sequence together (or either one alone); the dock along the bottom holds the other tools,
     // and the Display button opens the choices for what is drawn. Details of whatever is selected float over the stage.
     const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (_) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* this session only */ } } };
+    state.mapAbove = LS.get('clonebio.mapAbove', '') === '1'; state.spaced = LS.get('clonebio.spaced', '1') !== '0';
     const bar = el('div', 'wb-stagebar');
     const stage = el('div', 'wb-stage');
     const divider = el('div', 'wb-divider'); divider.setAttribute('role', 'separator'); divider.setAttribute('aria-label', 'Resize the map and the sequence');
@@ -52,7 +62,7 @@
     dock.append(grip, tabs, panes);
     container.append(bar, stage, dock, status, pop);
 
-    const DOCK_TABS = (isDna ? [['enzymes', 'Cuts'], ['digest', 'Digest and gel'], ['primers', 'Primers'], ['align', 'Align']] : []).concat([['features', 'Features'], ['protein', 'Protein'], ['blast', 'BLAST']]);
+    const DOCK_TABS = (isDna ? [['enzymes', 'Cuts'], ['digest', 'Digest and gel'], ['primers', 'Primers'], ['align', 'Align']] : []).concat([['features', 'Features'], ['history', 'History'], ['protein', 'Protein'], ['blast', 'BLAST']]);
     const paneEls = {};
     for (const id of isDna ? ['map', 'sequence'] : ['sequence']) { paneEls[id] = el('section', 'wb-pane'); paneEls[id].setAttribute('role', 'region'); }
     if (isDna) stage.append(paneEls.map, divider);
@@ -148,7 +158,8 @@
       }
       if (!fe && !ce) {
         items.push({ label: 'Paste', hint: 'Ctrl V', onClick: () => { sv.focus(); if (!document.execCommand('paste')) notify('Press Ctrl or Cmd V to paste.'); } });
-        if (isDna) items.push({ separator: true }, { label: hasSel() ? 'New primer from selection…' : 'New primer…', onClick: () => api.newPrimer() });
+        items.push({ separator: true }, { label: hasSel() ? 'New annotation from selection…' : 'New annotation…', hint: 'Ctrl T', onClick: () => api.newAnnotation() });
+        if (isDna) items.push({ label: hasSel() ? 'New primer from selection…' : 'New primer…', onClick: () => api.newPrimer() });
         items.push({ separator: true }, { label: 'Insert bases…', hint: 'Ctrl I', onClick: () => api.insertBases() }, { label: 'Select all', hint: 'Ctrl A', onClick: () => select({ from: 0, to: n }, {}) }, { label: 'Find…', hint: 'Ctrl F', onClick: () => showFind() });
         if (isDna) items.push({ label: 'Find known features', onClick: () => api.detectFeatures() });
         items.push({ separator: true }, { label: 'Undo', hint: 'Ctrl Z', disabled: !history.canUndo || !history.canUndo(), onClick: () => api.undo() }, { label: 'Redo', onClick: () => api.redo() });
@@ -181,10 +192,10 @@
         section('Enzymes', filterLabel,
           check('Show enzyme sites', state.show.enzymes, v => { state.show.enzymes = v; applyEnzymes(); }),
           check('Other names for the same site', state.show.alts, v => { state.show.alts = v; applyEnzymes(); })),
-        section('Show', check('Annotations', state.show.features && state.show.seqFeatures, v => { state.show.features = state.show.seqFeatures = v; applyShow(); }), check('Primers', state.show.primers && state.show.seqPrimers, v => { state.show.primers = state.show.seqPrimers = v; applyShow(); }), check('Amino acids under coding features', state.translations, v => { state.translations = v; sv.setTranslations(v); })),
+        section('Show', check('Annotations', state.show.features && state.show.seqFeatures, v => { state.show.features = state.show.seqFeatures = v; applyShow(); }), check('Primers', state.show.primers && state.show.seqPrimers, v => { state.show.primers = state.show.seqPrimers = v; applyShow(); }), check('Amino acids under coding features', state.translations, v => { state.translations = v; sv.setTranslations(v); }), check('Space the bases in tens', state.spaced, v => { state.spaced = v; LS.set('clonebio.spaced', v ? '1' : '0'); sv.setGrouping(v); }), check('Map above the sequence', state.mapAbove, v => { state.mapAbove = v; LS.set('clonebio.mapAbove', v ? '1' : '0'); stage.dataset.orient = v || stage.clientWidth < 880 ? 'stack' : 'side'; if (map) requestAnimationFrame(() => map.refit()); })),
         mapSection);
     } else {
-      optsEl.append(section('Sequence', check('Annotations', state.show.seqFeatures, v => { state.show.seqFeatures = v; applyShow(); })));
+      optsEl.append(section('Sequence', check('Annotations', state.show.seqFeatures, v => { state.show.seqFeatures = v; applyShow(); }), check('Space the bases in tens', state.spaced, v => { state.spaced = v; LS.set('clonebio.spaced', v ? '1' : '0'); sv.setGrouping(v); })));
     }
 
     // ── the bar above the stage: layout, find, and the Display choices ──
@@ -285,7 +296,7 @@
         const plain = new Set(names.map(n => n.replace('*', '')));
         const others = [...g.others].filter(o => !plain.has(o)).slice(0, 4);
         mapSites.push({ name: names.join(' · '), others, pos: g.pos, count: g.count });
-        seqSites.push({ name: names.join(' · '), others, cutTop: g.pos, cutBottom: g.bottom, from: g.from, to: g.to });
+        seqSites.push({ name: names.join(' · '), others, cutTop: g.pos, cutBottom: g.bottom, from: g.from, to: g.to, unique: g.count === 1 });
       }
       mapSites.sort((a, b) => a.pos - b.pos);
       map.setSites(mapSites);
@@ -356,6 +367,23 @@
     }
 
     // ── features tab ──
+    // ── history tab ──
+    // Every change made in this session, newest first: click one to go back (or forward) to the sequence as it was then.
+    const histPane = paneEls.history;
+    const histBar = el('div', 'wb-bar'), histList = el('div', 'wb-table-wrap');
+    histBar.appendChild(el('span', 'wb-bar-note', 'Everything done to this sequence. Click a row from this session to go back to that point; the whole record is saved in GenBank and EMBL files and read back when they are opened again.'));
+    histPane.append(histBar, histList);
+    function renderHistory() {
+      if (histPane.hidden) return;
+      const rows = history.list().slice().reverse(), pad = k => String(k).padStart(2, '0');
+      histList.innerHTML = '<table class="wb-table"><thead><tr><th>#</th><th>Change</th><th>Time</th><th>Length</th><th>Annotations</th></tr></thead><tbody>' + rows.map(r => {
+        const d = new Date(r.at);
+        return '<tr class="wb-hist' + (r.current ? ' current' : '') + '" data-hist="' + r.index + '" tabindex="0"><td>' + (r.index + 1) + '</td><td>' + esc(r.label) + (r.current ? ' <b>(now)</b>' : '') + '</td><td>' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '</td><td>' + fmtNum(r.length) + (doc.molecule === 'protein' ? ' aa' : ' bp') + '</td><td>' + r.features + '</td></tr>';
+      }).join('') + persisted.slice().reverse().map(r => '<tr class="wb-hist old"><td></td><td>' + esc(r.label) + '</td><td>' + esc(String(r.at).replace('T', ' ').replace(/\.\d+Z$/, 'Z')) + '</td><td></td><td></td></tr>').join('') + '</tbody></table>' + (persisted.length ? '<p class="wb-bar-note">Greyed rows were recorded in the file in earlier sessions.</p>' : '');
+    }
+    histList.addEventListener('click', e => { const tr = e.target.closest('[data-hist]'); if (tr) { const st = history.goto(Number(tr.dataset.hist)); if (st) restore(st); } });
+    histList.addEventListener('keydown', e => { if (e.key === 'Enter') { const tr = e.target.closest('[data-hist]'); if (tr) tr.click(); } });
+
     const featPane = paneEls.features;
     const featBar = el('div', 'wb-bar');
     const featSearch = document.createElement('input');
@@ -504,7 +532,7 @@
       if (map) map.setDoc(doc);
       select(selection, {});
       if (selection) sv.scrollTo(selection.to);
-      const heavy = () => { if (isDna) applyEnzymes(); renderFeatures(); renderProps(); renderShape(); dgRender(); if (ppane) ppane.refresh({ keep: !!(opts && opts.annotationOnly) }); };
+      const heavy = () => { renderHistory(); if (isDna) applyEnzymes(); renderFeatures(); renderProps(); renderShape(); dgRender(); if (ppane) ppane.refresh({ keep: !!(opts && opts.annotationOnly) }); };
       clearTimeout(refreshTimer);
       if (n <= 30000) heavy(); else refreshTimer = setTimeout(heavy, 200);
       notifyChange();
@@ -577,6 +605,13 @@
     function resultOf(plan) {
       const next = plan.from <= plan.to ? edit.replaceRange(doc, plan.from, plan.to, plan.text) : edit.replaceRange(edit.replaceRange(doc, 0, plan.to, ''), plan.from - plan.to, n - plan.to, plan.text);
       if (!plan.features || !plan.features.length || plan.features.length === 0) return next;
+      // Pasting annotated DNA over a stretch replaces the annotations that were wholly inside it, instead of leaving them
+      // stretched over the new bases (replacing a promoter with another one must not keep the old promoter's name and parts).
+      if (plan.from < plan.to) {
+        const inside = f => f.locations.every(l => l.from <= l.to && l.from >= plan.from && l.to <= plan.to);
+        const gone = new Set(doc.features.filter(inside).map(f => f.id));
+        if (gone.size) next.features = next.features.filter(f => !gone.has(f.id));
+      }
       let maxId = next.features.reduce((m, f) => Math.max(m, f.id || 0), 0);
       const placed = clip.place(plan.features, plan.from <= plan.to ? plan.from : plan.from - plan.to).map(f => Object.assign(f, { id: ++maxId, color: f.color || root.CloneBio.formats.colorForType(f.type) }));
       return Object.assign({}, next, { features: next.features.concat(placed) });
@@ -587,7 +622,8 @@
       let next;
       try { next = resultOf(plan); } catch (e) { notify(e.message); return; }
       const c = caretAfter(plan), sel = { from: c, to: c };
-      history.commit(next, sel);
+      const removed = removedOf(plan).length, added = plan.text.length, u = doc.molecule === 'protein' ? ' aa' : ' bp';
+      history.commit(next, sel, state.selection, removed && added ? 'Replaced ' + removed + ' with ' + added + u : added ? 'Inserted ' + added + u : 'Deleted ' + removed + u);
       installDoc(next, sel);
     }
 
@@ -718,7 +754,7 @@
     function toggleTopology() {
       if (doc.circular && doc.features.some(f => f.locations.some(l => l.from > l.to))) { notify('Some features run over the origin, so this cannot be made linear yet.'); return; }
       const next = Object.assign({}, doc, { circular: !doc.circular });
-      history.commit(next, state.selection);
+      history.commit(next, state.selection, state.selection, next.circular ? 'Made circular' : 'Made linear');
       installDoc(next, state.selection);
     }
 
@@ -885,11 +921,11 @@
         onDelete: () => { commitFeatures(doc.features.filter(x => x.id !== id)); notify('Deleted ' + f.name + '.', true); }
       });
     }
-    function commitFeatures(features) {
+    function commitFeatures(features, label) {
       let maxId = features.reduce((m, f) => Math.max(m, f.id || 0), 0);
       const withIds = features.map(f => (f.id ? f : Object.assign({}, f, { id: ++maxId, color: f.color || root.CloneBio.formats.colorForType(f.type) })));
       const next = Object.assign({}, doc, { features: withIds });
-      history.commit(next, state.selection);
+      history.commit(next, state.selection, state.selection, label || 'Changed annotations');
       installDoc(next, state.selection, { annotationOnly: true });
     }
     const proteinPane = V.createProteinPane(paneEls.protein, { getDoc: () => doc, openDoc: d => { if (options && options.onOpenDoc) options.onOpenDoc(d); } });
@@ -903,7 +939,7 @@
     let ppane = null;
     if (isDna) {
       ppane = V.createPrimersPane(paneEls.primers, {
-        getDoc: () => doc, getSelection: () => state.selection, select: r => select(r, {}),
+        getDoc: () => withHistory(doc), getSelection: () => state.selection, select: r => select(r, {}),
         addFeatures: feats => commitFeatures(doc.features.concat(feats)),
         removeFeature: id => commitFeatures(doc.features.filter(f => f.id !== id)),
         replaceFeature: (id, feats) => commitFeatures(doc.features.filter(f => f.id !== id).concat(feats)),
@@ -940,7 +976,7 @@
       const h = hits[hitAt];
       select({ from: h.from, to: h.to }, {});
       sv.scrollTo(h.from);
-      findCount.textContent = (hitAt + 1) + ' of ' + hits.length + (h.strand < 0 ? ' (other strand)' : '') + (h.mismatches ? ' · ' + h.mismatches + ' differ' : '');
+      findCount.textContent = (hitAt + 1) + ' of ' + hits.length + (doc.molecule === 'DNA' ? (h.strand < 0 ? ' · bottom strand (reverse complement)' : ' · top strand') : '') + (h.mismatches ? ' · ' + h.mismatches + ' differ' : '');
     }
     function showFind() {
       showTab('sequence');
@@ -993,6 +1029,7 @@
       if (id === 'blast') blast.show();
       if (id === 'protein') { proteinPane.setSelection(state.selection); proteinPane.show(); }
       if (id === 'digest') dgRender();
+      if (id === 'history') renderHistory();
       if (id === 'primers' && ppane) ppane.show();
     }
     // the split between map and sequence, and the height of the dock, are dragged and remembered
@@ -1008,7 +1045,7 @@
         const up = () => { divider.removeEventListener('pointermove', move); divider.removeEventListener('pointerup', up); LS.set('clonebio.split', stage.style.getPropertyValue('--split')); if (map) map.refit(); sv.refresh(); };
         divider.addEventListener('pointermove', move); divider.addEventListener('pointerup', up);
       });
-      const stageRo = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { stage.dataset.orient = stage.clientWidth < 880 ? 'stack' : 'side'; }) : null;
+      const stageRo = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { stage.dataset.orient = state.mapAbove || stage.clientWidth < 880 ? 'stack' : 'side'; }) : null;
       if (stageRo) stageRo.observe(stage);
     }
     { const saved = LS.get('clonebio.dockH', null); if (saved) dock.style.setProperty('--dock-h', saved + 'px'); }
@@ -1030,6 +1067,7 @@
     map && map.setDoc(doc);
     sv.setDoc(doc);
     sv.setTranslations(state.translations);
+    if (!state.spaced) sv.setGrouping(false);
     renderFeatures();
     renderProps();
     renderStatus();
@@ -1050,6 +1088,30 @@
       redo() { return restore(history.redo()); },
       markSaved() { savedDoc = doc; notifyChange(); },
       isDirty: () => doc !== savedDoc,
+      // Renames the sequence; it goes through the history, so it can be undone and the tab shows it as changed.
+      setName(name) {
+        name = String(name || '').trim();
+        if (!name || name === doc.name) return;
+        const next = Object.assign({}, doc, { name });
+        history.commit(next, state.selection, state.selection, 'Renamed to ' + name);
+        installDoc(next, state.selection, { annotationOnly: true });
+      },
+      // "New annotation…": the selected stretch (or the whole sequence when nothing is selected) is given a name, a type and a direction
+      newAnnotation() {
+        if (!n) { notify('There is no sequence to annotate yet.'); return; }
+        const r = state.selection && state.selection.from !== state.selection.to ? state.selection : { from: 0, to: n };
+        const seedFeature = { name: '', type: 'misc_feature', strand: 1, color: root.CloneBio.formats.colorForType('misc_feature'), locations: [{ from: r.from, to: r.to, strand: 1 }], qualifiers: {} };
+        V.editFeature({
+          feature: seedFeature, length: n, circular: !!doc.circular, isNew: true,
+          onSave: c => {
+            const q = { label: [c.name] };
+            if (c.note) q.note = c.note.split('\n');
+            const locations = c.locations.map(l => ({ from: l.from, to: l.to, strand: c.strand }));
+            commitFeatures(doc.features.concat([{ id: 0, name: c.name, type: c.type, strand: c.strand, color: c.color, locations, qualifiers: q }]), 'Added ' + c.name);
+            notify('Added ' + c.name + '.', true);
+          }
+        });
+      },
       focusSequence() { showTab('sequence'); sv.focus(); },
       selectAll() { select({ from: 0, to: n }, {}); },
       newPrimer() {

@@ -292,7 +292,7 @@
   function designOverlapPrimers(pieces, opts) {
     const o = Object.assign({ overlap: 30, targetTm: 60, minLen: 18, maxLen: 30, conditions: null }, opts || {});
     const n = pieces.length;
-    const S = pieces.map(p => { const s = dna.sliceRange(p.doc.seq, { from: p.from, to: p.to }); return p.flip ? rc(s) : s; });
+    const S = pieces.map(p => { const s = p.from === p.to && p.doc.circular ? p.doc.seq.slice(p.from) + p.doc.seq.slice(0, p.from) : dna.sliceRange(p.doc.seq, { from: p.from, to: p.to }); return p.flip ? rc(s) : s; });
     const half = Math.floor(o.overlap / 2);
     const out = { pieces: [], junctions: [], notes: [] };
     // how many bases a primer on each side of a piece must borrow from its neighbour

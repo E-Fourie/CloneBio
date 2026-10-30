@@ -10,7 +10,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function createGelTab(host, options) {
-    const state = { lanes: [], percent: Number(root.CloneBio.defaults.get('gelPercent')) || 1.0, stain: root.CloneBio.defaults.get('gelStain'), ladderLabels: true, nextId: 1 };
+    const state = { lanes: [], percent: Number(root.CloneBio.defaults.get('gelPercent')) || 1.0, stain: root.CloneBio.defaults.get('gelStain'), ladderLabels: true, spread: 1, exposure: 1, nextId: 1 };
     const lookup = new Map(enz.catalog.map(e => [e.name.toLowerCase(), e.name]));
     // one shared list of enzyme names for every enzyme box in the app
     if (!document.getElementById('cb-enzymes')) {
@@ -25,14 +25,15 @@
     host.appendChild(root_);
     root_.innerHTML =
       '<aside class="gt-side"><div class="gt-head"><h3>Lanes</h3><div class="gt-adders">' +
-      '<button type="button" data-add="ladder">+ Ladder</button><button type="button" data-add="digest">+ Digest</button><button type="button" data-add="sizes">+ Typed sizes</button></div>' +
-      '<div class="gt-all"><div class="gt-all-label">Lane for every open sequence</div>' + V.enzymeChipsHtml('class="gt-all-enz"', '') + '<button type="button" data-add="all">Add lanes</button></div></div>' +
+      '<button type="button" data-add="ladder">+ Ladder</button><button type="button" data-add="digest">+ DNA</button><button type="button" data-add="sizes">+ Typed sizes</button><button type="button" data-add="file">Open a file…</button></div>' +
+      '<div class="gt-all"><div class="gt-all-label">Enzymes for every DNA lane</div>' + V.enzymeChipsHtml('class="gt-all-enz"', '') + '</div></div>' +
       '<div class="gt-lanes"></div></aside>' +
       '<section class="gt-main"><div class="gt-bar"><label class="wb-check">Gel <select class="wb-select" data-g="percent"></select></label>' +
       '<label class="wb-check">Stain <select class="wb-select" data-g="stain"><option value="white">White on dark</option><option value="orange">Orange on dark</option><option value="ink">Dark on light</option></select></label>' +
       '<label class="wb-check"><input type="checkbox" data-g="labels" checked> Ladder sizes</label>' +
+      '<label class="wb-check">Brightness <input type="range" min="0.3" max="2" step="0.05" value="1" data-g="exposure"></label>' +
       '<button type="button" data-g="export">Save picture…</button><button type="button" data-g="clear">Clear lanes</button><span class="gt-msg" aria-live="polite"></span></div>' +
-      '<div class="gt-canvas"></div><p class="gt-note">A simulation: bands are placed by size and brightness follows mass for equal amounts of each fragment. Uncut circular DNA runs differently in a real gel (supercoiled DNA runs faster than its length suggests). Ladder sizes follow published values; check your own lot.</p></section>';
+      '<div class="gt-stage"><label class="gt-spread" title="Spread: slide up to run the gel longer and pull the bands apart, down to squeeze them together"><span>Spread</span><input type="range" min="0.5" max="1.6" step="0.02" value="1" data-g="spread" aria-label="Spread"></label><div class="gt-canvas"></div></div><p class="gt-note">A simulation: bands are placed by size and brightness follows mass for equal amounts of each fragment. Uncut circular DNA runs differently in a real gel (supercoiled DNA runs faster than its length suggests). Ladder sizes follow published values; check your own lot.</p></section>';
     const lanesEl = root_.querySelector('.gt-lanes'), msg = root_.querySelector('.gt-msg');
     const canvas = V.createGelCanvas(root_.querySelector('.gt-canvas'));
     const pct = root_.querySelector('[data-g=percent]');
@@ -46,7 +47,7 @@
 
     function newLane(type, extra) {
       const first = seqs()[0];
-      const base = { id: state.nextId++, type, label: '', ladder: root.CloneBio.defaults.get('gelLadder'), customSizes: '', tabId: first ? first.tabId : null, enzymes: '', partial: false, sizes: '' };
+      const base = { id: state.nextId++, type, label: '', ladder: root.CloneBio.defaults.get('gelLadder'), customSizes: (root.CloneBio.libraryStore && root.CloneBio.libraryStore.getSetting('gelCustomLadder', '')) || '', tabId: first ? first.tabId : null, enzymes: '', partial: false, sizes: '' };
       return Object.assign(base, extra || {});
     }
 
@@ -99,7 +100,7 @@
       } else {
         body = '<input class="wb-search" ' + idx + ' data-f="sizes" placeholder="Fragment sizes in bp, e.g. 2500 1000 500" value="' + esc(l.sizes) + '">';
       }
-      const title = { ladder: 'Ladder', digest: 'Digest', sizes: 'Typed sizes' }[l.type];
+      const title = { ladder: 'Ladder', digest: 'DNA', sizes: 'Typed sizes' }[l.type];
       return '<div class="gt-lane" ' + idx + '><div class="gt-lane-head"><span class="gt-num">' + heading + '</span><span class="gt-type">' + title + '</span>' +
         '<input class="gt-label" ' + idx + ' data-f="label" placeholder="' + esc(resolved.label) + '" value="' + esc(l.label) + '" aria-label="Lane label">' +
         '<button type="button" ' + idx + ' data-act="up" aria-label="Move left">←</button><button type="button" ' + idx + ' data-act="down" aria-label="Move right">→</button><button type="button" ' + idx + ' data-act="del" aria-label="Remove lane">×</button></div>' +
@@ -121,7 +122,7 @@
           el.querySelector('.gt-label').placeholder = resolved[i].label;
         });
       }
-      canvas.setGel({ lanes: resolved.map(r => ({ label: r.label, kind: r.kind, bands: r.bands })), percent: state.percent, stain: state.stain, ladderLabels: state.ladderLabels });
+      canvas.setGel({ lanes: resolved.map(r => ({ label: r.label, kind: r.kind, bands: r.bands })), percent: state.percent, stain: state.stain, ladderLabels: state.ladderLabels, spread: state.spread, exposure: state.exposure });
     }
 
     function add(type, extra) { state.lanes.push(newLane(type, extra)); draw(true); }
@@ -130,14 +131,9 @@
     root_.addEventListener('click', e => {
       const t = e.target;
       if (t.dataset.add) {
-        if (t.dataset.add === 'all') {
-          const e2 = parseEnzymes(root_.querySelector('.gt-all-enz').value);
-          if (e2.bad.length) { say('Not an enzyme: ' + e2.bad.join(', ')); return; }
-          if (!e2.names.length) { say('Type one or more enzymes first.'); return; }
-          const list = seqs();
-          if (!list.length) { say('Open a sequence first.'); return; }
-          for (const s of list) state.lanes.push(newLane('digest', { tabId: s.tabId, enzymes: e2.names.join(' ') }));
-          draw(true);
+        if (t.dataset.add === 'file') {
+          if (options.openFile) Promise.resolve(options.openFile()).then(() => { importNew(); draw(true); });
+          else say('Open the file from the tab bar first.');
         } else if (t.dataset.add === 'ladder') add('ladder'); else add(t.dataset.add);
       } else if (t.dataset.act) {
         const l = find(t.dataset.lane), i = state.lanes.indexOf(l);
@@ -156,10 +152,21 @@
 
     function onField(e) {
       const t = e.target;
+      if (t.classList && t.classList.contains('gt-all-enz')) {
+        // the bar sets the enzymes of every digest lane already on the gel
+        const e2 = parseEnzymes(t.value), digests = state.lanes.filter(l => l.type === 'digest');
+        if (!digests.length) { say('Add a DNA lane first.'); return; }
+        for (const l of digests) l.enzymes = e2.names.join(' ');
+        draw(true);
+        return;
+      }
+      if (t.dataset && t.dataset.pick !== undefined) return;
       if (t.dataset.g) {
         if (t.dataset.g === 'percent') state.percent = Number(t.value);
         else if (t.dataset.g === 'stain') state.stain = t.value;
         else if (t.dataset.g === 'labels') state.ladderLabels = t.checked;
+        else if (t.dataset.g === 'spread') state.spread = Number(t.value) || 1;
+        else if (t.dataset.g === 'exposure') state.exposure = Number(t.value) || 1;
         draw(false);
         return;
       }
@@ -169,18 +176,26 @@
       if (f === 'partial') l.partial = t.checked;
       else if (f === 'tabId') l.tabId = Number(t.value);
       else l[f] = t.value;
+      // the last custom ladder typed is kept, and starts the next one
+      if (f === 'customSizes' && root.CloneBio.libraryStore && root.CloneBio.libraryStore.setSetting) root.CloneBio.libraryStore.setSetting('gelCustomLadder', t.value);
       // choosing a different ladder may add or remove the custom-sizes box, which needs a rebuild
       draw(f === 'ladder');
     }
     root_.addEventListener('input', onField);
     root_.addEventListener('change', onField);
 
+    // Every DNA sequence open on this bench gets a lane the first time the gel sees it (later ones as they are opened); removing the lane keeps it off
+    const seen = new Set();
+    function importNew() {
+      for (const x of seqs()) { if (seen.has(x.tabId)) continue; seen.add(x.tabId); state.lanes.push(newLane('digest', { tabId: x.tabId })); }
+    }
     // start with a ladder so the first picture has something to read sizes from
     add('ladder');
+    importNew(); draw(true);
 
     return {
       // Called when the tab is shown, in case sequences were opened, closed or edited meanwhile.
-      refresh() { draw(true); },
+      refresh() { importNew(); draw(true); },
       // Cmd/Ctrl-S and Cmd/Ctrl-Shift-S save the gel as a picture.
       savePicture,
       // Fragment sizes sent from another tab, such as the products of a PCR.

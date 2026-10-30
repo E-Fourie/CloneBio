@@ -35,10 +35,13 @@
     };
     return new Promise(resolve => {
       let done = false;
-      const finish = v => { if (done) return; done = true; dlg.removeEventListener('input', refresh); dlg.removeEventListener('change', refresh); dlg.removeEventListener('cancel', onCancel); apply.onclick = q('#ins-cancel').onclick = null; if (dlg.open) dlg.close(); busy = false; resolve(v); };
+      const finish = v => { if (done) return; done = true; dlg.removeEventListener('input', refresh); dlg.removeEventListener('change', refresh); dlg.removeEventListener('cancel', onCancel); dlg.removeEventListener('keydown', onKey); apply.onclick = q('#ins-cancel').onclick = null; if (dlg.open) dlg.close(); busy = false; resolve(v); };
       const onCancel = e => { e.preventDefault(); finish(null); };
       apply.onclick = () => { const b = bases(); if (b.length) finish(b); };
       q('#ins-cancel').onclick = () => finish(null);
+      // Enter inserts (Shift+Enter is a new line), Esc cancels
+      const onKey = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { const b = bases(); if (b.length) { e.preventDefault(); finish(b); } else e.preventDefault(); } else if (e.key === 'Escape') { e.preventDefault(); finish(null); } };
+      dlg.addEventListener('keydown', onKey);
       dlg.addEventListener('input', refresh); dlg.addEventListener('change', refresh); dlg.addEventListener('cancel', onCancel);
       refresh(); dlg.showModal(); text.focus();
     });

@@ -43,8 +43,8 @@
       restriction: { vector: '', vEnz: '', insert: '', iEnz: '', vPick: null, iPick: null, n: 1 },
       codon: { host: CB.defaults.get('codonHost'), mode: CB.defaults.get('codonMode'), seed: Number(CB.defaults.get('codonSeed')) || 1, avoid: CB.defaults.get('codonAvoid') },
       golden: { enzyme: CB.defaults.get('ggEnzyme') || 'BsaI', parts: [{ tabId: '', pick: null, left: '', right: '' }, { tabId: '', pick: null, left: '', right: '' }] },
-      overlap: { overlap: Number(CB.defaults.get('overlapBases')) || 30, minOverlap: Number(CB.defaults.get('overlapMin')) || 15, pieces: [{ tabId: '', from: '', to: '', flip: false, mode: 'pcr' }, { tabId: '', from: '', to: '', flip: false, mode: 'pcr' }] },
-      ends: { vector: '', insert: '', mode: 'ta', pos: 1, remove: 0 },
+      overlap: { overlap: Number(CB.defaults.get('overlapBases')) || 30, minOverlap: Number(CB.defaults.get('overlapMin')) || 15, pieces: [{ tabId: '', from: '', to: '', flip: false, mode: 'pcr', enzymes: '' }, { tabId: '', from: '', to: '', flip: false, mode: 'pcr', enzymes: '' }] },
+      ends: { vector: '', insert: '', mode: 'ta', pos: 1, remove: 0, enzyme: '' },
       ligation: { vectorBp: 3000, vectorNg: 50, insertBp: 1000, ratio: 3 }
     };
     let result = null;   // { html, products: [doc] } for the method on show
@@ -160,12 +160,13 @@
       }
       if (m === 'overlap') {
         const s = state.overlap;
-        return '<p class="cl-help">List the pieces in the order they should join around the circle. <b>Assemble</b> joins pieces that already share a matching end. <b>Design primers</b> adds the overlapping tails needed to make pieces amplified by PCR join their neighbours.</p>' +
+        return '<p class="cl-help">List the pieces in the order they should join around the circle. <b>Assemble</b> joins pieces that already share a matching end. <b>Design primers</b> adds the overlapping tails needed to make pieces amplified by PCR join their neighbours. A piece can also be cut out of a plasmid with enzymes: the largest piece that results is used as it is.</p>' +
           '<div class="cl-grid"><label>Overlap at each joint (bases)<input class="wb-search" type="number" min="10" max="80" data-o="overlap" value="' + s.overlap + '"></label><label>Smallest overlap to accept (bases)<input class="wb-search" type="number" min="8" max="60" data-o="minOverlap" value="' + s.minOverlap + '"></label></div>' +
           '<div class="cl-rows">' + s.pieces.map((p, i) => '<div class="cl-row cl-piece">' + '<span class="cl-n">' + (i + 1) + '</span>' + seqSelect('data-piece="' + i + '" data-pf="tabId"', p.tabId) +
             '<label class="cl-mini">from<input class="wb-search" data-piece="' + i + '" data-pf="from" placeholder="1" value="' + esc(p.from) + '"></label><label class="cl-mini">to<input class="wb-search" data-piece="' + i + '" data-pf="to" placeholder="end" value="' + esc(p.to) + '"></label>' +
             '<label class="wb-check"><input type="checkbox" data-piece="' + i + '" data-pf="flip"' + (p.flip ? ' checked' : '') + '> reverse</label>' +
-            '<select class="wb-select" data-piece="' + i + '" data-pf="mode"><option value="pcr"' + (p.mode === 'pcr' ? ' selected' : '') + '>amplify by PCR</option><option value="fixed"' + (p.mode === 'fixed' ? ' selected' : '') + '>use as it is</option></select>' +
+            '<select class="wb-select" data-piece="' + i + '" data-pf="mode"><option value="pcr"' + (p.mode === 'pcr' ? ' selected' : '') + '>amplify by PCR</option><option value="fixed"' + (p.mode === 'fixed' ? ' selected' : '') + '>use as it is</option><option value="digest"' + (p.mode === 'digest' ? ' selected' : '') + '>cut with enzymes</option></select>' +
+            (p.mode === 'digest' ? '<label class="cl-mini">cut with' + CB.views.enzymeChipsHtml('data-piece="' + i + '" data-pf="enzymes"', p.enzymes) + '</label>' : '') +
             (s.pieces.length > 2 ? '<button type="button" data-del-piece="' + i + '" aria-label="Remove this piece">×</button>' : '') + '</div>').join('') + '</div>' +
           '<div class="cl-actions"><button type="button" data-add-piece="1">+ Add a piece</button><button type="button" data-run="assemble">Assemble</button><button type="button" class="primary" data-run="primers">Design primers</button></div>';
       }
@@ -173,7 +174,7 @@
       return '<p class="cl-help">Open the vector at one place (optionally removing some bases) and put the insert in. TA cloning needs a single 3′ A on the insert (as Taq makes) and 3′ T ends on the vector.</p>' +
         '<div class="cl-grid"><label>Vector' + seqSelect('data-e="vector"', s.vector, true) + '</label><label>Insert' + seqSelect('data-e="insert"', s.insert) + '</label>' +
         '<label>Open the vector after base<input class="wb-search" type="number" min="0" data-e="pos" value="' + s.pos + '"></label><label>Bases to remove there<input class="wb-search" type="number" min="0" data-e="remove" value="' + s.remove + '"></label>' +
-        '<label>Ends<select class="wb-select" data-e="mode"><option value="ta"' + (s.mode === 'ta' ? ' selected' : '') + '>TA (single A / T overhang)</option><option value="blunt"' + (s.mode === 'blunt' ? ' selected' : '') + '>Blunt</option></select></label></div>' +
+        '<label>Or open the vector with an enzyme' + CB.views.enzymeChipsHtml('data-e="enzyme"', s.enzyme) + '</label><label>Ends<select class="wb-select" data-e="mode"><option value="ta"' + (s.mode === 'ta' ? ' selected' : '') + '>TA (single A / T overhang)</option><option value="blunt"' + (s.mode === 'blunt' ? ' selected' : '') + '>Blunt</option></select></label></div>' +
         '<div class="cl-actions"><button type="button" class="primary" data-run="1">Find products</button></div>';
     }
 
@@ -291,22 +292,35 @@
           products = r.products.map(p => p.doc);
         } else if (m === 'overlap') {
           const s = state.overlap;
+          const digestNotes = [];
           const pieces = s.pieces.map((p, i) => {
             const d = byTab(p.tabId, null, []); if (!d) return null;
+            if (p.mode === 'digest') {
+              // the piece is cut out of the sequence: the largest fragment the enzymes make
+              const e = enzNames(p.enzymes);
+              if (!e.names.length || e.bad.length) { digestNotes.push('Piece ' + (i + 1) + ': choose the enzymes to cut with.'); return null; }
+              const r = CB.digest.digest(d.doc, e.names);
+              const frags = r.fragments.filter(f => !f.uncut);
+              if (!frags.length) { digestNotes.push('Piece ' + (i + 1) + ': ' + e.names.join(' + ') + ' does not cut ' + d.name + '.'); return null; }
+              const big = frags.reduce((a, b) => (b.length > a.length ? b : a));
+              if (frags.length > 1) digestNotes.push('Piece ' + (i + 1) + ': ' + frags.length + ' fragments result from the digest; the largest (' + fmt(big.length) + ' bp) is used.');
+              return { doc: d.doc, from: big.from, to: big.to, flip: !!p.flip, mode: 'fixed', ring: true, name: d.name + ' (' + e.names.join(' + ') + ' fragment)' };
+            }
             const n = d.doc.seq.length, from = p.from === '' ? 0 : Math.max(0, parseInt(p.from, 10) - 1), to = p.to === '' ? n : Math.min(n, parseInt(p.to, 10));
             return { doc: d.doc, from, to, flip: !!p.flip, mode: p.mode, name: d.name + (p.from !== '' || p.to !== '' ? ' ' + (from + 1) + '..' + to : '') };
           });
-          if (pieces.some(p => !p || !(p.to > p.from))) { show(notes(['Check the piece ranges: each needs a start before its end.'])); return; }
+          if (digestNotes.length && pieces.some(p => !p)) { show(notes(digestNotes)); return; }
+          if (pieces.some(p => !p || !(p.ring || p.to > p.from))) { show(notes(['Check the piece ranges: each needs a start before its end.'])); return; }
           if (kind === 'primers') {
             const r = C.designOverlapPrimers(pieces, { overlap: Number(s.overlap) || 30 });
-            html += notes(derivedNotes.concat(r.notes));
+            html += notes(derivedNotes.concat(digestNotes, r.notes));
             html += '<h3>Primers</h3><table class="wb-table cl-table"><thead><tr><th>Piece</th><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Tail</th><th>Binds</th><th>Tm</th></tr></thead><tbody>' + r.pieces.map(p => p.fwd ? [['fwd', p.fwd], ['rev', p.rev]].map(([k, x]) => '<tr><td>' + esc(p.name) + '</td><td>' + esc(x.name) + '</td><td class="mono">' + esc(x.seq) + '</td><td class="mono cl-tail">' + esc(x.tail) + '</td><td class="mono">' + esc(x.binding) + '</td><td>' + (isFinite(x.tm) ? x.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') : '<tr><td>' + esc(p.name) + '</td><td colspan="5">' + (p.mode === 'fixed' ? 'used as it is, no primers' : 'no primers could be made') + '</td></tr>').join('') + '</tbody></table>';
             html += '<h3>Joints</h3><table class="wb-table cl-table"><thead><tr><th>Between</th><th>Shared overlap</th><th>Tm</th></tr></thead><tbody>' + r.junctions.map(j => '<tr><td>' + (j.between[0] + 1) + ' → ' + (j.between[1] + 1) + '</td><td class="mono">' + esc(j.overlap || '') + (j.note ? ' <span class="cl-note">' + esc(j.note) + '</span>' : '') + '</td><td>' + (isFinite(j.tm) ? j.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') + '</tbody></table>';
           } else {
             const frags = pieces.map(p => { const f = A.bluntFragment(p.doc, p.from, p.to, p.name); return p.flip ? A.flip(f) : f; });
             const rings = C.overlapAssemble(frags, { minOverlap: Number(s.minOverlap) || 15 });
             const out = rings.map((r, i) => ({ doc: A.buildDoc(r, 'Overlap assembly' + (rings.length > 1 ? ' ' + (i + 1) : '')), seq: r.seq, notes: ['Overlaps (bases): ' + r.overlaps.join(', ')] }));
-            html += notes(derivedNotes);
+            html += notes(derivedNotes.concat(digestNotes));
             html += rings.length ? '' : notes(['These pieces do not form a ring: each needs an end of at least ' + (Number(s.minOverlap) || 15) + ' bases matching the start of the next. Use Design primers to add the overlaps.']);
             html += '<h3>Products</h3>' + productsHtml(out);
             products = out.map(p => p.doc);
@@ -314,9 +328,18 @@
         } else {
           const s = state.ends, v = byTab(s.vector), ins = byTab(s.insert, null, []);
           if (!v || !ins) { show('<p class="cl-none">Choose a vector and an insert.</p>'); return; }
-          const n = v.doc.seq.length, pos = Math.min(Math.max(0, parseInt(s.pos, 10) || 0), n), rem = Math.min(Math.max(0, parseInt(s.remove, 10) || 0), n - 1);
+          const n = v.doc.seq.length;
+          let pos = Math.min(Math.max(0, parseInt(s.pos, 10) || 0), n), rem = Math.min(Math.max(0, parseInt(s.remove, 10) || 0), n - 1);
+          const endNotes = [];
+          if (enzNames(s.enzyme).names.length) {
+            // an enzyme opens the vector where it cuts, instead of a typed position; one that cuts once, leaving nothing out
+            const names = enzNames(s.enzyme).names, r0 = CB.digest.digest(v.doc, names);
+            if (r0.cuts.length !== 1) { show(notes(['Opening the vector needs an enzyme that cuts it exactly once; ' + names.join(' + ') + ' cuts ' + r0.cuts.length + ' times.'])); return; }
+            pos = r0.cuts[0].pos % n; rem = 0;
+            if (r0.cuts[0].site && r0.fragments[0] && r0.fragments[0].leftEnd && r0.fragments[0].leftEnd.kind !== 'blunt') endNotes.push(names.join(' + ') + ' leaves sticky ends; the vector is opened at its cut site and treated as ' + (s.mode === 'blunt' ? 'blunt' : 'TA') + '-ended. Choose a blunt cutter for a true blunt-end clone.');
+          }
           const r = C.endClone({ vector: { doc: v.doc, from: pos, to: (pos + rem) % n }, insert: { doc: ins.doc }, mode: s.mode });
-          html += notes(derivedNotes.concat(r.notes)) + '<h3>Products</h3>' + productsHtml(r.products);
+          html += notes(derivedNotes.concat(endNotes, r.notes)) + '<h3>Products</h3>' + productsHtml(r.products);
           products = r.products.map(p => p.doc);
         }
       } catch (e) {
@@ -335,7 +358,7 @@
       else if (t.dataset.pf3) state.golden.parts[Number(t.dataset.part)].enzyme = t.value;
       else if (t.dataset.pf2) state.golden.parts[Number(t.dataset.part)][t.dataset.pf2] = t.value.toUpperCase();
       else if (t.dataset.part != null) { state.golden.parts[Number(t.dataset.part)].tabId = t.value; draw(true); }
-      else if (t.dataset.pf) { const p = state.overlap.pieces[Number(t.dataset.piece)]; p[t.dataset.pf] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.pf === 'tabId') draw(true); }
+      else if (t.dataset.pf) { const p = state.overlap.pieces[Number(t.dataset.piece)]; p[t.dataset.pf] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.pf === 'tabId' || t.dataset.pf === 'mode') draw(true); }
       else if (t.dataset.o) state.overlap[t.dataset.o] = t.value;
       else if (t.dataset.l) { state.ligation[t.dataset.l] = t.value; draw(true); }
       else if (t.dataset.e) { state.ends[t.dataset.e] = t.value; if (t.dataset.e === 'insert') draw(true); }
@@ -351,7 +374,7 @@
       else if (t.dataset.insMove) { const r = state.restriction, [k, d] = t.dataset.insMove.split(':').map(Number), j = k + d; if (j >= 0 && j < r.n) { const a = insKeys(k), b = insKeys(j); [r[a.tab], r[b.tab]] = [r[b.tab], r[a.tab]]; [r[a.enz], r[b.enz]] = [r[b.enz], r[a.enz]]; resetPicks(); draw(true); } }
       else if (t.dataset.addPart) { state.golden.parts.push({ tabId: valid('', state.golden.parts.length), pick: null }); draw(true); }
       else if (t.dataset.delPart) { state.golden.parts.splice(Number(t.dataset.delPart), 1); draw(true); }
-      else if (t.dataset.addPiece) { state.overlap.pieces.push({ tabId: valid('', state.overlap.pieces.length), from: '', to: '', flip: false, mode: 'pcr' }); draw(true); }
+      else if (t.dataset.addPiece) { state.overlap.pieces.push({ tabId: valid('', state.overlap.pieces.length), from: '', to: '', flip: false, mode: 'pcr', enzymes: '' }); draw(true); }
       else if (t.dataset.delPiece) { state.overlap.pieces.splice(Number(t.dataset.delPiece), 1); draw(true); }
       else if (t.dataset.open != null && result) { const d = result.products[Number(t.dataset.open)]; if (d) options.openDoc(d); }
     }

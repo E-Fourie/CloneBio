@@ -187,6 +187,7 @@ function buildMenu() {
       label: 'Sequence',
       submenu: [
         item('Find Known Features', 'detect-features', 'CmdOrCtrl+Shift+D'),
+        item('New Annotation from Selection…', 'new-annotation', 'CmdOrCtrl+T'),
         item('New Primer from Selection…', 'new-primer', 'CmdOrCtrl+R'),
         { type: 'separator' },
         item('Make Circular / Linear', 'toggle-topology'),
@@ -230,7 +231,7 @@ function buildMenu() {
         { label: 'Sequence Views', submenu: [
           item('Overview (Map)', 'view-map', 'CmdOrCtrl+Alt+1'), item('Sequence', 'view-sequence', 'CmdOrCtrl+Alt+2'), item('Enzymes', 'view-enzymes', 'CmdOrCtrl+Alt+3'),
           item('Digest', 'view-digest', 'CmdOrCtrl+Alt+4'), item('Primers', 'view-primers', 'CmdOrCtrl+Alt+5'), item('Protein', 'view-protein', 'CmdOrCtrl+Alt+6'),
-          item('Features', 'view-features', 'CmdOrCtrl+Alt+7')
+          item('Features', 'view-features', 'CmdOrCtrl+Alt+7'), item('History', 'view-history', 'CmdOrCtrl+Alt+8')
         ] },
         { label: 'Show or Hide', submenu: [
           item('Enzyme Sites', 'toggle-enzymes'), item('Other Names for the Same Site', 'toggle-alts'), item('Annotations on the Map', 'toggle-annotations'), item('Primers on the Map', 'toggle-primers'),

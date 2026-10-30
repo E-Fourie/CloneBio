@@ -13,7 +13,7 @@ function sample() {
       { type: 'misc_feature', name: 'wrap', strand: 1, locations: [{ from: 380, to: 20, strand: 1 }], qualifiers: { label: ['wrap'] } },
       { type: 'CDS', name: 'split', strand: 1, locations: [{ from: 200, to: 230, strand: 1 }, { from: 260, to: 300, strand: 1 }], qualifiers: { label: ['split'] } },
       { type: 'misc_feature', name: 'plain', strand: 0, locations: [{ from: 320, to: 340, strand: 0 }], qualifiers: { label: ['plain'] } },
-      { type: 'primer_bind', name: 'M13 fwd', strand: 1, locations: [{ from: 30, to: 47, strand: 1 }], qualifiers: { label: ['M13 fwd'], note: ['primer TGTAAAACGACGGCCAGT'] } }
+      { type: 'primer_bind', name: 'M13 fwd', strand: 1, locations: [{ from: 30, to: 47, strand: 1 }], qualifiers: { label: ['M13 fwd'], note: ['primer ' + seq.slice(29, 47)] } }
     ]
   });
 }
@@ -74,4 +74,29 @@ test('parse() recognises every format it writes', () => {
   assert.equal(F.parse('a.txt', enc(F.writePlain(d))).docs[0].seq, d.seq);
   assert.throws(() => F.parse('a.dat', enc('hello there')));
   assert.equal(F.writeAs('embl', d), F.writeEmbl(d));
+});
+
+test('the record of what was done to a sequence is kept in the file and read back', () => {
+  const F = require('../app/js/core/formats.js');
+  const d = F.makeDoc({ name: 't', molecule: 'DNA', seq: 'ATGC'.repeat(10), circular: true, features: [], meta: { history: [{ at: '2026-10-30T01:02:03.000Z', label: 'Inserted 4 bp' }, { at: '2026-10-30T01:05:00.000Z', label: 'Added "Linker"' }] } });
+  for (const [write, read] of [[F.writeGenBank, F.parseGenBank], [F.writeEmbl, F.parseEmbl]]) {
+    const back = read(write(d))[0];
+    assert.deepStrictEqual(back.meta.history, d.meta.history);
+    assert.strictEqual(back.seq, d.seq);
+  }
+});
+test('a feature type that is not a GenBank key survives a save', () => {
+  const F = require('../app/js/core/formats.js');
+  const d = F.makeDoc({ name: 't', molecule: 'DNA', seq: 'ATGC'.repeat(10), features: [{ type: 'Editing History Replacement', name: 'C', strand: 0, locations: [{ from: 3, to: 4, strand: 0 }], qualifiers: {} }] });
+  const back = F.parseGenBank(F.writeGenBank(d))[0];
+  assert.strictEqual(back.features.length, 1);
+  assert.strictEqual(back.features[0].type, 'Editing History Replacement');
+});
+
+test('a primer site whose 3′ end does not pair is not kept as a primer site', () => {
+  const d = sample();
+  const bad = Object.assign({}, d.features[5], { name: 'bad', locations: [{ from: 200, to: 217, strand: 1 }], qualifiers: { label: ['bad'], note: ['primer ' + d.seq.slice(199, 213) + 'TTTT'.replace(/./g, c => (d.seq[216] === c ? 'A' : c))] } });
+  const d2 = Object.assign({}, d, { features: d.features.concat([bad]) });
+  const back = F.parseGenBank(F.writeGenBank(d2))[0];
+  assert.deepStrictEqual(back.features.filter(f => f.type === 'primer_bind').map(f => f.name), ['M13 fwd']);
 });

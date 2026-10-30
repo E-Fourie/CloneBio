@@ -146,14 +146,21 @@
     }
     function renderDesign() {
       const d = state.design, reg = regionOfSelection();
-      let h = '<div class="pp-section"><h3>Design primers to amplify a region</h3>' +
-        '<p class="pp-hint">' + (reg.whole ? 'No region is selected, so the whole sequence will be amplified. Select a region in the Sequence or Map view first to amplify just that.' : 'Region: <b>' + rangeOf(reg.from, reg.to) + '</b> (' + num(reg.to - reg.from) + ' bp). The product will include all of it.') + '</p>' +
-        '<div class="pp-form pp-opts">' +
-        '<label>Target Tm <input type="number" step="0.5" min="40" max="80" data-d="targetTm" value="' + d.targetTm + '"> °C</label>' +
-        '<label>Length <input type="number" min="14" max="40" data-d="minLen" value="' + d.minLen + '"> to <input type="number" min="14" max="45" data-d="maxLen" value="' + d.maxLen + '"></label>' +
-        '<label>Forward tail <input class="mono" data-d="fwdTail" value="' + esc(d.fwdTail) + '" placeholder="e.g. GGTCTC"></label><label>Reverse tail <input class="mono" data-d="revTail" value="' + esc(d.revTail) + '" placeholder="e.g. GGTCTC"></label>' +
-        '<label class="wb-check"><input type="checkbox" data-d="exact"' + (d.exact ? ' checked' : '') + '> Primers must start exactly at the ends of the region</label>' +
-        '<button type="button" class="primary" data-act="design">Design primers</button></div><div class="pp-pairs"></div></div>';
+      // a short form: what to amplify, how the primers should behave, and anything to add to their ends
+      const field = (label, input, help) => '<label class="pp-field"><span class="pp-field-label">' + label + '</span>' + input + (help ? '<span class="pp-field-help">' + help + '</span>' : '') + '</label>';
+      const h = '<div class="pp-design">' +
+        '<div class="pp-region"><span class="pp-step">1</span><div><div class="pp-region-title">Region to amplify</div><div class="pp-region-text">' +
+        (reg.whole ? 'The whole sequence (' + num(reg.to - reg.from) + ' bp). Select part of it in the Sequence or Map view to amplify just that.' : '<b>' + rangeOf(reg.from, reg.to) + '</b> · ' + num(reg.to - reg.from) + ' bp, all of it in the product.') + '</div></div></div>' +
+        '<div class="pp-region"><span class="pp-step">2</span><div class="pp-region-body"><div class="pp-region-title">Primer settings</div><div class="pp-grid">' +
+        field('Melting temperature', '<span class="pp-unit"><input type="number" step="0.5" min="40" max="80" data-d="targetTm" value="' + d.targetTm + '"><i>°C</i></span>') +
+        field('Length', '<span class="pp-unit"><input type="number" min="14" max="40" data-d="minLen" value="' + d.minLen + '"><i>to</i><input type="number" min="14" max="45" data-d="maxLen" value="' + d.maxLen + '"><i>bases</i></span>') +
+        '</div><label class="pp-check-row"><input type="checkbox" data-d="exact"' + (d.exact ? ' checked' : '') + '> Start exactly at the ends of the region</label></div></div>' +
+        '<div class="pp-region"><span class="pp-step">3</span><div class="pp-region-body"><div class="pp-region-title">Add to the 5′ end <small>(optional)</small></div><div class="pp-grid">' +
+        field('Forward primer', '<input class="mono" data-d="fwdTail" value="' + esc(d.fwdTail) + '" placeholder="e.g. GGTCTC" spellcheck="false">') +
+        field('Reverse primer', '<input class="mono" data-d="revTail" value="' + esc(d.revTail) + '" placeholder="e.g. GGTCTC" spellcheck="false">') +
+        '</div><p class="pp-field-help">Tails are extra bases that do not pair, such as an enzyme site. The pairing part always ends at the primer\'s 3′ end.</p></div></div>' +
+        '<div class="pp-go"><button type="button" class="primary" data-act="design">Design primers</button></div>' +
+        '<div class="pp-pairs"></div></div>';
       body.innerHTML = h;
       renderPairs();
     }
@@ -164,12 +171,16 @@
       if (state.pairs === null) { el.innerHTML = ''; return; }
       if (typeof state.pairs === 'string') { el.innerHTML = '<p class="wb-flag">' + esc(state.pairs) + '</p>'; return; }
       if (!state.pairs.length) { el.innerHTML = '<p class="pp-empty">No suitable pair was found. Try a wider length range, a different Tm, or allow primers to start outside the region.</p>'; return; }
-      let h = '<table class="wb-table pp-table"><thead><tr><th>#</th><th>Forward 5′→3′</th><th>Tm</th><th>Reverse 5′→3′</th><th>Tm</th><th>Product</th><th>Notes</th><th></th></tr></thead><tbody>';
+      let h = '<div class="pp-pair-list">';
       state.pairs.forEach((p, i) => {
         const ft = p.fwd.full.length - p.fwd.binding.length, rt = p.rev.full.length - p.rev.binding.length;
-        h += '<tr data-i="' + i + '"><td>' + (i + 1) + '</td><td class="mono pp-seq">' + seqHtml(p.fwd.full, ft) + '</td><td>' + deg(p.fwd.info.tm) + '</td><td class="mono pp-seq">' + seqHtml(p.rev.full, rt) + '</td><td>' + deg(p.rev.info.tm) + '</td><td>' + num(p.size) + ' bp</td><td class="pp-note">' + esc(p.notes.join('; ') || (p.tmDiff < 1 ? 'Tm matched within 1 °C' : '')) + '</td><td class="pp-actions"><button type="button" data-act="use-pair">Add to sequence</button></td></tr>';
+        const note = esc(p.notes.join('; ') || (p.tmDiff < 1 ? 'Melting temperatures match within 1 °C' : ''));
+        h += '<div class="pp-pair" data-i="' + i + '"><div class="pp-pair-head"><b>Pair ' + (i + 1) + '</b><span>' + num(p.size) + ' bp product</span><button type="button" class="primary" data-act="use-pair">Add to sequence</button></div>' +
+          '<div class="pp-pair-row"><span>Forward</span><code class="mono pp-seq">' + seqHtml(p.fwd.full, ft) + '</code><em>' + deg(p.fwd.info.tm) + '</em></div>' +
+          '<div class="pp-pair-row"><span>Reverse</span><code class="mono pp-seq">' + seqHtml(p.rev.full, rt) + '</code><em>' + deg(p.rev.info.tm) + '</em></div>' +
+          (note ? '<div class="pp-pair-note">' + note + '</div>' : '') + '</div>';
       });
-      el.innerHTML = h + '</tbody></table><p class="pp-hint">Ranked best first. Each pair was checked for uniqueness on this sequence, 3′ end strength, runs, hairpins and primer-dimers (estimates). Tm is for the pairing part; tails are not counted.</p>';
+      el.innerHTML = h + '</div><p class="pp-hint">Best first. Each pair was checked for uniqueness, 3′ end strength, runs, hairpins and primer-dimers (estimates). Melting temperature is for the pairing part; dimmed tails are not counted.</p>';
     }
     function runDesign() {
       const d = state.design, reg = regionOfSelection();
@@ -381,8 +392,9 @@
         const add = actions.querySelector('[data-pda=add]'); if (add) add.disabled = !st.checked.size;
       };
       const onKey = e => {
-        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && isNew) { e.preventDefault(); finishAdd(); }
-        else if (e.key === 'Enter' && e.target.id === 'pd-name') { e.preventDefault(); dlg.querySelector('#pd-seq').focus(); }
+        // Enter adds the primer (from the name box it first moves on to the sequence), Esc cancels
+        if (e.key === 'Enter' && e.target.id === 'pd-name') { e.preventDefault(); dlg.querySelector('#pd-seq').focus(); }
+        else if (e.key === 'Enter' && !e.shiftKey && isNew && e.target.tagName !== 'BUTTON') { e.preventDefault(); finishAdd(); }
       };
       dlg.addEventListener('click', onClick); dlg.addEventListener('input', onInput); dlg.addEventListener('change', onChange); dlg.addEventListener('keydown', onKey); dlg.addEventListener('cancel', onCancel);
       dlg.showModal();
@@ -401,7 +413,7 @@
       if (t.dataset.sub) { state.sub = t.dataset.sub; render(); return; }
       const act = t.dataset.act;
       if (!act) return;
-      const row = t.closest('tr'), d = doc();
+      const row = t.closest('tr, .pp-pair'), d = doc();
       if (act === 'new-primer') openPrimerDialog({ mode: 'new' });
       else if (act === 'view-primer') { const p = PL.primersOf(d).find(x => x.key === row.dataset.key); if (p) openPrimerDialog({ mode: 'view', primer: p }); }
       else if (act === 'add-extra') {

@@ -64,7 +64,7 @@
           (isRef ? '<span class="al-badge small">ref</span>' : '') +
           (s.pasted ? '<button type="button" class="al-x" data-del="' + esc(s.key) + '" aria-label="Remove ' + esc(s.name) + '">×</button>' : '') + '</div>';
       }).join('') : '<p class="al-empty">No sequences yet. Open sequences as tabs, import a FASTA file, or paste one.</p>') + '</div>';
-      h += '<div class="al-adds"><button type="button" class="al-add" data-act="import">Import FASTA…</button><button type="button" class="al-add" data-act="togglepaste" aria-expanded="' + state.pasteOpen + '">Paste a sequence</button></div>';
+      h += '<div class="al-adds"><button type="button" class="al-add" data-act="import">Open a file…</button><button type="button" class="al-add" data-act="togglepaste" aria-expanded="' + state.pasteOpen + '">Paste a sequence</button></div>';
       if (state.pasteOpen) h += '<div class="al-paste"><input class="wb-search" data-paste="name" placeholder="Name (optional)"><textarea class="st-text mono" rows="4" data-paste="text" placeholder="Paste bases or amino acids, or FASTA" spellcheck="false"></textarea><button type="button" data-act="paste">Add to the list</button></div>';
       if (!bamMode) {
         const sc = state.scoring;
@@ -329,6 +329,8 @@
       return added;
     }
     async function importFasta() {
+      // a file from the computer opens as a tab in this bench, like any other, and shows up in the list
+      if (options.openFile) { await options.openFile(); drawForm(); drawOut(); return; }
       if (!options.importFiles) return;
       addSequenceFiles(await options.importFiles());
       drawForm(); drawOut();

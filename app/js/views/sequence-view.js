@@ -8,6 +8,7 @@
 //   sv.setSites(sites)       [{ name, cutTop, cutBottom }] cut positions (boundaries) to mark
 //   sv.setSelection(range)   { from, to } or null
 //   sv.setTranslations(bool) show amino acids under CDS features
+//   sv.setGrouping(bool)     a space after every ten bases, or none
 //   sv.scrollTo(pos)
 //   sv.destroy()
 (function (root) {
@@ -15,13 +16,13 @@
   const f1 = v => Math.round(v * 10) / 10;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const LINE_H = 23, LANE_H = 22, ENZ_H = 15, TRANS_H = 26, GUTTER_CH = 9, PAD = 12, MAX_FEAT_LANES = 6, MAX_TRANS_LANES = 3, PR_H = 19, MAX_PRIMER_LANES = 3, TRACK_H = 17;
+  const LINE_H = 23, LANE_H = 22, ENZ_H = 15, TRANS_H = 26, GUTTER_CH = 9, PAD = 12, MAX_FEAT_LANES = 6, MAX_TRANS_LANES = 3, PR_H = 19, MAX_PRIMER_LANES = 8, TRACK_H = 17;
 
   function createSequenceView(container, opts) {
     const onSelect = (opts && opts.onSelect) || (() => {});
     const onEdit = (opts && opts.onEdit) || (() => {});
     const onCopy = (opts && opts.onCopy) || (() => null);
-    const state = { tracks: [], doc: null, sites: [], selection: null, translations: true, perRow: 60, cw: 8, layers: null, first: -1, last: -1, rows: [], total: 0 };
+    const state = { tracks: [], doc: null, sites: [], selection: null, translations: true, group: 10, perRow: 60, cw: 8, layers: null, first: -1, last: -1, rows: [], total: 0 };
 
     container.classList.add('seqview');
     const scroller = document.createElement('div');
@@ -39,9 +40,10 @@
     probe.textContent = '0123456789';
     scroller.appendChild(probe);
 
-    const colX = i => (i + Math.floor(i / 10)) * state.cw;
+    // bases are set in groups of `state.group` with a space between (10 by default); 0 runs them together
+    const colX = i => (i + (state.group ? Math.floor(i / state.group) : 0)) * state.cw;
     const gutterPx = () => GUTTER_CH * state.cw;
-    const boundaryX = i => (i % 10 === 0 && i > 0 ? colX(i) - state.cw / 2 : colX(i));
+    const boundaryX = i => (state.group && i % state.group === 0 && i > 0 ? colX(i) - state.cw / 2 : colX(i));
     const rowCount = () => state.rows.length;
 
     // Annotations and primers can be hidden from the sequence; amino acids stay with their coding feature's switch.
@@ -57,19 +59,21 @@
       const n = doc.seq.length;
       state.cw = probe.getBoundingClientRect().width / 10 || 8;
       const avail = Math.max(200, scroller.clientWidth - 24) - gutterPx();
-      state.perRow = Math.max(10, Math.floor((avail / state.cw + 1) / 11) * 10);
+      state.perRow = state.group ? Math.max(10, Math.floor((avail / state.cw + 1) / (state.group + 1)) * state.group) : Math.max(10, Math.floor(avail / state.cw / 10) * 10);
       // Primers are not features: they are drawn as arrows on the strand they match (forward ones above the DNA, reverse ones
       // below), with any part that does not pair shown as a dashed tail.
       const featList = doc.features.filter(f => f.type !== 'primer_bind');
       const lanes = layout.assignLanes(featList.map(f => ({ parts: f.locations })), n);
       const laneOf = new Map(featList.map((f, i) => [f, lanes[i]]));
       const primers = doc.features.filter(f => f.type === 'primer_bind').map(f => { const pa = primerAlignment(f, n); return { f, pa, tail: pa ? pa.aln.tail : primerTail(f, n), fwd: f.strand >= 0 }; });
-      const span = p => p.f.locations.map(l => (p.fwd ? { from: Math.max(0, l.from - p.tail), to: l.to } : { from: l.from, to: Math.min(n, l.to + p.tail) }));
+      // the room a primer takes: its letters, any tail, the arrowhead and its name, so primers that bind the same place stack in lanes instead of overlapping
+      const span = p => { const trim = p.pa ? p.pa.aln.trim || 0 : 0, label = Math.ceil(p.f.name.length * 0.75) + 3; return p.f.locations.map(l => (p.fwd ? { from: Math.max(0, l.from + trim - p.tail), to: Math.min(n, l.to + label) } : { from: Math.max(0, l.from - label), to: Math.min(n, l.to - trim + p.tail) })); };
       const fwdList = primers.filter(p => p.fwd), revList = primers.filter(p => !p.fwd);
       const fLanes = layout.assignLanes(fwdList.map(p => ({ parts: span(p) })), n), rLanes = layout.assignLanes(revList.map(p => ({ parts: span(p) })), n);
       fwdList.forEach((p, i) => { p.lane = Math.min(fLanes[i], MAX_PRIMER_LANES - 1); });
       revList.forEach((p, i) => { p.lane = Math.min(rLanes[i], MAX_PRIMER_LANES - 1); });
-      const cds = doc.features.filter(f => f.type === 'CDS' && doc.molecule === 'DNA');
+      const realCds = doc.features.filter(f => f.type === 'CDS' && doc.molecule === 'DNA');
+      const cds = realCds.concat(linkerFeatures(realCds, n));
       const tLanes = state.translations && cds.length ? layout.assignLanes(cds.map(f => ({ parts: f.locations })), n) : [];
       const isDna = doc.molecule === 'DNA';
       state.layers = { laneOf, featList, cds, tLanes, isDna, fwdList, revList, span };
@@ -106,6 +110,22 @@
 
     const isIntron = f => /intron/i.test(f.type || '');
 
+    // Two coding features on the same strand with a short stretch between them that keeps them in one reading frame (a linker, for
+    // instance between a tag and a protein) get that stretch translated too, so the amino acids run on unbroken from one to the other.
+    const LINKER_MAX = 90;
+    function linkerFeatures(list, n) {
+      const out = [], simple = f => f.locations.every(l => l.from < l.to);
+      const sorted = list.filter(simple).map(f => ({ f, from: Math.min(...f.locations.map(l => l.from)), to: Math.max(...f.locations.map(l => l.to)), len: f.locations.reduce((t, l) => t + l.to - l.from, 0) })).sort((a, b) => a.from - b.from);
+      for (let i = 0; i + 1 < sorted.length; i++) {
+        const a = sorted[i], b = sorted[i + 1], gap = b.from - a.to;
+        if (a.f.strand !== b.f.strand || a.f.strand === 0 || gap <= 0 || gap > LINKER_MAX || gap % 3 !== 0) continue;
+        // the pair reads on in frame: the first ends on a whole codon and the second starts one
+        if (a.len % 3 !== 0 || b.len % 3 !== 0) continue;
+        out.push({ id: 'link:' + a.f.id + ':' + b.f.id, type: 'CDS', name: 'linker', linker: true, strand: a.f.strand, locations: [{ from: a.to, to: b.from, strand: a.f.strand }], qualifiers: {} });
+      }
+      return out;
+    }
+
     // Amino acids of a coding feature, each with the position of its middle base.
     function translateFeature(doc, f) {
       const n = doc.seq.length;
@@ -116,6 +136,9 @@
         if (l.from > l.to) { for (let i = l.from; i < n; i++) tp.push(i); for (let i = 0; i < l.to; i++) tp.push(i); } else for (let i = l.from; i < l.to; i++) tp.push(i);
       }
       if (f.strand < 0) tp.reverse();
+      // a coding feature that starts part-way into a codon says so in codon_start (1, 2 or 3)
+      const cs = parseInt(((f.qualifiers && f.qualifiers.codon_start) || ['1'])[0], 10);
+      if (cs === 2 || cs === 3) tp = tp.slice(cs - 1);
       const out = [];
       for (let j = 0; j + 3 <= tp.length; j += 3) {
         let codon = '';
@@ -157,7 +180,8 @@
       const aln = root.CloneBio.primeralign.align(P, T);
       const mod = v => ((v % n) + n) % n;
       const posT = j => mod(l.from + (fwd ? j : len - 1 - j));
-      const tail = aln.tail, tailPos = k => mod(fwd ? l.from - tail + k : l.from + len - 1 + tail - k);
+      // bases at the primer's 5′ side that do not pair are not part of the site: the tail starts there, and the site is that much shorter
+      const tail = aln.tail, trim = aln.trim || 0, tailPos = k => mod(fwd ? l.from + trim - tail + k : l.from + len - 1 - trim + tail - k);
       // bulges: runs of extra letters, with the boundary (between two bases of the top strand) they sit on
       const bulges = [];
       for (const o of aln.ops) {
@@ -167,7 +191,7 @@
         const pj = posT(o.after);
         bulges.push({ after: o.after, seq: P[o.p], b: fwd ? pj + 1 : pj });
       }
-      return { f, l, len, fwd, P, own: !!own, aln, T, posT, tailPos, bulges };
+      return { f, l, len: len - trim, fwd, P, own: !!own, aln, T, posT, tailPos, bulges };
     }
     function primersHtml(list, fwd, a, b, gx, y) {
       const n = state.doc.seq.length, cw = state.cw;
@@ -175,7 +199,7 @@
       for (const p of list) {
         const f = p.f, top = y + p.lane * PR_H, P0 = primerSeq(f), pa = p.pa;
         const tip = (len, P) => esc('Primer ' + f.name + (P0 ? '\n5′-' + P + '-3′ (' + P.length + ' bases)' : '') + '\nbinds ' + len + ' bases' + (pa && pa.aln.tail ? '\n' + pa.aln.tail + ' unpaired bases at its 5′ end (pale, dashed)' : '') +
-          (pa && pa.aln.mismatches ? '\n' + pa.aln.mismatches + ' mismatch' + (pa.aln.mismatches > 1 ? 'es' : '') : '') + (pa && pa.aln.insertions ? '\n' + pa.aln.insertions + ' extra base' + (pa.aln.insertions > 1 ? 's' : '') + ' in the primer (bulge)' : '') + (pa && pa.aln.deletions ? '\n' + pa.aln.deletions + ' base' + (pa.aln.deletions > 1 ? 's' : '') + ' missing from the primer' : ''));
+          (pa && pa.aln.mismatches ? '\n' + pa.aln.mismatches + ' mismatch' + (pa.aln.mismatches > 1 ? 'es' : '') : '') + (pa && pa.aln.insertions ? '\n' + pa.aln.insertions + ' extra base' + (pa.aln.insertions > 1 ? 's' : '') + ' in the primer (bulge)' : '') + (pa && pa.aln.deletions ? '\n' + pa.aln.deletions + ' base' + (pa.aln.deletions > 1 ? 's' : '') + ' missing from the primer' : '') + (pa && P0 && !pa.aln.threePrimeOk ? '\n⚠ the 3′ end does not pair here, so a polymerase could not extend this primer' : ''));
         if (pa) {
           const l = pa.l, P = pa.P, cell = (pos, cls, ch) => {
             if (pos < a || pos >= b) return;
@@ -228,7 +252,7 @@
       const a = r * per, b = Math.min(n, a + per);
       const top = R.top;
       const chunk = doc.seq.slice(a, b);
-      const group = s => s.replace(/(.{10})(?=.)/g, '$1 ');
+      const group = s => (state.group ? s.replace(new RegExp('(.{' + state.group + '})(?=.)', 'g'), '$1 ') : s);
       let y = PAD, html = '<div class="sv-row" style="top:' + top + 'px;height:' + R.h + 'px">';
       const dnaTop = PAD + R.enz * ENZ_H + R.feat * LANE_H + R.xf + R.pf * PR_H;
       const gx = gutterPx();
@@ -250,7 +274,7 @@
           if (p < a || p > b || (p === b && b !== n)) continue;
           const x = gx + boundaryX(p - a), label = s.name + (s.others && s.others.length ? ' ' + s.others.join(' ') : '');
           let row = ends[0] < x ? 0 : ends[1] < x ? 1 : -1;
-          if (row >= 0) { ends[row] = x + (label.length + 1) * state.cw * 1.05; const labelTop = y + row * ENZ_H; html += '<div class="sv-leader" data-hot="' + p + '" style="left:' + x + 'px;top:' + (labelTop + ENZ_H - 1) + 'px;height:' + Math.max(0, dnaTop - labelTop - ENZ_H + 1) + 'px"></div><span class="sv-enz' + (state.marked && state.marked.has(p) ? ' marked' : '') + '" data-cut="' + p + '" data-hot="' + p + '" data-name="' + esc(label) + '" title="Click to go to this site; Shift-click another to select and copy between them" style="left:' + x + 'px;top:' + (y + row * ENZ_H) + 'px">' + esc(label) + '</span>'; }
+          if (row >= 0) { ends[row] = x + (label.length + 1) * state.cw * 1.05; const labelTop = y + row * ENZ_H; html += '<div class="sv-leader" data-hot="' + p + '" style="left:' + x + 'px;top:' + (labelTop + ENZ_H - 1) + 'px;height:' + Math.max(0, dnaTop - labelTop - ENZ_H + 1) + 'px"></div><span class="sv-enz' + (s.unique ? ' uniq' : '') + (state.marked && state.marked.has(p) ? ' marked' : '') + '" data-cut="' + p + '" data-hot="' + p + '" data-name="' + esc(label) + '" title="Click to go to this site; Shift-click another to select and copy between them" style="left:' + x + 'px;top:' + (y + row * ENZ_H) + 'px">' + esc(label) + '</span>'; }
         }
       }
       y += R.enz * ENZ_H;
@@ -321,19 +345,20 @@
       if (R.trans) {
         L.cds.forEach((f, k) => {
           const lane = Math.min(L.tLanes[k], MAX_TRANS_LANES - 1);
+          const lk = f.linker ? ' sv-aa-linker' : '';
           for (const t of state.trans.get(f.id) || []) {
             if (t.hi < a || t.lo >= b) continue;
             // one band across the codon's three bases (cut at the end of a row), the letter in the middle base
             const x1 = colX(Math.max(t.lo, a) - a), x2 = colX(Math.min(t.hi, b - 1) - a) + state.cw, top = y + lane * TRANS_H;
-            if (t.pos < a || t.pos >= b) { html += '<span data-lo="' + t.lo + '" data-hi="' + t.hi + '" class="sv-aa sv-aa-part' + (t.index % 2 ? ' sv-aa-odd' : '') + (t.aa === '*' ? ' sv-aa-stop' : '') + '" style="left:' + (gx + x1) + 'px;top:' + (top + 10) + 'px;width:' + (x2 - x1 - 1) + 'px"></span>'; continue; }
-            if ((t.index + 1) % 5 === 0 || t.index === 0) html += '<span data-lo="' + t.lo + '" data-hi="' + t.hi + '" class="sv-aa-num" style="left:' + (gx + x1) + 'px;top:' + top + 'px;width:' + (x2 - x1) + 'px">' + (t.index + 1) + '</span>';
-            html += '<span data-lo="' + t.lo + '" data-hi="' + t.hi + '" class="sv-aa' + (t.index % 2 ? ' sv-aa-odd' : '') + (t.aa === '*' ? ' sv-aa-stop' : '') + '" title="' + (t.index + 1) + '" style="left:' + (gx + x1) + 'px;top:' + (top + 10) + 'px;width:' + (x2 - x1 - 1) + 'px">' + (t.aa === '*' ? '*' : t.aa) + '</span>';
+            if (t.pos < a || t.pos >= b) { html += '<span data-lo="' + t.lo + '" data-hi="' + t.hi + '" class="sv-aa sv-aa-part' + lk + (t.index % 2 ? ' sv-aa-odd' : '') + (t.aa === '*' ? ' sv-aa-stop' : '') + '" style="left:' + (gx + x1) + 'px;top:' + (top + 10) + 'px;width:' + (x2 - x1 - 1) + 'px"></span>'; continue; }
+            if (!f.linker && ((t.index + 1) % 5 === 0 || t.index === 0)) html += '<span data-lo="' + t.lo + '" data-hi="' + t.hi + '" class="sv-aa-num" style="left:' + (gx + x1) + 'px;top:' + top + 'px;width:' + (x2 - x1) + 'px">' + (t.index + 1) + '</span>';
+            html += '<span data-lo="' + t.lo + '" data-hi="' + t.hi + '" class="sv-aa' + lk + (t.index % 2 ? ' sv-aa-odd' : '') + (t.aa === '*' ? ' sv-aa-stop' : '') + '" title="' + (f.linker ? 'linker' : t.index + 1) + '" style="left:' + (gx + x1) + 'px;top:' + (top + 10) + 'px;width:' + (x2 - x1 - 1) + 'px">' + (t.aa === '*' ? '*' : t.aa) + '</span>';
           }
         });
       }
       // aligned reads under the reference, one line each: dots where the read agrees, its base where it differs, a dash where it lacks the base
       if (state.tracks.length) {
-        const ty = y + R.trans * TRANS_H + 6, group = t => t.replace(/(.{10})(?=.)/g, '$1 ');
+        const ty = y + R.trans * TRANS_H + 6, group = t => (state.group ? t.replace(new RegExp('(.{' + state.group + '})(?=.)', 'g'), '$1 ') : t);
         state.tracks.forEach((t, k) => {
           const top = ty + k * TRACK_H;
           let line = '', run = '', cur = '';
@@ -387,9 +412,9 @@
       const box = rows.getBoundingClientRect();
       const x = ev.clientX - box.left - gutterPx(), y = ev.clientY - box.top;
       const r = Math.max(0, Math.min(rowCount() - 1, rowAt(y)));
-      const g = Math.max(0, Math.floor(x / (11 * state.cw)));
-      const within = x - g * 11 * state.cw;
-      const f = g * 10 + Math.max(0, Math.min(10, within / state.cw));
+      const G = state.group, g = G ? Math.max(0, Math.floor(x / ((G + 1) * state.cw))) : 0;
+      const within = x - g * (G + 1) * state.cw;
+      const f = G ? g * G + Math.max(0, Math.min(G, within / state.cw)) : Math.max(0, x / state.cw);
       const n = state.doc.seq.length;
       return Math.max(0, Math.min(n, r * state.perRow + Math.min(state.perRow, Math.round(f))));
     }
@@ -524,7 +549,7 @@
         case 'Delete': ev.preventDefault(); onEdit({ type: 'delete', dir: 1 }); return;
         default:
           // typing adds the DNA letters (A C G T and the codes B D H K M N R S V W Y) to DNA, and amino acids to a protein
-          if (ev.key.length === 1 && (doc.molecule === 'protein' ? /[ACDEFGHIKLMNPQRSTVWYXacdefghiklmnpqrstvwyx*]/ : /[ACGTBDHKMNRSVWYacgtbdhkmnrsvwy]/).test(ev.key)) { ev.preventDefault(); onEdit({ type: 'insert', text: ev.key }); }
+          if (ev.key.length === 1 && (doc.molecule === 'protein' ? /[ACDEFGHIKLMNPQRSTVWYXacdefghiklmnpqrstvwyx*]/ : /[ACGTUBDHKMNRSVWYacgtubdhkmnrsvwy]/).test(ev.key)) { ev.preventDefault(); onEdit({ type: 'insert', text: ev.key }); }
           return;
       }
       ev.preventDefault();
@@ -576,6 +601,8 @@
       setSites(sites) { state.sites = sites || []; if (state.doc) rebuild(); },
       setTracks(list) { state.tracks = list || []; if (state.doc) rebuild(); },
       setTranslations(on) { state.translations = !!on; if (state.doc) rebuild(); },
+      // true: a space after every ten bases (the default); false: bases run together
+      setGrouping(on) { state.group = on ? 10 : 0; if (state.doc) rebuild(); },
       setMarked(list) { state.marked = new Set(list || []); paint(true); },
       setSelection(r) { state.selection = r; if (!r || r.from === r.to) state.focusAtStart = false; paint(true); },
       focus() { scroller.focus(); },

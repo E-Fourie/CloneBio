@@ -14,7 +14,9 @@
   const RULER = 24, COVER = 72, VARS = 16, REFROW = 18, ROW = 7;
 
   function createBamView(host, options) {
-    const state = { px: 0, fit: 1, refIndex: 0, minBq: 20, minFreq: 5, data: null, rows: [], rowCount: 0, busy: false, error: '', hover: null, w: 800, h: 400 };
+    // what counts as the consensus differing from the reference: most of the reads at a place agree on the change
+    const CONSENSUS = { freq: 0.5, reads: 3, depth: 5 };
+    const state = { px: 0, fit: 1, refIndex: 0, minBq: 20, pinned: null, showAll: false, data: null, rows: [], rowCount: 0, busy: false, error: '', hover: null, w: 800, h: 400 };
     host.textContent = '';
     const el = document.createElement('div');
     el.className = 'bv';
@@ -37,7 +39,7 @@
     async function load() {
       const doc = options.getDoc();
       state.busy = true; state.error = ''; drawHead(); drawBar();
-      const r = await options.analyze({ path: options.bam.path, options: { refSeq: doc.seq, refIndex: state.refIndex, minBq: state.minBq, minVarFreq: state.minFreq / 100 } });
+      const r = await options.analyze({ path: options.bam.path, options: { refSeq: doc.seq, refIndex: state.refIndex, minBq: state.minBq, minVarFreq: CONSENSUS.freq, minVarReads: CONSENSUS.reads, minVarDepth: CONSENSUS.depth } });
       state.busy = false;
       if (r.error) { state.error = r.error; state.data = null; drawHead(); drawBar(); drawVars(); draw(); return; }
       state.data = r.result;
@@ -78,21 +80,35 @@
     function drawBar() {
       let h = '';
       if (refs.length > 1) h += '<label>Reference <select class="wb-select" data-f="ref">' + refs.map((r, i) => '<option value="' + i + '"' + (i === state.refIndex ? ' selected' : '') + '>' + esc(r.name) + ' (' + fmt(r.length) + ' bp)</option>').join('') + '</select></label>';
-      h += '<label>Smallest base quality <input class="wb-search bv-num" type="number" min="0" max="60" data-f="bq" value="' + state.minBq + '"></label>' +
-        '<label>Call variants from <input class="wb-search bv-num" type="number" min="1" max="100" data-f="freq" value="' + state.minFreq + '"> % of reads</label>' +
-        '<span class="bv-hint">Drag across the picture to zoom in · double-click to zoom out</span><span class="bv-zoom"><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fit">Fit</button><button type="button" data-z="in" aria-label="Zoom in">+</button></span>' +
+      h += '<span class="bv-hint">Drag across the picture to zoom in · double-click to zoom out</span><span class="bv-zoom"><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fit">Fit</button><button type="button" data-z="in" aria-label="Zoom in">+</button></span>' +
         '<button type="button" data-act="png">Save picture</button>';
       bar.innerHTML = h;
     }
 
+    // The consensus differences, as regions: neighbouring deleted bases are one deletion, and so on.
+    function regions() {
+      const out = [];
+      for (const v of state.data.variants) {
+        const last = out[out.length - 1];
+        if (v.type === 'deletion' && last && last.type === 'deletion' && v.pos === last.to) { last.to = v.pos + 1; last.count = Math.min(last.count, v.count); last.depth = Math.max(last.depth, v.depth); last.frequency = Math.min(last.frequency, v.frequency); }
+        else out.push({ type: v.type, from: v.pos, to: v.pos + 1, ref: v.ref, alt: v.alt, count: v.count, depth: v.depth, frequency: v.frequency });
+      }
+      return out;
+    }
+    const regionText = r => r.type === 'SNV' ? 'Substitution ' + r.ref + ' → ' + r.alt
+      : r.type === 'deletion' ? 'Deletion of ' + fmt(r.to - r.from) + ' bp'
+      : 'Insertion between ' + fmt(r.from) + ' and ' + fmt(r.from + 1);
+    const regionPlace = r => r.type === 'insertion' ? fmt(r.from) + '–' + fmt(r.from + 1) : r.to - r.from > 1 ? fmt(r.from + 1) + '–' + fmt(r.to) : fmt(r.from + 1);
+
     function drawVars() {
       const d = state.data;
       if (!d) { varsEl.textContent = ''; return; }
-      if (!d.variants.length) { varsEl.innerHTML = '<p class="fd-note">No variants at or above ' + state.minFreq + '% of reads (with at least 10 reads deep and 2 reads showing the change).</p>'; return; }
-      const rows = d.variants.slice(0, 300);
-      varsEl.innerHTML = '<table class="wb-table"><thead><tr><th>Position</th><th>Change</th><th>Reads</th><th>Depth</th><th>Share</th></tr></thead><tbody>' + rows.map(v =>
-        '<tr class="bv-var" data-pos="' + v.pos + '" tabindex="0"><td>' + fmt(v.pos + 1) + '</td><td>' + (v.type === 'SNV' ? esc(v.ref) + ' → ' + esc(v.alt) : 'deletion') + '</td><td>' + fmt(v.count) + '</td><td>' + fmt(v.depth) + '</td><td>' + (v.frequency * 100).toFixed(1) + '%</td></tr>').join('') + '</tbody></table>' +
-        (d.variants.length > rows.length ? '<p class="fd-note">Showing the first ' + rows.length + ' of ' + fmt(d.variants.length) + '.</p>' : '');
+      const list = regions();
+      if (!list.length) { varsEl.innerHTML = '<p class="fd-note">The reads agree with the reference: no substitution, deletion or insertion is in most of the reads.</p>'; return; }
+      const rows = state.showAll ? list : list.slice(0, 300);
+      varsEl.innerHTML = '<table class="wb-table"><thead><tr><th>Position</th><th>Where the consensus differs</th><th>Reads</th><th>Share</th></tr></thead><tbody>' + rows.map(r =>
+        '<tr class="bv-var" data-pos="' + r.from + '" tabindex="0"><td>' + regionPlace(r) + '</td><td>' + esc(regionText(r)) + '</td><td>' + fmt(r.count) + ' of ' + fmt(r.depth) + '</td><td>' + (r.frequency * 100).toFixed(0) + '%</td></tr>').join('') + '</tbody></table>' +
+        '<p class="fd-note">' + fmt(list.length) + ' difference' + (list.length === 1 ? '' : 's') + ' between the consensus of the reads and the reference. Click one, or click in the picture, to see what it is.' + (list.length > rows.length ? ' Showing ' + rows.length + '. <button type="button" data-act="allvars">Show all</button>' : '') + '</p>';
     }
 
     function resizeSpacer() {
@@ -201,10 +217,16 @@
       scroller.scrollLeft = Math.max(0, pos * state.px - state.w / 2);
       state.hover = pos; draw(); showInfo(pos);
     }
+    // Said about the consensus of all the reads at a place, not about one read.
     function showInfo(p) {
       const d = state.data; if (!d || p == null || p < 0 || p >= d.length) { info.textContent = ''; return; }
-      const doc = options.getDoc(), vs = d.variants.filter(v => v.pos === p);
-      info.textContent = 'Position ' + fmt(p + 1) + ' · ' + (doc.seq[p] || '').toUpperCase() + ' · depth ' + fmt(d.coverage[p]) + vs.map(v => ' · ' + (v.type === 'SNV' ? v.ref + '→' + v.alt : 'deletion') + ' in ' + v.count + ' of ' + v.depth + ' reads (' + (v.frequency * 100).toFixed(1) + '%)').join('');
+      const doc = options.getDoc(), base = (doc.seq[p] || '').toUpperCase();
+      const r = regions().find(x => (x.type === 'insertion' ? (p === x.from || p === x.from - 1) : p >= x.from && p < x.to));
+      if (!r) { info.textContent = 'Position ' + fmt(p + 1) + ' · ' + base + ' · depth ' + fmt(d.coverage[p]) + ' · the consensus of the reads matches the reference here'; return; }
+      const share = r.count + ' of ' + r.depth + ' reads (' + (r.frequency * 100).toFixed(0) + '%)';
+      info.textContent = r.type === 'SNV' ? 'Substitution at ' + fmt(r.from + 1) + ': the reference has ' + r.ref + ', the consensus has ' + r.alt + ' · ' + share
+        : r.type === 'deletion' ? 'Deletion of ' + fmt(r.to - r.from) + ' bp (' + regionPlace(r) + '): the reference has these bases, the consensus does not · ' + share
+        : 'Insertion between ' + fmt(r.from) + ' and ' + fmt(r.from + 1) + ': the consensus has extra bases that the reference lacks · ' + share;
     }
 
     scroller.addEventListener('scroll', () => draw());
@@ -212,9 +234,15 @@
       if (!state.data) return;
       const r = canvas.getBoundingClientRect();
       const p = Math.floor((scroller.scrollLeft + e.clientX - r.left) / state.px);
-      if (p !== state.hover) { state.hover = p; draw(); showInfo(p); }
+      if (p !== state.hover) { state.hover = p; draw(); if (state.pinned == null) showInfo(p); }
     });
     canvas.addEventListener('mouseleave', () => { if (!state.drag) { state.hover = null; draw(); } });
+    // a click keeps what it says on screen until the next click
+    canvas.addEventListener('click', e => {
+      if (!state.data || state.dragged) return;
+      const r = canvas.getBoundingClientRect(), p = Math.floor((scroller.scrollLeft + e.clientX - r.left) / state.px);
+      state.pinned = state.pinned === p ? null : p; showInfo(p);
+    });
     // drag across the picture to zoom in to that stretch; double-click to go back out
     canvas.addEventListener('mousedown', e => {
       if (e.button !== 0 || !state.data) return;
@@ -225,6 +253,7 @@
       const up = ev => {
         window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
         const d = state.drag; state.drag = null;
+        state.dragged = !!(d && Math.abs(d.x1 - d.x0) >= 6); setTimeout(() => { state.dragged = false; }, 0);
         if (d && Math.abs(d.x1 - d.x0) >= 6) {
           const a = (scroller.scrollLeft + Math.min(d.x0, d.x1)) / state.px, b = (scroller.scrollLeft + Math.max(d.x0, d.x1)) / state.px;
           const px = Math.max(state.fit, Math.min(40, state.w / Math.max(1, b - a)));
@@ -255,10 +284,9 @@
       const t = e.target;
       if (t.dataset.f === 'ref') state.refIndex = Number(t.value);
       else if (t.dataset.f === 'bq') state.minBq = Math.max(0, Math.min(60, Number(t.value) || 0));
-      else if (t.dataset.f === 'freq') state.minFreq = Math.max(1, Math.min(100, Number(t.value) || 5));
       load();
     });
-    varsEl.addEventListener('click', e => { const tr = e.target.closest('.bv-var'); if (tr) goTo(Number(tr.dataset.pos)); });
+    varsEl.addEventListener('click', e => { if (e.target.closest('[data-act=allvars]')) { state.showAll = true; drawVars(); return; } const tr = e.target.closest('.bv-var'); if (tr) goTo(Number(tr.dataset.pos)); });
     varsEl.addEventListener('keydown', e => { const tr = e.target.closest('.bv-var'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); goTo(Number(tr.dataset.pos)); } });
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (el.isConnected && el.offsetParent) { fitCanvas(); if (state.data) { state.fit = Math.max(0.05, (state.w - 2) / state.data.length); if (state.px < state.fit) state.px = state.fit; resizeSpacer(); } draw(); } }) : null;
     if (observer) observer.observe(scroller);

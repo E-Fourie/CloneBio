@@ -9,7 +9,7 @@
   const DEFAULTS = {
     codonHost: 'e_coli', codonMode: 'most', codonSeed: 1, codonAvoid: '',
     enzymeFilter: 'unique6',
-    gelLadder: 'neb-1kb-plus', gelPercent: 1, gelStain: 'white',
+    gelLadder: 'invitrogen-1kb-plus', gelPercent: 1, gelStain: 'white',
     gelImgPolarity: 'auto', gelImgSensitivity: 50, gelImgBackground: 8, gelImgSubtract: true, gelImgLabelAngle: 45,
     gelImgSaveAs: 'tiff', gelImgTiff: 'rgb8', gelImgDpi: 300, gelImgMarkup: true, gelImgOutlines: false,
     ggEnzyme: 'BsaI',

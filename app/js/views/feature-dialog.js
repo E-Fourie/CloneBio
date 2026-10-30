@@ -13,7 +13,7 @@
     const f = o.feature, isPrimer = f.type === 'primer_bind', parts = f.locations;
     const types = TYPES.includes(f.type) ? TYPES : TYPES.concat(f.type);
     const note = (f.qualifiers.note || []).join('\n');
-    dlg.querySelector('#fd-title').textContent = isPrimer ? 'Primer' : 'Annotation';
+    dlg.querySelector('#fd-title').textContent = isPrimer ? 'Primer' : o.isNew ? 'New annotation' : 'Annotation';
     const body = dlg.querySelector('#fd-body');
     body.innerHTML =
       '<div class="fe-grid"><label>Name<input id="fe-name" value="' + esc(f.name) + '" autocomplete="off"></label>' +
@@ -66,7 +66,8 @@
     };
     const onKey = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.tagName === 'INPUT')) { e.preventDefault(); commit(); } else if (e.key === 'Escape') cancel(e); };
     save.onclick = commit; cancelBtn.onclick = cancel;
-    del.onclick = () => { finish(); o.onDelete(); };
+    del.style.display = o.isNew ? 'none' : '';
+    del.onclick = () => { finish(); if (o.onDelete) o.onDelete(); };
     dlg.addEventListener('keydown', onKey); dlg.addEventListener('cancel', cancel);
     dlg.showModal();
     body.querySelector('#fe-name').select();

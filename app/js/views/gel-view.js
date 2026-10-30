@@ -1,7 +1,7 @@
 // Gel picture: lanes of bands on a simulated agarose gel, drawn on a canvas.
 //
 //   const g = CloneBio.views.createGelCanvas(container);
-//   g.setGel({ lanes, percent, stain, ladderLabels });
+//   g.setGel({ lanes, percent, stain, ladderLabels, spread (1 = normal), exposure (1 = normal) });
 //     lanes: [{ label, kind: 'ladder' | 'sample', bands: [{ size, count, intensity }] }]
 //     stain: 'white' | 'orange' | 'ink'
 //   g.toPng()  -> Promise<Uint8Array>
@@ -79,7 +79,7 @@
       // a gel always shows at least MIN_LANES wells; lanes with nothing in them are left empty
       const padded = g.lanes.slice();
       while (padded.length < MIN_LANES) padded.push({ label: '', kind: 'sample', bands: [], empty: true });
-      const lanes = gel.layout(padded, g.percent).map((l, i) => Object.assign(l, { empty: !!padded[i].empty })), heads = headings(lanes);
+      const lanes = gel.layout(padded, g.percent, g.spread).map((l, i) => Object.assign(l, { empty: !!padded[i].empty })), heads = headings(lanes);
       const ctx = canvas.getContext('2d');
       const w = Math.max(MIN_W, PAD_L + lanes.length * LANE_W + PAD_R);
       const slabX = Math.round((w - lanes.length * LANE_W) / 2);       // lanes are centred in the picture
@@ -118,10 +118,11 @@
         // bands
         for (const b of lane.bands) {
           const y = gelTop + b.y * GEL_H;
-          const t = 2 + 3.2 * b.intensity, alpha = Math.min(1, 0.25 + 0.75 * Math.pow(b.intensity, 0.8));
+          const inten = Math.max(0, Math.min(1, b.intensity * (g.exposure || 1)));
+          const t = 2 + 3.2 * inten, alpha = Math.min(1, 0.25 + 0.75 * Math.pow(inten, 0.8));
           const bx = lx + 8, bw = LANE_W - 16;
           ctx.save();
-          if (S.glow) { ctx.shadowColor = 'rgba(' + S.band.join(',') + ',' + (0.55 * alpha) + ')'; ctx.shadowBlur = 5 + 9 * b.intensity; }
+          if (S.glow) { ctx.shadowColor = 'rgba(' + S.band.join(',') + ',' + (0.55 * alpha) + ')'; ctx.shadowBlur = 5 + 9 * inten; }
           ctx.fillStyle = 'rgba(' + S.band.join(',') + ',' + alpha + ')';
           roundRect(ctx, bx, y - t / 2, bw, t, t / 2); ctx.fill();
           ctx.restore();

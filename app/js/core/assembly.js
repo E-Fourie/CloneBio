@@ -60,7 +60,9 @@
 
   // A blunt double-stranded piece of `seq`, remembering which part of `doc` it is (for carrying features).
   function bluntFragment(doc, from, to, name) {
-    const seq = dna.sliceRange(doc.seq, { from, to });
+    // from === to on a circular sequence is the whole circle opened at that one place
+    const whole = from === to && doc.circular;
+    const seq = whole ? doc.seq.slice(from) + doc.seq.slice(0, from) : dna.sliceRange(doc.seq, { from, to });
     const segments = [];
     if (from < to) segments.push({ doc, from, to, reversed: false });
     else { segments.push({ doc, from, to: doc.seq.length, reversed: false }); if (to > 0) segments.push({ doc, from: 0, to, reversed: false }); }
