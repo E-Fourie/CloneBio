@@ -413,7 +413,7 @@
       if (t.dataset.sub) { state.sub = t.dataset.sub; render(); return; }
       const act = t.dataset.act;
       if (!act) return;
-      const row = t.closest('tr, .pp-pair'), d = doc();
+      const row = t.closest('tr, .pp-pair, .pp-card'), d = doc();
       if (act === 'new-primer') openPrimerDialog({ mode: 'new' });
       else if (act === 'view-primer') { const p = PL.primersOf(d).find(x => x.key === row.dataset.key); if (p) openPrimerDialog({ mode: 'view', primer: p }); }
       else if (act === 'add-extra') {

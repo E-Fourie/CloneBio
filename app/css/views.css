@@ -768,7 +768,12 @@ label.st-grid input[type=email] { width: 100%; min-width: 320px; }
 .gt-stage { flex: 1; min-height: 0; display: flex; background: var(--bg); }
 .gt-stage .gt-canvas { flex: 1; min-width: 0; }
 .gt-spread { flex: 0 0 44px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0; border-right: 1px solid var(--line); background: var(--panel); font-size: 11px; color: var(--muted); }
-.gt-spread input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 22px; flex: 1; min-height: 120px; margin: 0; accent-color: var(--accent); }
+/* a thin track and a round handle, in place of the browser's wide grey bar */
+.gt-spread input[type=range] { writing-mode: vertical-lr; direction: rtl; -webkit-appearance: none; appearance: none; width: 20px; flex: 1; min-height: 120px; margin: 0; background: transparent; cursor: pointer; }
+.gt-spread input[type=range]::-webkit-slider-runnable-track { width: 4px; border-radius: 2px; background: var(--line); }
+.gt-spread input[type=range]::-moz-range-track { width: 4px; border-radius: 2px; background: var(--line); }
+.gt-spread input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-left: -6px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line); }
+.gt-spread input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); }
 .sv-aa-linker { background: transparent; color: var(--ink); border: 1px dashed #b9a8dd; font-weight: 500; }
 .wb-hist.old td { color: var(--muted); cursor: default; }
 /* controls that sit in one row share one height */

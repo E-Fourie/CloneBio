@@ -227,8 +227,8 @@
           // the 3′ end: an arrowhead and the name
           const endX = fwd ? pa.posT(pa.len - 1) : pa.posT(pa.len - 1), ec = endX - a;
           if (ec >= 0 && endX < b) {
-            html += '<span class="sv-pa ' + (fwd ? 'f' : 'r') + '" style="left:' + (gx + colX(ec) + (fwd ? cw : -cw)) + 'px;top:' + top + 'px;width:' + cw + 'px">' + (fwd ? '›' : '‹') + '</span>' +
-              '<span class="sv-pn ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + (gx + colX(ec) + (fwd ? 2 * cw : -cw)) + 'px;top:' + top + 'px">' + esc(f.name) + '</span>';
+            html += '<span class="sv-pa ' + (fwd ? 'f' : 'r') + '" style="left:' + (gx + colX(ec) + (fwd ? cw + 4 : -cw - 4)) + 'px;top:' + top + 'px;width:' + cw + 'px">' + (fwd ? '›' : '‹') + '</span>' +
+              '<span class="sv-pn ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + (gx + colX(ec) + (fwd ? 2 * cw + 5 : -cw - 5)) + 'px;top:' + top + 'px">' + esc(f.name) + '</span>';
           }
           continue;
         }
