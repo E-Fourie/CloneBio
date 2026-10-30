@@ -212,16 +212,16 @@
             else if (o.t === 'm' || o.t === 'x') { const pos = pa.posT(o.j); note(span.b, pos); cell(pos, 'b' + (o.t === 'x' ? ' x' : ''), P[o.p]); }
             else if (o.t === 'd') { const pos = pa.posT(o.j); note(span.b, pos); cell(pos, 'b x d', '–'); }
           }
-          for (const kind of ['b', 't']) {
-            const g = span[kind];
-            if (g[1] < 0) continue;
-            // room round the letters on the outer sides; where the tail meets the paired part the boxes stop just short of the neighbouring
-            // letters, so a box never covers the last letter of the other
-            const PAD = 6, NEAR = -1, hasTail = span.t[1] >= 0;
-            const padL = kind === 'b' ? (hasTail && fwd ? NEAR : PAD) : (fwd ? PAD : NEAR);
-            const padR = kind === 'b' ? (hasTail && !fwd ? NEAR : PAD) : (fwd ? NEAR : PAD);
-            const left = gx + colX(g[0]) - padL, width = colX(g[1]) - colX(g[0]) + cw + padL + padR;
-            html += '<div class="sv-pbox ' + kind + ' ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + left + 'px;width:' + width + 'px;top:' + top + 'px"></div>';
+          // One box round the whole primer, so nothing is covered by a neighbouring border; where a 5′ tail meets the paired part a dashed line
+          // divides them (the tail's letters are dimmer and slanted).
+          {
+            const gb = span.b, gt = span.t, PAD = 6, both = gb[1] >= 0 && gt[1] >= 0;
+            if (gb[1] >= 0 || gt[1] >= 0) {
+              const lo = Math.min(gb[1] >= 0 ? gb[0] : 1e9, gt[1] >= 0 ? gt[0] : 1e9), hi = Math.max(gb[1], gt[1]);
+              const kind = gb[1] >= 0 ? 'b' : 't';
+              html += '<div class="sv-pbox ' + kind + ' ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + (gx + colX(lo) - PAD) + 'px;width:' + (colX(hi) - colX(lo) + cw + 2 * PAD) + 'px;top:' + top + 'px"></div>';
+              if (both) html += '<div class="sv-psep" style="left:' + (gx + boundaryX(fwd ? gb[0] : gb[1] + 1)) + 'px;top:' + (top + 2) + 'px"></div>';
+            }
           }
           // bulges: the extra letters in a small red box above (forward primers) or below (reverse) the place they interrupt
           for (const bg of pa.bulges) {

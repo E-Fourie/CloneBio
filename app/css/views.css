@@ -811,3 +811,5 @@ label.st-grid input[type=email] { width: 100%; min-width: 320px; }
 .pp-pair-row em { font-style: normal; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .pp-pair-note { color: var(--muted); font-size: 12px; }
 .pp-design input.mono::placeholder { text-transform: none; }
+
+.sv-psep { position: absolute; width: 0; height: 17px; border-left: 1.5px dashed var(--primer); opacity: .75; pointer-events: none; }
