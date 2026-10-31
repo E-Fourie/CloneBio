@@ -156,7 +156,28 @@
       }
     },
     "dmg": {
-      "sign": false
+      "sign": false,
+      "title": "CloneBio ${version}",
+      "background": "build/background.tiff",
+      "iconSize": 112,
+      "iconTextSize": 13,
+      "window": {
+        "width": 660,
+        "height": 400
+      },
+      "contents": [
+        {
+          "x": 180,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 480,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     },
     "win": {
       "target": [
@@ -179,7 +200,12 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "CloneBio-${version}-win-x64-setup.${ext}"
+      "artifactName": "CloneBio-${version}-win-x64-setup.${ext}",
+      "installerSidebar": "build/installer-sidebar.bmp",
+      "uninstallerSidebar": "build/installer-sidebar.bmp",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CloneBio"
     },
     "artifactName": "CloneBio-${version}-${os}-${arch}.${ext}",
     "publish": {

@@ -327,7 +327,7 @@ ipcMain.handle('bam:analyze', async (_e, q) => {
   if (!q || !bamAllowed.has(q.path)) return { error: 'Choose the BAM file again.' };
   const o = q.options || {};
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
-  return bamWork({ mode: 'analyze', path: q.path, options: { refSeq: typeof o.refSeq === 'string' ? o.refSeq.slice(0, 2.1e6) : null, refIndex: Number.isInteger(o.refIndex) ? o.refIndex : null, minBq: num(o.minBq, 20), maxReads: Math.min(20000, num(o.maxReads, 6000)), minVarFreq: num(o.minVarFreq, 0.05), minVarReads: num(o.minVarReads, 2), minVarDepth: num(o.minVarDepth, 10) } });
+  return bamWork({ mode: 'analyze', path: q.path, options: { refSeq: typeof o.refSeq === 'string' ? o.refSeq.slice(0, 2.1e6) : null, refIndex: Number.isInteger(o.refIndex) ? o.refIndex : null, minBq: num(o.minBq, 20), maxReads: Math.min(200000, num(o.maxReads, 6000)), minVarFreq: num(o.minVarFreq, 0.05), minVarReads: num(o.minVarReads, 2), minVarDepth: num(o.minVarDepth, 10) } });
 });
 ipcMain.on('blast:cancel', () => { if (blastJob) blastJob.cancelled = true; });
 

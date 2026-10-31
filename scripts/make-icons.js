@@ -52,3 +52,28 @@ let offset = 6 + 16 * ICO.length; const entries = [];
 for (const s of ICO) { const e = Buffer.alloc(16); e.writeUInt8(s === 256 ? 0 : s, 0); e.writeUInt8(s === 256 ? 0 : s, 1); e.writeUInt16LE(1, 4); e.writeUInt16LE(32, 6); e.writeUInt32LE(png[s].length, 8); e.writeUInt32LE(offset, 12); offset += png[s].length; entries.push(e); }
 fs.writeFileSync(path.join(dir, 'doc.ico'), Buffer.concat([hd, ...entries, ...ICO.map(s => png[s])]));
 console.log('wrote build/doc.png, doc.icns, doc.ico');
+// ── installer artwork ──
+// The disk image's background (build/dmg-background.svg) at 1x and 2x, combined into one Retina-ready TIFF when macOS's tiffutil is there.
+// The Windows installer's side panel (build/installer-sidebar.svg) as the 24-bit BMP that the installer program reads.
+const renderAt = (svgFile, w) => new Resvg(fs.readFileSync(path.join(dir, svgFile)), { fitTo: { mode: 'width', value: w }, background: 'white' }).render();
+fs.writeFileSync(path.join(dir, 'background.png'), renderAt('dmg-background.svg', 660).asPng());
+fs.writeFileSync(path.join(dir, 'background@2x.png'), renderAt('dmg-background.svg', 1320).asPng());
+if (process.platform === 'darwin') {
+  try {
+    require('node:child_process').execFileSync('tiffutil', ['-cathidpicheck', path.join(dir, 'background.png'), path.join(dir, 'background@2x.png'), '-out', path.join(dir, 'background.tiff')], { stdio: 'inherit' });
+    console.log('wrote build/background.tiff');
+  } catch (e) { console.warn('tiffutil failed (' + e.message + '); the disk image uses build/background.png'); }
+}
+const bmpOf = img => {
+  const w = img.width, h = img.height, rowLen = Math.ceil((w * 3) / 4) * 4, px = img.pixels;
+  const out = Buffer.alloc(54 + rowLen * h);
+  out.write('BM', 0, 'ascii'); out.writeUInt32LE(out.length, 2); out.writeUInt32LE(54, 10);
+  out.writeUInt32LE(40, 14); out.writeInt32LE(w, 18); out.writeInt32LE(h, 22); out.writeUInt16LE(1, 26); out.writeUInt16LE(24, 28); out.writeUInt32LE(rowLen * h, 34);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const s = ((h - 1 - y) * w + x) * 4, d = 54 + y * rowLen + x * 3;      // BMP rows run bottom to top, pixels as blue, green, red
+    out[d] = px[s + 2]; out[d + 1] = px[s + 1]; out[d + 2] = px[s];
+  }
+  return out;
+};
+fs.writeFileSync(path.join(dir, 'installer-sidebar.bmp'), bmpOf(renderAt('installer-sidebar.svg', 164)));
+console.log('wrote build/background.png, background@2x.png, installer-sidebar.bmp');

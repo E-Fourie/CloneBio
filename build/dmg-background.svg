@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="400" viewBox="0 0 660 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6faf9"/>
+      <stop offset="1" stop-color="#e3eeed"/>
+    </linearGradient>
+  </defs>
+  <rect width="660" height="400" fill="url(#bg)"/>
+  <!-- a faint plasmid ring in the corner -->
+  <circle cx="610" cy="360" r="120" fill="none" stroke="#98c6c3" stroke-width="22" stroke-opacity="0.22" stroke-dasharray="620 134" stroke-linecap="round"/>
+  <text x="330" y="70" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#12303a">Install CloneBio</text>
+  <text x="330" y="98" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" fill="#4b6a70">Drag the CloneBio icon onto the Applications folder</text>
+  <!-- arrow between the two icons (app at x=180, Applications at x=480, both at y=190) -->
+  <g fill="none" stroke="#12303a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75">
+    <path d="M262 190 H392"/>
+    <path d="M372 168 L398 190 L372 212"/>
+  </g>
+  <text x="330" y="330" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#6b868b">The first time you open it: right-click CloneBio, then choose Open.</text>
+  <text x="330" y="350" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#6b868b">Free for academic and personal use. See the licence in the app.</text>
+</svg>

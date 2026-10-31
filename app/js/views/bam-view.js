@@ -15,6 +15,8 @@
 
   function createBamView(host, options) {
     // what counts as the consensus differing from the reference: most of the reads at a place agree on the change
+    // every read is drawn, up to this many (a plasmid's worth of reads is far fewer); beyond it a fair sample is shown and the heading says so
+    const MAX_DRAWN = 150000;
     const CONSENSUS = { freq: 0.5, reads: 3, depth: 5 };
     const state = { px: 0, fit: 1, refIndex: 0, minBq: 20, pinned: null, showAll: false, data: null, rows: [], rowCount: 0, busy: false, error: '', hover: null, w: 800, h: 400 };
     host.textContent = '';
@@ -39,7 +41,7 @@
     async function load() {
       const doc = options.getDoc();
       state.busy = true; state.error = ''; drawHead(); drawBar();
-      const r = await options.analyze({ path: options.bam.path, options: { refSeq: doc.seq, refIndex: state.refIndex, minBq: state.minBq, minVarFreq: CONSENSUS.freq, minVarReads: CONSENSUS.reads, minVarDepth: CONSENSUS.depth } });
+      const r = await options.analyze({ path: options.bam.path, options: { refSeq: doc.seq, refIndex: state.refIndex, minBq: state.minBq, minVarFreq: CONSENSUS.freq, minVarReads: CONSENSUS.reads, minVarDepth: CONSENSUS.depth, maxReads: MAX_DRAWN } });
       state.busy = false;
       if (r.error) { state.error = r.error; state.data = null; drawHead(); drawBar(); drawVars(); draw(); return; }
       state.data = r.result;
@@ -50,16 +52,24 @@
       drawHead(); drawBar(); drawVars(); draw();
     }
 
-    // each read goes in the first row where it does not touch the one before it
+    // Each read goes in the first row where it does not touch the one before it. Reads are taken left to right; a row comes free again once
+    // the read in it has ended, and a heap of busy rows and one of free rows keep this quick even with many thousands of reads.
     function layoutRows() {
       const reads = state.data.sample.slice().sort((a, b) => a.pos - b.pos || a.end - b.end);
-      const ends = [];
+      const heap = (less) => { const h = []; return {
+        size: () => h.length, top: () => h[0],
+        push(x) { h.push(x); let i = h.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (!less(h[i], h[p])) break; [h[i], h[p]] = [h[p], h[i]]; i = p; } },
+        pop() { const t = h[0], l = h.pop(); if (h.length) { h[0] = l; let i = 0; for (;;) { let m = i; const a = 2 * i + 1, b = a + 1; if (a < h.length && less(h[a], h[m])) m = a; if (b < h.length && less(h[b], h[m])) m = b; if (m === i) break; [h[i], h[m]] = [h[m], h[i]]; i = m; } } return t; } }; };
+      const busy = heap((x, y) => x.end < y.end), free = heap((x, y) => x < y);
+      let rows = 0;
       for (const r of reads) {
-        let k = ends.findIndex(e => e + 2 <= r.pos);
-        if (k < 0) { k = ends.length; ends.push(0); }
-        ends[k] = r.end; r.row = k;
+        while (busy.size() && busy.top().end + 2 <= r.pos) free.push(busy.pop().row);
+        const k = free.size() ? free.pop() : rows++;
+        busy.push({ end: r.end, row: k }); r.row = k;
       }
-      state.rows = reads; state.rowCount = ends.length;
+      const byRow = Array.from({ length: rows }, () => []);
+      for (const r of reads) byRow[r.row].push(r);
+      state.rows = reads; state.byRow = byRow; state.rowCount = rows;
     }
 
     function drawHead() {
@@ -173,8 +183,15 @@
       const top = ry + REFROW + 4;
       ctx.save(); ctx.beginPath(); ctx.rect(0, top, state.w, state.h - top); ctx.clip();
       const fwd = css('--read-fwd', '#bcd3e6'), rev = css('--read-rev', '#d7c6e3');
-      for (const r of state.rows) {
-        if (r.end < first || r.pos > last) continue;
+      // only the rows on screen, and in each of them only the reads that overlap the view, found by halving
+      const rowFrom = Math.max(0, Math.floor(y0 / ROW) - 1), rowTo = Math.min(state.rowCount - 1, Math.ceil((y0 + state.h - top) / ROW) + 1);
+      for (let k = rowFrom; k <= rowTo; k++) {
+        const list = state.byRow[k]; if (!list) continue;
+        let lo = 0, hi = list.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid].end < first) lo = mid + 1; else hi = mid; }
+        for (let i = lo; i < list.length; i++) {
+        const r = list[i];
+        if (r.pos > last) break;
         const y = top + r.row * ROW - y0;
         if (y < top - ROW || y > state.h) continue;
         ctx.globalAlpha = r.mapq < 20 ? 0.4 : 1;
@@ -191,6 +208,7 @@
         }
         for (const [p, b] of r.mismatches) { ctx.fillStyle = BASE_COLOR[b] || '#999'; ctx.fillRect(X(p), y, Math.max(1.5, px), ROW - 2); }
         if (px >= 3) for (const p of r.insertions) { ctx.fillStyle = '#9a5fc0'; ctx.fillRect(X(p) - 1, y - 1, 2, ROW); }
+        }
       }
       ctx.restore();
       if (state.drag && Math.abs(state.drag.x1 - state.drag.x0) > 2) {

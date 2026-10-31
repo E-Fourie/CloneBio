@@ -217,16 +217,15 @@
             else if (o.t === 'm' || o.t === 'x') { const pos = pa.posT(o.j); note(span.b, pos); cell(pos, 'b' + (o.t === 'x' ? ' x' : ''), P[o.p]); }
             else if (o.t === 'd') { const pos = pa.posT(o.j); note(span.b, pos); cell(pos, 'b x d', '–'); }
           }
-          // A box round the paired part, and a dashed one round the tail, raised with its letters. Room is left round the letters on the outer
-          // sides; where the two meet the boxes stop just short of the neighbouring letters.
-          for (const kind of ['b', 't']) {
-            const g = span[kind];
-            if (g[1] < 0) continue;
-            const PAD = 6, NEAR = -1, hasTail = span.t[1] >= 0;
-            const padL = kind === 'b' ? (hasTail && fwd ? NEAR : PAD) : (fwd ? PAD : NEAR);
-            const padR = kind === 'b' ? (hasTail && !fwd ? NEAR : PAD) : (fwd ? NEAR : PAD);
-            const left = gx + colX(g[0]) - padL, width = colX(g[1]) - colX(g[0]) + cw + padL + padR;
-            html += '<div class="sv-pbox ' + kind + ' ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + left + 'px;width:' + width + 'px;top:' + (top + (kind === 't' ? RISE : 0)) + 'px"></div>';
+          // One box round the whole primer. A 5′ tail has the same colour and weight as the rest, set in italics and raised a little
+          // (lowered for a reverse primer), and the box grows to hold it.
+          {
+            const gb = span.b, gt = span.t, PAD = 6, hasTail = gt[1] >= 0;
+            if (gb[1] >= 0 || hasTail) {
+              const lo = Math.min(gb[1] >= 0 ? gb[0] : 1e9, hasTail ? gt[0] : 1e9), hi = Math.max(gb[1], gt[1]);
+              const extra = hasTail ? TAIL_RISE : 0;
+              html += '<div class="sv-pbox b ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + (gx + colX(lo) - PAD) + 'px;width:' + (colX(hi) - colX(lo) + cw + 2 * PAD) + 'px;top:' + (top - (fwd ? extra : 0)) + 'px;height:' + (21 + extra) + 'px"></div>';
+            }
           }
           // bulges: the extra letters in a small red box above (forward primers) or below (reverse) the place they interrupt
           for (const bg of pa.bulges) {

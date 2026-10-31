@@ -43,6 +43,35 @@
     return Promise.all(loads);
   }
 
+  // The button that Enter presses in a pop-up window.
+  function primaryButton(dlg) {
+    const named = dlg.querySelector('#edit-apply, #ins-apply, #fd-save, [data-pda=add]');
+    const pick = named || dlg.querySelector('button.primary') || [...dlg.querySelectorAll('button')].find(b => /^(Done|Close|OK|Save|Apply)\b/i.test(b.textContent.trim()));
+    return pick && !pick.disabled && pick.offsetParent !== null ? pick : null;
+  }
+  // Escape cancels; Enter presses the main button unless the key is for a box that uses it (a notes box, a menu, a button of its own).
+  function keyFor(dlg, e, cancel) {
+    if (e.defaultPrevented || e.isComposing) return;
+    if (e.key === 'Escape') { e.preventDefault(); cancel(); return; }
+    if (e.key !== 'Enter') return;
+    const t = e.target, tag = t && t.tagName;
+    if (tag === 'BUTTON' || tag === 'SELECT' || tag === 'A' || (tag === 'TEXTAREA' && !(e.ctrlKey || e.metaKey))) return;
+    const b = primaryButton(dlg);
+    if (b) { e.preventDefault(); b.click(); }
+  }
+  // Windows that ask a quick question also answer to the keyboard when the focus is still in the main window
+  const QUICK = new Set(['dlg-edit', 'dlg-insert', 'dlg-feature', 'dlg-primer']);
+  root.document.addEventListener('keydown', e => {
+    if ((e.key !== 'Enter' && e.key !== 'Escape') || e.defaultPrevented) return;
+    const t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+    for (const [dlg, rec] of wins) {
+      if (!QUICK.has(dlg.id) || rec.done || !dlg.open) continue;
+      keyFor(dlg, e, () => { const ev = new Event('cancel', { cancelable: true }); dlg.dispatchEvent(ev); if (!ev.defaultPrevented && dlg.open) dlg.close(); });
+      return;
+    }
+  });
+
   function openInWindow(dlg) {
     if (wins.has(dlg)) { wins.get(dlg).win.focus(); return; }
     const title = TITLE[dlg.id] || (dlg.querySelector('h2') || {}).textContent || dlg.getAttribute('aria-label') || 'CloneBio';
@@ -76,10 +105,14 @@
       win.document.body.appendChild(bar);
       win.document.body.appendChild(win.document.adoptNode(dlg));
       dlg.classList.add('in-window'); dlg.style.visibility = '';
-      win.document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); cancel(); } });
+      // Esc cancels and Enter does the window's main thing (Apply, Insert, Save, Done), wherever the focus is inside the window
+      win.document.addEventListener('keydown', e => keyFor(dlg, e, cancel));
       win.focus();
       const first = dlg.querySelector('[autofocus], input:not([type=hidden]):not([type=radio]):not([type=checkbox]), textarea, select');
-      if (first && typeof first.focus === 'function') first.focus();
+      // a window with nothing to type in (the edit check) puts the focus on its main button, so keys reach it at once
+      const target = first || primaryButton(dlg) || dlg;
+      if (target === dlg) dlg.tabIndex = -1;
+      if (typeof target.focus === 'function') target.focus();
     });
   }
 

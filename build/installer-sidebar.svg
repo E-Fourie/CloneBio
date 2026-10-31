@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="164" height="314" viewBox="0 0 164 314">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b4a55"/>
+      <stop offset="1" stop-color="#12303a"/>
+    </linearGradient>
+  </defs>
+  <rect width="164" height="314" fill="url(#g)"/>
+  <circle cx="82" cy="110" r="46" fill="none" stroke="#98c6c3" stroke-width="14" stroke-dasharray="258 32" stroke-linecap="round" transform="rotate(-70 82 110)"/>
+  <circle cx="82" cy="110" r="20" fill="#ffffff"/>
+  <text x="82" y="202" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#ffffff">CloneBio</text>
+  <text x="82" y="224" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#98c6c3">Sequences, digests,</text>
+  <text x="82" y="239" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#98c6c3">gels and primers</text>
+</svg>
