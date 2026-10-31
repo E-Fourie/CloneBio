@@ -16,7 +16,7 @@
   const f1 = v => Math.round(v * 10) / 10;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const LINE_H = 23, LANE_H = 22, ENZ_H = 15, TRANS_H = 26, GUTTER_CH = 9, PAD = 12, MAX_FEAT_LANES = 6, MAX_TRANS_LANES = 3, PR_H = 19, MAX_PRIMER_LANES = 8, TRACK_H = 17;
+  const LINE_H = 23, LANE_H = 22, ENZ_H = 15, TRANS_H = 26, GUTTER_CH = 9, PAD = 12, MAX_FEAT_LANES = 6, MAX_TRANS_LANES = 3, PR_H = 23, MAX_PRIMER_LANES = 8, TRACK_H = 17;
 
   function createSequenceView(container, opts) {
     const onSelect = (opts && opts.onSelect) || (() => {});
@@ -87,10 +87,13 @@
       };
       featList.forEach(f => { for (const l of f.locations) for (const iv of layout.intervals(l, n)) mark(featUse, iv, Math.min(laneOf.get(f), MAX_FEAT_LANES - 1)); });
       for (const [list, use] of [[fwdList, pfUse], [revList, prUse]]) for (const p of list) for (const l of span(p)) for (const iv of layout.intervals(l, n)) mark(use, iv, p.lane);
-      // a row with a bulge in a primer gets a little room above (forward) or below (reverse) for the raised letters
-      for (const p of primers) if (p.pa) for (const bg of p.pa.bulges) {
-        const r = bg.b % state.perRow === 0 && bg.b > 0 ? bg.b / state.perRow - 1 : Math.floor(bg.b / state.perRow);
-        if (r >= 0 && r < count) (p.fwd ? xfUse : xrUse)[r] = BULGE_H;
+      // a row with a bulge or a tail in a primer gets a little room above (forward) or below (reverse) for the raised letters
+      for (const p of primers) if (p.pa) {
+        for (const bg of p.pa.bulges) {
+          const r = bg.b % state.perRow === 0 && bg.b > 0 ? bg.b / state.perRow - 1 : Math.floor(bg.b / state.perRow);
+          if (r >= 0 && r < count) (p.fwd ? xfUse : xrUse)[r] = BULGE_H;
+        }
+        for (let k = 0; k < p.pa.aln.tail; k++) { const r = Math.floor(p.pa.tailPos(k) / state.perRow); if (r >= 0 && r < count) (p.fwd ? xfUse : xrUse)[r] = BULGE_H; }
       }
       if (state.translations) cds.forEach((f, k) => { for (const l of f.locations) for (const iv of layout.intervals(l, n)) mark(transUse, iv, Math.min(tLanes[k], MAX_TRANS_LANES - 1)); });
       if (isDna) for (const site of state.sites) { const r = Math.min(count - 1, Math.floor(site.cutTop / state.perRow)); enzUse[r] = 2; }
@@ -168,7 +171,7 @@
     const inkOn = c => { const h = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!h) return '#26303c'; const v = parseInt(h[1], 16), l = (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; return l < 0.55 ? '#fff' : '#26303c'; };
     // The primer's own letters lined up with the DNA (core/primeralign.js): where each letter sits, which are tail, mismatches,
     // gaps in the primer (a dash) and bulges (extra letters, in a small raised box over the place they interrupt).
-    const BULGE_H = 12;
+    const BULGE_H = 12, TAIL_RISE = 6;
     function primerAlignment(f, n) {
       if (f.locations.length !== 1) return null;
       const l = f.locations[0], len = l.from < l.to ? l.to - l.from : n - l.from + l.to;
@@ -201,27 +204,29 @@
         const tip = (len, P) => esc('Primer ' + f.name + (P0 ? '\n5′-' + P + '-3′ (' + P.length + ' bases)' : '') + '\nbinds ' + len + ' bases' + (pa && pa.aln.tail ? '\n' + pa.aln.tail + ' unpaired bases at its 5′ end (pale, dashed)' : '') +
           (pa && pa.aln.mismatches ? '\n' + pa.aln.mismatches + ' mismatch' + (pa.aln.mismatches > 1 ? 'es' : '') : '') + (pa && pa.aln.insertions ? '\n' + pa.aln.insertions + ' extra base' + (pa.aln.insertions > 1 ? 's' : '') + ' in the primer (bulge)' : '') + (pa && pa.aln.deletions ? '\n' + pa.aln.deletions + ' base' + (pa.aln.deletions > 1 ? 's' : '') + ' missing from the primer' : '') + (pa && P0 && !pa.aln.threePrimeOk ? '\n⚠ the 3′ end does not pair here, so a polymerase could not extend this primer' : ''));
         if (pa) {
-          const l = pa.l, P = pa.P, cell = (pos, cls, ch) => {
+          const l = pa.l, P = pa.P, cell = (pos, cls, ch, dy) => {
             if (pos < a || pos >= b) return;
-            html += '<span class="sv-pl ' + (fwd ? 'f' : 'r') + ' ' + cls + '" data-fid="' + f.id + '" title="' + tip(pa.len, P) + '" style="left:' + (gx + colX(pos - a)) + 'px;top:' + top + 'px;width:' + cw + 'px">' + ch + '</span>';
+            html += '<span class="sv-pl ' + (fwd ? 'f' : 'r') + ' ' + cls + '" data-fid="' + f.id + '" title="' + tip(pa.len, P) + '" style="left:' + (gx + colX(pos - a)) + 'px;top:' + (top + (dy || 0)) + 'px;width:' + cw + 'px">' + ch + '</span>';
           };
+          // a 5′ tail is drawn a little higher (forward primers) or lower (reverse), like a bulge, so it stands apart from the paired part
+          const RISE = fwd ? -TAIL_RISE : TAIL_RISE;
           const span = { b: [1e9, -1], t: [1e9, -1] };
           const note = (g, pos) => { if (pos < a || pos >= b) return; g[0] = Math.min(g[0], pos - a); g[1] = Math.max(g[1], pos - a); };
           for (const o of pa.aln.ops) {
-            if (o.t === 't') { const pos = pa.tailPos(o.p); note(span.t, pos); cell(pos, 't', P[o.p]); }
+            if (o.t === 't') { const pos = pa.tailPos(o.p); note(span.t, pos); cell(pos, 't', P[o.p], RISE); }
             else if (o.t === 'm' || o.t === 'x') { const pos = pa.posT(o.j); note(span.b, pos); cell(pos, 'b' + (o.t === 'x' ? ' x' : ''), P[o.p]); }
             else if (o.t === 'd') { const pos = pa.posT(o.j); note(span.b, pos); cell(pos, 'b x d', '–'); }
           }
-          // One box round the whole primer, so nothing is covered by a neighbouring border; where a 5′ tail meets the paired part a dashed line
-          // divides them (the tail's letters are dimmer and slanted).
-          {
-            const gb = span.b, gt = span.t, PAD = 6, both = gb[1] >= 0 && gt[1] >= 0;
-            if (gb[1] >= 0 || gt[1] >= 0) {
-              const lo = Math.min(gb[1] >= 0 ? gb[0] : 1e9, gt[1] >= 0 ? gt[0] : 1e9), hi = Math.max(gb[1], gt[1]);
-              const kind = gb[1] >= 0 ? 'b' : 't';
-              html += '<div class="sv-pbox ' + kind + ' ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + (gx + colX(lo) - PAD) + 'px;width:' + (colX(hi) - colX(lo) + cw + 2 * PAD) + 'px;top:' + top + 'px"></div>';
-              if (both) html += '<div class="sv-psep" style="left:' + (gx + boundaryX(fwd ? gb[0] : gb[1] + 1)) + 'px;top:' + (top + 2) + 'px"></div>';
-            }
+          // A box round the paired part, and a dashed one round the tail, raised with its letters. Room is left round the letters on the outer
+          // sides; where the two meet the boxes stop just short of the neighbouring letters.
+          for (const kind of ['b', 't']) {
+            const g = span[kind];
+            if (g[1] < 0) continue;
+            const PAD = 6, NEAR = -1, hasTail = span.t[1] >= 0;
+            const padL = kind === 'b' ? (hasTail && fwd ? NEAR : PAD) : (fwd ? PAD : NEAR);
+            const padR = kind === 'b' ? (hasTail && !fwd ? NEAR : PAD) : (fwd ? NEAR : PAD);
+            const left = gx + colX(g[0]) - padL, width = colX(g[1]) - colX(g[0]) + cw + padL + padR;
+            html += '<div class="sv-pbox ' + kind + ' ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + left + 'px;width:' + width + 'px;top:' + (top + (kind === 't' ? RISE : 0)) + 'px"></div>';
           }
           // bulges: the extra letters in a small red box above (forward primers) or below (reverse) the place they interrupt
           for (const bg of pa.bulges) {
