@@ -113,5 +113,23 @@
     return out;
   }
 
-  return { intervals, assignLanes, spreadAngles, spreadLine, packColumn, tickStep, rangeText, locationsText };
+  // The room a primer takes along the sequence, as plain stretches that do not wrap: its own bases, a 5′ tail beyond them, and `label` bases for the
+  // arrowhead and name past the 3′ end. On a circular sequence a tail or a name that reaches past one end carries on at the other, so it is split
+  // there; on a linear one it stops at the end. `locations` is the primer's site ({ from, to }, from > to when it runs over the origin),
+  // `fwd` says which strand, `trim` is how many bases of the site's 5′ side do not pair, and `tail` how many unpaired bases hang off the 5′ end.
+  function primerSpans(locations, n, circular, o) {
+    const out = [];
+    for (const l of locations) {
+      const own = l.from <= l.to ? l.to - l.from : n - l.from + l.to;
+      const start = o.fwd ? l.from + o.trim - o.tail : l.from - o.label;
+      const len = Math.min(n, own - o.trim + o.tail + o.label);
+      if (!circular) { const a = Math.max(0, start), b = Math.min(n, start + len); if (b > a) out.push({ from: a, to: b }); continue; }
+      const a = ((start % n) + n) % n;
+      if (a + len <= n) out.push({ from: a, to: a + len });
+      else { out.push({ from: a, to: n }); out.push({ from: 0, to: a + len - n }); }
+    }
+    return out;
+  }
+
+  return { intervals, assignLanes, spreadAngles, spreadLine, packColumn, tickStep, rangeText, locationsText, primerSpans };
 });

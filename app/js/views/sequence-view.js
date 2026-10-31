@@ -78,7 +78,7 @@
       const laneOf = new Map(featList.map((f, i) => [f, lanes[i]]));
       const primers = doc.features.filter(f => f.type === 'primer_bind').map(f => { const pa = primerAlignment(f, n); return { f, pa, tail: pa ? pa.aln.tail : primerTail(f, n), fwd: f.strand >= 0 }; });
       // the room a primer takes: its letters, any tail, the arrowhead and its name, so primers that bind the same place stack in lanes instead of overlapping
-      const span = p => { const trim = p.pa ? p.pa.aln.trim || 0 : 0, label = Math.ceil(p.f.name.length * 0.75) + 3; return p.f.locations.map(l => (p.fwd ? { from: Math.max(0, l.from + trim - p.tail), to: Math.min(n, l.to + label) } : { from: Math.max(0, l.from - label), to: Math.min(n, l.to - trim + p.tail) })); };
+      const span = p => layout.primerSpans(p.f.locations, n, !!doc.circular, { fwd: p.fwd, trim: p.pa ? p.pa.aln.trim || 0 : 0, tail: p.tail, label: Math.ceil(p.f.name.length * 0.75) + 3 });
       const fwdList = primers.filter(p => p.fwd), revList = primers.filter(p => !p.fwd);
       const fLanes = layout.assignLanes(fwdList.map(p => ({ parts: span(p) })), n), rLanes = layout.assignLanes(revList.map(p => ({ parts: span(p) })), n);
       fwdList.forEach((p, i) => { p.lane = Math.min(fLanes[i], MAX_PRIMER_LANES - 1); });
