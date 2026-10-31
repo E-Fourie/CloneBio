@@ -76,9 +76,11 @@
     const out = [], seen = new Set();
     const K = 8, MATCH = 2, MISS = -2, GAP = -3;
     for (const strand of [1, -1]) {
-      const T = strand > 0 ? seq : dna.reverseComplement(seq);
+      // on a circle the read continues past the end by one primer's length (and a little more), so a site over the origin is found
+      const base = strand > 0 ? seq : dna.reverseComplement(seq);
+      const T = circular ? base + base.slice(0, Math.min(n, L + 8)) : base, N = T.length;
       const index = new Map();
-      for (let i = 0; i + K <= n; i++) { const w = T.slice(i, i + K); let a = index.get(w); if (!a) index.set(w, a = []); a.push(i); }
+      for (let i = 0; i + K <= N; i++) { const w = T.slice(i, i + K); let a = index.get(w); if (!a) index.set(w, a = []); a.push(i); }
       const cands = new Set();
       for (let i = Math.max(0, L - 28); i + K <= L; i++) {
         const hits = index.get(p.slice(i, i + K));
@@ -86,7 +88,9 @@
         for (const q of hits) cands.add(q - i + L);                        // where the primer's last base would sit (one past, in T)
       }
       for (const endGuess of cands) {
-        const w0 = Math.max(0, endGuess - L - 8), w1 = Math.min(n, endGuess + 8), W = w1 - w0;
+        // a site near the start is read a second time, whole, in the stretch added past the end; the cut-short first reading is left out
+        if (circular && endGuess - L - 8 < 0 && endGuess + n <= N + 8) continue;
+        const w0 = Math.max(0, endGuess - L - 8), w1 = Math.min(N, endGuess + 8), W = w1 - w0;
         if (W < o.minExact) continue;
         const H = [new Int16Array(W + 1)];
         for (let i = 1; i <= L; i++) {
@@ -124,7 +128,9 @@
         for (let k = 0; k < keep; k++) { if (walk[k] !== 't') usedP++; if (walk[k] !== 'p') usedT++; }
         const tail = L - usedP, startT = bj - usedT, endT = bj;
         const f0 = w0 + startT, t0 = w0 + endT;                              // the bound stretch in T, half-open
-        const from = strand > 0 ? f0 : n - t0, to = strand > 0 ? t0 : n - f0, key = strand + ':' + from + ':' + to;
+        // back to places on the top strand; a site over the origin has from > to
+        const mod = x => ((x % n) + n) % n;
+        const from = strand > 0 ? mod(f0) : mod(n - t0), to = strand > 0 ? mod(t0 - 1) + 1 : mod(n - f0 - 1) + 1, key = strand + ':' + from + ':' + to;
         if (seen.has(key)) continue; seen.add(key);
         const annealed = p.slice(tail);
         out.push({ from, to, strand, matched: matches, tail, perfect: false, gapped: true, edits, length: L, tm: /^[ACGT]+$/.test(annealed) ? pr.tm(annealed, o.conditions) : NaN });

@@ -207,11 +207,13 @@
       }
       return { f, l, len: len - trim, fullLen: len, fwd, P, own: !!own, aln, T, posT, tailPos, bulges };
     }
-    function primersHtml(list, fwd, a, b, gx, y) {
+    // `lanes` is how many lanes this row uses. Forward primers stack upward from the DNA, so the first lane is the one touching it and no primer
+    // floats above empty lanes; reverse primers stack downward from the DNA the same way.
+    function primersHtml(list, fwd, a, b, gx, y, lanes) {
       const n = state.doc.seq.length, cw = state.cw;
       let html = '';
       for (const p of list) {
-        const f = p.f, top = y + p.lane * PR_H, P0 = primerSeq(f), pa = p.pa;
+        const f = p.f, top = y + (fwd ? Math.max(0, (lanes || 1) - 1 - p.lane) : p.lane) * PR_H, P0 = primerSeq(f), pa = p.pa;
         const tip = (len, P) => esc('Primer ' + f.name + (P0 ? '\n5′-' + P + '-3′ (' + P.length + ' bases)' : '') + '\nbinds ' + len + ' bases' + (pa && pa.aln.tail ? '\n' + pa.aln.tail + ' unpaired bases at its 5′ end (pale, dashed)' : '') +
           (pa && pa.aln.mismatches ? '\n' + pa.aln.mismatches + ' mismatch' + (pa.aln.mismatches > 1 ? 'es' : '') : '') + (pa && pa.aln.insertions ? '\n' + pa.aln.insertions + ' extra base' + (pa.aln.insertions > 1 ? 's' : '') + ' in the primer (bulge)' : '') + (pa && pa.aln.deletions ? '\n' + pa.aln.deletions + ' base' + (pa.aln.deletions > 1 ? 's' : '') + ' missing from the primer' : '') + (pa && P0 && !pa.aln.threePrimeOk ? '\n⚠ the 3′ end does not pair here, so a polymerase could not extend this primer' : ''));
         if (pa) {
@@ -342,7 +344,7 @@
         }
       });
       y += R.feat * LANE_H + R.xf;
-      html += primersHtml(L.fwdList, true, a, b, gx, y);
+      html += primersHtml(L.fwdList, true, a, b, gx, y, R.pf);
       y += R.pf * PR_H;
       // top strand, with the position number in the gutter
       html += '<div class="sv-num" style="top:' + y + 'px;width:' + (gx - 2 * state.cw) + 'px">' + (a + 1) + '</div>';
@@ -371,7 +373,7 @@
           }
         }
         y += LINE_H;
-        html += primersHtml(L.revList, false, a, b, gx, y);
+        html += primersHtml(L.revList, false, a, b, gx, y, R.pr);
         y += R.pr * PR_H + R.xr;
       }
       // amino acids under coding features

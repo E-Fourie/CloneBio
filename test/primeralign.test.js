@@ -96,3 +96,42 @@ test('a primer with two single-base insertions still binds (gapped search)', () 
     assert.strictEqual(sitesOf(del(p24, 4))[0].to, 134);                 // it binds with its 3' end where it was
   });
 }
+
+// primers over the origin of a circular sequence
+{
+  const pcr = require('../app/js/core/pcr.js'), dna = require('../app/js/core/dna.js'), F = require('../app/js/core/formats.js');
+  let s = 11; let seq = ''; for (let i = 0; i < 300; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; seq += 'ACGT'[s >>> 30]; }
+  const flip = c => (c === 'A' ? 'C' : 'A');
+  const wrapped = (from, to) => seq.slice(from) + seq.slice(0, to);          // the bases of a site that runs over the origin
+  test('the 3\' end check reads round the origin', () => {
+    const top = wrapped(285, 8);                                              // 23 bases, 3' end at base 8 (over the origin)
+    assert.strictEqual(F.threePrimePairs(top, seq, 285, 8, 1), true);
+    assert.strictEqual(F.threePrimePairs(top.slice(0, -1) + flip(top.at(-1)), seq, 285, 8, 1), false);
+    const bottom = dna.reverseComplement(top);                                 // a primer on the other strand: its 3' end is at base 285
+    assert.strictEqual(F.threePrimePairs(bottom, seq, 285, 8, -1), true);
+    assert.strictEqual(F.threePrimePairs(bottom.slice(0, -1) + flip(bottom.at(-1)), seq, 285, 8, -1), false);
+  });
+  const docWith = (note, loc, strand) => F.makeDoc({ name: 'c', molecule: 'DNA', seq, circular: true, features: [{ type: 'primer_bind', name: 'p', strand, locations: [Object.assign({ strand }, loc)], qualifiers: { note: ['primer ' + note] } }] });
+  const kept = d => F.parseGenBank(F.writeGenBank(d))[0].features.length;      // a wrapped feature comes back as a joined one, in two parts
+  test('a primer feature over the origin is kept when its 3\' end pairs and dropped when it does not', () => {
+    const top = wrapped(285, 8), bottom = dna.reverseComplement(top);
+    assert.strictEqual(kept(docWith(top, { from: 285, to: 8 }, 1)), 1);
+    assert.strictEqual(kept(docWith(top.slice(0, -1) + flip(top.at(-1)), { from: 285, to: 8 }, 1)), 0);
+    assert.strictEqual(kept(docWith(bottom, { from: 285, to: 8 }, -1)), 1);
+    assert.strictEqual(kept(docWith(bottom.slice(0, -1) + flip(bottom.at(-1)), { from: 285, to: 8 }, -1)), 0);
+  });
+  test('the gapped search finds a site over the origin, on either strand', () => {
+    const top = wrapped(280, 14);                                              // 34 bases
+    const hit = primer => pcr.bindingSites({ seq, circular: true }, primer, { minExact: 12, gapped: true });
+    const bent = str => str.slice(0, str.length - 8) + flip(str[str.length - 8]) + str.slice(str.length - 7);   // a mismatch 8 from the 3' end: no exact run of 12
+    const f = hit(bent(top));
+    assert.strictEqual(f.length, 1); assert.strictEqual(f[0].strand, 1); assert.strictEqual(f[0].to, 14); assert.ok(f[0].from > f[0].to);
+    const r = hit(bent(dna.reverseComplement(top)));
+    assert.strictEqual(r.length, 1); assert.strictEqual(r[0].strand, -1); assert.strictEqual(r[0].from, 280); assert.ok(r[0].from > r[0].to);
+    // a site at the very start of a circular molecule is found once, whole
+    const start = seq.slice(0, 34), atStart = hit(bent(start));
+    assert.strictEqual(atStart.length, 1); assert.strictEqual(atStart[0].from, 0); assert.strictEqual(atStart[0].to, 34); assert.strictEqual(atStart[0].tail, 0);
+    // and it finds nothing on a linear molecule, where there is no such place
+    assert.strictEqual(pcr.bindingSites({ seq, circular: false }, bent(top), { minExact: 12, gapped: true }).filter(x => x.from > x.to).length, 0);
+  });
+}

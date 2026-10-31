@@ -571,26 +571,33 @@
   // Primer records list every place the primer could bind, including weak partial matches. Only sites where
   // most of the primer pairs are kept. A site's `location` counts from 0 and includes its last base, unlike
   // a feature's range, which counts from 1.
+  // Does the 3′ end of `primer` pair with the DNA where it sits? The site is [from, to) on the top strand; for a primer on the top strand its 3′
+  // end is the site's last bases, for one on the bottom strand the site's first bases. Positions wrap round the origin (a site from 2650 to 20 on a
+  // 2700 bp circle), which only matters for circular DNA.
   function threePrimePairs(primer, template, from, to, strand) {
-    const K = Math.min(4, primer.length), tail = primer.slice(primer.length - K).toUpperCase();
-    const site = strand > 0 ? template.slice(Math.max(0, to - K), to) : template.slice(from, from + K);
-    if (site.length !== K) return false;
+    const n = template.length, K = Math.min(4, primer.length), tail = primer.slice(primer.length - K).toUpperCase();
+    if (!n || K < 1) return false;
+    const at = i => ((i % n) + n) % n;
     // primers may carry ambiguity codes (N, R, Y ...), so a letter pairs when the template base is one the code allows
     for (let i = 0; i < K; i++) {
       const code = strand > 0 ? tail[i] : tail[K - 1 - i];
-      const base = strand > 0 ? site[i].toUpperCase() : (dna.COMPLEMENT[site[i].toUpperCase()] || 'N');
+      const raw = template[at(strand > 0 ? to - K + i : from + i)].toUpperCase();
+      const base = strand > 0 ? raw : (dna.COMPLEMENT[raw] || 'N');
       if (!dna.matchesCode(base, code)) return false;
     }
     return true;
   }
   // A primer feature in a GenBank or EMBL file whose own letters are in its note: when its 3′ end does not pair with the DNA there it is
-  // not a place the primer can be extended from, so it is not kept as a primer site.
+  // not a place the primer can be extended from, so it is not kept as a primer site. A feature with no direction is read as forward, as GenBank
+  // does (only a complement() location is on the bottom strand). A feature in several parts, or one that runs over the origin, is judged at its
+  // real 3′ end: the end of its last part for a top-strand primer, the start of its first part for a bottom-strand one.
   function dropUnpairedPrimers(features, template) {
     return features.filter(f => {
-      if (f.type !== 'primer_bind' || f.locations.length !== 1 || f.locations[0].from >= f.locations[0].to) return true;
+      if (f.type !== 'primer_bind' || !f.locations.length) return true;
       const m = /primer\s+([ACGTRYSWKMBDHVN]+)(?![A-Za-z])/i.exec(((f.qualifiers && f.qualifiers.note) || [''])[0] || '');
       if (!m || m[1].length < 8) return true;
-      return threePrimePairs(m[1], template, f.locations[0].from, f.locations[0].to, f.strand >= 0 ? 1 : -1);
+      const first = f.locations[0], last = f.locations[f.locations.length - 1], strand = f.strand < 0 ? -1 : 1;
+      return threePrimePairs(m[1], template, first.from, last.to, strand);
     });
   }
   function parseDnaPrimers(xml, n, template) {
@@ -697,5 +704,5 @@
     throw new Error('CloneBio could not tell what kind of sequence file this is.');
   }
 
-  return { TYPE_COLORS, colorForType, makeDoc, parseLocation, parseGenBank, writeGenBank, writeDdbj, parseEmbl, writeEmbl, parseGff3, writeGff3, writePlain, parsePlain, SAVE_FORMATS, saveFormatsFor, writeAs, parseFasta, writeFasta, isLegacyDna, readLegacyDna, parse };
+  return { threePrimePairs, TYPE_COLORS, colorForType, makeDoc, parseLocation, parseGenBank, writeGenBank, writeDdbj, parseEmbl, writeEmbl, parseGff3, writeGff3, writePlain, parsePlain, SAVE_FORMATS, saveFormatsFor, writeAs, parseFasta, writeFasta, isLegacyDna, readLegacyDna, parse };
 });
