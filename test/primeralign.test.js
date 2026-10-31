@@ -135,3 +135,39 @@ test('a primer with two single-base insertions still binds (gapped search)', () 
     assert.strictEqual(pcr.bindingSites({ seq, circular: false }, bent(top), { minExact: 12, gapped: true }).filter(x => x.from > x.to).length, 0);
   });
 }
+
+// clicking a primer selects what it pairs with, not the tail that sits over its site
+{
+  const PL = require('../app/js/core/primerlist.js'), dna = require('../app/js/core/dna.js'), F = require('../app/js/core/formats.js');
+  let s = 21; let seq = ''; for (let i = 0; i < 300; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; seq += 'ACGT'[s >>> 30]; }
+  const opp = c => ({ A: 'C', C: 'A', G: 'T', T: 'G' }[c]);                  // a letter that never matches
+  const docOf = (f) => F.makeDoc({ name: 'd', molecule: 'DNA', seq, circular: true, features: [f] });
+  const feature = (strand, from, to, primer) => ({ type: 'primer_bind', name: 'p', strand, locations: [{ from, to, strand }], qualifiers: { note: ['primer ' + primer] } });
+  test('a top-strand primer whose site starts with unpaired bases selects only the paired part', () => {
+    const site = seq.slice(100, 131), junk = site.slice(0, 8).split('').map(opp).join('');
+    const d = docOf(feature(1, 100, 131, junk + site.slice(8)));
+    const r = PL.boundRange(d, d.features[0]);
+    assert.ok(r.from >= 106 && r.from <= 108, 'starts after the unpaired bases'); assert.strictEqual(r.to, 131);
+  });
+  test('a bottom-strand primer loses its unpaired bases from the right end of its site', () => {
+    const site = seq.slice(100, 131), primer = dna.reverseComplement(site), junk = primer.slice(0, 8).split('').map(opp).join('');
+    const d = docOf(feature(-1, 100, 131, junk + primer.slice(8)));
+    const r = PL.boundRange(d, d.features[0]);
+    assert.strictEqual(r.from, 100); assert.ok(r.to >= 123 && r.to <= 125, 'ends before the unpaired bases');
+  });
+  test('a primer that pairs all along, or has no letters in its note, selects its whole site', () => {
+    const whole = seq.slice(50, 80);
+    const a = docOf(feature(1, 50, 80, whole)); assert.deepStrictEqual(PL.boundRange(a, a.features[0]), { from: 50, to: 80 });
+    const b = docOf({ type: 'primer_bind', name: 'p', strand: 1, locations: [{ from: 50, to: 80, strand: 1 }], qualifiers: {} }); assert.deepStrictEqual(PL.boundRange(b, b.features[0]), { from: 50, to: 80 });
+  });
+  test('over the origin, the selection still starts after the unpaired bases', () => {
+    const from = 290, to = 20, site = seq.slice(from) + seq.slice(0, to), junk = site.slice(0, 8).split('').map(opp).join('');
+    const d = docOf(feature(1, from, to, junk + site.slice(8)));
+    const r = PL.boundRange(d, d.features[0]);
+    assert.ok(r.from >= 296 && r.from <= 298); assert.strictEqual(r.to, 20);
+    const late = 280, site2 = seq.slice(late) + seq.slice(0, 12), junk2 = site2.slice(0, 30).split('').map(opp).join('');
+    const d2 = docOf(feature(1, late, 12, junk2 + site2.slice(30)));
+    const r2 = PL.boundRange(d2, d2.features[0]);
+    assert.ok(r2.from < r2.to + 300 && r2.from < 20, 'a start pushed past the end of the sequence wraps to the first bases');
+  });
+}

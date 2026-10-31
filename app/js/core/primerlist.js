@@ -5,10 +5,11 @@
 // Primers that came from a file without a binding site are kept in doc.primers and listed as unbound.
 (function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
-  const api = factory(dna);
+  const align = (typeof module === 'object' && module.exports) ? require('./primeralign.js').align : root.CloneBio.primeralign.align;
+  const api = factory(dna, align);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.CloneBio = root.CloneBio || {}).primerlist = api;
-})(typeof self !== 'undefined' ? self : this, function (dna) {
+})(typeof self !== 'undefined' ? self : this, function (dna, align) {
   const PRIMER_COLOR = '#7fc7e0';
   const cleanSeq = s => String(s).toUpperCase().replace(/[^ACGTRYSWKMBDHVN]/g, '');
 
@@ -40,6 +41,21 @@
     return out;
   }
 
+  // The bases a primer really pairs with: its site less any 5′ part of the stretch that does not pair (that part is drawn as the tail). Clicking a
+  // primer selects these and no others. Without the primer's own letters, or for a site in several parts, the whole site is returned.
+  function boundRange(doc, f) {
+    if (!f || f.type !== 'primer_bind' || !f.locations.length) return null;
+    const l = f.locations[0], n = doc.seq.length, whole = { from: l.from, to: l.to };
+    const P = f.locations.length === 1 ? noteSequence(f) : null;
+    const len = l.from <= l.to ? l.to - l.from : n - l.from + l.to;
+    if (!P || len < 1 || len > 600) return whole;
+    const seq = doc.seq.toUpperCase(), top = l.from < l.to ? seq.slice(l.from, l.to) : seq.slice(l.from) + seq.slice(0, l.to), fwd = f.strand >= 0;
+    const trim = align(P, fwd ? top : dna.reverseComplement(top)).trim || 0;
+    if (!trim || trim >= len) return whole;
+    const mod = x => ((x % n) + n) % n;
+    return fwd ? { from: mod(l.from + trim), to: l.to } : { from: l.from, to: mod(l.to - trim - 1) + 1 };
+  }
+
   // A primer_bind feature for primer `seq` named `name` at `site` ({ from, to, strand }).
   function primerFeature(name, seq, site) {
     return {
@@ -49,5 +65,5 @@
     };
   }
 
-  return { PRIMER_COLOR, primersOf, primerFeature, noteSequence, cleanSeq };
+  return { PRIMER_COLOR, primersOf, primerFeature, noteSequence, cleanSeq, boundRange };
 });

@@ -86,6 +86,8 @@
 
     // ── shared selection ──
     function select(range, info) {
+      // clicking a primer selects the bases it pairs with, not the part of its site that is drawn as a tail
+      if (info && info.feature && info.feature.type === 'primer_bind' && root.CloneBio.primerlist) { const br = root.CloneBio.primerlist.boundRange(doc, info.feature); if (br) range = br; }
       // Shift-click a feature to extend the selection to it, taking in everything between the two.
       if (info && info.feature && info.shift && range && state.selection) {
         range = { from: Math.min(range.from, state.selection.from), to: Math.max(range.to, state.selection.to) };

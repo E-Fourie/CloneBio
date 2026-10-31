@@ -428,7 +428,7 @@
       else if (act === 'select' || act === 'remove') {
         const p = PL.primersOf(d).find(x => x.key === row.dataset.key);
         if (!p) return;
-        if (act === 'select') api.select({ from: p.from, to: p.to });
+        if (act === 'select') api.select(PL.boundRange(d, d.features.find(x => x.id === p.featureId)) || { from: p.from, to: p.to });
         else if (act === 'remove') api.removeFeature(p.featureId);
       }
       else if (act.startsWith('p-')) {
