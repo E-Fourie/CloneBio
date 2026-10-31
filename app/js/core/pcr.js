@@ -67,7 +67,8 @@
 
   // Sites where a primer pairs with the template across insertions, deletions and mismatches. Seeds: 8-base words from the primer's
   // 3′ half found in the template; each is extended by an alignment that keeps the primer's 3′ end pinned and lets the 5′ end hang off.
-  // A site needs the last 4 bases paired, at least `minExact` paired bases overall and at least 80% of the aligned part paired.
+  // A site needs the last 5 bases paired and no gap within the last 8; at least `minExact` paired bases overall and 90% of the aligned part
+  // paired; at most 2 gaps, and at most 3 changes (mismatches and gaps together; 4 for a primer longer than 30 bases).
   function gappedSites(doc, p, o) {
     const L = p.length, seq = doc.seq.toUpperCase(), n = seq.length, circular = !!doc.circular;
     if (n === 0 || n > 400000) return [];
@@ -98,16 +99,16 @@
         let bj = -1, bs = 0;
         for (let j = 1; j <= W; j++) if (dna.matchesCode(T[w0 + j - 1], p[L - 1]) && H[L][j] > bs) { bs = H[L][j]; bj = j; }
         if (bj < 0) continue;
-        let i = L, j = bj, matches = 0, edits = 0, aligned = 0, endT = bj, tail4 = 0;
+        let i = L, j = bj, matches = 0, edits = 0, steps = 0, gaps = 0, gapNear = false, endT = bj;
         const last = [];
         while (i > 0 && j > 0 && H[i][j] > 0) {
           const eq = dna.matchesCode(T[w0 + j - 1], p[i - 1]);
-          if (H[i][j] === H[i - 1][j - 1] + (eq ? MATCH : MISS)) { if (eq) matches++; else edits++; aligned++; last.push(eq); i--; j--; }
-          else if (H[i][j] === H[i - 1][j] + GAP) { edits++; aligned++; last.push(false); i--; }
-          else { edits++; last.push(false); j--; }
+          steps++;
+          if (H[i][j] === H[i - 1][j - 1] + (eq ? MATCH : MISS)) { if (eq) matches++; else edits++; last.push(eq); i--; j--; }
+          else { edits++; gaps++; if (steps <= 8) gapNear = true; last.push(false); if (H[i][j] === H[i - 1][j] + GAP) i--; else j--; }
         }
         const startT = j, tail = i;
-        if (last.slice(0, 4).some(x => !x) || matches < o.minExact || matches < 0.8 * aligned || edits > 8) continue;
+        if (last.slice(0, 5).some(x => !x) || gapNear || gaps > 2 || edits > (L > 30 ? 4 : 3) || matches < o.minExact || matches < 0.9 * steps) continue;
         const f0 = w0 + startT, t0 = w0 + endT;                              // the bound stretch in T, half-open
         const from = strand > 0 ? f0 : n - t0, to = strand > 0 ? t0 : n - f0, key = strand + ':' + from + ':' + to;
         if (seen.has(key)) continue; seen.add(key);

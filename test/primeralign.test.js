@@ -55,3 +55,30 @@ test('a primer with two single-base insertions still binds (gapped search)', () 
   const rc = pcr.bindingSites({ seq, circular: false }, dna.reverseComplement(primer), { minExact: 12, gapped: true });
   assert.equal(rc.length, 1); assert.equal(rc[0].strand, -1); assert.equal(rc[0].from, 200); assert.equal(rc[0].to, 240);
 });
+
+// how much a primer may differ from the DNA and still count as binding there
+{
+  const pcr = require('../app/js/core/pcr.js');
+  let s = 5; let seq = ''; for (let i = 0; i < 400; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; seq += 'ACGT'[s >>> 30]; }
+  const exactSite = seq.slice(100, 134);                  // a 34-base stretch; shorter primers are cut from its 3' end
+  const hits = primer => pcr.bindingSites({ seq, circular: false }, primer, { minExact: 12, gapped: true }).length;
+  const flip = c => (c === 'A' ? 'C' : 'A');
+  const mutate = (str, at) => str.slice(0, at) + flip(str[at]) + str.slice(at + 1);
+  const p24 = exactSite.slice(10);                        // 24 bases, 3' end at 134
+  test('up to three changes away from the 3\' end still bind', () => {
+    assert.strictEqual(hits(mutate(p24, 3)), 1);
+    assert.strictEqual(hits(mutate(mutate(mutate(p24, 3), 7), 11)), 1);
+  });
+  test('four changes in a primer of 30 bases or fewer do not bind', () => {
+    assert.strictEqual(hits(mutate(mutate(mutate(mutate(p24, 2), 5), 9), 13)), 0);
+  });
+  test('a mismatch within the last five bases does not bind', () => {
+    assert.strictEqual(hits(mutate(p24, p24.length - 4)), 0);
+  });
+  test('three gaps do not bind, and neither does a gap near the 3\' end', () => {
+    const del = (str, at) => str.slice(0, at) + str.slice(at + 1);
+    assert.strictEqual(hits(del(del(del(p24, 3), 7), 12)), 0);
+    assert.strictEqual(hits(del(p24, p24.length - 6)), 0);
+    assert.strictEqual(hits(del(p24, 4)), 1);               // one gap well away from the 3' end is fine
+  });
+}
