@@ -67,8 +67,9 @@
 
   // Sites where a primer pairs with the template across insertions, deletions and mismatches. Seeds: 8-base words from the primer's
   // 3′ half found in the template; each is extended by an alignment that keeps the primer's 3′ end pinned and lets the 5′ end hang off.
-  // A site needs the last 5 bases paired and no gap within the last 8; at least `minExact` paired bases overall and 90% of the aligned part
-  // paired; at most 2 gaps, and at most 3 changes (mismatches and gaps together; 4 for a primer longer than 30 bases).
+  // A site needs the last 5 bases paired (a gap or two just before them is fine, as the 3′ end is what a polymerase extends); at least `minExact` paired bases overall and 90% of the aligned part
+  // paired; at most 2 gaps, and at most 3 changes (mismatches and gaps together; 4 for a primer longer than 30 bases). If the 5′ part of the
+  // primer is too different to pass, it is not a reason to refuse the site: the 3′ part that does pass binds, and the rest is a tail.
   function gappedSites(doc, p, o) {
     const L = p.length, seq = doc.seq.toUpperCase(), n = seq.length, circular = !!doc.circular;
     if (n === 0 || n > 400000) return [];
@@ -99,16 +100,29 @@
         let bj = -1, bs = 0;
         for (let j = 1; j <= W; j++) if (dna.matchesCode(T[w0 + j - 1], p[L - 1]) && H[L][j] > bs) { bs = H[L][j]; bj = j; }
         if (bj < 0) continue;
-        let i = L, j = bj, matches = 0, edits = 0, steps = 0, gaps = 0, gapNear = false, endT = bj;
-        const last = [];
+        // walk back from the primer's 3′ end, noting each step: paired (m), mismatched (x), a base only in the primer (p) or only in the DNA (t)
+        let i = L, j = bj;
+        const walk = [];
         while (i > 0 && j > 0 && H[i][j] > 0) {
           const eq = dna.matchesCode(T[w0 + j - 1], p[i - 1]);
-          steps++;
-          if (H[i][j] === H[i - 1][j - 1] + (eq ? MATCH : MISS)) { if (eq) matches++; else edits++; last.push(eq); i--; j--; }
-          else { edits++; gaps++; if (steps <= 8) gapNear = true; last.push(false); if (H[i][j] === H[i - 1][j] + GAP) i--; else j--; }
+          if (H[i][j] === H[i - 1][j - 1] + (eq ? MATCH : MISS)) { walk.push(eq ? 'm' : 'x'); i--; j--; }
+          else if (H[i][j] === H[i - 1][j] + GAP) { walk.push('p'); i--; }
+          else { walk.push('t'); j--; }
         }
-        const startT = j, tail = i;
-        if (last.slice(0, 5).some(x => !x) || gapNear || gaps > 2 || edits > (L > 30 ? 4 : 3) || matches < o.minExact || matches < 0.9 * steps) continue;
+        // Keep as much of the 3′ part as passes the rules; whatever lies beyond it, however messy, is treated as a 5′ tail. The kept part must
+        // start with a pair, end with 5 exact pairs at the 3′ end (so a gap or two just upstream of those is fine), and be tidy enough (see above).
+        const cap = L > 30 ? 4 : 3;
+        let keep = 0, matches = 0, edits = 0;
+        for (let k = 1, m = 0, e = 0, g = 0; k <= walk.length; k++) {
+          const c = walk[k - 1];
+          if (c === 'm') m++; else { e++; if (c !== 'x') g++; }
+          if (g > 2 || e > cap) break;                                   // adding more only makes it worse
+          if (k >= 5 && c === 'm' && m >= o.minExact && m >= 0.9 * k && walk.slice(0, 5).every(x => x === 'm')) { keep = k; matches = m; edits = e; }
+        }
+        if (!keep) continue;
+        let usedP = 0, usedT = 0;
+        for (let k = 0; k < keep; k++) { if (walk[k] !== 't') usedP++; if (walk[k] !== 'p') usedT++; }
+        const tail = L - usedP, startT = bj - usedT, endT = bj;
         const f0 = w0 + startT, t0 = w0 + endT;                              // the bound stretch in T, half-open
         const from = strand > 0 ? f0 : n - t0, to = strand > 0 ? t0 : n - f0, key = strand + ':' + from + ':' + to;
         if (seen.has(key)) continue; seen.add(key);

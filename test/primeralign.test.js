@@ -69,16 +69,30 @@ test('a primer with two single-base insertions still binds (gapped search)', () 
     assert.strictEqual(hits(mutate(p24, 3)), 1);
     assert.strictEqual(hits(mutate(mutate(mutate(p24, 3), 7), 11)), 1);
   });
-  test('four changes in a primer of 30 bases or fewer do not bind', () => {
-    assert.strictEqual(hits(mutate(mutate(mutate(mutate(p24, 2), 5), 9), 13)), 0);
+  const sitesOf = primer => pcr.bindingSites({ seq, circular: false }, primer, { minExact: 12, gapped: true });
+  test('too many changes at the 5\' end make that part a tail, and the clean 3\' part still binds', () => {
+    const messy = mutate(mutate(mutate(mutate(p24, 2), 5), 9), 13);      // four changes: more than a short primer may carry
+    const [site] = sitesOf(messy);
+    assert.ok(site, 'the 3\' part pairs, so there is a site');
+    assert.strictEqual(site.to, 134);                                    // the 3' end is where it was
+    assert.ok(site.tail >= 10, 'the messy 5\' part is a tail, not part of the pairing');
+    assert.ok(site.edits <= 3);
+  });
+  test('when too little clean DNA is left at the 3\' end there is no site', () => {
+    const messy = mutate(mutate(mutate(mutate(p24, 12), 14), 16), 18);   // the mess reaches close to the 3' end
+    assert.strictEqual(sitesOf(messy).length, 0);
   });
   test('a mismatch within the last five bases does not bind', () => {
     assert.strictEqual(hits(mutate(p24, p24.length - 4)), 0);
   });
-  test('three gaps do not bind, and neither does a gap near the 3\' end', () => {
+  test('three gaps: the part past the third becomes a tail; a gap just before a clean 3\' end is fine, one inside it is not', () => {
     const del = (str, at) => str.slice(0, at) + str.slice(at + 1);
-    assert.strictEqual(hits(del(del(del(p24, 3), 7), 12)), 0);
-    assert.strictEqual(hits(del(p24, p24.length - 6)), 0);
-    assert.strictEqual(hits(del(p24, 4)), 1);               // one gap well away from the 3' end is fine
+    const [site] = sitesOf(del(del(del(p24, 3), 7), 12));
+    assert.ok(site && site.tail > 0 && site.to === 134);
+    assert.strictEqual(hits(del(p24, p24.length - 6)), 1);               // a base missing just before five exact bases at the 3' end
+    assert.strictEqual(hits(del(del(p24, p24.length - 6), p24.length - 8)), 1);   // two of them
+    assert.strictEqual(hits(del(p24, p24.length - 4)), 0);               // a gap with fewer than five exact bases after it
+    assert.strictEqual(hits(del(p24, 4)), 1);
+    assert.strictEqual(sitesOf(del(p24, 4))[0].to, 134);                 // it binds with its 3' end where it was
   });
 }
