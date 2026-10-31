@@ -79,7 +79,7 @@
   // `spread` (1 = as the gel runs) stretches the picture away from the wells (more than 1) or squeezes it towards them (less than 1), the way a longer or
   // shorter run would; bands never run off the front.
   function layout(lanes, percent, spread) {
-    const k = spread > 0 ? spread : 1, at = y => (k === 1 ? y : Math.min(0.985, LEAD + (y - LEAD) * k));
+    const k = spread > 0 ? spread : 1, at = y => (k === 1 ? y : Math.max(0, Math.min(0.985, LEAD + (y - LEAD) * k)));
     return lanes.map(l => Object.assign({}, l, { bands: l.bands.map(b => Object.assign({}, b, { y: at(migration(b.size, percent)) })) }));
   }
 

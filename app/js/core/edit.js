@@ -92,8 +92,9 @@
   function createHistory(doc, selection, limit) {
     const max = limit || 300;
     let states = [{ doc, selection: selection || null, before: null, label: 'Opened', at: Date.now() }], at = 0;
+    const archived = [];     // steps that fell off the front of the list, kept so a saved record stays whole
     return {
-      commit(next, sel, before, label) { states = states.slice(0, at + 1); states.push({ doc: next, selection: sel || null, before: before || null, label: label || 'Edit', at: Date.now() }); if (states.length > max) states.shift(); at = states.length - 1; },
+      commit(next, sel, before, label) { states = states.slice(0, at + 1); states.push({ doc: next, selection: sel || null, before: before || null, label: label || 'Edit', at: Date.now() }); if (states.length > max) { const gone = states.shift(); if (gone.label !== 'Opened') archived.push({ at: gone.at, label: gone.label }); } at = states.length - 1; },
       undo() { if (at === 0) return null; const undone = states[at]; at--; const prev = states[at]; return { doc: prev.doc, selection: undone.before || prev.selection }; },
       redo() { if (at >= states.length - 1) return null; at++; return states[at]; },
       // jump straight to any state in the list
@@ -101,6 +102,7 @@
       canUndo: () => at > 0,
       canRedo: () => at < states.length - 1,
       current: () => states[at],
+      archive: () => archived.slice(),
       list: () => states.map((x, i) => ({ index: i, label: x.label, at: x.at, current: i === at, length: x.doc.seq.length, features: x.doc.features.length }))
     };
   }

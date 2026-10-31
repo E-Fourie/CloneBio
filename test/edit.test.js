@@ -109,3 +109,11 @@ test('a bad range is refused', () => {
   assert.throws(() => edit.replaceRange(d, 2, 9, ''), /outside the sequence/);
   assert.throws(() => edit.replaceRange(d, 3, 1, ''), /outside the sequence/);
 });
+
+test('steps that fall off the front of the history are kept for the saved record', () => {
+  let d = { seq: 'A', features: [], molecule: 'DNA' };
+  const h = edit.createHistory(d, null, 5);
+  for (let i = 0; i < 9; i++) { d = Object.assign({}, d, { seq: d.seq + 'A' }); h.commit(d, null, null, 'step ' + i); }
+  assert.strictEqual(h.list().length, 5);
+  assert.deepStrictEqual(h.archive().map(x => x.label), ['Opened'].slice(1).concat(['step 0', 'step 1', 'step 2', 'step 3']));
+});

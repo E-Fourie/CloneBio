@@ -63,6 +63,7 @@ if hdiutil attach -nobrowse -readonly -noverify -mountpoint "$MNT" "$DMG" >/dev/
   fi
   hdiutil detach "$MNT" -quiet -force
 fi
+rmdir "$MNT" 2>/dev/null
 rm -f "$DMG"
 [ "$OPEN" = noopen ] || open "$TARGET"
 `;
@@ -80,12 +81,15 @@ async function install(info, env) {
   const target = targetBundle(e.exe);
   try { fs.accessSync(path.dirname(target), fs.constants.W_OK); } catch (_) { throw new Error('CloneBio cannot write to ' + path.dirname(target) + ', so it cannot replace itself there. Open the downloaded .dmg and drag CloneBio over the old one.'); }
   const dir = fs.mkdtempSync(path.join(e.tmp, 'clonebio-update-'));
-  const dmg = path.join(dir, path.basename(new URL(info.download).pathname));
-  await (e.download || download)(info.download, dmg);
-  const want = hashFor(await e.fetchText(info.sums), path.basename(dmg));
-  if (!want) throw new Error('The release\'s checksum file does not list ' + path.basename(dmg) + ', so the download was not installed.');
-  const got = await sha256File(dmg);
-  if (got !== want) { fs.rmSync(dir, { recursive: true, force: true }); throw new Error('The downloaded file does not match its checksum, so it was not installed.'); }
+  const name = path.basename(decodeURIComponent(new URL(info.download).pathname));
+  const dmg = path.join(dir, name);
+  // whatever goes wrong before the helper starts, the downloaded files do not stay behind
+  try {
+    await (e.download || download)(info.download, dmg);
+    const want = hashFor(await e.fetchText(info.sums), name);
+    if (!want) throw new Error('The release\'s checksum file does not list ' + name + ', so the download was not installed.');
+    if ((await sha256File(dmg)) !== want) throw new Error('The downloaded file does not match its checksum, so it was not installed.');
+  } catch (err) { fs.rmSync(dir, { recursive: true, force: true }); throw err; }
   const script = path.join(dir, 'install.sh');
   fs.writeFileSync(script, SCRIPT, { mode: 0o700 });
   const child = spawn('/bin/sh', [script, String(e.pid), dmg, target, e.noopen ? 'noopen' : ''], { detached: true, stdio: 'ignore' });

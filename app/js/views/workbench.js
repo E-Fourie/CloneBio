@@ -26,7 +26,9 @@
     const persisted = ((startDoc.meta && startDoc.meta.history) || []).slice();
     const historyRecord = () => {
       const cur = history.list().findIndex(r => r.current);
-      return persisted.concat(history.list().filter(r => r.index >= 1 && r.index <= cur).map(r => ({ at: new Date(r.at).toISOString(), label: r.label })));
+      // steps that fell off the front of the undo list are kept, and the first entry only stands for "opened" while it is still that
+      const iso = x => ({ at: new Date(x.at).toISOString(), label: x.label });
+      return persisted.concat(history.archive().map(iso), history.list().filter(r => r.index <= cur && !(r.index === 0 && r.label === 'Opened')).map(iso));
     };
     const withHistory = d => { const h = historyRecord(); return h.length ? Object.assign({}, d, { meta: Object.assign({}, d.meta, { history: h }) }) : d; };
     let savedDoc = options && options.startDirty ? null : doc;
@@ -273,7 +275,7 @@
     const BLOCK_TIP = 'Blocked by Dam/Dcm methylation if this DNA came from a dam+ / dcm+ strain';
 
     function applyShow() {
-      if (!isDna) return;
+      if (!isDna) { sv.setFeatureShow({ features: state.show.seqFeatures, primers: true }); return; }
       map.setShow({ features: state.show.features, primers: state.show.primers });
       sv.setFeatureShow({ features: state.show.seqFeatures, primers: state.show.seqPrimers });
     }
@@ -389,7 +391,9 @@
     const featSearch = document.createElement('input');
     featSearch.type = 'search'; featSearch.placeholder = 'Find an annotation…'; featSearch.className = 'wb-search';
     featSearch.oninput = () => { state.featSearch = featSearch.value.trim().toLowerCase(); renderFeatures(); };
-    featBar.append(featSearch, el('span', 'wb-bar-note', doc.features.length + ' annotation' + (doc.features.length === 1 ? '' : 's')));
+    const featCount = el('span', 'wb-bar-note', '');
+    const countText = () => doc.features.length + ' annotation' + (doc.features.length === 1 ? '' : 's');
+    featBar.append(featSearch, featCount);
     const featBody = el('div', 'wb-table-wrap');
     let featureDetect = null;
     if (isDna) {
@@ -399,6 +403,7 @@
     } else featPane.append(featBar, featBody);
 
     function renderFeatures() {
+      featCount.textContent = countText();
       const q = state.featSearch;
       const list = doc.features.filter(f => !q || f.name.toLowerCase().includes(q) || f.type.toLowerCase().includes(q))
         .sort((a, b) => Math.min(...a.locations.map(l => l.from)) - Math.min(...b.locations.map(l => l.from)));

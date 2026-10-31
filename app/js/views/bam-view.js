@@ -38,11 +38,13 @@
       return i < 0 ? 0 : i;
     }
 
+    let loadId = 0;
     async function load() {
-      const doc = options.getDoc();
+      const mine = ++loadId, doc = options.getDoc();
       state.busy = true; state.error = ''; drawHead(); drawBar();
       const r = await options.analyze({ path: options.bam.path, options: { refSeq: doc.seq, refIndex: state.refIndex, minBq: state.minBq, minVarFreq: CONSENSUS.freq, minVarReads: CONSENSUS.reads, minVarDepth: CONSENSUS.depth, maxReads: MAX_DRAWN } });
-      state.busy = false;
+      if (mine !== loadId) return;            // a newer reading has started; this one is out of date
+      state.busy = false; state.regionsMemo = null;
       if (r.error) { state.error = r.error; state.data = null; drawHead(); drawBar(); drawVars(); draw(); return; }
       state.data = r.result;
       layoutRows();
@@ -97,12 +99,14 @@
 
     // The consensus differences, as regions: neighbouring deleted bases are one deletion, and so on.
     function regions() {
+      if (state.regionsMemo) return state.regionsMemo;
       const out = [];
       for (const v of state.data.variants) {
         const last = out[out.length - 1];
         if (v.type === 'deletion' && last && last.type === 'deletion' && v.pos === last.to) { last.to = v.pos + 1; last.count = Math.min(last.count, v.count); last.depth = Math.max(last.depth, v.depth); last.frequency = Math.min(last.frequency, v.frequency); }
         else out.push({ type: v.type, from: v.pos, to: v.pos + 1, ref: v.ref, alt: v.alt, count: v.count, depth: v.depth, frequency: v.frequency });
       }
+      state.regionsMemo = out;
       return out;
     }
     const regionText = r => r.type === 'SNV' ? 'Substitution ' + r.ref + ' → ' + r.alt

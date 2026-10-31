@@ -588,7 +588,7 @@
   function dropUnpairedPrimers(features, template) {
     return features.filter(f => {
       if (f.type !== 'primer_bind' || f.locations.length !== 1 || f.locations[0].from >= f.locations[0].to) return true;
-      const m = /primer\s+([A-Za-z]+)/.exec(((f.qualifiers && f.qualifiers.note) || [''])[0] || '');
+      const m = /primer\s+([ACGTRYSWKMBDHVN]+)(?![A-Za-z])/i.exec(((f.qualifiers && f.qualifiers.note) || [''])[0] || '');
       if (!m || m[1].length < 8) return true;
       return threePrimePairs(m[1], template, f.locations[0].from, f.locations[0].to, f.strand >= 0 ? 1 : -1);
     });

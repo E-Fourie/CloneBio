@@ -27,7 +27,7 @@
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const LINE_H = 23, LANE_H = 22, ENZ_H = 15, TRANS_H = 26, GUTTER_CH = 9, PAD = 12, MAX_FEAT_LANES = 6, MAX_TRANS_LANES = 3, PR_H = 23, MAX_PRIMER_LANES = 8, TRACK_H = 17;
+  const LINE_H = 23, LANE_H = 22, ENZ_H = 15, TRANS_H = 26, GUTTER_CH = 9, PAD = 12, MAX_FEAT_LANES = 6, MAX_TRANS_LANES = 3, PR_H = 26, MAX_PRIMER_LANES = 8, TRACK_H = 17;
 
   function createSequenceView(container, opts) {
     const onSelect = (opts && opts.onSelect) || (() => {});
@@ -166,14 +166,14 @@
 
     // How much of a primer hangs off the DNA: the whole primer's length (kept in its note) less the part that pairs.
     function primerTail(f, n) {
-      const m = /primer\s+([A-Za-z]+)/.exec((f.qualifiers.note || [''])[0] || '');
+      const m = /primer\s+([ACGTRYSWKMBDHVN]+)(?![A-Za-z])/i.exec((f.qualifiers.note || [''])[0] || '');
       if (!m) return 0;
       const paired = f.locations.reduce((t, l) => t + (l.from <= l.to ? l.to - l.from : n - l.from + l.to), 0);
       return Math.max(0, m[1].length - paired);
     }
     // Arrows for primers: the pairing part solid, any 5′ tail dashed. A forward primer points right and its tail is on the left;
     // a reverse primer points left and its tail is on the right.
-    const primerSeq = f => { const m = ((f.qualifiers && f.qualifiers.note) || []).map(x => /^primer\s+([A-Za-z]+)/.exec(x)).find(Boolean); return m ? m[1].toUpperCase() : ''; };
+    const primerSeq = f => { const m = ((f.qualifiers && f.qualifiers.note) || []).map(x => /^primer\s+([ACGTRYSWKMBDHVN]+)(?![A-Za-z])/i.exec(x)).find(Boolean); return m ? m[1].toUpperCase() : ''; };
     // A primer is drawn as its own letters, lined up with the DNA it binds: forward primers above the top strand, reverse primers below
     // the bottom strand. Letters that bind are tinted (a letter that does not match the DNA is red); a 5′ tail that does not bind is
     // paler with a dashed line. The arrowhead after the last letter is the 3′ end, followed by the name.
@@ -407,7 +407,7 @@
             if (insAt.has(i) && c !== ' ') cls += ' i';
             if (cls !== cur) { flush(); cur = cls; }
             run += ch;
-            if ((i - a + 1) % 10 === 0 && i + 1 < b) { flush(); cur = ''; run = ' '; flush(); }
+            if (state.group && (i - a + 1) % state.group === 0 && i + 1 < b) { flush(); cur = ''; run = ' '; flush(); }
           }
           flush();
           html += '<div class="sv-trk-name" style="left:6px;width:' + (gx - 14) + 'px;top:' + top + 'px" title="' + esc(t.name) + '">' + esc(t.name) + '</div><div class="sv-line sv-trk" style="left:' + gx + 'px;top:' + top + 'px;height:' + TRACK_H + 'px;line-height:' + TRACK_H + 'px">' + line + '</div>';

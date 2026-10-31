@@ -100,3 +100,13 @@ test('a primer site whose 3′ end does not pair is not kept as a primer site', 
   const back = F.parseGenBank(F.writeGenBank(d2))[0];
   assert.deepStrictEqual(back.features.filter(f => f.type === 'primer_bind').map(f => f.name), ['M13 fwd']);
 });
+
+test('a note that merely mentions a primer is not mistaken for the primer\'s letters', () => {
+  const F2 = require('../app/js/core/formats.js');
+  const seq = 'ACGT'.repeat(20);
+  const d = F2.makeDoc({ name: 't', molecule: 'DNA', seq, features: [
+    { type: 'primer_bind', name: 'a', strand: 1, locations: [{ from: 4, to: 20, strand: 1 }], qualifiers: { note: ['primer extension site'] } },
+    { type: 'primer_bind', name: 'b', strand: 1, locations: [{ from: 24, to: 40, strand: 1 }], qualifiers: { note: ['primer sequencing reaction'] } }
+  ] });
+  assert.deepStrictEqual(F2.parseGenBank(F2.writeGenBank(d))[0].features.map(f => f.name), ['a', 'b']);
+});
