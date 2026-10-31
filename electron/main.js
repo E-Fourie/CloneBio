@@ -175,8 +175,6 @@ function buildMenu() {
         item('Copy Reverse Complement', 'copy-rc', 'CmdOrCtrl+Shift+C'),
         item('Copy as 1-Letter Amino Acids', 'copy-aa1'),
         item('Copy as 3-Letter Amino Acids', 'copy-aa3'),
-        item('Copy Translation (1-Letter)', 'copy-tr1'),
-        item('Copy Translation (3-Letter)', 'copy-tr3'),
         { role: 'paste' },
         item('Select All', 'select-all', 'CmdOrCtrl+A'),
         { type: 'separator' },
@@ -263,13 +261,25 @@ const updates = require('./updates.js');
 const portableWin = !!process.env.PORTABLE_EXECUTABLE_FILE;
 // Only an installed (NSIS) Windows copy can replace itself unsigned; Mac needs a signed app, so there the new .dmg is fetched in one click.
 const canSelfUpdate = process.platform === 'win32' && !portableWin && app.isPackaged;
+// On a Mac the app replaces itself from the release's .dmg (macupdate.js), once the download matches the release's checksum file.
+const macUpdate = require('./macupdate.js');
+const canMacUpdate = process.platform === 'darwin' && app.isPackaged;
 ipcMain.handle('update:check', async () => {
   const r = await updates.check(app.getVersion(), undefined, { platform: process.platform, portable: portableWin });
-  if (r.state === 'available') r.canInstall = canSelfUpdate;
+  if (r.state === 'available') r.canInstall = canSelfUpdate || (canMacUpdate && !!r.download && !!r.sums);
   return r;
 });
 ipcMain.on('update:open', (_e, url) => { if (typeof url === 'string' && url.startsWith(updates.PAGE_PREFIX)) shell.openExternal(url); });
 ipcMain.handle('update:install', async () => {
+  if (canMacUpdate) {
+    try {
+      // the files come from a fresh check, never from the page
+      const r = await updates.check(app.getVersion(), undefined, { platform: 'darwin' });
+      if (r.state !== 'available') return { error: 'There is no newer version to install.' };
+      await macUpdate.install({ download: r.download, sums: r.sums, version: r.version }, { exe: app.getPath('exe'), pid: process.pid, quit: () => setTimeout(() => app.quit(), 400) });
+      return { ok: true };
+    } catch (err) { return { error: 'The update could not be installed: ' + (err && err.message ? err.message : err) }; }
+  }
   if (!canSelfUpdate) return { error: 'This copy cannot update itself.' };
   try {
     const { autoUpdater } = require('electron-updater');

@@ -976,7 +976,10 @@
     else if (id === 'insert-bases') { if (t && t.bench && t.bench.insertBases) t.bench.insertBases(); }
     else if (id === 'new-primer') { if (t && t.bench && t.bench.newPrimer) t.bench.newPrimer(); }
     else if (id === 'new-annotation') { if (t && t.bench && t.bench.newAnnotation) t.bench.newAnnotation(); }
-    else if (/^copy-(aa1|aa3|tr1|tr3)$/.test(id)) { if (t && t.bench && t.bench.copyAs) t.bench.copyAs(id.slice(5)); }
+    else if (/^copy-(aa1|aa3|tr1|tr3)$/.test(id)) {
+      // one pair of commands for both: a protein's own letters, or the translation of selected DNA
+      if (t && t.bench && t.bench.copyAs) t.bench.copyAs((t.doc && t.doc.molecule === 'protein' ? 'aa' : 'tr') + id.slice(-1));
+    }
     else if (id === 'copy-rc') { if (t && t.bench && t.bench.copyReverseComplement) t.bench.copyReverseComplement(); }
     else if (id === 'select-all') { if (inField()) document.activeElement.select(); else if (t && t.bench) t.bench.selectAll(); }
     else if (id === 'undo' || id === 'redo') {
