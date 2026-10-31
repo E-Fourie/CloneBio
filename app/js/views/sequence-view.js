@@ -14,6 +14,17 @@
 (function (root) {
   const dna = root.CloneBio.dna, layout = root.CloneBio.layout;
   const f1 = v => Math.round(v * 10) / 10;
+  // A closed outline through `pts` with every corner rounded by up to `r` pixels (quadratic curves through the corners).
+  function roundedPath(pts, r) {
+    const n = pts.length; let d = '';
+    for (let i = 0; i < n; i++) {
+      const p = pts[(i + n - 1) % n], c = pts[i], q = pts[(i + 1) % n];
+      const lenIn = Math.hypot(c[0] - p[0], c[1] - p[1]), lenOut = Math.hypot(q[0] - c[0], q[1] - c[1]), k = Math.min(r, lenIn / 2, lenOut / 2);
+      const a = [c[0] + (p[0] - c[0]) * k / lenIn, c[1] + (p[1] - c[1]) * k / lenIn], b = [c[0] + (q[0] - c[0]) * k / lenOut, c[1] + (q[1] - c[1]) * k / lenOut];
+      d += (i === 0 ? 'M' : 'L') + f1(a[0]) + ' ' + f1(a[1]) + 'Q' + f1(c[0]) + ' ' + f1(c[1]) + ' ' + f1(b[0]) + ' ' + f1(b[1]);
+    }
+    return d + 'Z';
+  }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const LINE_H = 23, LANE_H = 22, ENZ_H = 15, TRANS_H = 26, GUTTER_CH = 9, PAD = 12, MAX_FEAT_LANES = 6, MAX_TRANS_LANES = 3, PR_H = 23, MAX_PRIMER_LANES = 8, TRACK_H = 17;
@@ -217,14 +228,25 @@
             else if (o.t === 'm' || o.t === 'x') { const pos = pa.posT(o.j); note(span.b, pos); cell(pos, 'b' + (o.t === 'x' ? ' x' : ''), P[o.p]); }
             else if (o.t === 'd') { const pos = pa.posT(o.j); note(span.b, pos); cell(pos, 'b x d', '–'); }
           }
-          // One box round the whole primer. A 5′ tail has the same colour and weight as the rest, set in italics and raised a little
-          // (lowered for a reverse primer), and the box grows to hold it.
+          // One outline round the whole primer. A 5′ tail has the same colour and weight as the rest, set in italics and raised a little
+          // (lowered for a reverse primer); the outline steps up (or down) to follow it, so there is no empty space above the paired letters
+          // or below the tail.
           {
-            const gb = span.b, gt = span.t, PAD = 6, hasTail = gt[1] >= 0;
-            if (gb[1] >= 0 || hasTail) {
-              const lo = Math.min(gb[1] >= 0 ? gb[0] : 1e9, hasTail ? gt[0] : 1e9), hi = Math.max(gb[1], gt[1]);
-              const extra = hasTail ? TAIL_RISE : 0;
-              html += '<div class="sv-pbox b ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + (gx + colX(lo) - PAD) + 'px;width:' + (colX(hi) - colX(lo) + cw + 2 * PAD) + 'px;top:' + (top - (fwd ? extra : 0)) + 'px;height:' + (21 + extra) + 'px"></div>';
+            const gb = span.b, gt = span.t, PAD = 6, H = 21, hasTail = gt[1] >= 0, hasPair = gb[1] >= 0;
+            if (hasPair && hasTail) {
+              const lo = Math.min(gb[0], gt[0]), hi = Math.max(gb[1], gt[1]), L = colX(lo) - PAD, W = colX(hi) - colX(lo) + cw + 2 * PAD, R = TAIL_RISE;
+              // where tail and paired part meet (the middle of the gap, when a space between groups of ten falls there)
+              const seam = (fwd ? (colX(gt[1]) + cw + colX(gb[0])) / 2 : (colX(gb[1]) + cw + colX(gt[0])) / 2) - L;
+              const tailY = fwd ? 0 : R, pairY = fwd ? R : 0, totalH = H + R;
+              // two rectangles that touch at the seam: the tail's and the paired part's; the outline is their union
+              const pts = fwd
+                ? [[0, tailY], [seam, tailY], [seam, pairY], [W, pairY], [W, pairY + H], [seam, pairY + H], [seam, tailY + H], [0, tailY + H]]
+                : [[0, pairY], [seam, pairY], [seam, tailY], [W, tailY], [W, tailY + H], [seam, tailY + H], [seam, pairY + H], [0, pairY + H]];
+              html += '<svg class="sv-pbox b ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" width="' + f1(W) + '" height="' + totalH + '" viewBox="0 0 ' + f1(W) + ' ' + totalH + '" style="left:' + f1(gx + L) + 'px;top:' + (top - (fwd ? R : 0) - 1) + 'px"><path d="' + roundedPath(pts, 7) + '"/></svg>';
+            } else if (hasPair || hasTail) {
+              // only one of them is in this row: a plain box, raised or lowered when it is the tail
+              const g = hasPair ? gb : gt, dy = hasPair ? 0 : (fwd ? -TAIL_RISE : TAIL_RISE);
+              html += '<div class="sv-pbox b ' + (fwd ? 'f' : 'r') + '" data-fid="' + f.id + '" style="left:' + (gx + colX(g[0]) - PAD) + 'px;width:' + (colX(g[1]) - colX(g[0]) + cw + 2 * PAD) + 'px;top:' + (top + dy) + 'px"></div>';
             }
           }
           // bulges: the extra letters in a small red box above (forward primers) or below (reverse) the place they interrupt

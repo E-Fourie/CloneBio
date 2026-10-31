@@ -812,3 +812,7 @@ label.st-grid input[type=email] { width: 100%; min-width: 320px; }
 .pp-pair-note { color: var(--muted); font-size: 12px; }
 .pp-design input.mono::placeholder { text-transform: none; }
 
+
+/* a primer that has a tail is one stepped outline, drawn as an SVG shape */
+svg.sv-pbox { position: absolute; height: auto; margin-top: 0; border: 0; border-radius: 0; background: none; overflow: visible; pointer-events: none; }
+svg.sv-pbox path { fill: color-mix(in srgb, var(--primer) 9%, transparent); stroke: var(--primer); stroke-width: 1.5; stroke-linejoin: round; pointer-events: auto; cursor: pointer; }
