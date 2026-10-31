@@ -29,7 +29,7 @@ async function sha256File(file) {
 // Where the new app goes: the copy that is running now, unless it is running from the disk image or a temporary (translocated) place, in which
 // case /Applications. exe is the path of the running program (.../CloneBio.app/Contents/MacOS/CloneBio).
 function targetBundle(exe) {
-  const bundle = path.resolve(exe, '..', '..', '..');
+  const bundle = path.posix.resolve(exe, '..', '..', '..');       // a Mac path, whatever computer this runs on
   const odd = !/\.app$/i.test(bundle) || bundle.startsWith('/Volumes/') || bundle.includes('/AppTranslocation/') || bundle.startsWith('/private/var/');
   return odd ? '/Applications/CloneBio.app' : bundle;
 }
