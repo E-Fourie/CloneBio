@@ -60,6 +60,13 @@
         if (g.from > g.to && !o.circular) { err.textContent = 'A part must start before it ends (only a circular sequence can run over the origin).'; return; }
         locs.push({ from: g.from - 1, to: g.to });
       }
+      // the parts of one annotation may not share bases (a part may still run over the end of a circular sequence)
+      const clash = CB.layout.partsOverlap(segs, o.length);
+      if (clash) {
+        err.textContent = 'Part ' + (clash.a + 1) + ' (' + segs[clash.a].from + ' to ' + segs[clash.a].to + ') and part ' + (clash.b + 1) + ' (' + segs[clash.b].from + ' to ' + segs[clash.b].to + ') overlap, and the parts of one annotation cannot share bases.' +
+          (clash.part != null ? ' Part ' + (clash.part + 1) + ' can end at ' + clash.endAtMost + ' at the latest.' : '');
+        return;
+      }
       out.locations = locs;
       finish();
       o.onSave(out);

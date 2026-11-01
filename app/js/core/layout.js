@@ -131,5 +131,24 @@
     return out;
   }
 
-  return { intervals, assignLanes, spreadAngles, spreadLine, packColumn, tickStep, rangeText, locationsText, primerSpans };
+  // The parts of one annotation may not share bases. `parts` are as typed in the annotation window: { from, to } counting from 1, both ends
+  // included, with from > to for a part that runs over the end of a circular sequence and carries on from the start. Returns null when no two
+  // parts overlap; otherwise { a, b } (indexes of the first pair that do) and, when one part simply runs on into the other's start,
+  // { part, endAtMost }: the last position that part can end at.
+  function partsOverlap(parts, n) {
+    const spans = g => (g.from <= g.to ? [[g.from, g.to]] : [[g.from, n], [1, g.to]]);        // included ends, counting from 1
+    const covers = (g, pos) => spans(g).some(([x, y]) => pos >= x && pos <= y);
+    for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+      const A = parts[i], B = parts[j];
+      if (!spans(A).some(([a1, a2]) => spans(B).some(([b1, b2]) => a1 <= b2 && b1 <= a2))) continue;
+      const found = { a: i, b: j };
+      // A runs on over B's first base (without having started inside B): it must stop just before it, and the other way round
+      if (covers(A, B.from) && !covers(B, A.from)) { found.part = i; found.endAtMost = B.from - 1 || n; }
+      else if (covers(B, A.from) && !covers(A, B.from)) { found.part = j; found.endAtMost = A.from - 1 || n; }
+      return found;
+    }
+    return null;
+  }
+
+  return { intervals, assignLanes, spreadAngles, spreadLine, packColumn, tickStep, rangeText, locationsText, primerSpans, partsOverlap };
 });
