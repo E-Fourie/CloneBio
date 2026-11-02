@@ -44,3 +44,16 @@
 .cc-nav, .cc-zoom { display: inline-flex; gap: 4px; }
 .cc-bar .primary { height: 30px; }
 .cc-name { min-width: 0; flex: 0 1 260px; }
+
+/* simpler panel: brightness, a few settings in view, the rest folded away */
+.cc-sec h3 { display: flex; align-items: center; justify-content: space-between; }
+.cc-lvbtns { display: inline-flex; gap: 4px; }
+.cc-lvbtns button { height: 24px; padding: 0 8px; font-size: 12px; }
+.cc-hist { width: 100%; height: 48px; display: block; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.cc-more { display: grid; gap: 8px; }
+.cc-more[open] { padding-top: 2px; }
+.cc-more > summary, .cc-concsec > summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.cc-concsec > summary { font-weight: 600; color: var(--ink); letter-spacing: .02em; }
+.cc-concsec[open] > summary, .cc-more[open] > summary { margin-bottom: 8px; }
+.cc-concsec[open] { gap: 8px; }
+.cc-show { height: 30px; width: auto; }

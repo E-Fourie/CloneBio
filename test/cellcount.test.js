@@ -91,3 +91,20 @@ test('a picture with no cells has a count of zero, and a plain one does not cras
   assert.strictEqual(C.analyse(flat, { mode: 'clear' }).count, 0);
   assert.strictEqual(C.analyse(picture(5, 5, () => [0, 0, 0]), { mode: 'dark' }).count, 0);
 });
+
+test('black point, white point and gamma change the picture the way they say, and counting follows them', () => {
+  assert.strictEqual(C.levelsLut({ black: 0, white: 255, gamma: 1 }), null);
+  const lut = C.levelsLut({ black: 50, white: 150, gamma: 1 });
+  assert.deepStrictEqual([lut[0], lut[50], lut[100], lut[150], lut[255]], [0, 0, 128, 255, 255]);
+  const lighter = C.levelsLut({ black: 0, white: 255, gamma: 2 }), darker = C.levelsLut({ black: 0, white: 255, gamma: 0.5 });
+  assert.ok(lighter[128] > 128 && darker[128] < 128, 'gamma above 1 lightens the middle tones');
+  // a haze brighter than the cells' own glow hides them; raising the black point removes the haze
+  const cs = centres(20, 400, 300, 40, 25, 7), r = rng(8);
+  const img = picture(400, 300, (x, y) => {
+    let v = 70 + noise(r) * 3;
+    for (const [cx, cy] of cs) { const d = Math.hypot(x - cx, y - cy); if (d < 10) v += 40 * Math.exp(-(d * d) / 60); }
+    return [0, 0, v];
+  });
+  const res = C.analyse(img, { mode: 'fluor-blue', minArea: 30, levels: { black: 65, white: 130, gamma: 1 } });
+  assert.strictEqual(res.count, 20);
+});

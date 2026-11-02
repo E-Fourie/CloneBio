@@ -44,39 +44,45 @@
       <label class="cc-field cc-chan" hidden>Colour channel<select class="wb-select" data-k="channel"><option value="blue">Blue</option><option value="green">Green</option><option value="red">Red</option><option value="gray">All colours</option></select></label>
       <p class="cc-hint cc-preset-hint"></p>
     </section>
+    <section class="cc-sec cc-levels">
+      <h3>Brightness <span class="cc-lvbtns"><button type="button" data-a="lv-auto" title="Stretch the picture from its darkest to its brightest parts">Auto</button><button type="button" data-a="lv-reset">Reset</button></span></h3>
+      <canvas class="cc-hist" width="300" height="48" aria-label="How many pixels there are at each brightness"></canvas>
+      <label class="cc-field"><span>Black point <b data-v="black"></b></span><input type="range" min="0" max="254" step="1" data-l="black" aria-label="Black point"></label>
+      <label class="cc-field"><span>White point <b data-v="white"></b></span><input type="range" min="1" max="255" step="1" data-l="white" aria-label="White point"></label>
+      <label class="cc-field"><span>Gamma <b data-v="gamma"></b></span><input type="range" min="0.2" max="3" step="0.05" data-l="gamma" aria-label="Gamma"><small>below 1 darkens the middle tones, above 1 lightens them; the count follows what you see</small></label>
+    </section>
     <section class="cc-sec">
       <h3>Detection</h3>
       <label class="cc-field"><span>Sensitivity <b data-v="sens"></b></span><input type="range" min="-50" max="50" step="1" data-k="sens" aria-label="Sensitivity"><small>fewer ← → more cells</small></label>
       <label class="cc-field"><span>Smallest cell <b data-v="minD"></b></span><input type="range" min="2" max="80" step="1" data-k="minD" aria-label="Smallest cell diameter in pixels"></label>
-      <label class="cc-field"><span>Largest cell <b data-v="maxD"></b></span><input type="range" min="0" max="200" step="1" data-k="maxD" aria-label="Largest cell diameter in pixels"></label>
-      <label class="cc-field"><span>Background <b data-v="bg"></b></span><input type="range" min="0" max="200" step="5" data-k="bg" aria-label="Background size in pixels"><small>how large a patch of light is taken away</small></label>
-      <label class="cc-field"><span>Smoothing <b data-v="smooth"></b></span><input type="range" min="0" max="4" step="1" data-k="smooth" aria-label="Smoothing"></label>
-      <label class="cc-field"><span>Split touching cells <b data-v="split"></b></span><input type="range" min="0" max="40" step="1" data-k="split" aria-label="Least distance between touching cells"><small>least distance between their centres; 0 = leave them joined</small></label>
-      <label class="cc-field">Broken or odd-shaped cells
-        <select class="wb-select" data-k="shape" aria-label="Broken or odd-shaped cells"><option value="off">Count everything</option><option value="loose">Leave out the worst (fibres, fragments)</option><option value="normal">Leave out broken and odd ones</option><option value="strict">Whole, round cells only</option></select>
-        <small>cells with a gap in the membrane, bites, notches or a stretched shape, debris and fibres</small></label>
+      <details class="cc-more">
+        <summary>More settings</summary>
+        <label class="cc-field"><span>Largest cell <b data-v="maxD"></b></span><input type="range" min="0" max="200" step="1" data-k="maxD" aria-label="Largest cell diameter in pixels"></label>
+        <label class="cc-field" title="How large a patch of light is taken away"><span>Background <b data-v="bg"></b></span><input type="range" min="0" max="200" step="5" data-k="bg" aria-label="Background size in pixels"></label>
+        <label class="cc-field"><span>Smoothing <b data-v="smooth"></b></span><input type="range" min="0" max="4" step="1" data-k="smooth" aria-label="Smoothing"></label>
+        <label class="cc-field" title="The least distance between the centres of two touching cells; 0 leaves them joined"><span>Split touching cells <b data-v="split"></b></span><input type="range" min="0" max="40" step="1" data-k="split" aria-label="Least distance between touching cells"></label>
+        <label class="cc-field" title="Cells with a gap in the membrane, bites, notches or a stretched shape, debris and fibres">Broken or odd-shaped cells
+          <select class="wb-select" data-k="shape" aria-label="Broken or odd-shaped cells"><option value="off">Count everything</option><option value="loose">Leave out the worst (fibres, fragments)</option><option value="normal">Leave out broken and odd ones</option><option value="strict">Whole, round cells only</option></select></label>
+      </details>
     </section>
-    <section class="cc-sec">
-      <h3>Concentration</h3>
+    <details class="cc-sec cc-concsec">
+      <summary>Concentration</summary>
       <label class="cc-field">Counting chamber<select class="wb-select" data-c="chamber"></select></label>
       <div class="cc-grid">
         <label class="cc-field">Squares counted<input type="number" class="wb-search" min="1" step="1" data-c="squares" aria-label="Squares counted"></label>
         <label class="cc-field">Volume per square (µL)<input type="number" class="wb-search" min="0" step="any" data-c="ul" aria-label="Volume per square in microlitres"></label>
-        <label class="cc-field">Dilution factor<input type="number" class="wb-search" min="1" step="any" data-c="dilution" aria-label="Dilution factor"></label>
+        <label class="cc-field" title="2 if the cells were mixed 1:1 with trypan blue">Dilution factor<input type="number" class="wb-search" min="1" step="any" data-c="dilution" aria-label="Dilution factor"></label>
         <label class="cc-field">Suspension (mL)<input type="number" class="wb-search" min="0" step="any" data-c="susp" aria-label="Volume of suspension in millilitres" placeholder="optional"></label>
       </div>
       <div class="cc-conc" aria-live="polite"></div>
-      <p class="cc-hint">Dilution factor: 2 if the cells were mixed 1:1 with trypan blue.</p>
-    </section>
+    </details>
   </aside>
   <section class="cc-main">
     <div class="cc-bar">
       <button type="button" class="primary" data-a="open">Open pictures…</button>
       <span class="cc-nav"><button type="button" data-a="prev" aria-label="Previous picture" title="Previous picture">◀</button><button type="button" data-a="next" aria-label="Next picture" title="Next picture">▶</button></span>
       <span class="cc-name"></span><span class="tb-spacer"></span>
-      <label class="wb-check"><input type="checkbox" data-k="marks" checked> Show cells</label>
-      <label class="wb-check"><input type="checkbox" data-k="nums"> Numbers</label>
-      <label class="wb-check" title="Show what was left out, in orange; click one to count it after all"><input type="checkbox" data-k="rej" checked> Show left out</label>
+      <select class="wb-select cc-show" data-k="show" aria-label="What to mark on the picture" title="Left-out cells are drawn in orange; click one to count it after all"><option value="all">Cells and left-out</option><option value="numbers">Cells numbered</option><option value="cells">Cells only</option><option value="none">Picture only</option></select>
       <span class="cc-zoom"><button type="button" data-a="zoom-out" aria-label="Zoom out">−</button><button type="button" data-a="zoom-fit">Fit</button><button type="button" data-a="zoom-in" aria-label="Zoom in">+</button></span>
       <button type="button" data-a="png">Save picture…</button>
     </div>
@@ -134,7 +140,10 @@
     const canvas = $('.cc-canvas'), stage = $('.cc-stage'), ctx = canvas.getContext('2d');
     const counter = makeCounter();
     let saved = {}; try { saved = JSON.parse(localStorage.getItem('clonebio.cellcount') || '{}') || {}; } catch (_) { saved = {}; }
-    const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, shape: 'normal', marks: true, nums: false, rej: true }, saved.st || {});
+    if (saved.st && saved.st.marks === false) saved.st.show = 'none';
+    const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, shape: 'normal', show: 'all' }, saved.st || {});
+    const lv = { black: 0, white: 255, gamma: 1 };
+    const shows = () => ({ marks: st.show !== 'none', nums: st.show === 'numbers', rej: st.show === 'all' || st.show === 'numbers' });
     const conc = Object.assign({ chamber: 'neubauer', squares: 1, ul: 0.1, dilution: 1, susp: '' }, saved.conc || {});
     const files = []; let cur = -1, pic = null, view = { zoom: 1, fit: true }, areaMode = false, drag = null, runId = 0, timer = 0, busy = false;
     const persist = () => { try { localStorage.setItem('clonebio.cellcount', JSON.stringify({ st, conc })); } catch (_) { /* the settings are only a convenience */ } };
@@ -153,7 +162,7 @@
       $('[data-k=preset]').value = p.id; $('.cc-preset-hint').textContent = p.hint;
       $('.cc-chan').hidden = p.family !== 'fluor'; $('[data-k=channel]').value = st.channel;
       for (const k of ['sens', 'minD', 'maxD', 'bg', 'smooth', 'split']) { const i = $('input[data-k=' + k + ']'); i.value = st[k]; $('[data-v=' + k + ']').textContent = valueText(k); }
-      $('[data-k=marks]').checked = st.marks; $('[data-k=nums]').checked = st.nums; $('[data-k=rej]').checked = st.rej; $('[data-k=shape]').value = st.shape;
+      $('[data-k=show]').value = st.show; $('[data-k=shape]').value = st.shape; syncLevels();
       $('[data-c=chamber]').value = conc.chamber; $('[data-c=squares]').value = conc.squares; $('[data-c=ul]').value = conc.ul; $('[data-c=dilution]').value = conc.dilution; $('[data-c=susp]').value = conc.susp;
       $('[data-c=ul]').disabled = conc.chamber !== 'custom';
     }
@@ -169,7 +178,7 @@
     // the options for the counting engine; the sliders speak of diameters, the engine of areas
     function engineOptions() {
       const p = preset(), r = d => Math.PI * (d / 2) * (d / 2);
-      return { mode: p.family === 'livedead' ? 'livedead' : p.family === 'fluor' ? 'fluor-' + st.channel : p.mode, bg: st.bg, smooth: st.smooth, sens: -st.sens, minArea: r(st.minD), maxArea: st.maxD ? r(st.maxD) : 0, split: st.split, shape: st.shape };
+      return { mode: p.family === 'livedead' ? 'livedead' : p.family === 'fluor' ? 'fluor-' + st.channel : p.mode, bg: st.bg, smooth: st.smooth, sens: -st.sens, minArea: r(st.minD), maxArea: st.maxD ? r(st.maxD) : 0, split: st.split, shape: st.shape, levels: lv };
     }
 
     // ── the pictures ──
@@ -192,12 +201,49 @@
       cur = i; listFiles(); say('Reading ' + files[i].name + '…');
       try { pic = null; pic = await decode(files[i].file); }
       catch (e) { pic = null; say('Could not read ' + files[i].name + ': ' + (e && e.message ? e.message : 'unknown error')); draw(); return; }
-      const off = document.createElement('canvas'); off.width = pic.width; off.height = pic.height;
-      off.getContext('2d').putImageData(new ImageData(pic.data, pic.width, pic.height), 0, 0);
-      pic.canvas = off; counter.load(pic); view.fit = true; areaMode = false; say('');
+      pic.canvas = document.createElement('canvas'); pic.canvas.width = pic.width; pic.canvas.height = pic.height;
+      pic.hist = histogram(pic); paintPicture(); drawHist(); counter.load(pic); view.fit = true; areaMode = false; say('');
       fitView(); await run();
     }
     function say(t) { const e = $('.cc-sub'); e.dataset.say = t; if (t) e.textContent = t; }
+
+    // ── brightness: black point, white point and gamma, shown on the picture and followed by the count ──
+    const identity = () => lv.black === 0 && lv.white === 255 && lv.gamma === 1;
+    function paintPicture() {
+      if (!pic) return;
+      const lut = CB.cellcount.levelsLut(lv), data = lut ? CB.cellcount.applyLut(pic.data, lut) : pic.data;
+      pic.canvas.getContext('2d').putImageData(new ImageData(data, pic.width, pic.height), 0, 0);
+    }
+    function histogram(img) {      // 64 bins of brightness, sampled so that a big picture costs little
+      const bins = new Array(64).fill(0), step = Math.max(1, Math.floor(img.width * img.height / 200000)) * 4, d = img.data;
+      for (let i = 0; i < d.length; i += step) bins[(Math.max(d[i], d[i + 1], d[i + 2]) >> 2)]++;
+      return bins;
+    }
+    function drawHist() {
+      const c = $('.cc-hist'), x = c.getContext('2d'), w = c.width, h = c.height, css = getComputedStyle(el);
+      x.clearRect(0, 0, w, h);
+      if (pic && pic.hist) {
+        const top = Math.max(1, ...pic.hist.map(Math.sqrt)), bw = w / pic.hist.length;
+        x.fillStyle = css.getPropertyValue('--muted').trim() || '#888'; x.globalAlpha = 0.55;
+        pic.hist.forEach((n, i) => { const bh = Math.sqrt(n) / top * (h - 2); x.fillRect(i * bw, h - bh, Math.ceil(bw), bh); });
+        x.globalAlpha = 1;
+      }
+      x.strokeStyle = css.getPropertyValue('--accent').trim() || '#38f'; x.lineWidth = 1.5;
+      for (const v of [lv.black, lv.white]) { const px = Math.round(v / 255 * (w - 1)) + 0.5; x.beginPath(); x.moveTo(px, 0); x.lineTo(px, h); x.stroke(); }
+    }
+    function syncLevels() {
+      for (const k of ['black', 'white', 'gamma']) { $('input[data-l=' + k + ']').value = lv[k]; $('[data-v=' + k + ']').textContent = k === 'gamma' ? lv[k].toFixed(2) : String(lv[k]); }
+      $('[data-a=lv-reset]').disabled = identity(); drawHist();
+    }
+    let paintTimer = 0;
+    function levelsChanged() { cancelAnimationFrame(paintTimer); paintTimer = requestAnimationFrame(() => { paintPicture(); draw(); }); schedule(); }
+    function autoLevels() {        // black and white points where the darkest and brightest 0.5% of the pixels begin
+      if (!pic || !pic.hist) return;
+      const total = pic.hist.reduce((a, b) => a + b, 0), cut = total * 0.005; let acc = 0, lo = 0, hi = 63;
+      for (let i = 0; i < 64; i++) { acc += pic.hist[i]; if (acc > cut) { lo = i; break; } }
+      acc = 0; for (let i = 63; i >= 0; i--) { acc += pic.hist[i]; if (acc > cut) { hi = i; break; } }
+      lv.black = Math.min(253, lo * 4); lv.white = Math.max(lv.black + 2, Math.min(255, hi * 4 + 3)); lv.gamma = 1; syncLevels(); levelsChanged();
+    }
 
     // ── counting ──
     function schedule() { clearTimeout(timer); timer = setTimeout(run, 70); }
@@ -271,8 +317,8 @@
         c.setLineDash([6, 4]); c.strokeStyle = '#ffd34d'; c.lineWidth = Math.max(1.5, 1.5 * (full ? z : 1)); c.strokeRect(f.roi.x0 * z, f.roi.y0 * z, (f.roi.x1 - f.roi.x0) * z, (f.roi.y1 - f.roi.y0) * z); c.restore();
       }
       if (drag) { c.save(); c.setLineDash([6, 4]); c.strokeStyle = '#ffd34d'; c.lineWidth = 1.5; c.strokeRect(Math.min(drag.x0, drag.x1) * z, Math.min(drag.y0, drag.y1) * z, Math.abs(drag.x1 - drag.x0) * z, Math.abs(drag.y1 - drag.y0) * z); c.restore(); }
-      if (!st.marks) return;
-      if (st.rej) {
+      const sh = shows(); if (!sh.marks) return;
+      if (sh.rej) {
         c.save(); c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,196,77,.95)'; c.lineWidth = Math.max(1.2, Math.min(2.4, 1.2 * Math.sqrt(z) + 0.3));
         for (const cell of leftOut(f)) { c.beginPath(); c.arc(cell.x * z, cell.y * z, Math.max(3, cell.d / 2 * z + 1.5), 0, Math.PI * 2); c.stroke(); }
         c.restore();
@@ -282,7 +328,7 @@
         const r = Math.max(3, cell.d / 2 * z + 1.5);
         c.strokeStyle = cell.kind === 'dead' ? '#ff5a4d' : cell.kind === 'live' ? '#37e07a' : cell.manual || cell.accepted ? '#4dd0ff' : '#ff4d4d';
         c.beginPath(); c.arc(cell.x * z, cell.y * z, r, 0, Math.PI * 2); c.stroke();
-        if (st.nums) { c.fillStyle = '#ffe066'; c.fillText(String(i + 1), cell.x * z, cell.y * z); }
+        if (sh.nums) { c.fillStyle = '#ffe066'; c.fillText(String(i + 1), cell.x * z, cell.y * z); }
       });
       c.restore();
     }
@@ -301,7 +347,7 @@
         const c = near.c;
         if (c.manual) { const k = f.edits.add.findIndex(a => a.x === c.x && a.y === c.y); if (k >= 0) { f.edits.add.splice(k, 1); pushEdit(f, 'unadd', { a: c }); } }
         else { const g = { x: c.x, y: c.y, r: c.d / 2 + 2 }; f.edits.remove.push(g); pushEdit(f, 'remove', g); }
-      } else if (st.rej && (rej = leftOut(f).map(c => ({ c, d: Math.hypot(c.x - p.x, c.y - p.y) })).filter(o => o.d <= Math.max(o.c.d / 2, 6 / view.zoom)).sort((a, b) => a.d - b.d)[0])) {
+      } else if (shows().rej && (rej = leftOut(f).map(c => ({ c, d: Math.hypot(c.x - p.x, c.y - p.y) })).filter(o => o.d <= Math.max(o.c.d / 2, 6 / view.zoom)).sort((a, b) => a.d - b.d)[0])) {
         const g = { x: rej.c.x, y: rej.c.y, r: 1 }; f.edits.accept.push(g); pushEdit(f, 'accept', g);       // a click on a cell that was left out counts it after all
       } else {                                                  // a click on nothing adds one (Shift-click: a dead one, when live and dead are counted)
         const a = { x: p.x, y: p.y, d: typical(f), kind: preset().family === 'livedead' ? (e.shiftKey ? 'dead' : 'live') : undefined };
@@ -329,7 +375,8 @@
     // ── everything in the side panel and the bar ──
     el.addEventListener('input', e => {
       const t = e.target;
-      if (t.dataset.k && t.type === 'range') { st[t.dataset.k] = Number(t.value); $('[data-v=' + t.dataset.k + ']').textContent = valueText(t.dataset.k); persist(); schedule(); }
+      if (t.dataset.l) { lv[t.dataset.l] = Number(t.value); if (lv.white <= lv.black) { if (t.dataset.l === 'black') lv.black = lv.white - 1; else lv.white = lv.black + 1; } syncLevels(); levelsChanged(); }
+      else if (t.dataset.k && t.type === 'range') { st[t.dataset.k] = Number(t.value); $('[data-v=' + t.dataset.k + ']').textContent = valueText(t.dataset.k); persist(); schedule(); }
       else if (t.dataset.c && t.tagName === 'INPUT') { conc[t.dataset.c] = t.value === '' ? '' : Number(t.value); persist(); showCount(); }
     });
     el.addEventListener('change', e => {
@@ -337,9 +384,7 @@
       if (t.dataset.k === 'preset') { applyPreset(t.value); persist(); run(); }
       else if (t.dataset.k === 'channel') { st.channel = t.value; persist(); run(); }
       else if (t.dataset.k === 'shape') { st.shape = t.value; persist(); run(); }
-      else if (t.dataset.k === 'rej') { st.rej = t.checked; persist(); draw(); }
-      else if (t.dataset.k === 'marks') { st.marks = t.checked; persist(); draw(); }
-      else if (t.dataset.k === 'nums') { st.nums = t.checked; persist(); draw(); }
+      else if (t.dataset.k === 'show') { st.show = t.value; persist(); draw(); }
       else if (t.dataset.c === 'chamber') { conc.chamber = t.value; const c = CHAMBERS.find(x => x.id === t.value); if (c && c.ul) conc.ul = c.ul; syncControls(); persist(); showCount(); }
     });
     el.addEventListener('click', async e => {
@@ -355,6 +400,8 @@
       else if (a === 'zoom-in' || a === 'zoom-out') { view.fit = false; view.zoom = Math.max(0.02, Math.min(8, view.zoom * (a === 'zoom-in' ? 1.4 : 1 / 1.4))); draw(); }
       else if (a === 'area') { areaMode = !areaMode; showCount(); }
       else if (a === 'clear-area') { const f = files[cur]; if (f) { f.roi = null; f.n = finalCells(f).length; listFiles(); draw(); showCount(); } }
+      else if (a === 'lv-auto') autoLevels();
+      else if (a === 'lv-reset') { lv.black = 0; lv.white = 255; lv.gamma = 1; syncLevels(); levelsChanged(); }
       else if (a === 'undo') undoEdit();
       else if (a === 'reset') { const f = files[cur]; if (f) { f.edits = { add: [], remove: [], accept: [], undo: [] }; f.n = finalCells(f).length; listFiles(); draw(); showCount(); } }
       else if (a === 'all') await countAll();

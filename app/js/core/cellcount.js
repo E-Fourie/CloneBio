@@ -397,10 +397,26 @@
     return out;
   }
 
+  // Black point, white point and gamma, as a table from every input level to its output: below the black point is black, above the white
+  // point is white, and a gamma above 1 lightens the middle tones. Null when the levels change nothing.
+  function levelsLut(l) {
+    if (!l) return null;
+    const black = Math.max(0, Math.min(254, Number(l.black) || 0)), white = Math.max(black + 1, Math.min(255, l.white == null ? 255 : Number(l.white))), gamma = Math.max(0.05, Number(l.gamma) || 1);
+    if (black === 0 && white === 255 && gamma === 1) return null;
+    const lut = new Uint8ClampedArray(256);
+    for (let i = 0; i < 256; i++) lut[i] = Math.round(255 * Math.pow(Math.max(0, Math.min(1, (i - black) / (white - black))), 1 / gamma));
+    return lut;
+  }
+  function applyLut(data, lut) {
+    const out = new Uint8ClampedArray(data.length);
+    for (let i = 0; i < data.length; i += 4) { out[i] = lut[data[i]]; out[i + 1] = lut[data[i + 1]]; out[i + 2] = lut[data[i + 2]]; out[i + 3] = data[i + 3]; }
+    return out;
+  }
+
   function analyse(img, options) {
     const o = Object.assign({ mode: 'fluor-gray', bg: 50, smooth: 1, sens: 0, minArea: 30, maxArea: 0, split: 0, fill: true, maxSide: 1600 }, options || {});
     const f = Math.max(1, Math.ceil(Math.max(img.width, img.height) / (o.maxSide || 1600)));
-    const small = shrink(img, f), f2 = f * f;
+    const lut = levelsLut(o.levels), shrunk = shrink(img, f), small = lut ? { w: shrunk.w, h: shrunk.h, data: applyLut(shrunk.data, lut) } : shrunk, f2 = f * f;
     // sizes and radii are given in the picture's pixels; the work is done on the shrunken copy
     const w = Object.assign({}, o, { bg: Math.round(o.bg / f), smooth: Math.round(o.smooth / f), minArea: Math.max(2, o.minArea / f2), maxArea: o.maxArea / f2, split: o.split / f, lineRun: Math.max(12, Math.round(40 / f)) });
     const out = { width: img.width, height: img.height, scale: f, cells: [] };
@@ -419,5 +435,5 @@
     return out;
   }
 
-  return { analyse, otsu, boxBlur, components, distance, fillHoles };
+  return { analyse, levelsLut, applyLut, otsu, boxBlur, components, distance, fillHoles };
 });
