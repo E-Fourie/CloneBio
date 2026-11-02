@@ -1,7 +1,7 @@
 // Counting cells (or nuclei) in a picture, written for CloneBio and quick: every step runs in one pass or two over typed arrays.
 //
 //   const r = CloneBio.cellcount.analyse({ width, height, data /* RGBA */ }, options)
-//     -> { count, cells: [{ x, y, area, d, kind? }], threshold, scale, live?, dead? }     x, y, area and d (diameter) in the picture's own pixels
+//     -> { count, cells: [{ x, y, area, d, kind? }], rejected: [{ ..., reason }], threshold, scale, live?, dead? }     x, y, area and d (diameter) in the picture's own pixels
 //
 // What it does, in order: picks the signal that marks a cell for the kind of picture (a colour channel, darkness, greenness, or how far each
 // pixel departs from the local background for clear cells whose edge shows as a ring); takes away the uneven background; smooths a little;
@@ -20,6 +20,8 @@
 //          minArea   smallest blob, in the picture's pixels (default 30)    maxArea  largest cell (0 = no limit)
 //          split     least distance between the centres of touching cells, in pixels (0 = do not split)
 //          fill      fill holes in blobs (default true; always for 'clear')       maxSide  working size of the longer side (default 1600)
+//          shape     'off' | 'loose' | 'normal' (default) | 'strict': how hard to be on debris, fibres, notched or lopsided blobs, broken clear cells
+//                    and cells much smaller or fainter than the rest. What is left out comes back in `rejected` ({ x, y, area, d, reason }) and is not counted.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -130,15 +132,15 @@
     return cur;
   }
 
-  // Connected blobs (8 neighbours): { labels, list: [{ id, area, cx, cy }] }, ids from 1.
+  // Connected blobs (8 neighbours): { labels, list: [{ id, area, cx, cy, vxx, vxy, vyy }] }, ids from 1; vxx, vxy, vyy are the spread of the blob.
   function components(mask, w, h) {
     const labels = new Int32Array(w * h), stack = new Int32Array(w * h), list = [];
     for (let s = 0; s < mask.length; s++) {
       if (!mask[s] || labels[s]) continue;
-      const id = list.length + 1; let sp = 0, area = 0, sx = 0, sy = 0;
+      const id = list.length + 1; let sp = 0, area = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
       labels[s] = id; stack[sp++] = s;
       while (sp) {
-        const i = stack[--sp], x = i % w, y = (i - x) / w; area++; sx += x; sy += y;
+        const i = stack[--sp], x = i % w, y = (i - x) / w; area++; sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y;
         for (let dy = -1; dy <= 1; dy++) {
           const yy = y + dy; if (yy < 0 || yy >= h) continue;
           for (let dx = -1; dx <= 1; dx++) {
@@ -147,7 +149,8 @@
           }
         }
       }
-      list.push({ id, area, cx: sx / area, cy: sy / area });
+      const cx = sx / area, cy = sy / area;
+      list.push({ id, area, cx, cy, vxx: sxx / area - cx * cx + 1 / 12, vxy: sxy / area - cx * cy, vyy: syy / area - cy * cy + 1 / 12 });
     }
     return { labels, list };
   }
@@ -207,25 +210,91 @@
     }
     if (o.smooth > 0) s = boxBlur(boxBlur(s, w, h, o.smooth), w, h, o.smooth);
     let lo = Infinity, hi = -Infinity; for (let i = 0; i < s.length; i++) { const v = s[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
-    if (!(hi > lo)) return { blobs: [], threshold: 0 };
+    if (!(hi > lo)) return { blobs: [], rejected: [], threshold: 0 };
     const k = 255 / (hi - lo), u8 = new Uint8Array(w * h); for (let i = 0; i < u8.length; i++) u8[i] = (s[i] - lo) * k;
     const auto = otsu(u8);
-    const thr = typeof o.threshold === 'number' ? o.threshold : Math.max(1, Math.min(254, auto + (o.sens || 0)));
+    const at = thr => {
     let mask = new Uint8Array(w * h); for (let i = 0; i < mask.length; i++) mask[i] = u8[i] > thr ? 1 : 0;
+    // thin straight lines (the grid of a counting chamber, a fibre laid across the picture) come out before blobs are joined up
+    mask = stripLines(mask, w, h, o.lineRun || 40);
+    const raw = mask;
     if (o.mode === 'clear') {
       // the edge ring is joined up (grown), filled, and shrunk back, which gives a solid blob for each cell
       mask = fillHoles(morph(mask, w, h, 2, true), w, h);
       mask = morph(mask, w, h, 2, false);
     } else if (o.fill !== false) mask = fillHoles(mask, w, h);
+    // Opening (shrink, then grow back) takes away anything thinner than a fraction of the smallest cell: dust, fibres and the arms that join a
+    // cell to debris. Whole cells come back to their size.
+    const dMin = 2 * Math.sqrt(Math.max(1, o.minArea) / Math.PI), openR = o.open === undefined ? Math.max(1, Math.min(4, Math.round(dMin / 7))) : o.open;
+    if (openR > 0 && o.shape !== 'off') mask = morph(morph(mask, w, h, openR, false), w, h, openR, true);
     const cc = components(mask, w, h), minA = o.minArea, maxA = o.maxArea;
     const keep = cc.list.filter(c => c.area >= minA);
-    const blobs = [];
+    const level = LEVELS[o.shape === undefined ? 'normal' : o.shape] || null, ringy = !!level && o.mode === 'clear';
+    const dist = o.split > 0 || ringy ? distance(mask, w, h) : null;
+
+    // What each blob looks like: its brightness, its outline (for how round it is), and for clear cells how much of the ring is there.
+    if (level && keep.length) {
+      const need = new Map(keep.map(c => [c.id, c])), BINS = 24;
+      for (const c of keep) { c.sum = 0; c.pts = []; c.bins = ringy ? new Uint8Array(BINS) : null; c.inN = 0; c.inSum = 0; c.bandN = 0; c.bandSum = 0; }
+      const lab = cc.labels;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, id = lab[i]; if (!id) continue;
+        const c = need.get(id); if (!c) continue;
+        c.sum += u8[i];
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || lab[i - 1] !== id || lab[i + 1] !== id || lab[i - w] !== id || lab[i + w] !== id) c.pts.push(x, y);
+        if (ringy) {
+          const d = dist[i];
+          if (d <= 3.2) { c.bandN++; c.bandSum += u8[i]; if (raw[i]) c.bins[Math.min(BINS - 1, Math.floor((Math.atan2(y - c.cy, x - c.cx) + Math.PI) / (2 * Math.PI) * BINS))] = 1; }
+          else if (d > 4.5) { c.inN++; c.inSum += u8[i]; }
+        }
+      }
+      for (const c of keep) {
+        const tr = c.vxx + c.vyy, det = c.vxx * c.vyy - c.vxy * c.vxy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+        c.axis = Math.sqrt((tr / 2 + disc) / Math.max(1e-6, tr / 2 - disc));        // long axis over short axis of the best-fitting ellipse
+        c.solidity = Math.min(1, c.area / hullArea(c.pts, c.area));                  // 1 for a smooth round shape, less for notches and arms
+        c.mean = c.sum / c.area;
+        if (ringy) { let n = 0; for (let k = 0; k < BINS; k++) n += c.bins[k]; c.ring = n / BINS; c.inner = c.inN > 12 && c.bandSum > 0 ? (c.inSum / c.inN) / (c.bandSum / c.bandN) : 0; }
+        c.pts = null;
+      }
+    }
+
+    // blobs that hold more than one centre are split; the others are one cell
+    const entries = [];
     if (o.split > 0 && keep.length) {
-      const dist = distance(mask, w, h), mf = maxFilter(dist, w, h, Math.max(1, Math.round(o.split)));
+      const mf = maxFilter(dist, w, h, Math.max(1, Math.round(o.split)));
       const peaks = new Uint8Array(w * h);
       for (let i = 0; i < peaks.length; i++) if (mask[i] && dist[i] >= 1.5 && dist[i] >= mf[i] - 1e-4) peaks[i] = 1;
       const pk = components(peaks, w, h), byComp = new Map();
-      for (const p of pk.list) { const id = cc.labels[Math.round(p.cy) * w + Math.round(p.cx)]; if (!id) continue; if (!byComp.has(id)) byComp.set(id, []); byComp.get(id).push(p); }
+      for (const p of pk.list) { const id = cc.labels[Math.round(p.cy) * w + Math.round(p.cx)]; if (!id) continue; p.peak = dist[Math.round(p.cy) * w + Math.round(p.cx)]; if (!byComp.has(id)) byComp.set(id, []); byComp.get(id).push(p); }
+      // Two centres are two cells only if there is a real neck between them. Taking the pixels of the blob from the deepest inwards, the moment
+      // two regions that each hold a centre meet is the neck: if it is nearly as thick as the smaller centre (SADDLE), it was one cell with a
+      // bumpy edge, and the centres are joined into one.
+      const SADDLE = 0.85;
+      for (const [id, ms0] of byComp) {
+        if (ms0.length < 2) continue;
+        const pix = []; for (let i = 0; i < mask.length; i++) if (cc.labels[i] === id) pix.push(i);
+        pix.sort((p, q) => dist[q] - dist[p]);
+        const local = new Map(pix.map((p, k) => [p, k])), parent = pix.map((_, k) => k), peak = new Float32Array(pix.length), rep = new Int32Array(pix.length).fill(-1), seen = new Uint8Array(pix.length);
+        const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+        const mp = ms0.map((m, k) => { const li = local.get(Math.round(m.cy) * w + Math.round(m.cx)); if (li !== undefined && m.peak > peak[li]) { peak[li] = m.peak; rep[li] = k; } return k; });
+        const mparent = mp.slice(), mfind = x => { while (mparent[x] !== x) { mparent[x] = mparent[mparent[x]]; x = mparent[x]; } return x; };
+        for (let k = 0; k < pix.length; k++) {
+          const p = pix[k], x = p % w, y = (p - x) / w; seen[k] = 1;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue;
+            const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+            const q = local.get(yy * w + xx); if (q === undefined || !seen[q]) continue;
+            const ra = find(k), rb = find(q); if (ra === rb) continue;
+            if (peak[ra] > 0 && peak[rb] > 0 && dist[p] >= SADDLE * Math.min(peak[ra], peak[rb])) mparent[mfind(rep[ra])] = mfind(rep[rb]);
+            const top = peak[ra] >= peak[rb] ? ra : rb, other = top === ra ? rb : ra;
+            parent[other] = top;
+          }
+        }
+        // the joined centres become one, placed at their average
+        const groups = new Map();
+        ms0.forEach((m, k) => { const g = mfind(k); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(m); });
+        byComp.set(id, [...groups.values()].map(list => ({ cx: list.reduce((t, m) => t + m.cx, 0) / list.length, cy: list.reduce((t, m) => t + m.cy, 0) / list.length })));
+      }
       const many = new Set(); for (const [id, ms] of byComp) if (ms.length > 1) many.add(id);
       // pixels of the blobs that hold more than one centre go to the nearest centre
       const share = new Map(); for (const id of many) share.set(id, byComp.get(id).map(() => ({ n: 0 })));
@@ -236,11 +305,96 @@
         share.get(id)[best].n++;
       }
       for (const c of keep) {
-        if (many.has(c.id)) { const ms = byComp.get(c.id), sh = share.get(c.id); ms.forEach((m, k) => blobs.push({ x: m.cx, y: m.cy, area: sh[k].n })); }
-        else blobs.push({ x: c.cx, y: c.cy, area: c.area });
+        if (many.has(c.id)) { const ms = byComp.get(c.id), sh = share.get(c.id); ms.forEach((m, k) => entries.push({ x: m.cx, y: m.cy, area: sh[k].n, c, multi: true })); }
+        else entries.push({ x: c.cx, y: c.cy, area: c.area, c, multi: false });
       }
-    } else for (const c of keep) blobs.push({ x: c.cx, y: c.cy, area: c.area });
-    return { blobs: maxA > 0 ? blobs.filter(b => b.area <= maxA) : blobs, threshold: thr, auto };
+    } else for (const c of keep) entries.push({ x: c.cx, y: c.cy, area: c.area, c, multi: false });
+
+    // Which of them are cells worth counting. What a prep looks like sets the measure: the middle of the single blobs is what a cell is here, and
+    // anything much smaller or fainter is debris; what is long, notched or lopsided is a fibre, a fragment or a broken cell; a clear cell whose ring
+    // has a gap has lost its membrane, and a solid dark blob is not a clear cell at all.
+    const blobs = [], rejected = [];
+    // The size and brightness of a cell in this picture: the figure that half of all the blob area lies above, so a crowd of specks does not set it.
+    const typical = f => { const v = entries.map(e => ({ v: f(e), a: e.area })).sort((p, q) => p.v - q.v), total = v.reduce((t, x) => t + x.a, 0); let run = 0; for (const x of v) { run += x.a; if (run >= total / 2) return x.v; } return 0; };
+    const enough = !!level && entries.filter(e => !e.multi).length >= 4 && entries.length >= 6, medA = enough ? typical(e => e.area) : 0, medM = enough ? typical(e => e.c.mean) : 0;
+    // A solid dark blob is not a clear cell (which shows as a ring). How solid is "solid" depends on the picture: when the cells themselves look
+    // filled in (a blurred picture) only blobs well beyond the usual count.
+    const singles = entries.filter(e => !e.multi && ringy), inners = singles.map(e => e.c.inner).sort((p, q) => p - q);
+    const solidAt = Math.max(1.05, singles.length >= 6 ? 1.5 * inners[inners.length >> 1] : 0), solid = c => ringy && c.inner > solidAt;
+    const why = e => {
+      if (!level) return null;
+      const c = e.c;
+      if (enough && e.area < level.small * medA) return 'small';
+      if (enough && c.mean < 0.3 * medM) return 'faint';
+      if (!e.multi) {
+        if (c.axis > level.fibre) return 'elongated';
+        if (c.solidity < level.sol || c.axis > level.axis) return 'irregular';
+        if (ringy) { if (c.ring < level.ring) return 'broken'; if (solid(c)) return 'debris'; }
+      }
+      return null;
+    };
+    for (const e of entries) {
+      if (maxA > 0 && e.area > maxA) continue;
+      const reason = why(e), cell = { x: e.x, y: e.y, area: e.area };
+      if (reason) { cell.reason = reason; rejected.push(cell); } else blobs.push(cell);
+    }
+    return { blobs, rejected, threshold: thr, auto, debug: o.debug ? entries.map(e => ({ x: e.x, y: e.y, area: e.area, multi: e.multi, sol: e.c.solidity, axis: e.c.axis, mean: e.c.mean, ring: e.c.ring, inner: e.c.inner })) : undefined };
+    };
+    const clamp = t => Math.max(1, Math.min(254, Math.round(t)));
+    const base = typeof o.threshold === 'number' ? o.threshold : clamp(auto + (o.sens || 0));
+    let best = at(base);
+    // Clear cells are faint rings, and strong debris pulls the automatic threshold above them. The count is tried at two lower thresholds too, and the one
+    // that gives the most whole cells (those that pass every check) is kept; a higher threshold wins a tie.
+    if (o.mode === 'clear' && typeof o.threshold !== 'number' && o.shape !== 'off' && o.search !== false) {
+      for (const f of [0.82, 0.68]) { const t = clamp(base * f); if (t === base) continue; const r = at(t); if (r.blobs.length > best.blobs.length * 1.04 + 1) best = r; }
+    }
+    return best;
+  }
+
+  // How strict to be about shape: smallest solidity, longest long-to-short axis for a fibre and for a cell, and how much of a clear cell's ring must be there.
+  const LEVELS = {
+    off: null,
+    loose: { sol: 0.8, fibre: 4.0, axis: 2.6, ring: 0.55, small: 0.25 },
+    normal: { sol: 0.88, fibre: 3.0, axis: 1.6, ring: 0.75, small: 0.35 },
+    strict: { sol: 0.93, fibre: 2.2, axis: 1.35, ring: 0.9, small: 0.45 }
+  };
+
+  // Area of the convex hull of a blob's outline pixels, widened by half a pixel all round so it can be set against the blob's pixel count.
+  function hullArea(pts, fallback) {
+    const n = pts.length >> 1; if (n < 3) return fallback;
+    const idx = Array.from({ length: n }, (_, i) => i).sort((a, b) => pts[2 * a] - pts[2 * b] || pts[2 * a + 1] - pts[2 * b + 1]);
+    const cross = (o, a, b) => (pts[2 * a] - pts[2 * o]) * (pts[2 * b + 1] - pts[2 * o + 1]) - (pts[2 * a + 1] - pts[2 * o + 1]) * (pts[2 * b] - pts[2 * o]);
+    const lower = [], upper = [];
+    for (const i of idx) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], i) <= 0) lower.pop(); lower.push(i); }
+    for (let k = idx.length - 1; k >= 0; k--) { const i = idx[k]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], i) <= 0) upper.pop(); upper.push(i); }
+    const hull = lower.slice(0, -1).concat(upper.slice(0, -1)); let a = 0, per = 0;
+    for (let k = 0; k < hull.length; k++) { const p = hull[k], q = hull[(k + 1) % hull.length]; a += pts[2 * p] * pts[2 * q + 1] - pts[2 * q] * pts[2 * p + 1]; per += Math.hypot(pts[2 * p] - pts[2 * q], pts[2 * p + 1] - pts[2 * q + 1]); }
+    return Math.max(fallback, Math.abs(a) / 2 + per / 2 + 1);
+  }
+
+  // Clears runs of at least `minRun` pixels along a row or column that have nothing above and below them: a line, not a cell.
+  function stripLines(mask, w, h, minRun) {
+    const out = Uint8Array.from(mask), gap = 5;
+    const sparse = (get, from, to) => { let n = 0; for (let k = from; k < to; k++) n += get(k); return n < 0.25 * (to - from); };
+    for (let y = 0; y < h; y++) {
+      const ya = Math.max(0, y - gap), yb = Math.min(h - 1, y + gap);
+      for (let x = 0; x < w;) {
+        if (!mask[y * w + x]) { x++; continue; }
+        let e = x; while (e < w && mask[y * w + e]) e++;
+        if (e - x >= minRun && sparse(k => mask[ya * w + k], x, e) && sparse(k => mask[yb * w + k], x, e)) for (let k = x; k < e; k++) out[y * w + k] = 0;
+        x = e;
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      const xa = Math.max(0, x - gap), xb = Math.min(w - 1, x + gap);
+      for (let y = 0; y < h;) {
+        if (!mask[y * w + x]) { y++; continue; }
+        let e = y; while (e < h && mask[e * w + x]) e++;
+        if (e - y >= minRun && sparse(k => mask[k * w + xa], y, e) && sparse(k => mask[k * w + xb], y, e)) for (let k = y; k < e; k++) out[k * w + x] = 0;
+        y = e;
+      }
+    }
+    return out;
   }
 
   function analyse(img, options) {
@@ -248,17 +402,18 @@
     const f = Math.max(1, Math.ceil(Math.max(img.width, img.height) / (o.maxSide || 1600)));
     const small = shrink(img, f), f2 = f * f;
     // sizes and radii are given in the picture's pixels; the work is done on the shrunken copy
-    const w = Object.assign({}, o, { bg: Math.round(o.bg / f), smooth: Math.round(o.smooth / f), minArea: Math.max(2, o.minArea / f2), maxArea: o.maxArea / f2, split: o.split / f });
+    const w = Object.assign({}, o, { bg: Math.round(o.bg / f), smooth: Math.round(o.smooth / f), minArea: Math.max(2, o.minArea / f2), maxArea: o.maxArea / f2, split: o.split / f, lineRun: Math.max(12, Math.round(40 / f)) });
     const out = { width: img.width, height: img.height, scale: f, cells: [] };
-    const toCell = (b, kind) => { const c = { x: (b.x + 0.5) * f, y: (b.y + 0.5) * f, area: b.area * f2, d: 2 * Math.sqrt(b.area * f2 / Math.PI) }; if (kind) c.kind = kind; return c; };
+    const toCell = (b, kind) => { const c = { x: (b.x + 0.5) * f, y: (b.y + 0.5) * f, area: b.area * f2, d: 2 * Math.sqrt(b.area * f2 / Math.PI) }; if (kind) c.kind = kind; if (b.reason) c.reason = b.reason; return c; };
     if (o.mode === 'livedead') {
       const live = findBlobs(signalOf(small.data, small.w, small.h, 'fluor-green'), small.w, small.h, Object.assign({}, w, { mode: 'fluor-green' }));
       const dead = findBlobs(signalOf(small.data, small.w, small.h, 'fluor-red'), small.w, small.h, Object.assign({}, w, { mode: 'fluor-red' }));
       out.cells = live.blobs.map(b => toCell(b, 'live')).concat(dead.blobs.map(b => toCell(b, 'dead')));
+      out.rejected = live.rejected.map(b => toCell(b, 'live')).concat(dead.rejected.map(b => toCell(b, 'dead')));
       out.live = live.blobs.length; out.dead = dead.blobs.length; out.threshold = live.threshold;
     } else {
       const r = findBlobs(signalOf(small.data, small.w, small.h, o.mode === 'clear' ? 'fluor-gray' : o.mode), small.w, small.h, w);
-      out.cells = r.blobs.map(b => toCell(b)); out.threshold = r.threshold;
+      out.cells = r.blobs.map(b => toCell(b)); out.rejected = r.rejected.map(b => toCell(b)); out.threshold = r.threshold; out.debug = r.debug;
     }
     out.count = out.cells.length;
     return out;

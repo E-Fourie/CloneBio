@@ -12,13 +12,13 @@
 
   // What is being counted sets the way the picture is read and the starting values of the sliders.
   const PRESETS = [
-    { id: 'nuclei', label: 'Nuclei, fluorescence (DAPI, Hoechst)', family: 'fluor', channel: 'blue', bg: 50, smooth: 1, minD: 6, maxD: 0, split: 8, hint: 'Bright nuclei on a dark field. Pick the colour channel they show in.' },
-    { id: 'fda', label: 'Live protoplasts or cells, FDA (green on dark)', family: 'fluor', channel: 'green', bg: 80, smooth: 1, minD: 12, maxD: 0, split: 10, hint: 'Cells that took up fluorescein diacetate glow green on a dark field. Only live cells are counted.' },
-    { id: 'livedead', label: 'Live and dead, FDA + propidium iodide', family: 'livedead', bg: 80, smooth: 1, minD: 12, maxD: 0, split: 10, hint: 'Green cells are live and red ones are dead, counted from the green and red parts of one picture. Click adds a live cell, Shift-click a dead one.' },
-    { id: 'green', label: 'Green protoplasts on bright field', mode: 'green', bg: 80, smooth: 1, minD: 14, maxD: 0, split: 10, hint: 'Green cells on a bright field, like a counting chamber under the microscope. Grey debris and grid lines are ignored.' },
-    { id: 'clear', label: 'Clear protoplasts on bright field (by their edge)', mode: 'clear', bg: 40, smooth: 1, minD: 14, maxD: 0, split: 10, hint: 'Colourless cells, found by their dark edge and bright halo. Draw a counting area to leave out the grid lines.' },
-    { id: 'dark', label: 'Dark or stained cells on bright field (trypan blue, stain)', mode: 'dark', bg: 50, smooth: 1, minD: 8, maxD: 0, split: 8, hint: 'Dark cells on a bright field. On a counting chamber, draw a counting area inside a square so the grid lines are not counted.' },
-    { id: 'bright', label: 'Bright spots on a dark field (any colour)', family: 'fluor', channel: 'gray', bg: 50, smooth: 1, minD: 6, maxD: 0, split: 8, hint: 'Anything bright on a dark field, read from all colours together.' }
+    { id: 'nuclei', label: 'Nuclei, fluorescence (DAPI, Hoechst)', family: 'fluor', channel: 'blue', bg: 50, smooth: 1, minD: 6, maxD: 0, split: 8, shape: 'loose', hint: 'Bright nuclei on a dark field. Pick the colour channel they show in.' },
+    { id: 'fda', label: 'Live protoplasts or cells, FDA (green on dark)', family: 'fluor', channel: 'green', bg: 80, smooth: 1, minD: 12, maxD: 0, split: 10, shape: 'normal', hint: 'Cells that took up fluorescein diacetate glow green on a dark field. Only live cells are counted.' },
+    { id: 'livedead', label: 'Live and dead, FDA + propidium iodide', family: 'livedead', bg: 80, smooth: 1, minD: 12, maxD: 0, split: 10, shape: 'normal', hint: 'Green cells are live and red ones are dead, counted from the green and red parts of one picture. Click adds a live cell, Shift-click a dead one.' },
+    { id: 'green', label: 'Green protoplasts on bright field', mode: 'green', bg: 80, smooth: 1, minD: 14, maxD: 0, split: 10, shape: 'normal', hint: 'Green cells on a bright field, like a counting chamber under the microscope. Grey debris and grid lines are ignored.' },
+    { id: 'clear', label: 'Clear protoplasts on bright field (by their edge)', mode: 'clear', bg: 40, smooth: 1, minD: 14, maxD: 0, split: 10, shape: 'normal', hint: 'Colourless cells, found by their dark edge and bright halo. Draw a counting area to leave out the grid lines.' },
+    { id: 'dark', label: 'Dark or stained cells on bright field (trypan blue, stain)', mode: 'dark', bg: 50, smooth: 1, minD: 8, maxD: 0, split: 8, shape: 'loose', hint: 'Dark cells on a bright field. On a counting chamber, draw a counting area inside a square so the grid lines are not counted.' },
+    { id: 'bright', label: 'Bright spots on a dark field (any colour)', family: 'fluor', channel: 'gray', bg: 50, smooth: 1, minD: 6, maxD: 0, split: 8, shape: 'loose', hint: 'Anything bright on a dark field, read from all colours together.' }
   ];
   // Counting chambers: the volume above one square, in microlitres
   const CHAMBERS = [
@@ -51,6 +51,9 @@
       <label class="cc-field"><span>Background <b data-v="bg"></b></span><input type="range" min="0" max="200" step="5" data-k="bg" aria-label="Background size in pixels"><small>how large a patch of light is taken away</small></label>
       <label class="cc-field"><span>Smoothing <b data-v="smooth"></b></span><input type="range" min="0" max="4" step="1" data-k="smooth" aria-label="Smoothing"></label>
       <label class="cc-field"><span>Split touching cells <b data-v="split"></b></span><input type="range" min="0" max="40" step="1" data-k="split" aria-label="Least distance between touching cells"><small>least distance between their centres; 0 = leave them joined</small></label>
+      <label class="cc-field">Broken or odd-shaped cells
+        <select class="wb-select" data-k="shape" aria-label="Broken or odd-shaped cells"><option value="off">Count everything</option><option value="loose">Leave out the worst (fibres, fragments)</option><option value="normal">Leave out broken and odd ones</option><option value="strict">Whole, round cells only</option></select>
+        <small>cells with a gap in the membrane, bites, notches or a stretched shape, debris and fibres</small></label>
     </section>
     <section class="cc-sec cc-result">
       <h3>Count</h3>
@@ -78,6 +81,7 @@
       <span class="cc-name"></span><span class="tb-spacer"></span>
       <label class="wb-check"><input type="checkbox" data-k="marks" checked> Show cells</label>
       <label class="wb-check"><input type="checkbox" data-k="nums"> Numbers</label>
+      <label class="wb-check" title="Show what was left out, in grey; click one to count it after all"><input type="checkbox" data-k="rej" checked> Show left out</label>
       <button type="button" data-a="zoom-out" aria-label="Zoom out">−</button><button type="button" data-a="zoom-fit">Fit</button><button type="button" data-a="zoom-in" aria-label="Zoom in">+</button>
       <button type="button" data-a="png">Save picture…</button>
     </div>
@@ -130,7 +134,7 @@
     const canvas = $('.cc-canvas'), stage = $('.cc-stage'), ctx = canvas.getContext('2d');
     const counter = makeCounter();
     let saved = {}; try { saved = JSON.parse(localStorage.getItem('clonebio.cellcount') || '{}') || {}; } catch (_) { saved = {}; }
-    const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, marks: true, nums: false }, saved.st || {});
+    const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, shape: 'normal', marks: true, nums: false, rej: true }, saved.st || {});
     const conc = Object.assign({ chamber: 'neubauer', squares: 1, ul: 0.1, dilution: 1, susp: '' }, saved.conc || {});
     const files = []; let cur = -1, pic = null, view = { zoom: 1, fit: true }, areaMode = false, drag = null, runId = 0, timer = 0, busy = false;
     const persist = () => { try { localStorage.setItem('clonebio.cellcount', JSON.stringify({ st, conc })); } catch (_) { /* the settings are only a convenience */ } };
@@ -141,7 +145,7 @@
     $('[data-c=chamber]').innerHTML = CHAMBERS.map(c => '<option value="' + c.id + '">' + esc(c.label) + '</option>').join('');
     function applyPreset(id, keepSliders) {
       const p = PRESETS.find(x => x.id === id) || PRESETS[0]; st.preset = p.id;
-      if (!keepSliders) { for (const k of ['bg', 'smooth', 'minD', 'maxD', 'split']) st[k] = p[k]; st.sens = 0; if (p.channel) st.channel = p.channel; }
+      if (!keepSliders) { for (const k of ['bg', 'smooth', 'minD', 'maxD', 'split', 'shape']) st[k] = p[k]; st.sens = 0; if (p.channel) st.channel = p.channel; }
       syncControls();
     }
     function syncControls() {
@@ -149,7 +153,7 @@
       $('[data-k=preset]').value = p.id; $('.cc-preset-hint').textContent = p.hint;
       $('.cc-chan').hidden = p.family !== 'fluor'; $('[data-k=channel]').value = st.channel;
       for (const k of ['sens', 'minD', 'maxD', 'bg', 'smooth', 'split']) { const i = $('input[data-k=' + k + ']'); i.value = st[k]; $('[data-v=' + k + ']').textContent = valueText(k); }
-      $('[data-k=marks]').checked = st.marks; $('[data-k=nums]').checked = st.nums;
+      $('[data-k=marks]').checked = st.marks; $('[data-k=nums]').checked = st.nums; $('[data-k=rej]').checked = st.rej; $('[data-k=shape]').value = st.shape;
       $('[data-c=chamber]').value = conc.chamber; $('[data-c=squares]').value = conc.squares; $('[data-c=ul]').value = conc.ul; $('[data-c=dilution]').value = conc.dilution; $('[data-c=susp]').value = conc.susp;
       $('[data-c=ul]').disabled = conc.chamber !== 'custom';
     }
@@ -165,7 +169,7 @@
     // the options for the counting engine; the sliders speak of diameters, the engine of areas
     function engineOptions() {
       const p = preset(), r = d => Math.PI * (d / 2) * (d / 2);
-      return { mode: p.family === 'livedead' ? 'livedead' : p.family === 'fluor' ? 'fluor-' + st.channel : p.mode, bg: st.bg, smooth: st.smooth, sens: -st.sens, minArea: r(st.minD), maxArea: st.maxD ? r(st.maxD) : 0, split: st.split };
+      return { mode: p.family === 'livedead' ? 'livedead' : p.family === 'fluor' ? 'fluor-' + st.channel : p.mode, bg: st.bg, smooth: st.smooth, sens: -st.sens, minArea: r(st.minD), maxArea: st.maxD ? r(st.maxD) : 0, split: st.split, shape: st.shape };
     }
 
     // ── the pictures ──
@@ -179,7 +183,7 @@
     async function loadFiles(list) {
       const add = [...list].filter(f => f && /\.(tiff?|png|jpe?g|bmp|webp|gif)$/i.test(f.name || ''));
       if (!add.length) { say('Choose picture files (TIFF, PNG, JPEG, BMP, WebP or GIF).'); return; }
-      for (const f of add) files.push({ name: f.name, file: f, n: null, edits: { add: [], remove: [], undo: [] }, roi: null });
+      for (const f of add) files.push({ name: f.name, file: f, n: null, edits: { add: [], remove: [], accept: [], undo: [] }, roi: null });
       listFiles();
       if (cur < 0) await show(files.length - add.length);
     }
@@ -210,9 +214,17 @@
     // the cells that count: those found, less the ones taken away, plus the ones added, inside the counting area
     function finalCells(f) {
       if (!f.result) return [];
-      const gone = f.edits.remove, out = f.result.cells.filter(c => !gone.some(g => Math.hypot(c.x - g.x, c.y - g.y) <= g.r)).concat(f.edits.add.map(a => ({ x: a.x, y: a.y, d: a.d || 2 * st.minD, area: 0, kind: a.kind, manual: true })));
+      const gone = f.edits.remove, back = (f.result.rejected || []).filter(c => f.edits.accept.some(g => Math.hypot(c.x - g.x, c.y - g.y) <= g.r)).map(c => Object.assign({}, c, { accepted: true }));
+      const out = f.result.cells.concat(back).filter(c => !gone.some(g => Math.hypot(c.x - g.x, c.y - g.y) <= g.r)).concat(f.edits.add.map(a => ({ x: a.x, y: a.y, d: a.d || 2 * st.minD, area: 0, kind: a.kind, manual: true })));
       return f.roi ? out.filter(c => c.x >= f.roi.x0 && c.x <= f.roi.x1 && c.y >= f.roi.y0 && c.y <= f.roi.y1) : out;
     }
+    // what was left out (and not brought back), inside the counting area
+    function leftOut(f) {
+      if (!f || !f.result) return [];
+      const inBox = c => !f.roi || (c.x >= f.roi.x0 && c.x <= f.roi.x1 && c.y >= f.roi.y0 && c.y <= f.roi.y1);
+      return (f.result.rejected || []).filter(c => inBox(c) && !f.edits.accept.some(g => Math.hypot(c.x - g.x, c.y - g.y) <= g.r));
+    }
+    const REASONS = { small: 'fragments', faint: 'faint', elongated: 'fibres', irregular: 'odd shapes', broken: 'broken', debris: 'debris' };
     function totals(f) {
       const cells = finalCells(f);
       if (preset().family === 'livedead') { const live = cells.filter(c => c.kind === 'live').length, dead = cells.filter(c => c.kind === 'dead').length; return { n: live + dead, live, dead }; }
@@ -225,8 +237,10 @@
       if (!sub.dataset.say) sub.textContent = !f ? 'Open a picture to count.' : !t ? 'Counting…' : t.live != null
         ? fmt(t.live) + ' live, ' + fmt(t.dead) + ' dead' + (t.n ? ' · ' + (100 * t.live / t.n).toFixed(1) + '% viable' : '') + (f.roi ? ' · inside the counting area' : '')
         : (f.roi ? 'cells inside the counting area' : 'cells in the picture');
+      const lo = leftOut(f);
+      if (t && !sub.dataset.say && lo.length) { const by = {}; for (const c of lo) by[c.reason] = (by[c.reason] || 0) + 1; sub.textContent += ' · ' + fmt(lo.length) + ' left out (' + Object.entries(by).map(([r, n]) => n + ' ' + (REASONS[r] || r)).join(', ') + ')'; }
       else if (t) sub.dataset.say = '';
-      $('[data-a=undo]').disabled = !f || !f.edits.undo.length; $('[data-a=reset]').disabled = !f || !(f.edits.add.length || f.edits.remove.length);
+      $('[data-a=undo]').disabled = !f || !f.edits.undo.length; $('[data-a=reset]').disabled = !f || !(f.edits.add.length || f.edits.remove.length || f.edits.accept.length);
       $('[data-a=clear-area]').hidden = !(f && f.roi); $('[data-a=area]').textContent = areaMode ? 'Drag on the picture…' : f && f.roi ? 'Redraw counting area' : 'Draw counting area';
       showConc(t);
     }
@@ -258,10 +272,15 @@
       }
       if (drag) { c.save(); c.setLineDash([6, 4]); c.strokeStyle = '#ffd34d'; c.lineWidth = 1.5; c.strokeRect(Math.min(drag.x0, drag.x1) * z, Math.min(drag.y0, drag.y1) * z, Math.abs(drag.x1 - drag.x0) * z, Math.abs(drag.y1 - drag.y0) * z); c.restore(); }
       if (!st.marks) return;
+      if (st.rej) {
+        c.save(); c.setLineDash([4, 3]); c.strokeStyle = 'rgba(255,196,77,.95)'; c.lineWidth = Math.max(1.2, Math.min(2.4, 1.2 * Math.sqrt(z) + 0.3));
+        for (const cell of leftOut(f)) { c.beginPath(); c.arc(cell.x * z, cell.y * z, Math.max(3, cell.d / 2 * z + 1.5), 0, Math.PI * 2); c.stroke(); }
+        c.restore();
+      }
       const cells = finalCells(f); c.save(); c.lineWidth = Math.max(1.4, Math.min(3, 1.4 * Math.sqrt(z) + 0.4)); c.font = Math.max(10, Math.min(16, 11 * z + 4)) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       cells.forEach((cell, i) => {
         const r = Math.max(3, cell.d / 2 * z + 1.5);
-        c.strokeStyle = cell.kind === 'dead' ? '#ff5a4d' : cell.kind === 'live' ? '#37e07a' : cell.manual ? '#4dd0ff' : '#ff4d4d';
+        c.strokeStyle = cell.kind === 'dead' ? '#ff5a4d' : cell.kind === 'live' ? '#37e07a' : cell.manual || cell.accepted ? '#4dd0ff' : '#ff4d4d';
         c.beginPath(); c.arc(cell.x * z, cell.y * z, r, 0, Math.PI * 2); c.stroke();
         if (st.nums) { c.fillStyle = '#ffe066'; c.fillText(String(i + 1), cell.x * z, cell.y * z); }
       });
@@ -276,11 +295,14 @@
       const p = at(e);
       if (areaMode) { drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; canvas.setPointerCapture(e.pointerId); return; }
       const f = files[cur]; if (!f || !f.result) return;
+      let rej = null;
       const near = finalCells(f).map(c => ({ c, d: Math.hypot(c.x - p.x, c.y - p.y) })).filter(o => o.d <= Math.max(o.c.d / 2, 6 / view.zoom)).sort((a, b) => a.d - b.d)[0];
       if (near) {                                               // a click on a cell takes it away
         const c = near.c;
         if (c.manual) { const k = f.edits.add.findIndex(a => a.x === c.x && a.y === c.y); if (k >= 0) { f.edits.add.splice(k, 1); pushEdit(f, 'unadd', { a: c }); } }
         else { const g = { x: c.x, y: c.y, r: c.d / 2 + 2 }; f.edits.remove.push(g); pushEdit(f, 'remove', g); }
+      } else if (st.rej && (rej = leftOut(f).map(c => ({ c, d: Math.hypot(c.x - p.x, c.y - p.y) })).filter(o => o.d <= Math.max(o.c.d / 2, 6 / view.zoom)).sort((a, b) => a.d - b.d)[0])) {
+        const g = { x: rej.c.x, y: rej.c.y, r: 1 }; f.edits.accept.push(g); pushEdit(f, 'accept', g);       // a click on a cell that was left out counts it after all
       } else {                                                  // a click on nothing adds one (Shift-click: a dead one, when live and dead are counted)
         const a = { x: p.x, y: p.y, d: typical(f), kind: preset().family === 'livedead' ? (e.shiftKey ? 'dead' : 'live') : undefined };
         f.edits.add.push(a); pushEdit(f, 'add', a);
@@ -299,7 +321,8 @@
     function undoEdit() {
       const f = files[cur]; if (!f || !f.edits.undo.length) return;
       const u = f.edits.undo.pop();
-      if (u.kind === 'add') f.edits.add = f.edits.add.filter(a => a !== u.data); else if (u.kind === 'remove') f.edits.remove = f.edits.remove.filter(g => g !== u.data); else if (u.kind === 'unadd') f.edits.add.push(u.data.a);
+      if (u.kind === 'accept') f.edits.accept = f.edits.accept.filter(g => g !== u.data);
+      else if (u.kind === 'add') f.edits.add = f.edits.add.filter(a => a !== u.data); else if (u.kind === 'remove') f.edits.remove = f.edits.remove.filter(g => g !== u.data); else if (u.kind === 'unadd') f.edits.add.push(u.data.a);
       f.n = finalCells(f).length; listFiles(); draw(); showCount();
     }
 
@@ -313,6 +336,8 @@
       const t = e.target;
       if (t.dataset.k === 'preset') { applyPreset(t.value); persist(); run(); }
       else if (t.dataset.k === 'channel') { st.channel = t.value; persist(); run(); }
+      else if (t.dataset.k === 'shape') { st.shape = t.value; persist(); run(); }
+      else if (t.dataset.k === 'rej') { st.rej = t.checked; persist(); draw(); }
       else if (t.dataset.k === 'marks') { st.marks = t.checked; persist(); draw(); }
       else if (t.dataset.k === 'nums') { st.nums = t.checked; persist(); draw(); }
       else if (t.dataset.c === 'chamber') { conc.chamber = t.value; const c = CHAMBERS.find(x => x.id === t.value); if (c && c.ul) conc.ul = c.ul; syncControls(); persist(); showCount(); }
@@ -331,7 +356,7 @@
       else if (a === 'area') { areaMode = !areaMode; showCount(); }
       else if (a === 'clear-area') { const f = files[cur]; if (f) { f.roi = null; f.n = finalCells(f).length; listFiles(); draw(); showCount(); } }
       else if (a === 'undo') undoEdit();
-      else if (a === 'reset') { const f = files[cur]; if (f) { f.edits = { add: [], remove: [], undo: [] }; f.n = finalCells(f).length; listFiles(); draw(); showCount(); } }
+      else if (a === 'reset') { const f = files[cur]; if (f) { f.edits = { add: [], remove: [], accept: [], undo: [] }; f.n = finalCells(f).length; listFiles(); draw(); showCount(); } }
       else if (a === 'all') await countAll();
       else if (a === 'csv') await exportCsv();
       else if (a === 'png') await savePng();
@@ -373,11 +398,11 @@
       if (files.some(f => f.n == null)) await countAll();
       const ul = (conc.chamber === 'custom' ? conc.ul : (CHAMBERS.find(c => c.id === conc.chamber) || {}).ul) * Number(conc.squares || 0);
       const q = s => '"' + String(s).replace(/"/g, '""') + '"';
-      const rows = [['picture', 'count', 'live', 'dead', 'viable_percent', 'dilution', 'squares', 'volume_ul', 'cells_per_ml'].join(',')];
+      const rows = [['picture', 'count', 'left_out', 'live', 'dead', 'viable_percent', 'dilution', 'squares', 'volume_ul', 'cells_per_ml'].join(',')];
       for (const f of files) {
         const t = totals(f), live = t.live != null ? t.live : '', dead = t.dead != null ? t.dead : '';
         const cm = ul > 0 ? Math.round((t.live != null ? t.live : t.n) / ul * 1000 * Number(conc.dilution || 1)) : '';
-        rows.push([q(f.name), t.n, live, dead, t.live != null && t.n ? (100 * t.live / t.n).toFixed(1) : '', conc.dilution, conc.squares, ul > 0 ? ul : '', cm].join(','));
+        rows.push([q(f.name), t.n, leftOut(f).length, live, dead, t.live != null && t.n ? (100 * t.live / t.n).toFixed(1) : '', conc.dilution, conc.squares, ul > 0 ? ul : '', cm].join(','));
       }
       const bytes = new TextEncoder().encode(rows.join('\n') + '\n');
       if (opts && opts.saveCsv) { const r = await opts.saveCsv('cell-counts', bytes); if (r) say('Saved ' + (r.name || 'the table') + '.'); }

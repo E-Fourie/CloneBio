@@ -30,7 +30,9 @@ test('bright cells on a dark field are counted, whatever the uneven background',
 test('touching cells are one blob until they are split, then two', () => {
   const pairs = centres(12, 600, 450, 70, 40, 3).map(([x, y]) => [[x - 8, y], [x + 8, y]]);
   const img = picture(600, 450, (x, y) => { let v = 15; for (const p of pairs) for (const [cx, cy] of p) if (Math.hypot(x - cx, y - cy) < 11) v = 210; return [v, v, v]; });
-  assert.strictEqual(C.analyse(img, { mode: 'fluor-gray', split: 0 }).count, 12);
+  assert.strictEqual(C.analyse(img, { mode: 'fluor-gray', split: 0, shape: 'off' }).count, 12);
+  // left joined with the shape check on, a pair is a lopsided blob and is left out rather than counted as one cell
+  assert.strictEqual(C.analyse(img, { mode: 'fluor-gray', split: 0 }).count, 0);
   const split = C.analyse(img, { mode: 'fluor-gray', split: 6 }).count;
   assert.ok(Math.abs(split - 24) <= 1, 'split into pairs: ' + split);
   // single round cells are not cut in two by the same setting
