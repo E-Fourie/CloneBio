@@ -23,6 +23,10 @@ The top-bar icons are simple line drawings made for CloneBio (`app/js/icons.js`)
 
 Each component remains under its own licence. Nothing in `LICENSE` changes those licences.
 
+## Cell Counter
+
+The Cell Counter (`app/js/core/cellcount.js`, `app/js/core/cellcount-worker.js`, `app/js/views/cellcount-tab.js`, `app/css/cellcount.css`) was written for CloneBio from standard image-analysis methods (box-blur background removal, Otsu's threshold, connected components, a distance transform for splitting touching cells). It uses no code from anyone else.
+
 ## Gel Image Editor
 
 The Gel Image Editor (`app/js/views/gel-image-tab.js`, `app/js/core/gel-image.js`, `app/css/gel-image.css`) was written by the author of CloneBio, from scratch (first as a separate single-file tool, then built in here and its lane and band finding reworked). It uses two third-party libraries, kept unchanged in `app/js/vendor/` with their licence texts in `app/js/vendor/LICENSES.txt`:

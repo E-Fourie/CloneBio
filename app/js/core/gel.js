@@ -37,7 +37,9 @@
   const gelFor = percent => GELS.reduce((best, g) => (Math.abs(g.percent - percent) < Math.abs(best.percent - percent) ? g : best), GELS[2]);
 
   // The useful range of a gel spans LEAD..TAIL of its length; the rest is room for bands outside it.
-  const LEAD = 0.04, TAIL = 0.88;
+  // A fragment smaller than the range keeps running at nearly the same steady pace (it does not bunch up: only the largest fragments do), easing
+  // off only as it nears the front, so the small ladder bands stay apart.
+  const LEAD = 0.04, TAIL = 0.70, FRONT = 0.97;
 
   // How far a fragment of `size` bp runs, as a fraction of the gel's length (0 well ... 1 front).
   // Strictly increasing as the size falls, continuous, and always within [0, 1].
@@ -46,7 +48,7 @@
     const a = Math.log10(g.top), b = Math.log10(g.bottom);
     const u = (a - Math.log10(Math.max(1, size))) / (a - b);     // 0 at the top of the range, 1 at the bottom
     if (u < 0) return LEAD * Math.exp(u * 1.5);                    // bigger than the range: bunched near the well
-    if (u > 1) return TAIL + (1 - TAIL) * (1 - Math.exp(-(u - 1) * 1.2));   // smaller: closing in on the front
+    if (u > 1) { const room = FRONT - TAIL, pace = 0.9 * (TAIL - LEAD); return TAIL + room * Math.tanh(pace * (u - 1) / room); }   // smaller: on towards the front
     return LEAD + (TAIL - LEAD) * u;
   }
 

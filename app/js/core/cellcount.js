@@ -1,0 +1,268 @@
+// Counting cells (or nuclei) in a picture, written for CloneBio and quick: every step runs in one pass or two over typed arrays.
+//
+//   const r = CloneBio.cellcount.analyse({ width, height, data /* RGBA */ }, options)
+//     -> { count, cells: [{ x, y, area, d, kind? }], threshold, scale, live?, dead? }     x, y, area and d (diameter) in the picture's own pixels
+//
+// What it does, in order: picks the signal that marks a cell for the kind of picture (a colour channel, darkness, greenness, or how far each
+// pixel departs from the local background for clear cells whose edge shows as a ring); takes away the uneven background; smooths a little;
+// thresholds (Otsu's method, nudged by `sens`, or a number you set); fills holes; labels the blobs; drops those that are too small or too large;
+// and splits touching cells at the peaks of the distance transform. A large picture is first averaged down to a working size, which is what makes
+// it fast, and positions are scaled back at the end.
+//
+// options: mode      'fluor-blue' | 'fluor-green' | 'fluor-red' | 'fluor-gray'   bright cells on a dark field (nuclei, FDA-stained cells)
+//                    'dark'    dark cells on a bright field (trypan blue, stained nuclei)
+//                    'green'   green cells on a bright field (chloroplast-rich protoplasts)
+//                    'clear'   clear cells on a bright field, seen by their edge
+//                    'livedead' green cells are live and red ones are dead (FDA with propidium iodide); gives live, dead and cells with `kind`
+//          bg        radius in pixels of the background to take away (0 = none, default 50)
+//          smooth    blur radius 0-4 (default 1)
+//          sens      -60..60, added to the automatic threshold (positive counts less, negative counts more)    threshold: a number to use instead
+//          minArea   smallest blob, in the picture's pixels (default 30)    maxArea  largest cell (0 = no limit)
+//          split     least distance between the centres of touching cells, in pixels (0 = do not split)
+//          fill      fill holes in blobs (default true; always for 'clear')       maxSide  working size of the longer side (default 1600)
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else (root.CloneBio = root.CloneBio || {}).cellcount = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+
+  // ── smoothing and background ──
+  // One pass of a box blur along each axis, by running sums; the window is cut at the edges.
+  function boxBlur(src, w, h, r) {
+    if (r <= 0) return src;
+    const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const row = y * w; let sum = 0, lo = 0, hi = Math.min(r, w - 1);
+      for (let i = 0; i <= hi; i++) sum += src[row + i];
+      for (let x = 0; x < w; x++) {
+        tmp[row + x] = sum / (hi - lo + 1);
+        if (x + 1 + r < w) { sum += src[row + x + 1 + r]; hi = x + 1 + r; }
+        if (x - r >= 0) { sum -= src[row + x - r]; lo = x - r + 1; }
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let sum = 0, lo = 0, hi = Math.min(r, h - 1);
+      for (let i = 0; i <= hi; i++) sum += tmp[i * w + x];
+      for (let y = 0; y < h; y++) {
+        out[y * w + x] = sum / (hi - lo + 1);
+        if (y + 1 + r < h) { sum += tmp[(y + 1 + r) * w + x]; hi = y + 1 + r; }
+        if (y - r >= 0) { sum -= tmp[(y - r) * w + x]; lo = y - r + 1; }
+      }
+    }
+    return out;
+  }
+
+  // Averages blocks of f x f pixels, so a big picture is worked on at a size that is quick.
+  function shrink(img, f) {
+    if (f <= 1) return { w: img.width, h: img.height, data: img.data };
+    const w = Math.floor(img.width / f), h = Math.floor(img.height / f), out = new Uint8ClampedArray(w * h * 4), n = f * f, src = img.data, W = img.width;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let r = 0, g = 0, b = 0;
+      for (let j = 0; j < f; j++) { let p = ((y * f + j) * W + x * f) * 4; for (let i = 0; i < f; i++, p += 4) { r += src[p]; g += src[p + 1]; b += src[p + 2]; } }
+      const o = (y * w + x) * 4; out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 255;
+    }
+    return { w, h, data: out };
+  }
+
+  // ── the signal that marks a cell ──
+  function signalOf(d, w, h, mode) {
+    const n = w * h, s = new Float32Array(n), p = d;
+    for (let i = 0, o = 0; i < n; i++, o += 4) {
+      const r = p[o], g = p[o + 1], b = p[o + 2];
+      switch (mode) {
+        case 'fluor-blue': s[i] = b; break;
+        case 'fluor-green': s[i] = g; break;
+        case 'fluor-red': s[i] = r; break;
+        case 'dark': s[i] = 255 - (0.299 * r + 0.587 * g + 0.114 * b); break;
+        case 'green': { const v = g - 0.5 * (r + b); s[i] = v > 0 ? v : 0; break; }
+        default: s[i] = 0.299 * r + 0.587 * g + 0.114 * b;       // fluor-gray, and the start of 'clear'
+      }
+    }
+    return s;
+  }
+
+  function otsu(u8) {
+    const hist = new Float64Array(256); for (let i = 0; i < u8.length; i++) hist[u8[i]]++;
+    const total = u8.length; let sumAll = 0; for (let t = 0; t < 256; t++) sumAll += t * hist[t];
+    let wB = 0, sumB = 0, best = 0, bestT = 0;
+    for (let t = 0; t < 256; t++) {
+      wB += hist[t]; if (!wB) continue;
+      const wF = total - wB; if (!wF) break;
+      sumB += t * hist[t];
+      const mB = sumB / wB, mF = (sumAll - sumB) / wF, between = wB * wF * (mB - mF) * (mB - mF);
+      if (between > best) { best = between; bestT = t; }
+    }
+    return bestT;
+  }
+
+  // ── masks ──
+  function fillHoles(mask, w, h) {
+    const outside = new Uint8Array(w * h), stack = new Int32Array(w * h); let sp = 0;
+    const push = i => { if (!mask[i] && !outside[i]) { outside[i] = 1; stack[sp++] = i; } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (sp) {
+      const i = stack[--sp], x = i % w, y = (i - x) / w;
+      if (x > 0) push(i - 1); if (x < w - 1) push(i + 1); if (y > 0) push(i - w); if (y < h - 1) push(i + w);
+    }
+    const out = new Uint8Array(w * h); for (let i = 0; i < out.length; i++) out[i] = mask[i] || !outside[i] ? 1 : 0;
+    return out;
+  }
+  // 3 x 3 grow (max) or shrink (min), `times` times, as two passes of three each
+  function morph(mask, w, h, times, grow) {
+    let cur = mask;
+    for (let t = 0; t < times; t++) {
+      const tmp = new Uint8Array(w * h), out = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; let v = cur[i];
+        if (x > 0) v = grow ? (v | cur[i - 1]) : (v & cur[i - 1]); else if (!grow) v = 0;
+        if (x < w - 1) v = grow ? (v | cur[i + 1]) : (v & cur[i + 1]); else if (!grow) v = 0;
+        tmp[i] = v;
+      }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; let v = tmp[i];
+        if (y > 0) v = grow ? (v | tmp[i - w]) : (v & tmp[i - w]); else if (!grow) v = 0;
+        if (y < h - 1) v = grow ? (v | tmp[i + w]) : (v & tmp[i + w]); else if (!grow) v = 0;
+        out[i] = v;
+      }
+      cur = out;
+    }
+    return cur;
+  }
+
+  // Connected blobs (8 neighbours): { labels, list: [{ id, area, cx, cy }] }, ids from 1.
+  function components(mask, w, h) {
+    const labels = new Int32Array(w * h), stack = new Int32Array(w * h), list = [];
+    for (let s = 0; s < mask.length; s++) {
+      if (!mask[s] || labels[s]) continue;
+      const id = list.length + 1; let sp = 0, area = 0, sx = 0, sy = 0;
+      labels[s] = id; stack[sp++] = s;
+      while (sp) {
+        const i = stack[--sp], x = i % w, y = (i - x) / w; area++; sx += x; sy += y;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy; if (yy < 0 || yy >= h) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx; if (xx < 0 || xx >= w || (!dx && !dy)) continue;
+            const j = yy * w + xx; if (mask[j] && !labels[j]) { labels[j] = id; stack[sp++] = j; }
+          }
+        }
+      }
+      list.push({ id, area, cx: sx / area, cy: sy / area });
+    }
+    return { labels, list };
+  }
+
+  // Distance to the nearest background pixel, in pixels (a 3-4 chamfer, so within about 8% of the true distance).
+  function distance(mask, w, h) {
+    const INF = 1e9, d = new Float32Array(w * h);
+    for (let i = 0; i < d.length; i++) d[i] = mask[i] ? INF : 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (!d[i]) continue; let v = d[i];
+      if (x === 0 || y === 0) v = Math.min(v, 3); // the edge of the picture counts as background
+      if (x > 0) v = Math.min(v, d[i - 1] + 3);
+      if (y > 0) { v = Math.min(v, d[i - w] + 3); if (x > 0) v = Math.min(v, d[i - w - 1] + 4); if (x < w - 1) v = Math.min(v, d[i - w + 1] + 4); }
+      d[i] = v;
+    }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x; if (!d[i]) continue; let v = d[i];
+      if (x === w - 1 || y === h - 1) v = Math.min(v, 3);
+      if (x < w - 1) v = Math.min(v, d[i + 1] + 3);
+      if (y < h - 1) { v = Math.min(v, d[i + w] + 3); if (x < w - 1) v = Math.min(v, d[i + w + 1] + 4); if (x > 0) v = Math.min(v, d[i + w - 1] + 4); }
+      d[i] = v;
+    }
+    for (let i = 0; i < d.length; i++) d[i] /= 3;
+    return d;
+  }
+
+  // The largest value within r pixels along each axis (a sliding maximum, so the time does not grow with r).
+  function maxFilter(src, w, h, r) {
+    const tmp = new Float32Array(w * h), out = new Float32Array(w * h), q = new Int32Array(Math.max(w, h));
+    const slide = (get, set, len) => {
+      let head = 0, tail = 0;
+      for (let i = 0; i < len + r; i++) {
+        if (i < len) { const v = get(i); while (tail > head && get(q[tail - 1]) <= v) tail--; q[tail++] = i; }
+        const c = i - r; if (c < 0) continue;
+        while (q[head] < c - r) head++;
+        set(c, get(q[head]));
+      }
+    };
+    for (let y = 0; y < h; y++) slide(i => src[y * w + i], (i, v) => { tmp[y * w + i] = v; }, w);
+    for (let x = 0; x < w; x++) slide(i => tmp[i * w + x], (i, v) => { out[i * w + x] = v; }, h);
+    return out;
+  }
+
+  // ── one picture, one signal ──
+  // Returns blobs as [{ x, y, area }] in working pixels.
+  function findBlobs(sig, w, h, o) {
+    let s = sig;
+    if (o.mode === 'clear') {
+      // a clear cell shows as an edge: how far a pixel is from its surroundings, either way, is the signal
+      const bgBlur = boxBlur(s, w, h, Math.max(4, o.bg || 12));
+      const dev = new Float32Array(w * h); for (let i = 0; i < dev.length; i++) dev[i] = Math.abs(s[i] - bgBlur[i]);
+      s = dev;
+    } else if (o.bg > 0) {
+      const bgBlur = boxBlur(s, w, h, o.bg), out = new Float32Array(w * h);
+      for (let i = 0; i < out.length; i++) { const v = s[i] - bgBlur[i]; out[i] = v > 0 ? v : 0; }
+      s = out;
+    }
+    if (o.smooth > 0) s = boxBlur(boxBlur(s, w, h, o.smooth), w, h, o.smooth);
+    let lo = Infinity, hi = -Infinity; for (let i = 0; i < s.length; i++) { const v = s[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (!(hi > lo)) return { blobs: [], threshold: 0 };
+    const k = 255 / (hi - lo), u8 = new Uint8Array(w * h); for (let i = 0; i < u8.length; i++) u8[i] = (s[i] - lo) * k;
+    const auto = otsu(u8);
+    const thr = typeof o.threshold === 'number' ? o.threshold : Math.max(1, Math.min(254, auto + (o.sens || 0)));
+    let mask = new Uint8Array(w * h); for (let i = 0; i < mask.length; i++) mask[i] = u8[i] > thr ? 1 : 0;
+    if (o.mode === 'clear') {
+      // the edge ring is joined up (grown), filled, and shrunk back, which gives a solid blob for each cell
+      mask = fillHoles(morph(mask, w, h, 2, true), w, h);
+      mask = morph(mask, w, h, 2, false);
+    } else if (o.fill !== false) mask = fillHoles(mask, w, h);
+    const cc = components(mask, w, h), minA = o.minArea, maxA = o.maxArea;
+    const keep = cc.list.filter(c => c.area >= minA);
+    const blobs = [];
+    if (o.split > 0 && keep.length) {
+      const dist = distance(mask, w, h), mf = maxFilter(dist, w, h, Math.max(1, Math.round(o.split)));
+      const peaks = new Uint8Array(w * h);
+      for (let i = 0; i < peaks.length; i++) if (mask[i] && dist[i] >= 1.5 && dist[i] >= mf[i] - 1e-4) peaks[i] = 1;
+      const pk = components(peaks, w, h), byComp = new Map();
+      for (const p of pk.list) { const id = cc.labels[Math.round(p.cy) * w + Math.round(p.cx)]; if (!id) continue; if (!byComp.has(id)) byComp.set(id, []); byComp.get(id).push(p); }
+      const many = new Set(); for (const [id, ms] of byComp) if (ms.length > 1) many.add(id);
+      // pixels of the blobs that hold more than one centre go to the nearest centre
+      const share = new Map(); for (const id of many) share.set(id, byComp.get(id).map(() => ({ n: 0 })));
+      if (many.size) for (let i = 0; i < mask.length; i++) {
+        const id = cc.labels[i]; if (!id || !many.has(id)) continue;
+        const ms = byComp.get(id), x = i % w, y = (i - x) / w; let best = 0, bd = Infinity;
+        for (let m = 0; m < ms.length; m++) { const dx = x - ms[m].cx, dy = y - ms[m].cy, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; best = m; } }
+        share.get(id)[best].n++;
+      }
+      for (const c of keep) {
+        if (many.has(c.id)) { const ms = byComp.get(c.id), sh = share.get(c.id); ms.forEach((m, k) => blobs.push({ x: m.cx, y: m.cy, area: sh[k].n })); }
+        else blobs.push({ x: c.cx, y: c.cy, area: c.area });
+      }
+    } else for (const c of keep) blobs.push({ x: c.cx, y: c.cy, area: c.area });
+    return { blobs: maxA > 0 ? blobs.filter(b => b.area <= maxA) : blobs, threshold: thr, auto };
+  }
+
+  function analyse(img, options) {
+    const o = Object.assign({ mode: 'fluor-gray', bg: 50, smooth: 1, sens: 0, minArea: 30, maxArea: 0, split: 0, fill: true, maxSide: 1600 }, options || {});
+    const f = Math.max(1, Math.ceil(Math.max(img.width, img.height) / (o.maxSide || 1600)));
+    const small = shrink(img, f), f2 = f * f;
+    // sizes and radii are given in the picture's pixels; the work is done on the shrunken copy
+    const w = Object.assign({}, o, { bg: Math.round(o.bg / f), smooth: Math.round(o.smooth / f), minArea: Math.max(2, o.minArea / f2), maxArea: o.maxArea / f2, split: o.split / f });
+    const out = { width: img.width, height: img.height, scale: f, cells: [] };
+    const toCell = (b, kind) => { const c = { x: (b.x + 0.5) * f, y: (b.y + 0.5) * f, area: b.area * f2, d: 2 * Math.sqrt(b.area * f2 / Math.PI) }; if (kind) c.kind = kind; return c; };
+    if (o.mode === 'livedead') {
+      const live = findBlobs(signalOf(small.data, small.w, small.h, 'fluor-green'), small.w, small.h, Object.assign({}, w, { mode: 'fluor-green' }));
+      const dead = findBlobs(signalOf(small.data, small.w, small.h, 'fluor-red'), small.w, small.h, Object.assign({}, w, { mode: 'fluor-red' }));
+      out.cells = live.blobs.map(b => toCell(b, 'live')).concat(dead.blobs.map(b => toCell(b, 'dead')));
+      out.live = live.blobs.length; out.dead = dead.blobs.length; out.threshold = live.threshold;
+    } else {
+      const r = findBlobs(signalOf(small.data, small.w, small.h, o.mode === 'clear' ? 'fluor-gray' : o.mode), small.w, small.h, w);
+      out.cells = r.blobs.map(b => toCell(b)); out.threshold = r.threshold;
+    }
+    out.count = out.cells.length;
+    return out;
+  }
+
+  return { analyse, otsu, boxBlur, components, distance, fillHoles };
+});

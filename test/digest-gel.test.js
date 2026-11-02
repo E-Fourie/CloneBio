@@ -114,7 +114,7 @@ test('migration: smaller runs farther, smoothly, within the gel, at every percen
     assert.ok(Math.abs(gel.migration(g.bottom, g.percent) - gel.TAIL) < 1e-9);
   }
   // a small piece races to the front of a loose (0.7%) gel but is held back, and so resolved, in a tight (2%) one
-  assert.ok(gel.migration(300, 0.7) > 0.88 && gel.migration(300, 2) < 0.8);
+  assert.ok(gel.migration(300, 0.7) > 0.8 && gel.migration(300, 2) < 0.8);
   // and big pieces run farther in a lower percentage gel
   assert.ok(gel.migration(8000, 0.7) > gel.migration(8000, 1.5));
 });

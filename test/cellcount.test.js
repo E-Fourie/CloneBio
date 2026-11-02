@@ -1,0 +1,91 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const C = require('../app/js/core/cellcount.js');
+
+// Pictures made from scratch, with a known number of cells: seeded noise, uneven light, and cells in a few looks.
+const rng = seed => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
+function picture(w, h, fill) { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = fill(x, y), o = (y * w + x) * 4; data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255; } return { width: w, height: h, data }; }
+// non-overlapping centres, at least `gap` apart and `margin` from the edges
+function centres(n, w, h, gap, margin, seed) {
+  const r = rng(seed), out = []; let tries = 0;
+  while (out.length < n && tries++ < 20000) { const x = margin + r() * (w - 2 * margin), y = margin + r() * (h - 2 * margin); if (out.every(c => Math.hypot(c[0] - x, c[1] - y) >= gap)) out.push([x, y]); }
+  return out;
+}
+const noise = r => (r() - 0.5) * 2;
+const clamp = v => Math.max(0, Math.min(255, v));
+
+test('bright cells on a dark field are counted, whatever the uneven background', () => {
+  const cs = centres(40, 600, 450, 40, 25, 1), r = rng(2);
+  const img = picture(600, 450, (x, y) => {
+    let v = 20 + 25 * (x / 600) + noise(r) * 6;                        // a dark field that grows brighter to one side, with noise
+    for (const [cx, cy] of cs) { const d = Math.hypot(x - cx, y - cy); if (d < 11) v += 180 * Math.exp(-(d * d) / 150) + 30; }
+    return [0, 0, clamp(v)];
+  });
+  const res = C.analyse(img, { mode: 'fluor-blue', minArea: 30 });
+  assert.strictEqual(res.count, 40);
+  const near = c => cs.some(([x, y]) => Math.hypot(c.x - x, c.y - y) < 3);
+  assert.ok(res.cells.every(near), 'each count sits on a cell');
+});
+
+test('touching cells are one blob until they are split, then two', () => {
+  const pairs = centres(12, 600, 450, 70, 40, 3).map(([x, y]) => [[x - 8, y], [x + 8, y]]);
+  const img = picture(600, 450, (x, y) => { let v = 15; for (const p of pairs) for (const [cx, cy] of p) if (Math.hypot(x - cx, y - cy) < 11) v = 210; return [v, v, v]; });
+  assert.strictEqual(C.analyse(img, { mode: 'fluor-gray', split: 0 }).count, 12);
+  const split = C.analyse(img, { mode: 'fluor-gray', split: 6 }).count;
+  assert.ok(Math.abs(split - 24) <= 1, 'split into pairs: ' + split);
+  // single round cells are not cut in two by the same setting
+  const single = picture(600, 450, (x, y) => { let v = 15; for (const [cx, cy] of centres(30, 600, 450, 45, 30, 4)) if (Math.hypot(x - cx, y - cy) < 12) v = 210; return [v, v, v]; });
+  assert.strictEqual(C.analyse(single, { mode: 'fluor-gray', split: 6 }).count, 30);
+});
+
+test('dark cells on a bright field, with uneven light', () => {
+  const cs = centres(35, 600, 450, 38, 25, 5), r = rng(6);
+  const img = picture(600, 450, (x, y) => { let v = 200 - 40 * (y / 450) + noise(r) * 5; for (const [cx, cy] of cs) if (Math.hypot(x - cx, y - cy) < 10) v -= 110; v = clamp(v); return [v, v, v]; });
+  assert.strictEqual(C.analyse(img, { mode: 'dark', bg: 40 }).count, 35);
+});
+
+test('green cells on a bright field are told from grey debris and a coloured background', () => {
+  const cs = centres(25, 600, 450, 45, 28, 7), junk = centres(15, 600, 450, 30, 20, 8), r = rng(9);
+  const img = picture(600, 450, (x, y) => {
+    let c = [190 + noise(r) * 4 - 25 * (x / 600), 185 + noise(r) * 4, 170 + noise(r) * 4];
+    for (const [cx, cy] of junk) if (Math.hypot(x - cx, y - cy) < 7 && !cs.some(([a, b]) => Math.hypot(a - cx, b - cy) < 40)) c = [90, 90, 90];
+    for (const [cx, cy] of cs) if (Math.hypot(x - cx, y - cy) < 12) c = [70, 160, 60];
+    return c;
+  });
+  assert.strictEqual(C.analyse(img, { mode: 'green', bg: 40 }).count, 25);
+});
+
+test('clear cells on a bright field are counted from their edge', () => {
+  const cs = centres(20, 600, 450, 50, 30, 10), r = rng(11);
+  const img = picture(600, 450, (x, y) => {
+    let v = 150 + noise(r) * 3;
+    for (const [cx, cy] of cs) { const d = Math.hypot(x - cx, y - cy); if (d < 15) v = d > 12 ? 70 : 160; else if (d < 18) v = 185; }   // a dark rim, a bright halo outside it, a clear middle
+    return [v, v, v];
+  });
+  const res = C.analyse(img, { mode: 'clear', bg: 30, minArea: 60 });
+  assert.ok(Math.abs(res.count - 20) <= 1, 'counted ' + res.count);
+});
+
+test('live and dead cells are counted in the green and red channels', () => {
+  const live = centres(15, 600, 450, 45, 28, 12), dead = centres(5, 600, 450, 45, 28, 13).filter(d => live.every(l => Math.hypot(l[0] - d[0], l[1] - d[1]) > 40));
+  const img = picture(600, 450, (x, y) => { const c = [8, 10, 8]; for (const [cx, cy] of live) if (Math.hypot(x - cx, y - cy) < 11) c[1] = 220; for (const [cx, cy] of dead) if (Math.hypot(x - cx, y - cy) < 11) c[0] = 220; return c; });
+  const res = C.analyse(img, { mode: 'livedead' });
+  assert.strictEqual(res.live, 15); assert.strictEqual(res.dead, dead.length);
+  assert.strictEqual(res.cells.filter(c => c.kind === 'live').length, 15);
+});
+
+test('a large picture is counted quickly, and positions are in its own pixels', () => {
+  const W = 2400, H = 1800, cs = centres(300, W, H, 40, 25, 14);
+  const img = picture(W, H, (x, y) => { let v = 20; for (const [cx, cy] of cs) if (Math.abs(x - cx) < 12 && Math.abs(y - cy) < 12 && Math.hypot(x - cx, y - cy) < 11) v = 200; return [v, v, v]; });
+  const t0 = Date.now(), res = C.analyse(img, { mode: 'fluor-gray', minArea: 60 }), ms = Date.now() - t0;
+  assert.strictEqual(res.count, 300); assert.ok(res.scale >= 2);
+  assert.ok(res.cells.every(c => cs.some(([x, y]) => Math.hypot(c.x - x, c.y - y) < 4)), 'positions are in full-size pixels');
+  assert.ok(ms < 4000, 'took ' + ms + ' ms');
+});
+
+test('a picture with no cells has a count of zero, and a plain one does not crash', () => {
+  const flat = picture(200, 150, () => [30, 30, 30]);
+  assert.strictEqual(C.analyse(flat, { mode: 'fluor-gray' }).count, 0);
+  assert.strictEqual(C.analyse(flat, { mode: 'clear' }).count, 0);
+  assert.strictEqual(C.analyse(picture(5, 5, () => [0, 0, 0]), { mode: 'dark' }).count, 0);
+});

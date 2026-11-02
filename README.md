@@ -22,6 +22,7 @@ CloneBio offers itself as the program for `.gbk`, `.gb`, `.embl`, `.ddbj`, `.gff
 
 - **Workspace:** a sidebar of benches (projects) and open items, a stage that shows the map and the sequence together, a dock of tools along the bottom, a command box (Cmd/Ctrl K), and cloning wizards in a window.
 - **Sequences:** GenBank, EMBL, DDBJ, GFF3, FASTA, plain text, protein, `.dna` (read only) and `.ab1`. Circular and linear maps, an editable sequence view with amino acids, annotations, undo and redo. Saves GenBank by default, and EMBL, DDBJ, GFF3, FASTA or plain text from Save As; never writes `.dna`.
+- **Cell Counter:** count cells, nuclei or protoplasts in pictures (fluorescence, FDA live/dead, green or clear cells on a bright field), draw a counting area for a counting chamber, and get cells per mL; several pictures can be counted and exported as one table.
 - **Enzymes, digests and gels:** a virtual digest with several enzymes (Dam and Dcm blocking optional) and a gel simulator (Simulate Gel), plus a Gel Image Editor for real gel photographs: levels, crop, automatic lane and band finding, and markup.
 - **Primers and PCR:** primer checks, PCR products, pair design with tails, mutagenesis primers.
 - **Cloning:** restriction cloning, Golden Gate, overlap assembly, TA/blunt, and a ligation calculator.

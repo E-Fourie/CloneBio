@@ -98,6 +98,16 @@
       </ul>
       <p>Lane and band finding is automatic but not magic: check the boxes before you rely on the numbers, and fix them by hand where they are off.</p>` },
 
+    { id: 'cells', title: 'Cell Counter', html: `
+      <p>Open <b>Cell Counter</b> from the Tools list (or Tools &gt; Cell Counter). Choose <b>Open pictures…</b> or drop one or many pictures on it (TIFF, PNG, JPEG, BMP, WebP, GIF). Nothing is uploaded.</p>
+      <p>Pick what is in the pictures: <b>nuclei</b> or any <b>bright cells on a dark field</b> (choose the colour channel), <b>live protoplasts stained with FDA</b>, <b>live and dead</b> (FDA with propidium iodide: green is live, red is dead), <b>green protoplasts on a bright field</b>, <b>clear protoplasts on a bright field</b> (found by their edge), or <b>dark or stained cells</b> such as trypan blue. The count updates as you move a slider.</p>
+      <ul>
+        <li><b>Sensitivity</b> moves the threshold: right counts more cells, left fewer. <b>Smallest</b> and <b>largest cell</b> leave out specks and clumps by their diameter in pixels. <b>Background</b> takes away uneven light (a larger number removes broader patches). <b>Split touching cells</b> sets the least distance between the centres of cells that touch; 0 leaves them joined.</li>
+        <li><b>Click</b> the picture to add a cell that was missed, or click a marked cell to take it away (Undo edit reverses it). With live and dead cells, Shift-click adds a dead one.</li>
+        <li><b>Draw counting area</b> counts only inside a rectangle, for one square of a counting chamber so the grid lines are left out.</li>
+        <li><b>Concentration</b> turns the count into cells per mL from the chamber, the number of squares, and the dilution (2 if mixed 1:1 with trypan blue). It can also give the total in a volume of suspension.</li>
+        <li>With several pictures, <b>Count all</b> counts each with the current settings and <b>Table (CSV)</b> saves the counts. <b>Save picture</b> writes the picture with the cells marked.</li>
+      </ul>` },
     { id: 'primers', title: 'Primers and PCR', html: `
       <h3>Primers on a sequence</h3>
       <p>A primer is stored on the sequence as a primer feature (this is how GenBank files carry them). The <b>Primers</b> tab lists them with melting temperature, GC, warnings and where each binds. Select some DNA and press <kbd>Cmd/Ctrl</kbd> + <kbd>R</kbd> (or right-click &gt; New primer) to make a primer from the selection; choose forward or reverse, and a picture shows where it binds on the DNA, including any tail that does not bind.</p>

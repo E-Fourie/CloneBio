@@ -200,6 +200,7 @@ function buildMenu() {
       submenu: [
         item('Simulate Gel', 'new-gel', 'CmdOrCtrl+Shift+G'),
         item('Gel Image Editor', 'new-gelimage'),
+        item('Cell Counter', 'new-cellcount'),
         { label: 'Cloning Wizards', submenu: [
           item('Restriction cloning', 'cloning-restriction', 'CmdOrCtrl+Shift+K'),
           item('Golden Gate', 'cloning-golden'),
