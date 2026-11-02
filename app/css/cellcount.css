@@ -33,5 +33,14 @@
 .cc-empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--muted); font-size: 13px; cursor: pointer; border: 2px dashed var(--line); margin: 18px; border-radius: 14px; }
 .cc-empty[hidden] { display: none; }
 .cc-empty b { color: var(--ink); font-size: 15px; }
-.cc-foot { margin: 0; padding: 6px 14px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); background: var(--panel); }
 .cc-root [hidden] { display: none !important; }
+
+/* the picture strip under the toolbar (shown with more than one picture), and a toolbar that matches the other tools */
+.cc-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.cc-strip[hidden] { display: none; }
+.cc-strip .cc-files { display: flex; flex-wrap: wrap; gap: 6px; overflow: visible; max-height: none; min-width: 0; flex: 0 1 auto; padding: 2px 0; }
+.cc-strip .cc-file { display: flex; gap: 8px; flex: none; max-width: 220px; }
+.cc-strip button:not([data-rm]) { height: 28px; padding: 0 12px; flex: none; }
+.cc-nav, .cc-zoom { display: inline-flex; gap: 4px; }
+.cc-bar .primary { height: 30px; }
+.cc-name { min-width: 0; flex: 0 1 260px; }

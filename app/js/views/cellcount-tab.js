@@ -31,11 +31,12 @@
   const TEMPLATE = `
 <div class="cc">
   <aside class="cc-side">
-    <section class="cc-sec">
-      <h3>Pictures</h3>
-      <div class="cc-row"><button type="button" class="primary" data-a="open">Open pictures…</button><span class="cc-hint">or drop them here</span></div>
-      <div class="cc-files" aria-label="Pictures"></div>
-      <div class="cc-row cc-batch" hidden><button type="button" data-a="all">Count all</button><button type="button" data-a="csv">Table (CSV)…</button><span class="cc-hint cc-prog"></span></div>
+    <section class="cc-sec cc-result">
+      <h3>Count</h3>
+      <div class="cc-big" aria-live="polite">–</div>
+      <div class="cc-sub"></div>
+      <div class="cc-row"><button type="button" data-a="area">Draw counting area</button><button type="button" data-a="clear-area" hidden>Use the whole picture</button></div>
+      <div class="cc-row"><button type="button" data-a="undo" disabled>Undo edit</button><button type="button" data-a="reset" disabled>Reset edits</button></div>
     </section>
     <section class="cc-sec">
       <h3>What are you counting?</h3>
@@ -55,13 +56,6 @@
         <select class="wb-select" data-k="shape" aria-label="Broken or odd-shaped cells"><option value="off">Count everything</option><option value="loose">Leave out the worst (fibres, fragments)</option><option value="normal">Leave out broken and odd ones</option><option value="strict">Whole, round cells only</option></select>
         <small>cells with a gap in the membrane, bites, notches or a stretched shape, debris and fibres</small></label>
     </section>
-    <section class="cc-sec cc-result">
-      <h3>Count</h3>
-      <div class="cc-big" aria-live="polite">–</div>
-      <div class="cc-sub"></div>
-      <div class="cc-row"><button type="button" data-a="area">Draw counting area</button><button type="button" data-a="clear-area" hidden>Use the whole picture</button></div>
-      <div class="cc-row"><button type="button" data-a="undo" disabled>Undo edit</button><button type="button" data-a="reset" disabled>Reset edits</button></div>
-    </section>
     <section class="cc-sec">
       <h3>Concentration</h3>
       <label class="cc-field">Counting chamber<select class="wb-select" data-c="chamber"></select></label>
@@ -77,13 +71,19 @@
   </aside>
   <section class="cc-main">
     <div class="cc-bar">
-      <button type="button" data-a="prev" aria-label="Previous picture" title="Previous picture">◀</button><button type="button" data-a="next" aria-label="Next picture" title="Next picture">▶</button>
+      <button type="button" class="primary" data-a="open">Open pictures…</button>
+      <span class="cc-nav"><button type="button" data-a="prev" aria-label="Previous picture" title="Previous picture">◀</button><button type="button" data-a="next" aria-label="Next picture" title="Next picture">▶</button></span>
       <span class="cc-name"></span><span class="tb-spacer"></span>
       <label class="wb-check"><input type="checkbox" data-k="marks" checked> Show cells</label>
       <label class="wb-check"><input type="checkbox" data-k="nums"> Numbers</label>
-      <label class="wb-check" title="Show what was left out, in grey; click one to count it after all"><input type="checkbox" data-k="rej" checked> Show left out</label>
-      <button type="button" data-a="zoom-out" aria-label="Zoom out">−</button><button type="button" data-a="zoom-fit">Fit</button><button type="button" data-a="zoom-in" aria-label="Zoom in">+</button>
+      <label class="wb-check" title="Show what was left out, in orange; click one to count it after all"><input type="checkbox" data-k="rej" checked> Show left out</label>
+      <span class="cc-zoom"><button type="button" data-a="zoom-out" aria-label="Zoom out">−</button><button type="button" data-a="zoom-fit">Fit</button><button type="button" data-a="zoom-in" aria-label="Zoom in">+</button></span>
       <button type="button" data-a="png">Save picture…</button>
+    </div>
+    <div class="cc-strip" hidden>
+      <div class="cc-files" aria-label="Pictures"></div>
+      <span class="tb-spacer"></span><span class="cc-hint cc-prog"></span>
+      <button type="button" data-a="all">Count all</button><button type="button" data-a="csv">Table (CSV)…</button>
     </div>
     <div class="cc-stage"><canvas class="cc-canvas" tabindex="0" aria-label="The picture, with the cells found marked"></canvas>
       <div class="cc-empty"><b>Open or drop pictures to count the cells in them.</b><span>TIFF, PNG, JPEG, BMP, WebP or GIF. Nothing is uploaded.</span><span>Click a picture to add a cell that was missed, or to remove a wrong one.</span></div>
@@ -176,7 +176,7 @@
     const cleanName = n => String(n).replace(/\.[A-Za-z0-9]+$/, '');
     function listFiles() {
       $('.cc-files').innerHTML = files.map((f, i) => '<div class="cc-file' + (i === cur ? ' on' : '') + '" data-i="' + i + '" tabindex="0" role="button"><span class="cc-fname" title="' + esc(f.name) + '">' + esc(f.name) + '</span><b>' + (f.n == null ? '' : fmt(f.n)) + '</b><button type="button" data-rm="' + i + '" aria-label="Remove ' + esc(f.name) + '">×</button></div>').join('');
-      $('.cc-batch').hidden = files.length < 2;
+      $('.cc-strip').hidden = files.length < 2;
       $('.cc-name').textContent = cur >= 0 ? files[cur].name + (files.length > 1 ? '  (' + (cur + 1) + ' of ' + files.length + ')' : '') : '';
       $('.cc-empty').hidden = cur >= 0;
     }
