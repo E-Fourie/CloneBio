@@ -108,3 +108,17 @@ test('black point, white point and gamma change the picture the way they say, an
   const res = C.analyse(img, { mode: 'fluor-blue', minArea: 30, levels: { black: 65, white: 130, gamma: 1 } });
   assert.strictEqual(res.count, 20);
 });
+
+test('a picture down an eyepiece: the dark ring round the field is not counted as cells, and the cells inside are', () => {
+  const W = 500, H = 500, cx = 250, cy = 250, R = 200, r = rng(11), cs = centres(30, W, H, 34, 20, 5).filter(([x, y]) => Math.hypot(x - cx, y - cy) < R - 40);
+  const img = picture(W, H, (x, y) => {
+    const d = Math.hypot(x - cx, y - cy), k = Math.max(0, Math.min(1, (d - (R - 6)) / 12));          // 0 inside the field, 1 in the ring, a soft rim between
+    let c = [205 + noise(r) * 3, 198 + noise(r) * 3, 160 + noise(r) * 3];
+    if (x < 120) c = [c[0] - 60, c[1] - 110, c[2] - 20];                                                // a purple patch of the field
+    for (const [px, py] of cs) { const q = Math.hypot(x - px, y - py); if (q < 11) c = [175, 205, 70]; }
+    return [c[0] * (1 - k) + 30 * k, c[1] * (1 - k) + 25 * k, c[2] * (1 - k) + 45 * k];
+  });
+  const res = C.analyse(img, { mode: 'green', minArea: Math.PI * 49, bg: 60, split: 8 });
+  assert.ok(res.field, 'the field is found');
+  assert.strictEqual(res.count, cs.length);
+});

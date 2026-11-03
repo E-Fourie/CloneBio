@@ -108,7 +108,7 @@
         <li>A <b>blurred picture</b> is counted as well as a sharp one. A <b>dirty prep</b> with dust and debris counts best when you raise <b>Smallest cell</b> to just under a real cell and choose a stricter shape setting.</li>
         <li><b>Brightness</b> has a black point, a white point and a gamma, as in a picture editor. The picture on screen and the count both follow them, so a dim or hazy picture can be brought up before counting. <b>Auto</b> sets the points from the darkest and brightest parts.</li>
         <li><b>Draw counting area</b> counts only inside a rectangle, for one square of a counting chamber so the grid lines are left out.</li>
-        <li><b>Concentration</b> turns the count into cells per mL from the chamber, the number of squares, and the dilution (2 if mixed 1:1 with trypan blue). It can also give the total in a volume of suspension.</li>
+        <li><b>Concentration</b> turns the count into cells per mL from the chamber, the number of squares counted, and the dilution (2 if mixed 1:1 with trypan blue), and gives the total in your volume of suspension (5 mL to start with). A Neubauer large square is 1 mm × 1 mm × 0.1 mm; a small one is 0.25 mm × 0.25 mm × 0.1 mm, so 16 of them make a large one. For photographs taken down an eyepiece, the dark ring round the field is left out.</li>
         <li>With several pictures, <b>Count all</b> counts each with the current settings and <b>Table (CSV)</b> saves the counts. <b>Save picture</b> writes the picture with the cells marked.</li>
       </ul>` },
     { id: 'primers', title: 'Primers and PCR', html: `

@@ -23,7 +23,7 @@
   // Counting chambers: the volume above one square, in microlitres
   const CHAMBERS = [
     { id: 'neubauer', label: 'Neubauer, large square (1 mm × 1 mm × 0.1 mm)', ul: 0.1 },
-    { id: 'neubauer-s', label: 'Neubauer, small square (1/25 of a large one)', ul: 0.004 },
+    { id: 'neubauer-s', label: 'Neubauer, small square (0.25 mm × 0.25 mm × 0.1 mm; 16 make a large one)', ul: 0.00625 },
     { id: 'fuchs', label: 'Fuchs-Rosenthal, square (1 mm × 1 mm × 0.2 mm)', ul: 0.2 },
     { id: 'custom', label: 'Another volume (set below)', ul: 0 }
   ];
@@ -35,6 +35,7 @@
       <h3>Count</h3>
       <div class="cc-big" aria-live="polite">–</div>
       <div class="cc-sub"></div>
+      <div class="cc-conc" aria-live="polite"></div>
       <div class="cc-row"><button type="button" data-a="area">Draw counting area</button><button type="button" data-a="clear-area" hidden>Use the whole picture</button></div>
       <div class="cc-row"><button type="button" data-a="undo" disabled>Undo edit</button><button type="button" data-a="reset" disabled>Reset edits</button></div>
     </section>
@@ -65,26 +66,25 @@
           <select class="wb-select" data-k="shape" aria-label="Broken or odd-shaped cells"><option value="off">Count everything</option><option value="loose">Leave out the worst (fibres, fragments)</option><option value="normal">Leave out broken and odd ones</option><option value="strict">Whole, round cells only</option></select></label>
       </details>
     </section>
-    <details class="cc-sec cc-concsec">
+    <details class="cc-sec cc-concsec" open>
       <summary>Concentration</summary>
       <label class="cc-field">Counting chamber<select class="wb-select" data-c="chamber"></select></label>
       <div class="cc-grid">
         <label class="cc-field">Squares counted<input type="number" class="wb-search" min="1" step="1" data-c="squares" aria-label="Squares counted"></label>
-        <label class="cc-field">Volume per square (µL)<input type="number" class="wb-search" min="0" step="any" data-c="ul" aria-label="Volume per square in microlitres"></label>
         <label class="cc-field" title="2 if the cells were mixed 1:1 with trypan blue">Dilution factor<input type="number" class="wb-search" min="1" step="any" data-c="dilution" aria-label="Dilution factor"></label>
         <label class="cc-field">Suspension (mL)<input type="number" class="wb-search" min="0" step="any" data-c="susp" aria-label="Volume of suspension in millilitres" placeholder="optional"></label>
+        <label class="cc-field cc-ulbox" hidden>Volume per square (µL)<input type="number" class="wb-search" min="0" step="any" data-c="ul" aria-label="Volume per square in microlitres"></label>
       </div>
-      <div class="cc-conc" aria-live="polite"></div>
     </details>
   </aside>
   <section class="cc-main">
     <div class="cc-bar">
-      <button type="button" class="primary" data-a="open">Open pictures…</button>
+      <button type="button" class="primary" data-a="open" title="Open one or more pictures">Open…</button>
       <span class="cc-nav"><button type="button" data-a="prev" aria-label="Previous picture" title="Previous picture">◀</button><button type="button" data-a="next" aria-label="Next picture" title="Next picture">▶</button></span>
       <span class="cc-name"></span><span class="tb-spacer"></span>
       <select class="wb-select cc-show" data-k="show" aria-label="What to mark on the picture" title="Left-out cells are drawn in orange; click one to count it after all"><option value="all">Cells and left-out</option><option value="numbers">Cells numbered</option><option value="cells">Cells only</option><option value="none">Picture only</option></select>
       <span class="cc-zoom"><button type="button" data-a="zoom-out" aria-label="Zoom out">−</button><button type="button" data-a="zoom-fit">Fit</button><button type="button" data-a="zoom-in" aria-label="Zoom in">+</button></span>
-      <button type="button" data-a="png">Save picture…</button>
+      <button type="button" data-a="png" title="Save the picture with the cells marked">Save…</button>
     </div>
     <div class="cc-strip" hidden>
       <div class="cc-files" aria-label="Pictures"></div>
@@ -144,9 +144,9 @@
     const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, shape: 'normal', show: 'all' }, saved.st || {});
     const lv = { black: 0, white: 255, gamma: 1 };
     const shows = () => ({ marks: st.show !== 'none', nums: st.show === 'numbers', rej: st.show === 'all' || st.show === 'numbers' });
-    const conc = Object.assign({ chamber: 'neubauer', squares: 1, ul: 0.1, dilution: 1, susp: '' }, saved.conc || {});
+    const conc = Object.assign({ chamber: 'neubauer', squares: 1, ul: 0.1, dilution: 1, susp: 5 }, saved.v === 2 ? saved.conc || {} : {});
     const files = []; let cur = -1, pic = null, view = { zoom: 1, fit: true }, areaMode = false, drag = null, runId = 0, timer = 0, busy = false;
-    const persist = () => { try { localStorage.setItem('clonebio.cellcount', JSON.stringify({ st, conc })); } catch (_) { /* the settings are only a convenience */ } };
+    const persist = () => { try { localStorage.setItem('clonebio.cellcount', JSON.stringify({ v: 2, st, conc })); } catch (_) { /* the settings are only a convenience */ } };
 
     // ── settings ──
     const preset = () => PRESETS.find(p => p.id === st.preset) || PRESETS[0];
@@ -164,7 +164,7 @@
       for (const k of ['sens', 'minD', 'maxD', 'bg', 'smooth', 'split']) { const i = $('input[data-k=' + k + ']'); i.value = st[k]; $('[data-v=' + k + ']').textContent = valueText(k); }
       $('[data-k=show]').value = st.show; $('[data-k=shape]').value = st.shape; syncLevels();
       $('[data-c=chamber]').value = conc.chamber; $('[data-c=squares]').value = conc.squares; $('[data-c=ul]').value = conc.ul; $('[data-c=dilution]').value = conc.dilution; $('[data-c=susp]').value = conc.susp;
-      $('[data-c=ul]').disabled = conc.chamber !== 'custom';
+      $('.cc-ulbox').hidden = conc.chamber !== 'custom';
     }
     function valueText(k) {
       const v = st[k];
@@ -270,7 +270,7 @@
       const inBox = c => !f.roi || (c.x >= f.roi.x0 && c.x <= f.roi.x1 && c.y >= f.roi.y0 && c.y <= f.roi.y1);
       return (f.result.rejected || []).filter(c => inBox(c) && !f.edits.accept.some(g => Math.hypot(c.x - g.x, c.y - g.y) <= g.r));
     }
-    const REASONS = { small: 'fragments', faint: 'faint', elongated: 'fibres', irregular: 'odd shapes', broken: 'broken', debris: 'debris' };
+    const REASONS = { small: 'fragments', faint: 'faint', elongated: 'fibres', irregular: 'odd shapes', broken: 'broken', debris: 'debris', large: 'clumps' };
     function totals(f) {
       const cells = finalCells(f);
       if (preset().family === 'livedead') { const live = cells.filter(c => c.kind === 'live').length, dead = cells.filter(c => c.kind === 'dead').length; return { n: live + dead, live, dead }; }
@@ -294,10 +294,10 @@
       const out = $('.cc-conc'), ul = (conc.chamber === 'custom' ? conc.ul : (CHAMBERS.find(c => c.id === conc.chamber) || {}).ul) * Number(conc.squares || 0);
       if (!t || !(ul > 0) || !(Number(conc.dilution) > 0)) { out.textContent = ''; return; }
       const per = n => n / ul * 1000 * Number(conc.dilution);          // cells per mL: count / volume (µL) × 1000 µL per mL × dilution
-      const sci = v => { if (!isFinite(v) || v === 0) return '0'; const e = Math.floor(Math.log10(Math.abs(v))); return e >= 4 || e <= -2 ? (v / Math.pow(10, e)).toFixed(2) + ' × 10<sup>' + e + '</sup>' : v.toFixed(e >= 2 ? 0 : 2 - e); };
-      let h = '<b>' + sci(per(t.live != null ? t.live : t.n)) + '</b> ' + (t.live != null ? 'live cells' : 'cells') + ' per mL';
-      if (t.live != null) h += '<br><b>' + sci(per(t.n)) + '</b> cells per mL in all';
-      const s = Number(conc.susp); if (s > 0) h += '<br><b>' + sci(per(t.live != null ? t.live : t.n) * s) + '</b> ' + (t.live != null ? 'live cells' : 'cells') + ' in ' + s + ' mL';
+      const num = v => fmt(Math.round(v)), what = t.live != null ? 'live cells' : 'cells', n = t.live != null ? t.live : t.n;
+      let h = '<div><b>' + num(per(n)) + '</b> ' + what + ' per mL</div>';
+      const s = Number(conc.susp); if (s > 0) h += '<div><b>' + num(per(n) * s) + '</b> ' + what + ' in ' + s + ' mL</div>';
+      if (t.live != null) h += '<div class="cc-hint">' + num(per(t.n)) + ' cells per mL in all</div>';
       out.innerHTML = h;
     }
 

@@ -198,20 +198,34 @@
   // Returns blobs as [{ x, y, area }] in working pixels.
   function findBlobs(sig, w, h, o) {
     let s = sig;
+    // the background is a blur of the picture; with a dark ring round the field, only the field takes part (a blur weighted by the field)
+    let fieldF = null, fieldBlur = r => null;
+    if (o.field) {
+      fieldF = Float32Array.from(o.field); const memo = new Map();
+      fieldBlur = r => { if (!memo.has(r)) memo.set(r, boxBlur(fieldF, w, h, r)); return memo.get(r); };
+      s = Float32Array.from(s); for (let i = 0; i < s.length; i++) if (!o.field[i]) s[i] = 0;
+    }
+    const blurBg = r => {
+      if (!o.field) return boxBlur(s, w, h, r);
+      const num = boxBlur(s, w, h, r), den = fieldBlur(r), out = new Float32Array(w * h);
+      for (let i = 0; i < out.length; i++) out[i] = den[i] > 0.02 ? num[i] / den[i] : 0;
+      return out;
+    };
     if (o.mode === 'clear') {
       // a clear cell shows as an edge: how far a pixel is from its surroundings, either way, is the signal
-      const bgBlur = boxBlur(s, w, h, Math.max(4, o.bg || 12));
-      const dev = new Float32Array(w * h); for (let i = 0; i < dev.length; i++) dev[i] = Math.abs(s[i] - bgBlur[i]);
+      const bgBlur = blurBg(Math.max(4, o.bg || 12));
+      const dev = new Float32Array(w * h); for (let i = 0; i < dev.length; i++) dev[i] = o.field && !o.field[i] ? 0 : Math.abs(s[i] - bgBlur[i]);
       s = dev;
     } else if (o.bg > 0) {
-      const bgBlur = boxBlur(s, w, h, o.bg), out = new Float32Array(w * h);
-      for (let i = 0; i < out.length; i++) { const v = s[i] - bgBlur[i]; out[i] = v > 0 ? v : 0; }
+      const bgBlur = blurBg(o.bg), out = new Float32Array(w * h);
+      for (let i = 0; i < out.length; i++) { const v = s[i] - bgBlur[i]; out[i] = v > 0 && (!o.field || o.field[i]) ? v : 0; }
       s = out;
     }
     if (o.smooth > 0) s = boxBlur(boxBlur(s, w, h, o.smooth), w, h, o.smooth);
     let lo = Infinity, hi = -Infinity; for (let i = 0; i < s.length; i++) { const v = s[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
     if (!(hi > lo)) return { blobs: [], rejected: [], threshold: 0 };
     const k = 255 / (hi - lo), u8 = new Uint8Array(w * h); for (let i = 0; i < u8.length; i++) u8[i] = (s[i] - lo) * k;
+    if (o.field) for (let i = 0; i < u8.length; i++) if (!o.field[i]) u8[i] = 0;
     const auto = otsu(u8);
     const at = thr => {
     let mask = new Uint8Array(w * h); for (let i = 0; i < mask.length; i++) mask[i] = u8[i] > thr ? 1 : 0;
@@ -234,12 +248,12 @@
 
     // What each blob looks like: its brightness, its outline (for how round it is), and for clear cells how much of the ring is there.
     if (level && keep.length) {
-      const need = new Map(keep.map(c => [c.id, c])), BINS = 24;
+      const need = new Array(cc.list.length + 2).fill(null), BINS = 24; for (const c of keep) need[c.id] = c;
       for (const c of keep) { c.sum = 0; c.pts = []; c.bins = ringy ? new Uint8Array(BINS) : null; c.inN = 0; c.inSum = 0; c.bandN = 0; c.bandSum = 0; }
       const lab = cc.labels;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const i = y * w + x, id = lab[i]; if (!id) continue;
-        const c = need.get(id); if (!c) continue;
+        const c = need[id]; if (!c) continue;
         c.sum += u8[i];
         if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || lab[i - 1] !== id || lab[i + 1] !== id || lab[i - w] !== id || lab[i + w] !== id) c.pts.push(x, y);
         if (ringy) {
@@ -270,9 +284,14 @@
       // two regions that each hold a centre meet is the neck: if it is nearly as thick as the smaller centre (SADDLE), it was one cell with a
       // bumpy edge, and the centres are joined into one.
       const SADDLE = 0.85;
+      let lists = null;                                      // the pixels of each blob that holds several centres, gathered in one pass
+      const pixelsOf = id => {
+        if (!lists) { lists = new Map(); for (const [k, ms] of byComp) if (ms.length > 1) lists.set(k, []); for (let i = 0; i < mask.length; i++) { const l = lists.get(cc.labels[i]); if (l) l.push(i); } }
+        return lists.get(id);
+      };
       for (const [id, ms0] of byComp) {
         if (ms0.length < 2) continue;
-        const pix = []; for (let i = 0; i < mask.length; i++) if (cc.labels[i] === id) pix.push(i);
+        const pix = pixelsOf(id);
         pix.sort((p, q) => dist[q] - dist[p]);
         const local = new Map(pix.map((p, k) => [p, k])), parent = pix.map((_, k) => k), peak = new Float32Array(pix.length), rep = new Int32Array(pix.length).fill(-1), seen = new Uint8Array(pix.length);
         const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
@@ -321,10 +340,12 @@
     // filled in (a blurred picture) only blobs well beyond the usual count.
     const singles = entries.filter(e => !e.multi && ringy), inners = singles.map(e => e.c.inner).sort((p, q) => p - q);
     const solidAt = Math.max(1.05, singles.length >= 6 ? 1.5 * inners[inners.length >> 1] : 0), solid = c => ringy && c.inner > solidAt;
+    const sizes = entries.filter(e => !e.multi).map(e => e.area).sort((p, q) => p - q), medN = sizes.length ? sizes[sizes.length >> 1] : 0;
     const why = e => {
       if (!level) return null;
       const c = e.c;
       if (enough && e.area < level.small * medA) return 'small';
+      if (enough && e.area > level.large * medN) return 'large';        // far bigger than the usual cell: a clump, or a stain along the edge
       if (enough && c.mean < 0.3 * medM) return 'faint';
       if (!e.multi) {
         if (c.axis > level.fibre) return 'elongated';
@@ -345,8 +366,8 @@
     let best = at(base);
     // Clear cells are faint rings, and strong debris pulls the automatic threshold above them. The count is tried at two lower thresholds too, and the one
     // that gives the most whole cells (those that pass every check) is kept; a higher threshold wins a tie.
-    if (o.mode === 'clear' && typeof o.threshold !== 'number' && o.shape !== 'off' && o.search !== false) {
-      for (const f of [0.82, 0.68]) { const t = clamp(base * f); if (t === base) continue; const r = at(t); if (r.blobs.length > best.blobs.length * 1.04 + 1) best = r; }
+    if ((o.mode === 'clear' || o.mode === 'green') && typeof o.threshold !== 'number' && o.shape !== 'off' && o.search !== false) {
+      for (const f of o.mode === 'green' ? [0.85, 0.72] : [0.82, 0.68]) { const t = clamp(base * f); if (t === base) continue; const r = at(t); if (r.blobs.length > best.blobs.length * 1.04 + 1) best = r; else if (o.mode === 'green') break; }
     }
     return best;
   }
@@ -354,9 +375,9 @@
   // How strict to be about shape: smallest solidity, longest long-to-short axis for a fibre and for a cell, and how much of a clear cell's ring must be there.
   const LEVELS = {
     off: null,
-    loose: { sol: 0.8, fibre: 4.0, axis: 2.6, ring: 0.55, small: 0.25 },
-    normal: { sol: 0.88, fibre: 3.0, axis: 1.6, ring: 0.75, small: 0.35 },
-    strict: { sol: 0.93, fibre: 2.2, axis: 1.35, ring: 0.9, small: 0.45 }
+    loose: { sol: 0.8, fibre: 4.0, axis: 2.6, ring: 0.55, small: 0.25, large: 8 },
+    normal: { sol: 0.88, fibre: 3.0, axis: 1.6, ring: 0.75, small: 0.35, large: 5 },
+    strict: { sol: 0.93, fibre: 2.2, axis: 1.35, ring: 0.9, small: 0.45, large: 4 }
   };
 
   // Area of the convex hull of a blob's outline pixels, widened by half a pixel all round so it can be set against the blob's pixel count.
@@ -397,6 +418,22 @@
     return out;
   }
 
+  // A picture taken down a microscope eyepiece has a dark ring round the lit field. Pixels far darker than the field are not part of it; they are
+  // left out of the background and of the count, so the ring's soft edge is not read as cells. Null when the picture has no such dark part.
+  function fieldMask(d, w, h) {
+    const n = w * h, lum = new Float32Array(n);
+    for (let i = 0, o = 0; i < n; i++, o += 4) lum[i] = 0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2];
+    const soft = boxBlur(lum, w, h, Math.max(2, Math.round(Math.min(w, h) / 120))), u8 = new Uint8Array(n);
+    for (let i = 0; i < n; i++) u8[i] = Math.max(0, Math.min(255, soft[i]));
+    const t = otsu(u8), cut = 0.5 * t; let hi = 0, nHi = 0;
+    for (let i = 0; i < n; i++) if (u8[i] > t) { hi += u8[i]; nHi++; }
+    if (!nHi || hi / nHi < 110) return null;                        // the picture is dark all over: nothing to leave out
+    let mask = new Uint8Array(n), dark = 0; for (let i = 0; i < n; i++) { mask[i] = u8[i] > cut ? 1 : 0; if (!mask[i]) dark++; }
+    if (dark < 0.04 * n || dark > 0.8 * n) return null;
+    mask = fillHoles(mask, w, h);                                   // a dark speck inside the field belongs to it
+    return morph(mask, w, h, Math.max(2, Math.round(Math.min(w, h) / 120)), false);
+  }
+
   // Black point, white point and gamma, as a table from every input level to its output: below the black point is black, above the white
   // point is white, and a gamma above 1 lightens the middle tones. Null when the levels change nothing.
   function levelsLut(l) {
@@ -418,8 +455,9 @@
     const f = Math.max(1, Math.ceil(Math.max(img.width, img.height) / (o.maxSide || 1600)));
     const lut = levelsLut(o.levels), shrunk = shrink(img, f), small = lut ? { w: shrunk.w, h: shrunk.h, data: applyLut(shrunk.data, lut) } : shrunk, f2 = f * f;
     // sizes and radii are given in the picture's pixels; the work is done on the shrunken copy
-    const w = Object.assign({}, o, { bg: Math.round(o.bg / f), smooth: Math.round(o.smooth / f), minArea: Math.max(2, o.minArea / f2), maxArea: o.maxArea / f2, split: o.split / f, lineRun: Math.max(12, Math.round(40 / f)) });
-    const out = { width: img.width, height: img.height, scale: f, cells: [] };
+    const brightField = o.mode === 'green' || o.mode === 'dark' || o.mode === 'clear', field = brightField && o.field !== false ? fieldMask(small.data, small.w, small.h) : null;
+    const w = Object.assign({}, o, { field, bg: Math.round(o.bg / f), smooth: Math.round(o.smooth / f), minArea: Math.max(2, o.minArea / f2), maxArea: o.maxArea / f2, split: o.split / f, lineRun: Math.max(12, Math.round(40 / f)) });
+    const out = { width: img.width, height: img.height, scale: f, cells: [], field: !!field };
     const toCell = (b, kind) => { const c = { x: (b.x + 0.5) * f, y: (b.y + 0.5) * f, area: b.area * f2, d: 2 * Math.sqrt(b.area * f2 / Math.PI) }; if (kind) c.kind = kind; if (b.reason) c.reason = b.reason; return c; };
     if (o.mode === 'livedead') {
       const live = findBlobs(signalOf(small.data, small.w, small.h, 'fluor-green'), small.w, small.h, Object.assign({}, w, { mode: 'fluor-green' }));

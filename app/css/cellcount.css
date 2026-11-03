@@ -57,3 +57,11 @@
 .cc-concsec[open] > summary, .cc-more[open] > summary { margin-bottom: 8px; }
 .cc-concsec[open] { gap: 8px; }
 .cc-show { height: 30px; width: auto; }
+
+/* the top bar on one line: name takes the spare room; it wraps only when the window is narrow */
+.cc-bar { flex-wrap: wrap; row-gap: 6px; }
+.cc-bar .cc-name { flex: 1 1 120px; margin-left: 4px; }
+.cc-bar .tb-spacer { display: none; }
+.cc-conc { display: grid; gap: 2px; }
+.cc-conc:empty { display: none; }
+.cc-conc b { font-size: 18px; font-variant-numeric: tabular-nums; }
