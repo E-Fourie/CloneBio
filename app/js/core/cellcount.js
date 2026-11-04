@@ -335,12 +335,12 @@
     const blobs = [], rejected = [];
     // The size and brightness of a cell in this picture: the figure that half of all the blob area lies above, so a crowd of specks does not set it.
     const typical = f => { const v = entries.map(e => ({ v: f(e), a: e.area })).sort((p, q) => p.v - q.v), total = v.reduce((t, x) => t + x.a, 0); let run = 0; for (const x of v) { run += x.a; if (run >= total / 2) return x.v; } return 0; };
-    const enough = !!level && entries.filter(e => !e.multi).length >= 4 && entries.length >= 6, medA = enough ? typical(e => e.area) : 0, medM = enough ? typical(e => e.c.mean) : 0;
+    const ref = o.refArea > 0, enough = !!level && (ref || (entries.filter(e => !e.multi).length >= 4 && entries.length >= 6)), medA = ref ? o.refArea : enough ? typical(e => e.area) : 0, medM = enough && !ref ? typical(e => e.c.mean) : 0;
     // A solid dark blob is not a clear cell (which shows as a ring). How solid is "solid" depends on the picture: when the cells themselves look
     // filled in (a blurred picture) only blobs well beyond the usual count.
     const singles = entries.filter(e => !e.multi && ringy), inners = singles.map(e => e.c.inner).sort((p, q) => p - q);
     const solidAt = Math.max(1.05, singles.length >= 6 ? 1.5 * inners[inners.length >> 1] : 0), solid = c => ringy && c.inner > solidAt;
-    const sizes = entries.filter(e => !e.multi).map(e => e.area).sort((p, q) => p - q), medN = sizes.length ? sizes[sizes.length >> 1] : 0;
+    const sizes = entries.filter(e => !e.multi).map(e => e.area).sort((p, q) => p - q), medN = ref ? o.refArea : sizes.length ? sizes[sizes.length >> 1] : 0;
     const why = e => {
       if (!level) return null;
       const c = e.c;
@@ -356,7 +356,7 @@
     };
     for (const e of entries) {
       if (maxA > 0 && e.area > maxA) continue;
-      const reason = why(e), cell = { x: e.x, y: e.y, area: e.area };
+      const reason = why(e), cell = { x: e.x, y: e.y, area: e.area, mean: e.c.mean ? e.c.mean * (hi - lo) / 255 : 0 };      // mean: the strength of the signal, in the units it was measured in
       if (reason) { cell.reason = reason; rejected.push(cell); } else blobs.push(cell);
     }
     return { blobs, rejected, threshold: thr, auto, debug: o.debug ? entries.map(e => ({ x: e.x, y: e.y, area: e.area, multi: e.multi, sol: e.c.solidity, axis: e.c.axis, mean: e.c.mean, ring: e.c.ring, inner: e.c.inner })) : undefined };
@@ -468,6 +468,20 @@
     } else {
       const r = findBlobs(signalOf(small.data, small.w, small.h, o.mode === 'clear' ? 'fluor-gray' : o.mode), small.w, small.h, w);
       out.cells = r.blobs.map(b => toCell(b)); out.rejected = r.rejected.map(b => toCell(b)); out.threshold = r.threshold; out.debug = r.debug;
+      // Green protoplasts that lost their colour (out of focus, or in a tinted part of the field) still show as faint dark round outlines. A second
+      // look, by brightness, adds the round, cell-sized ones that are not already a cell found by colour, or one left out.
+      if (o.mode === 'green' && o.pale !== false && o.shape !== 'off' && r.blobs.length >= 4) {
+        const areas = r.blobs.map(b => b.area).sort((p, q) => p - q), refArea = areas[areas.length >> 1];
+        const pr = findBlobs(signalOf(small.data, small.w, small.h, 'dark'), small.w, small.h, Object.assign({}, w, { mode: 'dark', refArea, shape: 'strict' }));
+        const known = r.blobs.concat(r.rejected), rad = b => Math.sqrt(b.area / Math.PI);
+        for (const b of pr.blobs) {
+          if (b.area < 0.6 * refArea || b.area > 1.8 * refArea) continue;
+          if (b.mean > 55) continue;                                    // dark and solid: debris, not a faint cell
+          if (known.some(k => Math.hypot(k.x - b.x, k.y - b.y) < 0.9 * (rad(k) + rad(b)))) continue;
+          if (!r.blobs.some(k => Math.hypot(k.x - b.x, k.y - b.y) < 12 * rad(b))) continue;       // far from every cell found by colour: not part of this prep
+          const c = toCell(b, 'pale'); c.mean = b.mean; out.cells.push(c);
+        }
+      }
     }
     out.count = out.cells.length;
     return out;

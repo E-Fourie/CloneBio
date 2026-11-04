@@ -61,6 +61,7 @@
         <label class="cc-field"><span>Largest cell <b data-v="maxD"></b></span><input type="range" min="0" max="200" step="1" data-k="maxD" aria-label="Largest cell diameter in pixels"></label>
         <label class="cc-field" title="How large a patch of light is taken away"><span>Background <b data-v="bg"></b></span><input type="range" min="0" max="200" step="5" data-k="bg" aria-label="Background size in pixels"></label>
         <label class="cc-field"><span>Smoothing <b data-v="smooth"></b></span><input type="range" min="0" max="4" step="1" data-k="smooth" aria-label="Smoothing"></label>
+        <label class="wb-check" title="After counting by colour, also count round, cell-sized, faint dark outlines that have lost their colour (out of focus, or in a tinted part of the field)" data-pale><input type="checkbox" data-k="pale"> Also look for pale cells</label>
         <label class="cc-field" title="The least distance between the centres of two touching cells; 0 leaves them joined"><span>Split touching cells <b data-v="split"></b></span><input type="range" min="0" max="40" step="1" data-k="split" aria-label="Least distance between touching cells"></label>
         <label class="cc-field" title="Cells with a gap in the membrane, bites, notches or a stretched shape, debris and fibres">Broken or odd-shaped cells
           <select class="wb-select" data-k="shape" aria-label="Broken or odd-shaped cells"><option value="off">Count everything</option><option value="loose">Leave out the worst (fibres, fragments)</option><option value="normal">Leave out broken and odd ones</option><option value="strict">Whole, round cells only</option></select></label>
@@ -141,7 +142,7 @@
     const counter = makeCounter();
     let saved = {}; try { saved = JSON.parse(localStorage.getItem('clonebio.cellcount') || '{}') || {}; } catch (_) { saved = {}; }
     if (saved.st && saved.st.marks === false) saved.st.show = 'none';
-    const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, shape: 'normal', show: 'all' }, saved.st || {});
+    const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, shape: 'normal', pale: true, show: 'all' }, saved.st || {});
     const lv = { black: 0, white: 255, gamma: 1 };
     const shows = () => ({ marks: st.show !== 'none', nums: st.show === 'numbers', rej: st.show === 'all' || st.show === 'numbers' });
     const conc = Object.assign({ chamber: 'neubauer', squares: 1, ul: 0.1, dilution: 1, susp: 5 }, saved.v === 2 ? saved.conc || {} : {});
@@ -162,7 +163,7 @@
       $('[data-k=preset]').value = p.id; $('.cc-preset-hint').textContent = p.hint;
       $('.cc-chan').hidden = p.family !== 'fluor'; $('[data-k=channel]').value = st.channel;
       for (const k of ['sens', 'minD', 'maxD', 'bg', 'smooth', 'split']) { const i = $('input[data-k=' + k + ']'); i.value = st[k]; $('[data-v=' + k + ']').textContent = valueText(k); }
-      $('[data-k=show]').value = st.show; $('[data-k=shape]').value = st.shape; syncLevels();
+      $('[data-k=show]').value = st.show; $('[data-k=pale]').checked = st.pale; $('[data-pale]').hidden = p.mode !== 'green'; $('[data-k=shape]').value = st.shape; syncLevels();
       $('[data-c=chamber]').value = conc.chamber; $('[data-c=squares]').value = conc.squares; $('[data-c=ul]').value = conc.ul; $('[data-c=dilution]').value = conc.dilution; $('[data-c=susp]').value = conc.susp;
       $('.cc-ulbox').hidden = conc.chamber !== 'custom';
     }
@@ -178,7 +179,7 @@
     // the options for the counting engine; the sliders speak of diameters, the engine of areas
     function engineOptions() {
       const p = preset(), r = d => Math.PI * (d / 2) * (d / 2);
-      return { mode: p.family === 'livedead' ? 'livedead' : p.family === 'fluor' ? 'fluor-' + st.channel : p.mode, bg: st.bg, smooth: st.smooth, sens: -st.sens, minArea: r(st.minD), maxArea: st.maxD ? r(st.maxD) : 0, split: st.split, shape: st.shape, levels: lv };
+      return { mode: p.family === 'livedead' ? 'livedead' : p.family === 'fluor' ? 'fluor-' + st.channel : p.mode, bg: st.bg, smooth: st.smooth, sens: -st.sens, minArea: r(st.minD), maxArea: st.maxD ? r(st.maxD) : 0, split: st.split, shape: st.shape, pale: st.pale, levels: lv };
     }
 
     // ── the pictures ──
@@ -326,7 +327,7 @@
       const cells = finalCells(f); c.save(); c.lineWidth = Math.max(1.4, Math.min(3, 1.4 * Math.sqrt(z) + 0.4)); c.font = Math.max(10, Math.min(16, 11 * z + 4)) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       cells.forEach((cell, i) => {
         const r = Math.max(3, cell.d / 2 * z + 1.5);
-        c.strokeStyle = cell.kind === 'dead' ? '#ff5a4d' : cell.kind === 'live' ? '#37e07a' : cell.manual || cell.accepted ? '#4dd0ff' : '#ff4d4d';
+        c.strokeStyle = cell.kind === 'dead' ? '#ff5a4d' : cell.kind === 'live' ? '#37e07a' : cell.kind === 'pale' ? '#e056ff' : cell.manual || cell.accepted ? '#4dd0ff' : '#ff4d4d';
         c.beginPath(); c.arc(cell.x * z, cell.y * z, r, 0, Math.PI * 2); c.stroke();
         if (sh.nums) { c.fillStyle = '#ffe066'; c.fillText(String(i + 1), cell.x * z, cell.y * z); }
       });
@@ -384,6 +385,7 @@
       if (t.dataset.k === 'preset') { applyPreset(t.value); persist(); run(); }
       else if (t.dataset.k === 'channel') { st.channel = t.value; persist(); run(); }
       else if (t.dataset.k === 'shape') { st.shape = t.value; persist(); run(); }
+      else if (t.dataset.k === 'pale') { st.pale = t.checked; persist(); run(); }
       else if (t.dataset.k === 'show') { st.show = t.value; persist(); draw(); }
       else if (t.dataset.c === 'chamber') { conc.chamber = t.value; const c = CHAMBERS.find(x => x.id === t.value); if (c && c.ul) conc.ul = c.ul; syncControls(); persist(); showCount(); }
     });

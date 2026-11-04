@@ -122,3 +122,18 @@ test('a picture down an eyepiece: the dark ring round the field is not counted a
   assert.ok(res.field, 'the field is found');
   assert.strictEqual(res.count, cs.length);
 });
+
+test('green cells are counted by colour, and faint colourless round ones are added by a second look that can be switched off', () => {
+  const W = 500, H = 400, green = centres(25, W, H, 36, 20, 21), pale = centres(10, W, H, 36, 20, 22).filter(p => green.every(g => Math.hypot(g[0] - p[0], g[1] - p[1]) > 40)), r = rng(23);
+  const img = picture(W, H, (x, y) => {
+    let c = [205 + noise(r) * 2, 198 + noise(r) * 2, 165 + noise(r) * 2];
+    for (const [px, py] of green) { const q = Math.hypot(x - px, y - py); if (q < 11) c = [170, 205, 70]; }
+    for (const [px, py] of pale) { const q = Math.hypot(x - px, y - py); if (q < 11) c = [170, 163, 132]; }      // darker than the field, no green in it
+    return c;
+  });
+  const base = { mode: 'green', minArea: Math.PI * 49, bg: 60, split: 8 };
+  assert.strictEqual(C.analyse(img, Object.assign({ pale: false }, base)).count, green.length);
+  const res = C.analyse(img, base);
+  assert.strictEqual(res.count, green.length + pale.length);
+  assert.strictEqual(res.cells.filter(c => c.kind === 'pale').length, pale.length);
+});
