@@ -1258,12 +1258,15 @@ function syncCalUI() {
   const c = S.cal, list = calLadders();
   if (c.ladder !== 'custom' && !list.some(l => l.id === c.ladder)) c.ladder = c.kind === 'protein' ? list[0].id : ((CB.defaults && CB.defaults.get('gelLadder') && list.some(l => l.id === CB.defaults.get('gelLadder'))) ? CB.defaults.get('gelLadder') : list[0].id);
   $('sel-skind').value = c.kind;
-  $('sel-ladder').innerHTML = list.map(l => '<option value="' + l.id + '">' + l.name + '</option>').join('') + '<option value="custom">Custom sizes…</option>';
+  // the lists are only rebuilt when they change, so a menu the person has open is not closed by a redraw of the table
+  const lh = list.map(l => '<option value="' + l.id + '">' + l.name + '</option>').join('') + '<option value="custom">Custom sizes…</option>';
+  if ($('sel-ladder').dataset.h !== lh) { $('sel-ladder').innerHTML = lh; $('sel-ladder').dataset.h = lh; }
   $('sel-ladder').value = c.ladder;
   $('cal-custom').classList.toggle('hidden', c.ladder !== 'custom');
   const order = laneOrder(), keep = c.lane != null && order.some(l => String(l.id) === String(c.lane)) ? String(c.lane) : (order[0] ? String(order[0].id) : null);
   c.lane = keep;
-  $('sel-mlane').innerHTML = order.map(l => '<option value="' + l.id + '">Lane ' + laneIndex(l) + (l.label ? ' · ' + String(l.label).replace(/[<>&"]/g, '') : '') + '</option>').join('');
+  const mh = order.map(l => '<option value="' + l.id + '">Lane ' + laneIndex(l) + (l.label ? ' · ' + String(l.label).replace(/[<>&"]/g, '') : '') + '</option>').join('');
+  if ($('sel-mlane').dataset.h !== mh) { $('sel-mlane').innerHTML = mh; $('sel-mlane').dataset.h = mh; }
   if (keep) $('sel-mlane').value = keep;
   const mk = calMarkers(), th = $('th-size'); th.textContent = mk ? 'Size (' + calKinds() + ')' : 'Size';
   $('cal-note').textContent = !order.length ? 'Detect lanes and bands first.' : !mk ? 'The marker lane needs at least two detected bands, and the marker at least two sizes.'
