@@ -8,7 +8,7 @@
       const input = document.createElement('input');
       input.type = 'file';
       input.multiple = true;
-      input.accept = '.gb,.gbk,.gp,.gbff,.genbank,.fa,.fas,.fasta,.fna,.faa,.prot,.protein,.embl,.ddbj,.gff3,.gff,.txt,.seq,.dna,.ab1';
+      input.accept = '.gb,.gbk,.gp,.gbff,.genbank,.fa,.fas,.fasta,.fna,.faa,.prot,.protein,.embl,.ddbj,.gff3,.gff,.txt,.seq,.dna,.ab1,.tif,.tiff,.png,.jpg,.jpeg,.bmp,.webp';
       input.onchange = () => resolve(readBrowserFiles(input.files));
       input.click();
     });
@@ -36,8 +36,8 @@
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([texts[id]], { type: 'text/plain' }));
     a.download = base + '.' + SAVE_LABELS[id][1];
-    a.click();
-    URL.revokeObjectURL(a.href);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);      // not at once: some browsers have not started the download yet
     return Promise.resolve({ name: a.download, path: null, format: id });
   }
 
@@ -45,8 +45,8 @@
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([bytes], { type: ext === 'png' ? 'image/png' : ext === 'csv' ? 'text/csv' : 'text/plain' }));
     a.download = String(suggestedName || 'file').replace(/[\\/:*?"<>|]/g, '_').replace(/\.[A-Za-z0-9]+$/, '') + '.' + ext;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);      // not at once: some browsers have not started the download yet
     return Promise.resolve({ name: a.download, path: null });
   }
 

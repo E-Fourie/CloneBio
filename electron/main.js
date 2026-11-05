@@ -68,13 +68,16 @@ function pathsFromArgv(argv) {
     .map(a => path.resolve(a));
 }
 
+const menuQueue = [];     // menu choices made while no window was open, sent once a new one is ready
 function flush() {
-  if (!win || win.isDestroyed() || !rendererReady || outbox.length === 0) return;
-  win.webContents.send('files:opened', outbox.splice(0));
+  if (!win || win.isDestroyed() || !rendererReady) return;
+  while (menuQueue.length) win.webContents.send('menu', menuQueue.shift());
+  if (outbox.length) win.webContents.send('files:opened', outbox.splice(0));
 }
 
 async function deliver(paths) {
   for (const p of paths) outbox.push(await readPath(p));
+  if ((!win || win.isDestroyed()) && app.isReady()) createWindow();       // on a Mac the app can be running with no window
   flush();
 }
 
@@ -127,7 +130,11 @@ function createWindow() {
   win.on('closed', () => { win = null; rendererReady = false; });
 }
 
-function sendMenu(id) { if (win && !win.isDestroyed()) win.webContents.send('menu', id); }
+function sendMenu(id) {
+  if (win && !win.isDestroyed() && rendererReady) { win.webContents.send('menu', id); return; }
+  menuQueue.push(id);
+  if ((!win || win.isDestroyed()) && app.isReady()) createWindow();
+}
 
 function buildMenu() {
   const mac = process.platform === 'darwin';
@@ -385,8 +392,14 @@ ipcMain.handle('folder:choose', async () => {
 });
 ipcMain.handle('folder:refresh', async (_e, root) => (folderRoots.has(root) ? listFolder(root) : null));
 ipcMain.handle('folder:read', async (_e, p) => {
-  const full = path.resolve(String(p));
-  const inside = [...folderRoots].some(r => full.startsWith(r + path.sep));
+  let full = path.resolve(String(p));
+  // judged on the real location, so a link inside the folder that points outside it does not count, and a drive root works
+  try { full = fsSync.realpathSync(full); } catch (_) { /* a missing file is reported by readPath */ }
+  const inside = [...folderRoots].some(r => {
+    let root = r; try { root = fsSync.realpathSync(r); } catch (_) { /* use as given */ }
+    const rel = path.relative(root, full);
+    return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+  });
   if (!inside) return { name: path.basename(full), path: full, error: 'This file is not in an open folder.' };
   return readPath(full);
 });

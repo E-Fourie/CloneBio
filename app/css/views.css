@@ -253,7 +253,7 @@ main.has-doc > .doc[hidden], .doc[hidden] { display: none; }
 .ec-list { margin: 0; padding-left: 18px; font-size: 13px; }
 .ec-list li { margin: 2px 0; }
 .ec-bad { color: var(--error); }
-.ec-ok { color: #16a34a; }
+.ec-ok { color: color-mix(in srgb, #16a34a 70%, var(--ink)); }
 .ec-muted, .ec-note, .ec-hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
 .ec-ask { margin-top: 10px; font-size: 12px; }
 .ec-keys { margin-right: auto; align-self: center; }
@@ -432,7 +432,7 @@ main.has-doc > .doc[hidden], .doc[hidden] { display: none; }
 .al-card-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .al-pct { font-size: 30px; font-weight: 700; line-height: 1; }
 .al-pct small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 6px; }
-.al-pct.good { color: #2f8f5f; } .al-pct.ok { color: #b07d1b; } .al-pct.low { color: #c2493f; }
+.al-pct.good { color: color-mix(in srgb, #2f8f5f 75%, var(--ink)); } .al-pct.ok { color: color-mix(in srgb, #b07d1b 70%, var(--ink)); } .al-pct.low { color: color-mix(in srgb, #c2493f 70%, var(--ink)); }
 .al-meter { height: 6px; border-radius: 999px; background: var(--bg); overflow: hidden; }
 .al-meter span { display: block; height: 100%; border-radius: 999px; }
 .al-meter .good { background: #6cc79a; } .al-meter .ok { background: #e4be62; } .al-meter .low { background: #e58a82; }

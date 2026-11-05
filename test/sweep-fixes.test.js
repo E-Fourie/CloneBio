@@ -34,3 +34,16 @@ test('library parts that read the same on both strands are found at every positi
   const hits = FD.detect({ seq, circular: false, features: [] }, [{ name: 'pal', type: 'misc_feature', seq: pal }]);
   assert.strictEqual(hits.filter(h => h.name === 'pal').length, 2);
 });
+
+test('a short protein made only of letters that are also ambiguity codes is still a protein', () => {
+  const docs = F.parseFasta ? F.parseFasta('>p\nMKV\n') : F.parse('p.fa', '>p\nMKV\n');
+  assert.strictEqual((Array.isArray(docs) ? docs : docs.docs)[0].molecule, 'protein');
+  const dnaDocs = F.parseFasta ? F.parseFasta('>d\nACGTNACGTRACGT\n') : F.parse('d.fa', '>d\nACGTNACGTRACGT\n');
+  assert.strictEqual((Array.isArray(dnaDocs) ? dnaDocs : dnaDocs.docs)[0].molecule, 'DNA');
+});
+
+test('one piece does not assemble into an empty ring', () => {
+  const CL = require(C + 'cloning.js');
+  const piece = A.bluntFragment(F.makeDoc({ name: 'x', seq: 'ACGTTGCAAGCTTGGATCCAATTC'.repeat(3) }), 0, 72);
+  assert.deepStrictEqual(CL.overlapAssemble([piece], { minOverlap: 15 }), []);
+});

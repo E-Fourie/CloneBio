@@ -500,7 +500,7 @@ function drawHist() {
   let mx = 0; for (let b = 0; b < bars; b++) { let s = 0; for (let i = Math.floor(b * per); i < Math.floor((b + 1) * per); i++) s += hist[i]; const v = Math.log(1 + s); vals.push(v); if (v > mx) mx = v; }
   c.fillStyle = '#9fb8b6'; vals.forEach((v, b) => { const hh = mx ? v / mx * (H - 6) : 0; c.fillRect(b * W / bars, H - hh, Math.ceil(W / bars), hh); });
   const css = getComputedStyle(cv), ink = css.getPropertyValue('--ink').trim() || '#1e293b', acc = css.getPropertyValue('--accent').trim() || '#98c6c3', pan = css.getPropertyValue('--panel').trim() || '#fff';
-  c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(0, 0, S.black * W, H); c.fillRect(S.white * W, 0, W - S.white * W, H);
+  c.fillStyle = 'rgba(128,128,128,.3)'; c.fillRect(0, 0, S.black * W, H); c.fillRect(S.white * W, 0, W - S.white * W, H);
   c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(S.black * W, 0); c.lineTo(S.black * W, H); c.moveTo(S.white * W, 0); c.lineTo(S.white * W, H); c.stroke();
   // a handle on each end: grab it and drag
   for (const x of [S.black * W, S.white * W]) {
@@ -1237,7 +1237,7 @@ function drawProfile() {
   const p = getProf(l), n = p.n, L = 44, R = 12, T = 12, B = 22, pw = W - L - R, ph = H - T - B; $('plbl').textContent = 'Lane ' + laneIndex(l) + (l.label ? ' · ' + l.label : '') + ' — intensity along lane (top → bottom)';
   let mx = 0; for (let i = 0; i < n; i++) if (p.raw[i] > mx) mx = p.raw[i]; let mn = Infinity; for (let i = 0; i < n; i++) mn = Math.min(mn, p.raw[i]); mx = Math.max(mx, 1e-6); const lo = Math.min(mn, S.doBase ? Math.min(...p.base) : mn);
   const X = i => L + i / (n - 1) * pw, Y = v => T + ph - (v - lo) / (mx - lo || 1) * ph;
-  g.strokeStyle = '#e2e8f0'; g.lineWidth = 1; g.fillStyle = '#64748b'; g.font = '10px ' + FONTS.mono; g.textAlign = 'center';
+  { const cs = getComputedStyle(document.documentElement); g.strokeStyle = cs.getPropertyValue('--line').trim() || '#e2e8f0'; g.fillStyle = cs.getPropertyValue('--muted').trim() || '#64748b'; } g.lineWidth = 1; g.font = '10px ' + FONTS.mono; g.textAlign = 'center';
   for (let k = 0; k <= 10; k++) { const x = L + k / 10 * pw; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText((k / 10).toFixed(1), x, H - 7); }
   g.textAlign = 'right'; for (let k = 0; k <= 4; k++) { const v = lo + (mx - lo) * k / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillText(Math.round(v * 65535).toLocaleString(), L - 4, y + 3); }
   for (const b of S.bands.filter(q => q.laneId === l.id)) { const a = X(clamp(b.y0 - p.y0, 0, n - 1)), e = X(clamp(b.y1 - p.y0, 0, n - 1)); g.fillStyle = b.id === S.bandSel ? 'rgba(232,89,12,.30)' : 'rgba(232,89,12,.14)'; g.fillRect(a, T, Math.max(1, e - a), ph); }

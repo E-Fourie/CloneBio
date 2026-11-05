@@ -191,6 +191,16 @@
 
   // Qualifier text is wrapped at a space where it can be, since readers join wrapped lines with a space.
   // Translations have no spaces and are cut anywhere.
+  // DNA when every letter is a nucleotide code and nearly all are plain A, C, G, T, U or N; a short protein such as MKV
+  // uses only letters that are also ambiguity codes, but it is mostly not A, C, G, T.
+  function looksLikeDna(letters) {
+    if (!/^[ACGTUNRYSWKMBDHV]*$/.test(letters)) return false;
+    if (!letters.length) return true;
+    let plain = 0;
+    for (const c of letters) if ('ACGTUN'.includes(c)) plain++;
+    return plain / letters.length >= 0.9;
+  }
+
   function wrapQualifier(text, key, width) {
     if (key === 'translation') return wrapText(text, width);
     const out = [];
@@ -277,7 +287,7 @@
       const header = (nl < 0 ? block : block.slice(0, nl)).trim();
       const body = nl < 0 ? '' : block.slice(nl + 1);
       const letters = body.replace(/[^A-Za-z*]/g, '').toUpperCase();
-      const isDna = /^[ACGTUNRYSWKMBDHV]*$/.test(letters);
+      const isDna = looksLikeDna(letters);
       const seq = isDna ? dna.cleanDna(letters.replace(/U/g, /T/.test(letters) ? 'U' : 'T')).seq : letters;
       const circular = /\bcircular\b/i.test(header);
       docs.push(makeDoc({ name: header.split(/\s+/)[0] || 'Untitled', molecule: isDna ? 'DNA' : 'protein', seq, circular: isDna && circular, meta: { definition: header } }));
@@ -455,7 +465,7 @@
     const letters = text.replace(/[\s\d]/g, '');
     if (!letters || !/^[A-Za-z*-]+$/.test(letters)) return [];
     const up = letters.replace(/-/g, '').toUpperCase();
-    const isDna = /^[ACGTUNRYSWKMBDHV]*$/.test(up);
+    const isDna = looksLikeDna(up);
     const seq = isDna ? dna.cleanDna(up.replace(/U/g, /T/.test(up) ? 'U' : 'T')).seq : up;
     return [makeDoc({ name: name || 'Untitled', molecule: isDna ? 'DNA' : 'protein', seq })];
   }

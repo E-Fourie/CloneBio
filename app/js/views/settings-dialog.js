@@ -114,6 +114,10 @@
       else if (a === 'check-updates') { if (api.checkUpdates) api.checkUpdates(); }
     };
     // typing in a list's boxes saves it without redrawing, so the cursor stays where it is
+    // saves a moment after the last keystroke, so every key does not redraw every open document
+    let saveT = null, pending = null;
+    const flush = () => { clearTimeout(saveT); if (pending) { const f = pending; pending = null; f(); } };
+    const later = fn => { clearTimeout(saveT); pending = fn; saveT = setTimeout(flush, 350); };
     const onInput = e => {
       const t = e.target;
       if (t.dataset.lf) {
@@ -121,14 +125,27 @@
         if (!l) return;
         if (t.dataset.lf === 'name') l.name = t.value;
         else { const p = L.parse(t.value), note = row.querySelector('.st-note'); l.text = t.value; l.enzymes = p.names; note.textContent = p.names.length + ' enzyme' + (p.names.length === 1 ? '' : 's') + (p.unknown.length ? '. Not recognised: ' + p.unknown.join(', ') : ''); note.classList.toggle('st-bad', !!p.unknown.length); }
-        saveLists(lists);
-      } else if (t.dataset.set) store.setSetting(t.dataset.set, t.value.trim());
+        later(() => saveLists(lists));
+      } else if (t.dataset.set) { const k = t.dataset.set, v = t.value.trim(); later(() => store.setSetting(k, v)); }
       else if (t.dataset.cond) { const c = store.getConditions(); c[t.dataset.cond] = Number(t.value); store.setConditions(c); }
     };
     const onChange = e => {
       const t = e.target;
+      flush();
       if (t.name === 'st-theme') api.theme.set(t.value);
-      else if (t.dataset.def) { const d = D.list().find(x => x.key === t.dataset.def); store.setSetting(t.dataset.def, d && d.kind === 'number' ? (Number(t.value) || D.DEFAULTS[t.dataset.def]) : t.value.trim()); }
+      else if (t.dataset.def) {
+        const key = t.dataset.def, d = D.list().find(x => x.key === key);
+        if (d && d.kind === 'number') {
+          // a typed number is held to the box's own limits, and the box shows what was kept
+          let v = t.value.trim() === '' ? NaN : Number(t.value);
+          if (!Number.isFinite(v)) v = D.DEFAULTS[key];
+          if (d.min != null) v = Math.max(d.min, v);
+          if (d.max != null) v = Math.min(d.max, v);
+          if (key === 'overlapMin') v = Math.min(v, Number(store.getSetting('overlapBases', D.DEFAULTS.overlapBases)));
+          if (key === 'overlapBases') v = Math.max(v, Number(store.getSetting('overlapMin', D.DEFAULTS.overlapMin)));
+          t.value = v; store.setSetting(key, v);
+        } else store.setSetting(key, t.value.trim());
+      }
       else if (t.dataset.st) store.setSetting(t.dataset.st, t.checked);
       else if (t.dataset.list) { const off = new Set(hidden()); if (t.checked) off.delete(t.dataset.list); else off.add(t.dataset.list); store.setSetting('hiddenLists', [...off]); }
     };
@@ -139,7 +156,7 @@
       const i = PAGES.findIndex(p => p[0] === page), next = PAGES[Math.max(0, Math.min(PAGES.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
       page = next[0]; render(); body.querySelector('.st-nav .active').focus();
     };
-    const close = () => { dlg.removeEventListener('click', onClick); dlg.removeEventListener('input', onInput); dlg.removeEventListener('change', onChange); dlg.removeEventListener('keydown', onKey); dlg.removeEventListener('cancel', close); dlg.querySelector('#st-close').onclick = null; if (dlg.open) dlg.close(); };
+    const close = () => { flush(); dlg.removeEventListener('click', onClick); dlg.removeEventListener('input', onInput); dlg.removeEventListener('change', onChange); dlg.removeEventListener('keydown', onKey); dlg.removeEventListener('cancel', close); dlg.querySelector('#st-close').onclick = null; if (dlg.open) dlg.close(); };
     dlg.addEventListener('click', onClick); dlg.addEventListener('input', onInput); dlg.addEventListener('change', onChange); dlg.addEventListener('keydown', onKey); dlg.addEventListener('cancel', close);
     dlg.querySelector('#st-close').onclick = close;
     render();

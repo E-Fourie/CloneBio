@@ -25,6 +25,7 @@
     }
     return d + 'Z';
   }
+  const safeColour = c => (/^#[0-9a-f]{3,8}$|^[a-z]+$/i.test(String(c || '')) ? c : '#b8bec6');      // a colour from a file goes into a style, so only plain colours pass
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const LINE_H = 23, LANE_H = 22, ENZ_H = 15, TRANS_H = 26, GUTTER_CH = 9, PAD = 12, MAX_FEAT_LANES = 6, MAX_TRANS_LANES = 3, PR_H = 26, MAX_PRIMER_LANES = 8, TRACK_H = 17;
@@ -327,7 +328,7 @@
             const arrowFwd = f.strand > 0 && isLastPart && k === ivs.length - 1 && hi === iv[1];
             const arrowRev = f.strand < 0 && isLastPart && k === 0 && lo === iv[0];
             const cls = 'sv-feat' + (isIntron(f) ? ' sv-intron' : '') + (arrowFwd ? ' sv-fwd' : '') + (arrowRev ? ' sv-rev' : '');
-            html += '<div class="' + cls + '" data-fid="' + f.id + '" title="' + esc(f.name + ' (' + f.type + ')') + '" style="left:' + x1 + 'px;width:' + (x2 - x1) + 'px;top:' + (fy0 + lane * LANE_H) + 'px;background:' + esc(f.color) + ';color:' + inkOn(f.color) + '"><span>' + esc(f.name) + '</span></div>';
+            html += '<div class="' + cls + '" data-fid="' + f.id + '" title="' + esc(f.name + ' (' + f.type + ')') + '" style="left:' + x1 + 'px;width:' + (x2 - x1) + 'px;top:' + (fy0 + lane * LANE_H) + 'px;background:' + safeColour(f.color) + ';color:' + inkOn(f.color) + '"><span>' + esc(f.name) + '</span></div>';
           });
         }
         // the parts of one annotation are joined by a dashed line across the gaps between them
@@ -519,6 +520,7 @@
       onSelect({ from: Math.min(drag.start, b), to: Math.max(drag.start, b) }, {});
     });
     scroller.addEventListener('pointerup', () => { drag = null; aaDrag = false; });
+    scroller.addEventListener('pointercancel', () => { drag = null; aaDrag = false; });
     // double-click an annotation or a primer to change it
     // A double press opens the editor. It is timed here from the presses themselves (same spot, twice, within half a second) because
     // the first press redraws the view, and after a redraw a browser may never send 'dblclick'.

@@ -82,8 +82,10 @@
     const rec = { win, home: dlg.parentNode, next: dlg.nextSibling, done: false };
     wins.set(dlg, rec);
     dlg.setAttribute('open', ''); dlg.style.visibility = 'hidden';
+    const onBye = () => { try { win.close(); } catch (_) { /* gone */ } };
     const finish = () => {
       if (rec.done) return; rec.done = true;
+      root.removeEventListener('beforeunload', onBye);
       wins.delete(dlg);
       try { dlg.classList.remove('in-window'); dlg.style.visibility = ''; dlg.removeAttribute('open'); rec.home.insertBefore(root.document.adoptNode(dlg), rec.next && rec.next.parentNode === rec.home ? rec.next : null); } catch (_) { /* nothing more to restore */ }
       try { if (!win.closed) win.close(); } catch (_) { /* already closed */ }
@@ -93,7 +95,7 @@
     const cancel = () => { if (!dlg.open) return; const ev = new Event('cancel', { cancelable: true }); dlg.dispatchEvent(ev); if (!ev.defaultPrevented && dlg.open) dlg.close(); };
     const poll = setInterval(() => { if (win.closed) { clearInterval(poll); if (!rec.done) { cancel(); finish(); } } }, 250);
     win.addEventListener('unload', () => { clearInterval(poll); if (!rec.done) { cancel(); finish(); } });
-    root.addEventListener('beforeunload', () => { try { win.close(); } catch (_) { /* gone */ } });
+    root.addEventListener('beforeunload', onBye);
     win.document.title = title;
     copyLook(root.document, win.document).then(() => {
       if (rec.done) return;

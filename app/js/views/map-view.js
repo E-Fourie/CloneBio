@@ -11,6 +11,7 @@
   const dna = root.CloneBio.dna, layout = root.CloneBio.layout;
   const NS = 'http://www.w3.org/2000/svg';
   const TAU = Math.PI * 2;
+  const safeColour = c => (/^#[0-9a-f]{3,8}$|^[a-z]+$/i.test(String(c || '')) ? c : '#b8bec6');      // a colour from a file goes into a style, so only plain colours pass
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clip = (s, k) => (s.length > k ? s.slice(0, k - 1) + '…' : s);
   const fmtNum = n => n.toLocaleString('en-US');
@@ -112,7 +113,7 @@
           labels.push({ f, mid: ang((longest.from + longest.to) / 2), r2, inside: false });
           return;
         }
-        out += '<g class="map-feature" data-fid="' + f.id + '" fill="' + esc(f.color) + '" stroke="var(--map-stroke)" stroke-width="0.8"><title>' + esc(f.name + ' (' + f.type + ') ' + layout.locationsText(f.locations, n)) + '</title>';
+        out += '<g class="map-feature" data-fid="' + f.id + '" fill="' + safeColour(f.color) + '" stroke="var(--map-stroke)" stroke-width="0.8"><title>' + esc(f.name + ' (' + f.type + ') ' + layout.locationsText(f.locations, n)) + '</title>';
         for (const p of parts) {
           let a1 = ang(p.from), a2 = ang(p.to);
           if (a2 - a1 < 0.004) a2 = a1 + 0.004;
@@ -169,7 +170,7 @@
         const f = o.l.f, right = o.side > 0, text = clip(f.name, 22), w = pillW(text, 7), from = P(o.l.r2 + band / 2 - 1, o.a);
         const el1 = P(outer + 6, o.a);
         out += '<polyline class="map-leader" points="' + f1(from[0]) + ',' + f1(from[1]) + ' ' + f1(el1[0]) + ',' + f1(el1[1]) + ' ' + f1(o.lx - o.side * 14) + ',' + f1(o.ly) + ' ' + f1(o.lx - o.side * 4) + ',' + f1(o.ly) + '" fill="none"/>' +
-          '<g class="map-callout" data-fid="' + f.id + '"><title>' + esc(f.name + ' (' + f.type + ') ' + layout.locationsText(f.locations, n)) + '</title><rect x="' + f1(right ? o.lx - 6 : o.lx - w + 6) + '" y="' + f1(o.ly - 9) + '" width="' + w + '" height="18" rx="9" fill="' + (/intron/i.test(f.type) ? 'var(--panel)' : esc(f.color)) + '" stroke="var(--map-stroke)" stroke-width="0.8"/><text class="map-label map-label-pill" x="' + f1(o.lx) + '" y="' + f1(o.ly) + '" dy="0.35em" text-anchor="' + (right ? 'start' : 'end') + '">' + esc(text) + '</text></g>';
+          '<g class="map-callout" data-fid="' + f.id + '"><title>' + esc(f.name + ' (' + f.type + ') ' + layout.locationsText(f.locations, n)) + '</title><rect x="' + f1(right ? o.lx - 6 : o.lx - w + 6) + '" y="' + f1(o.ly - 9) + '" width="' + w + '" height="18" rx="9" fill="' + (/intron/i.test(f.type) ? 'var(--panel)' : safeColour(f.color)) + '" stroke="var(--map-stroke)" stroke-width="0.8"/><text class="map-label map-label-pill" x="' + f1(o.lx) + '" y="' + f1(o.ly) + '" dy="0.35em" text-anchor="' + (right ? 'start' : 'end') + '">' + esc(text) + '</text></g>';
       }
       for (const o of items.filter(o => o.kind === 'primer')) {
         const f = o.f, right = o.side > 0, tip = tipOf(f);
@@ -296,7 +297,7 @@
           out += '<text class="map-label" data-fid="' + f.id + '" x="' + f1(left ? wx1 - 6 : wx2 + 6) + '" y="' + (y + BAR / 2) + '" dy="0.35em" text-anchor="' + (left ? 'end' : 'start') + '">' + esc(label) + '</text>';
           return;
         }
-        out += '<g class="map-feature" data-fid="' + f.id + '" fill="' + esc(f.color) + '" stroke="var(--map-stroke)" stroke-width="0.8"><title>' + esc(f.name + ' (' + f.type + ') ' + layout.locationsText(f.locations, n)) + '</title>';
+        out += '<g class="map-feature" data-fid="' + f.id + '" fill="' + safeColour(f.color) + '" stroke="var(--map-stroke)" stroke-width="0.8"><title>' + esc(f.name + ' (' + f.type + ') ' + layout.locationsText(f.locations, n)) + '</title>';
         for (const q of o.parts) {
           const x1 = x(q.from), x2 = Math.max(x(q.to), x(q.from) + 2), isTip = f.strand !== 0 && q.whole === tip.part, head = Math.min(14, (x2 - x1) * 0.6), mid = y + BAR / 2;
           let d;
@@ -403,6 +404,7 @@
       drag.moved = true;
       onSelect({ from: Math.min(drag.start, p), to: Math.max(drag.start, p) }, {});
     });
+    svg.addEventListener('pointercancel', () => { drag = null; });
     svg.addEventListener('pointerup', ev => {
       if (!drag) return;
       if (!drag.moved) onSelect(null, {});

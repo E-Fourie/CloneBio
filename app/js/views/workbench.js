@@ -6,6 +6,7 @@
 // onChange is called after every edit, undo and redo with { dirty }.
 (function (root) {
   const dna = root.CloneBio.dna, clip = root.CloneBio.clip, enz = root.CloneBio.enzymes, edit = root.CloneBio.edit, finder = root.CloneBio.find, digestLib = root.CloneBio.digest, gelLib = root.CloneBio.gel, layout = root.CloneBio.layout, V = root.CloneBio.views;
+  const safeColour = c => (/^#[0-9a-f]{3,8}$|^[a-z]+$/i.test(String(c || '')) ? c : '#b8bec6');      // a colour from a file goes into a style, so only plain colours pass
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtNum = n => n.toLocaleString('en-US');
 
@@ -156,20 +157,21 @@
           { label: 'Hide ' + name, disabled: !name, onClick: () => { state.hide.add(name); state.extra.delete(name); applyEnzymes(); } });
       }
       if (hasSel() && !fe) {
-        items.push({ label: 'Copy', hint: 'Ctrl C', onClick: () => copyNow(false) },
+        items.push({ label: 'Copy', hint: MODKEY + ' C', onClick: () => copyNow(false) },
           ...(isDna ? [{ label: 'Copy reverse complement', onClick: () => copyNow(true) }, { label: 'Copy translation (1-letter)', onClick: () => api.copyAs('tr1') }, { label: 'Copy translation (3-letter)', onClick: () => api.copyAs('tr3') }] : [{ label: 'Copy as 1-letter codes', onClick: () => api.copyAs('aa1') }, { label: 'Copy as 3-letter codes', onClick: () => api.copyAs('aa3') }]),
-          { label: 'Cut', hint: 'Ctrl X', onClick: () => { copyNow(false); handleEdit({ type: 'delete', dir: 0 }); } });
+          { label: 'Cut', hint: MODKEY + ' X', onClick: () => { copyNow(false); handleEdit({ type: 'delete', dir: 0 }); } });
       }
       if (!fe && !ce) {
-        items.push({ label: 'Paste', hint: 'Ctrl V', onClick: () => { sv.focus(); if (!document.execCommand('paste')) notify('Press Ctrl or Cmd V to paste.'); } });
-        items.push({ separator: true }, { label: hasSel() ? 'New annotation from selection…' : 'New annotation…', hint: 'Ctrl T', onClick: () => api.newAnnotation() });
+        items.push({ label: 'Paste', hint: MODKEY + ' V', onClick: () => { sv.focus(); if (!document.execCommand('paste')) notify('Press Ctrl or Cmd V to paste.'); } });
+        items.push({ separator: true }, { label: hasSel() ? 'New annotation from selection…' : 'New annotation…', hint: MODKEY + ' T', onClick: () => api.newAnnotation() });
         if (isDna) items.push({ label: hasSel() ? 'New primer from selection…' : 'New primer…', onClick: () => api.newPrimer() });
-        items.push({ separator: true }, { label: 'Insert bases…', hint: 'Ctrl I', onClick: () => api.insertBases() }, { label: 'Select all', hint: 'Ctrl A', onClick: () => select({ from: 0, to: n }, {}) }, { label: 'Find…', hint: 'Ctrl F', onClick: () => showFind() });
+        items.push({ separator: true }, { label: 'Insert bases…', hint: MODKEY + ' I', onClick: () => api.insertBases() }, { label: 'Select all', hint: MODKEY + ' A', onClick: () => select({ from: 0, to: n }, {}) }, { label: 'Find…', hint: MODKEY + ' F', onClick: () => showFind() });
         if (isDna) items.push({ label: 'Find known features', onClick: () => api.detectFeatures() });
-        items.push({ separator: true }, { label: 'Undo', hint: 'Ctrl Z', disabled: !history.canUndo || !history.canUndo(), onClick: () => api.undo() }, { label: 'Redo', onClick: () => api.redo() });
+        items.push({ separator: true }, { label: 'Undo', hint: MODKEY + ' Z', disabled: !history.canUndo || !history.canUndo(), onClick: () => api.undo() }, { label: 'Redo', onClick: () => api.redo() });
       }
       return items;
     }
+    const MODKEY = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl';
     container.addEventListener('contextmenu', e => {
       if (!(paneEls.sequence.contains(e.target) || (paneEls.map && paneEls.map.contains(e.target)))) return;
       e.preventDefault();
@@ -412,7 +414,7 @@
       let h = '<table class="wb-table"><thead><tr><th>Name</th><th>Type</th><th>Location</th><th>Length</th><th>Direction</th></tr></thead><tbody>';
       for (const f of list) {
         const len = f.locations.reduce((t, l) => t + dna.rangeLength(l, n), 0);
-        h += '<tr data-fid="' + f.id + '"><td><span class="wb-swatch" style="background:' + esc(f.color) + '"></span>' + esc(f.name) + '</td><td>' + esc(f.type) + '</td><td>' + esc(layout.locationsText(f.locations, n)) + '</td><td>' + fmtNum(len) + (doc.molecule === 'protein' ? ' aa' : ' bp') + '</td><td>' + (f.strand > 0 ? 'forward' : f.strand < 0 ? 'reverse' : '—') + '</td></tr>';
+        h += '<tr data-fid="' + f.id + '"><td><span class="wb-swatch" style="background:' + safeColour(f.color) + '"></span>' + esc(f.name) + '</td><td>' + esc(f.type) + '</td><td>' + esc(layout.locationsText(f.locations, n)) + '</td><td>' + fmtNum(len) + (doc.molecule === 'protein' ? ' aa' : ' bp') + '</td><td>' + (f.strand > 0 ? 'forward' : f.strand < 0 ? 'reverse' : '—') + '</td></tr>';
       }
       if (!list.length) h += '<tr><td colspan="5" class="wb-empty">' + (doc.features.length ? 'No annotations match.' : 'This sequence has no annotations.') + '</td></tr>';
       featBody.innerHTML = h + '</tbody></table>';

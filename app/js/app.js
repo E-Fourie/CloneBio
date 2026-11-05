@@ -263,6 +263,16 @@
     if (picked.has(t.id) && picked.size > 1) row.classList.add('picked');
     row.onclick = e => { if (!compact && (e.shiftKey || e.metaKey || e.ctrlKey)) { pickClick(t, e); return; } picked.clear(); pickAnchor = t.id; activeId = t.id; const again = t.doc && !compact && lastTabClick.id === t.id && Date.now() - lastTabClick.at < 450 && !e.target.closest('.tab-close'); lastTabClick = { id: t.id, at: Date.now() }; render(); if (again) { lastTabClick = { id: null, at: 0 }; renameTab(t); } };
     row.onauxclick = e => { if (e.button === 1) closeTab(t.id); };
+    // the keyboard: arrows move between the rows, Enter or Space opens one, Delete closes it
+    row.onkeydown = e => {
+      if (e.target !== row) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const rows = [...document.querySelectorAll('.sb-item, .sb-pin')], k = rows.indexOf(row), nx = rows[k + (e.key === 'ArrowDown' ? 1 : -1)];
+        if (nx) { rows.forEach(r => { r.tabIndex = -1; }); nx.tabIndex = 0; nx.focus(); }
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && !compact) { e.preventDefault(); closeTab(t.id); }
+    };
     row.oncontextmenu = e => {
       e.preventDefault();
       if (picked.size > 1 && picked.has(t.id)) { pickMenu(e.clientX, e.clientY); return; }
@@ -1076,6 +1086,7 @@
   $('btn-sidebar-open').onclick = () => setSidebar(true);
   $('cmd-kbd').textContent = MOD === '⌘' ? '⌘ K' : 'Ctrl K';
   if (readJson('clonebio.sidebar', true) === false) setSidebar(false);
+  else if (innerWidth < 720) $('app').classList.add('sb-closed');      // a narrow window starts with the sidebar tucked away
   $('btn-gel').onclick = openGel;
   $('btn-cells').onclick = openCellCounter;
   $('btn-gelimg').onclick = () => openGelImage();

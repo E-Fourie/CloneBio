@@ -40,7 +40,7 @@ PID="$1"; DMG="$2"; TARGET="$3"; OPEN="$4"
 # wait for CloneBio to quit; if it is still open after a minute, leave everything as it is
 i=0
 while kill -0 "$PID" 2>/dev/null; do
-  i=$((i+1)); [ "$i" -gt 120 ] && exit 1
+  i=$((i+1)); [ "$i" -gt 120 ] && { rm -rf "$(dirname "$DMG")"; exit 1; }
   sleep 0.5
 done
 MNT=$(mktemp -d /tmp/clonebio-mnt.XXXXXX) || exit 1
@@ -64,7 +64,7 @@ if hdiutil attach -nobrowse -readonly -noverify -mountpoint "$MNT" "$DMG" >/dev/
   hdiutil detach "$MNT" -quiet -force
 fi
 rmdir "$MNT" 2>/dev/null
-rm -f "$DMG"
+rm -rf "$(dirname "$DMG")"
 [ "$OPEN" = noopen ] || open "$TARGET"
 `;
 
@@ -76,7 +76,7 @@ async function download(url, file) {
 
 // info: { download, sums, version } from the update check. `quit` is called once the helper is waiting.
 async function install(info, env) {
-  const e = Object.assign({ exe: process.execPath, pid: process.pid, quit: () => {}, tmp: os.tmpdir(), fetchText: async u => (await fetch(u, { headers: { 'User-Agent': 'CloneBio-updater' } })).text() }, env || {});
+  const e = Object.assign({ exe: process.execPath, pid: process.pid, quit: () => {}, tmp: os.tmpdir(), fetchText: async u => { const r = await fetch(u, { headers: { 'User-Agent': 'CloneBio-updater' } }); if (!r.ok) throw new Error('The checksum file could not be fetched (' + r.status + ').'); return r.text(); } }, env || {});
   if (!info || !String(info.download).startsWith(PREFIX) || !String(info.sums).startsWith(PREFIX)) throw new Error('The release does not have the files the update needs.');
   const target = targetBundle(e.exe);
   try { fs.accessSync(path.dirname(target), fs.constants.W_OK); } catch (_) { throw new Error('CloneBio cannot write to ' + path.dirname(target) + ', so it cannot replace itself there. Open the downloaded .dmg and drag CloneBio over the old one.'); }

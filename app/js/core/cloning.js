@@ -262,7 +262,7 @@
       const last = path[path.length - 1].f;
       if (count === n) {
         const close = overlapLength(last.top, frags[0].top, o.minOverlap);
-        if (!close) return;
+        if (!close || (n === 1 && close >= last.top.length)) return;      // one piece cannot close on itself by its whole length
         // each joint's overlap is counted once: trim it from the start of the piece that follows
         const trimmed = path.map((p, k) => {
           const ov = k === 0 ? 0 : overlapLength(path[k - 1].f.top, p.f.top, o.minOverlap);

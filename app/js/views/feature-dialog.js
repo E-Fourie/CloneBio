@@ -44,6 +44,7 @@
     body.querySelector('#fe-addseg').onclick = () => { const l = segs[segs.length - 1]; const from = Math.min(o.length, l.to + 1); segs.push({ from, to: Math.min(o.length, from + 9) }); drawSegs(); };
     drawSegs();
     // an intron is a black bar, so it has no colour
+    body.querySelector('#fe-color').addEventListener('input', e => { e.target.dataset.touched = '1'; });      // an untouched colour is left as it was
     const typeSel = body.querySelector('#fe-type'), colourLabel = body.querySelector('#fe-color').closest('label');
     const syncColour = () => { colourLabel.style.display = /intron/i.test(typeSel.value) ? 'none' : ''; };
     typeSel.addEventListener('change', syncColour); syncColour();
@@ -55,7 +56,7 @@
       rowsEl.querySelectorAll('.fe-seg').forEach(row => row.querySelectorAll('input[data-k]').forEach(inp => { const v = parseInt(inp.value, 10); if (v >= 1 && segs[Number(row.dataset.i)]) segs[Number(row.dataset.i)][inp.dataset.k] = Math.min(o.length, v); }));
       const name = body.querySelector('#fe-name').value.trim();
       if (!name) { err.textContent = 'Give it a name.'; return; }
-      const out = { name, type: body.querySelector('#fe-type').value, strand: Number(body.querySelector('#fe-strand').value), color: body.querySelector('#fe-color').value, note: body.querySelector('#fe-note').value.trim() };
+      const out = { name, type: body.querySelector('#fe-type').value, strand: Number(body.querySelector('#fe-strand').value), color: body.querySelector('#fe-color').dataset.touched ? body.querySelector('#fe-color').value : (f.color || body.querySelector('#fe-color').value), note: body.querySelector('#fe-note').value.trim() };
       const locs = [];
       for (const g of segs) {
         if (!(g.from >= 1 && g.to >= 1 && g.from <= o.length && g.to <= o.length)) { err.textContent = 'The positions must be between 1 and ' + o.length + '.'; return; }
