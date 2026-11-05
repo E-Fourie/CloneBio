@@ -82,3 +82,16 @@ test('BAM reader: not a BAM, a huge reference, and a sample that never exceeds t
     assert.deepStrictEqual(B.analyze(file, { refSeq: ref, maxReads: 100 }).sample, a.sample);      // the same file gives the same sample
   } finally { fs.unlinkSync(file); }
 });
+
+test('BAM reader: a damaged read size is an error, not an endless loop', () => {
+  const zlib = require('node:zlib');
+  const hdr = Buffer.concat([Buffer.from('BAM\x01', 'latin1'), Buffer.alloc(4), (() => { const b = Buffer.alloc(4); b.writeInt32LE(0); return b; })()]);
+  const bad = Buffer.alloc(4); bad.writeInt32LE(-4);
+  const raw = Buffer.concat([hdr, bad, Buffer.alloc(40)]);
+  const def = zlib.deflateRawSync(raw);
+  const head = Buffer.alloc(18); head[0] = 31; head[1] = 139; head[2] = 8; head[3] = 4; head.writeUInt16LE(6, 10); head[12] = 66; head[13] = 67; head.writeUInt16LE(2, 14); head.writeUInt16LE(18 + def.length + 8 - 1, 16);
+  const tail = Buffer.alloc(8); tail.writeUInt32LE(zlib.crc32 ? zlib.crc32(raw) : 0, 0); tail.writeUInt32LE(raw.length, 4);
+  const file = tmp(Buffer.concat([head, def, tail]));
+  try { assert.throws(() => B.scan(file, () => {}, () => {}), /impossible size/i); }
+  finally { fs.unlinkSync(file); }
+});

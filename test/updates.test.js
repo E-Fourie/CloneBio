@@ -38,3 +38,10 @@ test('the download button picks the right release file, and only from CloneBio\'
   assert.strictEqual(up.pickAsset([assets[3]], 'darwin'), null);
   assert.strictEqual(up.pickAsset(undefined, 'linux'), null);
 });
+
+test('a release outranks its own pre-releases, and pre-releases compare part by part', () => {
+  assert.strictEqual(up.compare('0.3.0-beta.1', '0.3.0'), -1);
+  assert.strictEqual(up.compare('0.3.0', '0.3.0-beta.1'), 1);
+  assert.strictEqual(up.compare('1.0.0-rc.2', '1.0.0-rc.1'), 1);
+  assert.strictEqual(up.compare('1.0.0-rc.1', '1.0.0-rc.1'), 0);
+});

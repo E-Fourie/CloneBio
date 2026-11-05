@@ -113,9 +113,11 @@
 
   // The unpaired bases an enzyme leaves at a cut, as read on the top strand.
   function overhangSequence(seq, site) {
-    const a = Math.min(site.cutTop, site.cutBottom), b = Math.max(site.cutTop, site.cutBottom);
-    const n = seq.length;
-    return a <= b && b <= n ? seq.slice(a, b) : seq.slice(a) + seq.slice(0, b);
+    // worked out round the ring, so a cut pair that straddles the origin (one just before the end, one just after the start) still reads right
+    const n = seq.length, half = n / 2;
+    const delta = ((site.cutBottom - site.cutTop + half) % n + n) % n - half;
+    const len = Math.abs(delta), a = (((delta < 0 ? site.cutTop + delta : site.cutTop) % n) + n) % n;
+    return a + len <= n ? seq.slice(a, a + len) : seq.slice(a) + seq.slice(0, a + len - n);
   }
 
   // Cuts the molecule at every site of every enzyme given. Fragment length is counted between top strand cuts.

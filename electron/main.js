@@ -111,6 +111,11 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', e => e.preventDefault());
+  // the pop-up windows are as locked down as the main one
+  win.webContents.on('did-create-window', child => {
+    child.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+    child.webContents.on('will-navigate', e => e.preventDefault());
+  });
   // The page asks to stay open when it has unsaved edits; let the user decide.
   win.webContents.on('will-prevent-unload', e => {
     const choice = dialog.showMessageBoxSync(win, {
@@ -271,7 +276,13 @@ ipcMain.handle('update:check', async () => {
   return r;
 });
 ipcMain.on('update:open', (_e, url) => { if (typeof url === 'string' && url.startsWith(updates.PAGE_PREFIX)) shell.openExternal(url); });
+let installing = false;
 ipcMain.handle('update:install', async () => {
+  if (installing) return { error: 'An update is already being installed.' };
+  installing = true;
+  try { return await installUpdate(); } finally { installing = false; }
+});
+async function installUpdate() {
   if (canMacUpdate) {
     try {
       // the files come from a fresh check, never from the page
@@ -291,17 +302,18 @@ ipcMain.handle('update:install', async () => {
     setImmediate(() => autoUpdater.quitAndInstall(false, true));
     return { ok: true };
   } catch (err) { return { error: 'The update could not be installed: ' + (err && err.message ? err.message : err) }; }
-});
+}
 
 // Online BLAST (NCBI), run only when the person asks. One search at a time.
 const blastLib = require('./blast.js');
 let blastJob = null;
+const blastState = { last: 0 }; // shared, so NCBI's 10 second gap holds between searches too
 ipcMain.handle('blast:run', async (e, q) => {
   if (blastJob) return { error: 'A search is already running.' };
   blastJob = { cancelled: false };
   const job = blastJob;
   try {
-    const client = blastLib.create({ email: typeof q.email === 'string' ? q.email.slice(0, 120) : '' });
+    const client = blastLib.create({ state: blastState, email: typeof q.email === 'string' ? q.email.slice(0, 120) : '' });
     return await client.run(q, p => { if (!e.sender.isDestroyed()) e.sender.send('blast:progress', p); }, () => job.cancelled);
   } catch (err) {
     return { error: err && err.message ? err.message : 'The search failed.' };
@@ -313,8 +325,12 @@ function bamWork(workerData) {
   return new Promise(resolve => {
     const { Worker } = require('node:worker_threads');
     const w = new Worker(path.join(__dirname, 'bam-worker.js'), { workerData });
-    w.once('message', m => { resolve(m.error ? { error: m.error } : { result: m.ok }); w.terminate(); });
-    w.once('error', e => resolve({ error: e.message }));
+    let done = false;
+    const finish = r => { if (done) return; done = true; clearTimeout(timer); resolve(r); w.terminate(); };
+    const timer = setTimeout(() => finish({ error: 'Reading the BAM file took too long and was stopped.' }), 5 * 60000);
+    w.once('message', m => finish(m.error ? { error: m.error } : { result: m.ok }));
+    w.once('error', e => finish({ error: e.message }));
+    w.once('exit', () => finish({ error: 'Reading the BAM file stopped unexpectedly.' }));
   });
 }
 async function bamOpenPath(p) {

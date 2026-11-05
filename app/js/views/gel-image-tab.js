@@ -539,12 +539,12 @@ function fitView() {
   if (!S.img) return;
   const W = vp.clientWidth, H = vp.clientHeight, m = 70;
   S.zoom = clamp(Math.min((W - m) / S.img.w, (H - m - 20) / S.img.h), 0.02, 8);
-  S.panX = (W - S.img.w * S.zoom) / 2; S.panY = (H - S.img.h * S.zoom) / 2 + 12; zoomLabel(); schedule();
+  S.panX = (W - S.img.w * S.zoom) / 2; S.panY = (H - S.img.h * S.zoom) / 2 + 12; S.fitted = true; zoomLabel(); schedule();
 }
 function zoomLabel() { $('z-lbl').textContent = Math.round(S.zoom * 100) + '%'; }
 function zoomAt(f, sx, sy) {
   const nz = clamp(S.zoom * f, 0.02, 40); if (sx === undefined) { sx = vp.clientWidth / 2; sy = vp.clientHeight / 2; }
-  S.panX = sx - (sx - S.panX) * (nz / S.zoom); S.panY = sy - (sy - S.panY) * (nz / S.zoom); S.zoom = nz; zoomLabel(); schedule(); positionEditor();
+  S.panX = sx - (sx - S.panX) * (nz / S.zoom); S.panY = sy - (sy - S.panY) * (nz / S.zoom); S.zoom = nz; S.fitted = false; zoomLabel(); schedule(); positionEditor();
 }
 function toImg(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - S.panX) / S.zoom, y: (e.clientY - r.top - S.panY) / S.zoom, sx: e.clientX - r.left, sy: e.clientY - r.top }; }
 
@@ -900,7 +900,7 @@ cv.addEventListener('pointermove', e => {
   if (!drag) { if (S.levelLine && S.levelLine.pending) { S.levelLine.x2 = p.x; S.levelLine.y2 = p.y; schedule(); } if (S.tool === 'select' && !spaceDown) cv.style.cursor = cursorFor(hitTest(p)); return; }
   const d = drag;
   switch (d.type) {
-    case 'pan': S.panX = e.clientX - d.ox; S.panY = e.clientY - d.oy; positionEditor(); schedule(); break;
+    case 'pan': S.panX = e.clientX - d.ox; S.panY = e.clientY - d.oy; S.fitted = false; positionEditor(); schedule(); break;
     case 'draw': {
       const a = getAnno(d.id); let x = p.x, y = p.y;
       if (a.type === 'line' || a.type === 'arrow') { if (e.shiftKey) { const ang = Math.round(Math.atan2(y - d.sy, x - d.sx) / (PI / 4)) * PI / 4, r = Math.hypot(x - d.sx, y - d.sy); x = d.sx + r * Math.cos(ang); y = d.sy + r * Math.sin(ang); } a.x2 = x; a.y2 = y; }
@@ -1002,7 +1002,7 @@ function positionEditor() {
   if (!editing) return; const z = S.zoom;
   if (editing.kind === 'anno') {
     const a = getAnno(editing.id); if (!a) return; const g = textGeom(a);
-    ed.style.font = fontStr({ ...a, size: a.size * z }); ed.style.lineHeight = '1.2'; ed.style.color = a.color; ed.style.textAlign = a.align || 'left';
+    ed.style.font = fontStr({ ...a, size: a.size * z }); ed.style.lineHeight = '1.2'; ed.style.color = a.color; ed.style.background = lum(a.color) > 0.6 ? 'rgba(20,24,30,.88)' : 'rgba(255,255,255,.88)'; ed.style.textAlign = a.align || 'left';
     ed.style.left = (S.panX + a.x * z - 2) + 'px'; ed.style.top = (S.panY + a.y * z - 2) + 'px'; ed.style.width = Math.max(g.w * z + 14, 70) + 'px'; ed.style.height = (g.h * z + 4) + 'px'; ed.style.transform = 'rotate(' + (a.rot || 0) + 'deg)'; ed.style.transformOrigin = '50% 50%';
   } else {
     const l = S.lanes.find(q => q.id === editing.id); if (!l) return; const ls = laneLabelStyle(), top = Math.min(...S.lanes.map(q => q.y0)), sz = ls.size * z;
@@ -1063,7 +1063,7 @@ function applyStraighten() {
   replaceImage(w, h, nc, out); toast('Straightened by ' + ang.toFixed(1) + '° — lanes cleared, re-detect them');
 }
 function applyCrop() {
-  const r = S.crop; if (!r || !S.img) return; const x0 = Math.round(r.x), y0 = Math.round(r.y), cw = Math.round(r.w), ch = Math.round(r.h); if (cw < 4 || ch < 4) return;
+  const r = S.crop; if (!r || !S.img) return; const iw = S.img.w, ih = S.img.h, x0 = clamp(Math.round(r.x), 0, iw), y0 = clamp(Math.round(r.y), 0, ih), cw = clamp(Math.round(r.x + r.w), 0, iw) - x0, ch = clamp(Math.round(r.y + r.h), 0, ih) - y0; if (cw < 4 || ch < 4) return;
   pushUndo(); const { w, nc, data } = S.img, out = new Uint16Array(cw * ch * nc);
   for (let y = 0; y < ch; y++) out.set(data.subarray(((y0 + y) * w + x0) * nc, ((y0 + y) * w + x0 + cw) * nc), y * cw * nc);
   const lanes = S.lanes.map(l => ({ ...l, x: l.x - x0, y0: l.y0 - y0, y1: l.y1 - y0 })).filter(l => l.x + l.w > 2 && l.x < cw - 2).map(l => { const x = Math.max(0, l.x), xe = Math.min(cw, l.x + l.w); return { ...l, x, w: xe - x, y0: Math.max(0, l.y0), y1: Math.min(ch, l.y1) }; });
@@ -1124,7 +1124,7 @@ onDoc('paste', e => {
   if (S.img && options.openImage) f.arrayBuffer().then(b => options.openImage({ name: 'pasted_image.png', bytes: new Uint8Array(b) }));     // an open image keeps its tab
   else handleFile(f);
 });
-new ResizeObserver(() => { schedule(); positionEditor(); if (!S.img) return; if (!S._fitted) { S._fitted = 1; fitView(); } }).observe(vpEl);
+new ResizeObserver(() => { schedule(); positionEditor(); }).observe(vpEl);
 
 /* ---------- the empty page: click it to choose a picture ---------- */
 {
@@ -1328,7 +1328,7 @@ onDoc('keydown', e => {
   if (!live()) return;
   if (isTyping(e.target)) return;
   const k = e.key, ctrl = e.ctrlKey || e.metaKey;
-  if (k === ' ') { if (!spaceDown) { spaceDown = true; cv.style.cursor = 'grab'; } e.preventDefault(); return; }
+  if (k === ' ') { if (e.target && e.target.tagName === 'BUTTON') return; if (!spaceDown) { spaceDown = true; cv.style.cursor = 'grab'; } e.preventDefault(); return; }
   // Undo and Redo (Cmd/Ctrl Z, Shift Z, Y) come from CloneBio's Edit menu, like in a sequence
   if (ctrl && k.toLowerCase() === 'd') { e.preventDefault(); dupAnno(); return; }
   if (ctrl || !S.img) return;
@@ -1435,12 +1435,12 @@ async function save(o) {
 /* ---------- init ---------- */
 setTool('select'); applySettings(); syncLevelUI(); renderSwatches(S.style.color || '#ffffff'); updateUndoBtns(); syncMarkupUI(); schedule();
 
-    new ResizeObserver(() => { if (S.img) { if (S.fitted) fitView(); else schedule(); } }).observe(vp);
+    new ResizeObserver(() => { if (S.img && vp.clientWidth > 0) { if (S.fitted) fitView(); else schedule(); } }).observe(vp);
     return {
       // a file from the Open dialog, a drop or the folder pane: { name, bytes }
       loadFile(f) { handleFile(new File([f.bytes], f.name)); },
       save, say: toast, isDirty: () => !!S.dirty, hasImage: () => !!S.img, undo, redo,
-      refresh() { if (S.img && !S.fitted) { fitView(); S.fitted = true; } schedule(); },
+      refresh() { schedule(); },
       destroy() { offs.forEach(f => f()); ui.remove(); }
     };
   }

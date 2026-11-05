@@ -51,6 +51,8 @@
     const save = dlg.querySelector('#fd-save'), cancelBtn = dlg.querySelector('#fd-cancel'), del = dlg.querySelector('#fd-delete');
     const cancel = e => { if (e) e.preventDefault(); finish(); };
     const commit = () => {
+      // a position typed but not yet confirmed (Enter pressed straight away) counts too
+      rowsEl.querySelectorAll('.fe-seg').forEach(row => row.querySelectorAll('input[data-k]').forEach(inp => { const v = parseInt(inp.value, 10); if (v >= 1 && segs[Number(row.dataset.i)]) segs[Number(row.dataset.i)][inp.dataset.k] = Math.min(o.length, v); }));
       const name = body.querySelector('#fe-name').value.trim();
       if (!name) { err.textContent = 'Give it a name.'; return; }
       const out = { name, type: body.querySelector('#fe-type').value, strand: Number(body.querySelector('#fe-strand').value), color: body.querySelector('#fe-color').value, note: body.querySelector('#fe-note').value.trim() };

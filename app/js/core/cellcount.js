@@ -456,7 +456,7 @@
     const lut = levelsLut(o.levels), shrunk = shrink(img, f), small = lut ? { w: shrunk.w, h: shrunk.h, data: applyLut(shrunk.data, lut) } : shrunk, f2 = f * f;
     // sizes and radii are given in the picture's pixels; the work is done on the shrunken copy
     const brightField = o.mode === 'green' || o.mode === 'dark' || o.mode === 'clear', field = brightField && o.field !== false ? fieldMask(small.data, small.w, small.h) : null;
-    const w = Object.assign({}, o, { field, bg: Math.round(o.bg / f), smooth: Math.round(o.smooth / f), minArea: Math.max(2, o.minArea / f2), maxArea: o.maxArea / f2, split: o.split / f, lineRun: Math.max(12, Math.round(40 / f)) });
+    const w = Object.assign({}, o, { field, bg: Math.round(o.bg / f), smooth: o.smooth > 0 ? Math.max(1, Math.round(o.smooth / f)) : 0, minArea: Math.max(2, o.minArea / f2), maxArea: o.maxArea / f2, split: o.split / f, lineRun: Math.max(12, Math.round(40 / f)) });
     const out = { width: img.width, height: img.height, scale: f, cells: [], field: !!field };
     const toCell = (b, kind) => { const c = { x: (b.x + 0.5) * f, y: (b.y + 0.5) * f, area: b.area * f2, d: 2 * Math.sqrt(b.area * f2 / Math.PI) }; if (kind) c.kind = kind; if (b.reason) c.reason = b.reason; return c; };
     if (o.mode === 'livedead') {

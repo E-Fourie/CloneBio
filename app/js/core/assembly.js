@@ -236,6 +236,8 @@
         const last = merged[merged.length - 1];
         if (last && last.to === l.from && last.strand === l.strand) last.to = l.to; else merged.push(Object.assign({}, l));
       }
+      // a minus strand join is kept last part first
+      if (merged.length > 1 && (merged[0].strand || 0) < 0) merged.reverse();
       const origLen = rec.feat.locations.reduce((t, l) => t + (l.from > l.to ? rec.srcLen - l.from + l.to : l.to - l.from), 0);
       const partial = rec.covered < origLen;
       const qualifiers = JSON.parse(JSON.stringify(rec.feat.qualifiers));

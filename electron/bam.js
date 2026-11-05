@@ -39,7 +39,7 @@ function* blocks(fd) {
     if (size < 0) throw new Error('This is not a BAM file (no BGZF block size).');
     while (pending.length < size && !eof) more();
     if (pending.length < size) throw new Error('The BAM file ends in the middle of a block.');
-    const out = zlib.inflateRawSync(pending.subarray(12 + xlen, size - 8));
+    const out = zlib.inflateRawSync(pending.subarray(12 + xlen, size - 8), { maxOutputLength: 1 << 20 });
     pending = pending.subarray(size);
     if (out.length) yield out;
   }
@@ -47,6 +47,7 @@ function* blocks(fd) {
 
 // Reads records from the decompressed stream. `onHeader(refs)` is called once; `onRecord(rec)` for each record, where rec has refID, pos, mapq,
 // flag, cigar (array of [length, op]), seq (string), qual (Buffer of Phred values) and name. Return false from onRecord to stop early.
+const MAX_RECORD = 64 * 1024 * 1024;
 function scan(path, onHeader, onRecord) {
   const fd = fs.openSync(path, 'r');
   try {
@@ -59,14 +60,17 @@ function scan(path, onHeader, onRecord) {
           if (data.length - off < 12) break;
           if (data.toString('latin1', off, off + 4) !== 'BAM\x01') throw new Error('This is not a BAM file.');
           const lText = data.readInt32LE(off + 4);
+          if (lText < 0 || lText > MAX_RECORD) throw new Error('This BAM file is damaged (the header is an impossible size).');
           if (data.length - off < 12 + lText) break;
           let p = off + 8 + lText;
           const nRef = data.readInt32LE(p); p += 4;
           const refs = [];
+          if (nRef < 0 || nRef > 1e6) throw new Error('This BAM file is damaged (too many reference sequences).');
           let ok = true;
           for (let i = 0; i < nRef; i++) {
             if (data.length - p < 4) { ok = false; break; }
             const ln = data.readInt32LE(p);
+            if (ln < 1 || ln > 65536) throw new Error('This BAM file is damaged (a reference name has an impossible length).');
             if (data.length - p < 8 + ln) { ok = false; break; }
             refs.push({ name: data.toString('latin1', p + 4, p + 4 + ln - 1), length: data.readInt32LE(p + 4 + ln) });
             p += 8 + ln;
@@ -77,9 +81,11 @@ function scan(path, onHeader, onRecord) {
         } else {
           if (data.length - off < 4) break;
           const size = data.readInt32LE(off);
+          if (size < 33 || size > MAX_RECORD) throw new Error('This BAM file is damaged (a read has an impossible size).');
           if (data.length - off < 4 + size) break;
           const b = off + 4;
           const lName = data[b + 8], nCig = data.readUInt16LE(b + 12), lSeq = data.readInt32LE(b + 16);
+          if (lSeq < 0 || 32 + lName + nCig * 4 + ((lSeq + 1) >> 1) + lSeq > size) throw new Error('This BAM file is damaged (a read is longer than its record).');
           let p = b + 32 + lName;
           const cigar = [];
           for (let i = 0; i < nCig; i++, p += 4) { const v = data.readUInt32LE(p); cigar.push([v >>> 4, v & 15]); }

@@ -533,6 +533,7 @@
     function installDoc(next, selection, opts) {
       if (next.seq !== doc.seq && state.tracks && state.tracks.length) { state.tracks = []; sv.setTracks([]); if (map) map.setTracks([]); setTimeout(() => { if (typeof renderAlign === 'function') renderAlign(); notify('The sequence changed, so the aligned reads were removed.'); }, 0); }
       doc = next;
+      try { hits = []; hitAt = -1; findCount.textContent = ''; } catch (_) { /* the find bar is not built yet */ }   // old find positions no longer fit the new sequence
       n = doc.seq.length;
       scanned = null;
       sv.setDoc(doc, { keepView: true });

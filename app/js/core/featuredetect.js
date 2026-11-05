@@ -54,7 +54,6 @@
           if (start >= n) continue;
           const end = start + L;
           hits.push({ name: entry.name, type: entry.type, from: start, to: end > n ? end - n : end, strand, length: L, mismatches: mis, identity: (L - mis) / L, source: entry.source, existing: false });
-          if (e === rc(e)) break;
         }
         if (e === rc(e)) break;
       }

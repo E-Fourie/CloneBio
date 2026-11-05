@@ -107,7 +107,7 @@
         if (/intron/i.test(f.type)) {
           // an intron has no colour: it is a black bar, like a line through the gene
           let d = '';
-          for (const p of parts) { const a1 = ang(p.from), a2 = Math.max(ang(p.to), ang(p.from) + 0.004); d += 'M' + pt(rm, a1) + 'A' + rm + ' ' + rm + ' 0 ' + ((a2 - a1) > Math.PI ? 1 : 0) + ' 1 ' + pt(rm, a2); }
+          for (const p of parts) { const a1 = ang(p.from), a2 = Math.min(Math.max(ang(p.to), ang(p.from) + 0.004), ang(p.from) + TAU - 0.004); d += 'M' + pt(rm, a1) + 'A' + rm + ' ' + rm + ' 0 ' + ((a2 - a1) > Math.PI ? 1 : 0) + ' 1 ' + pt(rm, a2); }
           out += '<g class="map-feature map-intron" data-fid="' + f.id + '"><title>' + esc(f.name + ' (' + f.type + ') ' + layout.locationsText(f.locations, n)) + '</title><path d="' + d + '" fill="none" stroke="transparent" stroke-width="14"/><path d="' + d + '" fill="none" stroke="var(--ink)" stroke-width="4.5"/></g>';
           labels.push({ f, mid: ang((longest.from + longest.to) / 2), r2, inside: false });
           return;
@@ -116,6 +116,7 @@
         for (const p of parts) {
           let a1 = ang(p.from), a2 = ang(p.to);
           if (a2 - a1 < 0.004) a2 = a1 + 0.004;
+          if (a2 - a1 > TAU - 0.004) a2 = a1 + TAU - 0.004;      // a part round the whole ring would start and end on one point and draw nothing
           const isTip = f.strand !== 0 && p.whole === tip.part;
           const head = Math.min(20 / r, (a2 - a1) * 0.7);
           const large = (a2 - a1) > Math.PI ? 1 : 0;
@@ -328,8 +329,9 @@
         for (const [a, b] of parts) {
           // the wedge is drawn a little smaller and outlined with a thick round-cornered stroke, which rounds its corners
           const IN = 7, mid = geo.R + 25;
-          const a1 = (a / geo.n) * TAU + IN / mid, a2 = (b / geo.n) * TAU - IN / mid, r1 = geo.R - 40 + IN, r2 = geo.R + 90 - IN;
-          if (a2 <= a1) continue;
+          let a1 = (a / geo.n) * TAU + IN / mid, a2 = (b / geo.n) * TAU - IN / mid;
+          const r1 = geo.R - 40 + IN, r2 = geo.R + 90 - IN;
+          if (a2 - a1 < 0.02) { const c = ((a + b) / 2 / geo.n) * TAU; a1 = c - 0.01; a2 = c + 0.01; }      // a short selection still shows, as a thin wedge
           const q = (rr, aa) => (geo.cx + rr * Math.sin(aa)) + ' ' + (geo.cy - rr * Math.cos(aa));
           const large = a2 - a1 > Math.PI ? 1 : 0;
           out += '<path class="map-selection" d="M' + q(r2, a1) + 'A' + r2 + ' ' + r2 + ' 0 ' + large + ' 1 ' + q(r2, a2) + 'L' + q(r1, a2) + 'A' + r1 + ' ' + r1 + ' 0 ' + large + ' 0 ' + q(r1, a1) + 'Z"/>';

@@ -197,11 +197,15 @@
       listFiles();
       if (cur < 0) await show(files.length - add.length);
     }
+    let showId = 0;
     async function show(i) {
       if (i < 0 || i >= files.length) return;
-      cur = i; listFiles(); say('Reading ' + files[i].name + '…');
-      try { pic = null; pic = await decode(files[i].file); }
-      catch (e) { pic = null; say('Could not read ' + files[i].name + ': ' + (e && e.message ? e.message : 'unknown error')); draw(); return; }
+      cur = i; const my = ++showId; listFiles(); say('Reading ' + files[i].name + '…');
+      let got;
+      try { pic = null; got = await decode(files[i].file); }
+      catch (e) { if (my !== showId) return; pic = null; say('Could not read ' + files[i].name + ': ' + (e && e.message ? e.message : 'unknown error')); draw(); return; }
+      if (my !== showId) return;                  // another picture was chosen while this one was being read
+      pic = got;
       pic.canvas = document.createElement('canvas'); pic.canvas.width = pic.width; pic.canvas.height = pic.height;
       pic.hist = histogram(pic); paintPicture(); drawHist(); counter.load(pic); view.fit = true; areaMode = false; say('');
       fitView(); await run();
@@ -346,7 +350,7 @@
       const near = finalCells(f).map(c => ({ c, d: Math.hypot(c.x - p.x, c.y - p.y) })).filter(o => o.d <= Math.max(o.c.d / 2, 6 / view.zoom)).sort((a, b) => a.d - b.d)[0];
       if (near) {                                               // a click on a cell takes it away
         const c = near.c;
-        if (c.manual) { const k = f.edits.add.findIndex(a => a.x === c.x && a.y === c.y); if (k >= 0) { f.edits.add.splice(k, 1); pushEdit(f, 'unadd', { a: c }); } }
+        if (c.manual) { const k = f.edits.add.findIndex(a => a.x === c.x && a.y === c.y); if (k >= 0) { const [gone] = f.edits.add.splice(k, 1); pushEdit(f, 'unadd', { a: gone }); } }
         else { const g = { x: c.x, y: c.y, r: c.d / 2 + 2 }; f.edits.remove.push(g); pushEdit(f, 'remove', g); }
       } else if (shows().rej && (rej = leftOut(f).map(c => ({ c, d: Math.hypot(c.x - p.x, c.y - p.y) })).filter(o => o.d <= Math.max(o.c.d / 2, 6 / view.zoom)).sort((a, b) => a.d - b.d)[0])) {
         const g = { x: rej.c.x, y: rej.c.y, r: 1 }; f.edits.accept.push(g); pushEdit(f, 'accept', g);       // a click on a cell that was left out counts it after all
@@ -357,6 +361,7 @@
       f.n = finalCells(f).length; listFiles(); draw(); showCount();
     });
     canvas.addEventListener('pointermove', e => { if (!drag) return; const p = at(e); drag.x1 = p.x; drag.y1 = p.y; draw(); });
+    canvas.addEventListener('pointercancel', () => { if (drag) { drag = null; draw(); } });
     canvas.addEventListener('pointerup', () => {
       if (!drag) return;
       const f = files[cur], w = Math.abs(drag.x1 - drag.x0), h = Math.abs(drag.y1 - drag.y0);
@@ -435,7 +440,7 @@
         if (i !== cur) {
           let img; try { img = await decode(files[i].file); } catch (_) { files[i].n = null; continue; }
           const tmp = makeCounter(); tmp.load(img);
-          try { files[i].result = await tmp.analyse(engineOptions()); files[i].n = finalCells(files[i]).length; } catch (_) { files[i].n = null; }
+          try { files[i].result = await tmp.analyse(engineOptions()); files[i].sig = JSON.stringify(engineOptions()); files[i].n = finalCells(files[i]).length; } catch (_) { files[i].n = null; }
           tmp.destroy();
         } else { await run(); }
         listFiles();
@@ -444,7 +449,7 @@
       if (cur !== keep) await show(keep);
     }
     async function exportCsv() {
-      if (files.some(f => f.n == null)) await countAll();
+      if (files.some(f => f.n == null || (f.sig && f.sig !== JSON.stringify(engineOptions())))) await countAll();
       const ul = (conc.chamber === 'custom' ? conc.ul : (CHAMBERS.find(c => c.id === conc.chamber) || {}).ul) * Number(conc.squares || 0);
       const q = s => '"' + String(s).replace(/"/g, '""') + '"';
       const rows = [['picture', 'count', 'left_out', 'live', 'dead', 'viable_percent', 'dilution', 'squares', 'volume_ul', 'cells_per_ml'].join(',')];

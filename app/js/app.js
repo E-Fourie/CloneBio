@@ -67,11 +67,11 @@
   try {
     if (Number(localStorage.getItem(CLEAN_KEY)) !== CLEAN_BUILD) { localStorage.removeItem(SPACES_KEY); localStorage.removeItem(SESSION_KEY); localStorage.setItem(CLEAN_KEY, String(CLEAN_BUILD)); }
   } catch (_) { /* no storage: everything starts fresh anyway */ }
-  let spaces = (readJson(SPACES_KEY, []) || []).filter(x => x && x.id && x.name);
+  let spaces = [].concat(readJson(SPACES_KEY, []) || []).filter(x => x && x.id && x.name);
   if (!spaces.length) spaces = [{ id: 's1', name: 'Bench', color: BENCH_COLOURS[7] }];
   for (const z of spaces) if (!z.color) z.color = 'hsl(' + (z.hue == null ? 172 : z.hue) + ' 58% 56%)';
   let activeSpace = spaces[0].id;
-  const pins = new Set(readJson(PINS_KEY, []));
+  const pins = new Set([].concat(readJson(PINS_KEY, [])).filter(x => typeof x === 'string'));
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* kept for this session only */ } };
   const saveSpaces = () => save(SPACES_KEY, spaces.filter(z => !z.folder).map(z => ({ id: z.id, name: z.name, color: z.color })));   // a folder's bench lasts as long as the folder is open
   const pinKey = t => t.path || 'name:' + t.name;
@@ -600,7 +600,8 @@
     input.setAttribute('aria-label', 'Bench name');
     label.textContent = ''; label.appendChild(input);
     input.focus(); input.select();
-    const done = ok => { if (ok && input.value.trim()) { sp.name = input.value.trim(); saveSpaces(); } renderTabs(); };
+    let finished = false;
+    const done = ok => { if (finished) return; finished = true; if (ok && input.value.trim()) { sp.name = input.value.trim(); saveSpaces(); } renderTabs(); };
     input.onkeydown = e => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); e.stopPropagation(); };
     input.onblur = () => done(true);
   }

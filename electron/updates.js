@@ -5,11 +5,25 @@ const REPO = 'E-Fourie/CloneBio';
 const API = 'https://api.github.com/repos/' + REPO + '/releases?per_page=10';
 const PAGE_PREFIX = 'https://github.com/' + REPO + '/';
 
-// -1, 0 or 1 comparing dotted versions such as 0.9.1 and 0.10.0 (a leading v and any -suffix are ignored).
+// -1, 0 or 1 comparing dotted versions such as 0.9.1 and 0.10.0 (a leading v is ignored; a release outranks its own -beta or -rc versions).
 function compare(a, b) {
-  const parts = v => String(v).replace(/^v/i, '').split('-')[0].split('.').map(x => parseInt(x, 10) || 0);
-  const x = parts(a), y = parts(b);
+  const split = v => { const s = String(v).replace(/^v/i, '').split('+')[0], i = s.indexOf('-'); return [i < 0 ? s : s.slice(0, i), i < 0 ? '' : s.slice(i + 1)]; };
+  const [na, pa] = split(a), [nb, pb] = split(b);
+  const x = na.split('.').map(n => parseInt(n, 10) || 0), y = nb.split('.').map(n => parseInt(n, 10) || 0);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; }
+  // same number: a release outranks its own pre-releases, which compare part by part (rc.2 after rc.1)
+  if (pa === pb) return 0;
+  if (!pa) return 1;
+  if (!pb) return -1;
+  const qa = pa.split('.'), qb = pb.split('.');
+  for (let i = 0; i < Math.max(qa.length, qb.length); i++) {
+    if (qa[i] === undefined) return -1;
+    if (qb[i] === undefined) return 1;
+    const ia = /^\d+$/.test(qa[i]), ib = /^\d+$/.test(qb[i]);
+    if (ia && ib) { const d = Number(qa[i]) - Number(qb[i]); if (d) return d < 0 ? -1 : 1; }
+    else if (ia !== ib) return ia ? -1 : 1;
+    else if (qa[i] !== qb[i]) return qa[i] < qb[i] ? -1 : 1;
+  }
   return 0;
 }
 

@@ -33,8 +33,10 @@
     }
     const features = [];
     for (const { f, locs, covered, whole } of recs.values()) {
-      let locations = locs.sort((p, q) => p.from - q.from);
-      if (reverse) locations = locations.map(l => ({ from: total - l.to, to: total - l.from, strand: -l.strand })).sort((p, q) => p.from - q.from);
+      // a minus strand join is kept in the order it is read (last part first), a plus strand one first part first
+      const inOrder = ls => ls.sort((p, q) => ((ls[0].strand || 0) < 0 ? q.from - p.from : p.from - q.from));
+      let locations = inOrder(locs);
+      if (reverse) locations = inOrder(locations.map(l => ({ from: total - l.to, to: total - l.from, strand: -l.strand })));
       const qualifiers = JSON.parse(JSON.stringify(f.qualifiers || {}));
       if (covered < whole) qualifiers.note = (qualifiers.note || []).concat(['partial: the original annotation continues beyond the copied stretch']);
       features.push({ type: f.type, name: f.name, strand: reverse ? -(f.strand || 0) : f.strand, locations, qualifiers, color: f.color });

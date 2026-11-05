@@ -36,6 +36,10 @@
       const m = one(loc.from, loc.to);
       return m ? [Object.assign({}, loc, m)] : [];
     }
+    // an insertion exactly at the origin lies inside a feature that runs over it: the feature grows to hold the new bases
+    if (from === to && L > 0 && (from === 0 || from === oldN)) {
+      return [from === 0 ? Object.assign({}, loc, { from: loc.from + L, to: loc.to + L }) : Object.assign({}, loc)];
+    }
     const p1 = one(loc.from, oldN), p2 = one(0, loc.to);
     if (p1 && p2 && p1.to === newN && p2.from === 0) {
       // still one wrapped range; if the gap between its ends was removed it now covers everything

@@ -26,8 +26,12 @@
     const out = [];
     for (const f of doc.features) {
       if (f.type !== 'primer_bind') continue;
-      const loc = f.locations[0], strand = f.strand || loc.strand || 1;
-      const site = dna.sliceRange(doc.seq, { from: Math.min(...f.locations.map(l => l.from)), to: Math.max(...f.locations.map(l => l.to)) });
+      // a primer over the origin is written as two parts (…n and 1…); put them back together
+      let locs = f.locations;
+      const n = doc.seq.length, tail = locs.findIndex(l => l.to === n && l.from < n), head = locs.findIndex(l => l.from === 0 && l.to > 0);
+      if (locs.length === 2 && tail >= 0 && head >= 0 && tail !== head) locs = [Object.assign({}, locs[tail], { to: locs[head].to })];
+      const loc = locs[0], strand = f.strand || loc.strand || 1;
+      const site = locs.length === 1 ? dna.sliceRange(doc.seq, { from: loc.from, to: loc.to }) : dna.sliceRange(doc.seq, { from: Math.min(...locs.map(l => l.from)), to: Math.max(...locs.map(l => l.to)) });
       const derived = strand < 0 ? dna.reverseComplement(site) : site;
       const seq = noteSequence(f) || derived;
       out.push({ key: 'f' + f.id, name: f.name || 'primer', seq, from: loc.from, to: loc.to, strand, featureId: f.id, bound: true, tail: Math.max(0, seq.length - dna.rangeLength(loc, doc.seq.length)) });

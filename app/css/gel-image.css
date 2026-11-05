@@ -54,7 +54,8 @@
 /* lanes, objects and the band table */
 .gi .lanelist { display: flex; flex-direction: column; gap: 3px; max-height: 210px; overflow: auto; }
 .gi .lrow { display: grid; grid-template-columns: 24px 1fr 26px; gap: 6px; align-items: center; padding: 3px 4px; border: 1px solid transparent; border-radius: 7px; }
-.gi .lrow.sel, .gi .lrow .n { text-align: center; font: 700 11.5px ui-monospace, Menlo, monospace; cursor: pointer; }
+.gi .lrow.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.gi .lrow .n { text-align: center; font: 700 11.5px ui-monospace, Menlo, monospace; cursor: pointer; }
 .gi .lrow input { padding: 3px 6px; }
 .gi .xbtn { display: grid; place-items: center; padding: 3px; border: 0; background: none; color: var(--muted); }
 .gi .xbtn:hover { background: color-mix(in srgb, var(--error) 16%, var(--panel)); color: var(--error); }

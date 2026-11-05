@@ -70,7 +70,9 @@
       const q = options.getQuery(), mine = ++token;
       state.running = true; state.error = ''; state.result = null; state.progress = 'Sending to NCBI…';
       draw();
-      const r = await Host.blast.run({ seq: q.seq, program: q.protein ? 'blastp' : state.prog === 'megablast' ? 'blastn' : state.prog, megablast: state.prog === 'megablast', database: state.db, email: options.getEmail ? options.getEmail() : '' });
+      let r;
+      try { r = await Host.blast.run({ seq: q.seq, program: q.protein ? 'blastp' : state.prog === 'megablast' ? 'blastn' : state.prog, megablast: state.prog === 'megablast', database: state.db, email: options.getEmail ? options.getEmail() : '' }); }
+      catch (e) { r = { error: 'The search could not be run: ' + (e && e.message ? e.message : 'unknown error') }; }
       if (mine !== token) return;
       state.running = false;
       if (r.error) state.error = r.error; else { state.result = r; state.result.query = { seq: q.seq }; }

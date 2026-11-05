@@ -11,12 +11,12 @@ const DATABASES = new Set(['core_nt', 'nt', 'refseq_select', 'nr', 'swissprot', 
 
 function create(opts) {
   const o = Object.assign({ fetch: globalThis.fetch, now: () => Date.now(), sleep: ms => new Promise(r => setTimeout(r, ms)), tool: 'CloneBio', email: '', gap: MIN_GAP_MS, poll: POLL_MS, firstWait: FIRST_WAIT_MS, maxWait: MAX_WAIT_MS }, opts || {});
-  let lastRequest = 0;
+  const st = o.state || { last: 0 };
 
   async function request(method, params) {
-    const wait = lastRequest + o.gap - o.now();
+    const wait = st.last + o.gap - o.now();
     if (wait > 0) await o.sleep(wait);
-    lastRequest = o.now();
+    st.last = o.now();
     const p = new URLSearchParams(Object.assign({ tool: o.tool }, o.email ? { email: o.email } : {}, params));
     const res = method === 'POST'
       ? await o.fetch(HOST, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: p.toString() })
