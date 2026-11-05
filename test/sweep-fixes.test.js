@@ -47,3 +47,13 @@ test('one piece does not assemble into an empty ring', () => {
   const piece = A.bluntFragment(F.makeDoc({ name: 'x', seq: 'ACGTTGCAAGCTTGGATCCAATTC'.repeat(3) }), 0, 72);
   assert.deepStrictEqual(CL.overlapAssemble([piece], { minOverlap: 15 }), []);
 });
+
+test('Golden Gate takes only Type IIS enzymes', () => {
+  const enz = require(C + 'enzymes.js'), CL = require(C + 'cloning.js'), L = require(C + 'enzymelists.js');
+  for (const n of L.GG) if (enz.byName[n]) assert.ok(enz.isTypeIIS(enz.byName[n]), n + ' should be Type IIS');
+  assert.ok(!enz.isTypeIIS(enz.byName.EcoRI));
+  const doc = F.makeDoc({ name: 'v', seq: 'ACGT'.repeat(30), circular: true });
+  const r = CL.goldenGate({ enzyme: 'EcoRI', parts: [{ doc }, { doc }] });
+  assert.ok(r.errors.some(m => /Type IIS/.test(m)));
+  assert.throws(() => CL.goldenGatePart({ enzyme: 'EcoRI', cds: 'ATG', left: 'AATT', right: 'GCTT' }), /Type IIS/);
+});

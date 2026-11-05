@@ -816,3 +816,11 @@ label.st-grid input[type=email] { width: 100%; min-width: 320px; }
 /* a primer that has a tail is one stepped outline, drawn as an SVG shape */
 svg.sv-pbox, svg.sv-pbox.b { position: absolute; height: auto; margin-top: 0; border: 0; border-radius: 0; background: none; overflow: visible; pointer-events: none; }
 svg.sv-pbox path { fill: color-mix(in srgb, var(--primer) 9%, transparent); stroke: var(--primer); stroke-width: 1.5; stroke-linejoin: round; pointer-events: auto; cursor: pointer; }
+
+/* alignment: one question at a time, the rarer choices folded away */
+.al-refsel, .al-how { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.al-refsel select, .al-how select { width: 100%; }
+.al-adv > .al-how { margin: 6px 0 10px; }
+.al-display { position: relative; margin-left: auto; }
+.al-display summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 4px 2px; }
+.al-displaybox { position: absolute; right: 0; top: 100%; z-index: 5; display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 6px 20px rgba(0, 0, 0, .18); min-width: 190px; }

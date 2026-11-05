@@ -129,8 +129,18 @@
           </details>
         </div>
         <div class="card">
+          <h4>Size standard <span class="gi-tip" title="Pick the lane that holds the marker and the marker itself. Every band then gets a size, worked out from where it ran between the marker bands.">?</span></h4>
+          <div class="grid c2">
+            <div><div class="note">Sample</div><select id="gi-sel-skind"><option value="dna">DNA (bp)</option><option value="protein">Protein / Western (kDa)</option></select></div>
+            <div><div class="note">Marker lane</div><select id="gi-sel-mlane"></select></div>
+          </div>
+          <div><div class="note">Marker</div><select id="gi-sel-ladder" style="width:100%"></select></div>
+          <div id="gi-cal-custom" class="hidden"><div class="note">Sizes, largest first (comma separated)</div><input type="text" id="gi-t-msizes" placeholder="250, 150, 100, 75, 50" style="width:100%;box-sizing:border-box"></div>
+          <p class="note" id="gi-cal-note">Detect bands, then choose the marker lane.</p>
+        </div>
+        <div class="card">
           <h4>Results</h4>
-          <div class="tscroll"><table class="bt"><thead><tr><th>Lane</th><th>#</th><th>Rf</th><th>% lane</th><th>Int. density</th></tr></thead><tbody id="gi-btbody"></tbody></table></div>
+          <div class="tscroll"><table class="bt"><thead><tr><th>Lane</th><th>#</th><th>Rf</th><th id="gi-th-size">Size</th><th>% lane</th><th>Int. density</th></tr></thead><tbody id="gi-btbody"></tbody></table></div>
           <p class="note" id="gi-bt-note">Showing the selected lane (or all lanes if none selected).</p>
         </div>
       </div>
@@ -318,6 +328,7 @@ const S = {
   invert: false, black: 0, white: 1, gamma: 1, showSat: false,
   zoom: 1, panX: 0, panY: 0, tool: 'select',
   lanes: [], bands: [], annos: [],
+  cal: { kind: 'dna', ladder: null, lane: null, custom: '' },
   laneSel: null, bandSel: null, sel: null,
   showLanes: true, showBands: true, showLabels: true, group: false, linkW: true,
   pol: 'auto', sens: 50, basePct: 0.08, doBase: true,
@@ -1216,14 +1227,63 @@ $('b-lauto').addEventListener('click', () => { S.laneStyle.color = null; if (S.i
 
 /* ---------- band table / profile ---------- */
 function fmtInt(v) { return v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'k' : v.toFixed(0); }
+/* ---------- size standard: a size for every band, from the marker lane ---------- */
+function calKinds() { return S.cal.kind === 'protein' ? 'kDa' : 'bp'; }
+function calLadders() {
+  const A = CB.gelimage;
+  return S.cal.kind === 'protein' ? A.PROTEIN_LADDERS.map(l => ({ id: l.id, name: l.name, sizes: l.sizes })) : CB.gel.LADDERS.map(l => ({ id: l.id, name: l.name, sizes: l.bands.slice().sort((a, b) => b - a) }));
+}
+function calSizes() {
+  if (S.cal.ladder === 'custom') return CB.gelimage.parseSizes(S.cal.custom);
+  const list = calLadders(), l = list.find(x => x.id === S.cal.ladder) || list[0];
+  return l ? l.sizes : [];
+}
+// the markers (position and size) read from the marker lane, matched from the top band down, or null when there are not enough
+function calMarkers() {
+  const lane = S.lanes.find(l => String(l.id) === String(S.cal.lane)) || laneOrder()[0];
+  if (!lane) return null;
+  const bs = S.bands.filter(b => b.laneId === lane.id).sort((a, b) => a.yc - b.yc), sizes = calSizes(), n = Math.min(bs.length, sizes.length);
+  if (n < 2) return null;
+  const mk = []; for (let i = 0; i < n; i++) mk.push({ rf: (bs[i].yc - lane.y0) / Math.max(1, lane.y1 - lane.y0), size: sizes[i] });
+  return { lane, markers: mk, bands: bs.length, ladder: sizes.length };
+}
+function fmtSize(v) { return S.cal.kind === 'protein' ? String(v >= 100 ? Math.round(v) : Number(v.toPrecision(3))) : String(Math.round(v)); }
+function sizeText(b, l, cal) {
+  if (!cal) return '';
+  const r = CB.gelimage.sizeFromMarkers(cal.markers, [(b.yc - l.y0) / Math.max(1, l.y1 - l.y0)]);
+  return r ? (r[0].outside ? '≈ ' : '') + fmtSize(r[0].size) : '';
+}
+function syncCalUI() {
+  if (!$('sel-skind')) return;
+  const c = S.cal, list = calLadders();
+  if (c.ladder !== 'custom' && !list.some(l => l.id === c.ladder)) c.ladder = c.kind === 'protein' ? list[0].id : ((CB.defaults && CB.defaults.get('gelLadder') && list.some(l => l.id === CB.defaults.get('gelLadder'))) ? CB.defaults.get('gelLadder') : list[0].id);
+  $('sel-skind').value = c.kind;
+  $('sel-ladder').innerHTML = list.map(l => '<option value="' + l.id + '">' + l.name + '</option>').join('') + '<option value="custom">Custom sizes…</option>';
+  $('sel-ladder').value = c.ladder;
+  $('cal-custom').classList.toggle('hidden', c.ladder !== 'custom');
+  const order = laneOrder(), keep = c.lane != null && order.some(l => String(l.id) === String(c.lane)) ? String(c.lane) : (order[0] ? String(order[0].id) : null);
+  c.lane = keep;
+  $('sel-mlane').innerHTML = order.map(l => '<option value="' + l.id + '">Lane ' + laneIndex(l) + (l.label ? ' · ' + String(l.label).replace(/[<>&"]/g, '') : '') + '</option>').join('');
+  if (keep) $('sel-mlane').value = keep;
+  const mk = calMarkers(), th = $('th-size'); th.textContent = mk ? 'Size (' + calKinds() + ')' : 'Size';
+  $('cal-note').textContent = !order.length ? 'Detect lanes and bands first.' : !mk ? 'The marker lane needs at least two detected bands, and the marker at least two sizes.'
+    : (mk.bands !== mk.ladder ? 'The marker lane has ' + mk.bands + ' bands and the marker ' + mk.ladder + ' sizes, so they are matched from the top. Add or remove bands in that lane if this is wrong. ' : '') + '“≈” marks a size outside the marker bands, which is only a rough guide.';
+}
+function calChanged() { syncCalUI(); renderBandTable(); }
+$('sel-skind').addEventListener('change', e => { S.cal.kind = e.target.value; S.cal.ladder = null; calChanged(); });
+$('sel-ladder').addEventListener('change', e => { S.cal.ladder = e.target.value; calChanged(); });
+$('sel-mlane').addEventListener('change', e => { S.cal.lane = e.target.value; calChanged(); });
+$('t-msizes').addEventListener('input', e => { S.cal.custom = e.target.value; syncCalUI(); renderBandTable(); });
+
 function renderBandTable() {
+  syncCalUI(); const cal = calMarkers();
   const tb = $('btbody'); tb.innerHTML = ''; const order = laneOrder(); let rows = 0;
   const lanes = S.laneSel ? order.filter(l => l.id === S.laneSel) : order;
   for (const l of lanes) {
     const bs = S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc);
     bs.forEach((b, i) => {
       const tr = document.createElement('tr'); if (b.id === S.bandSel) tr.className = 'sel'; const rf = (b.yc - l.y0) / Math.max(1, l.y1 - l.y0);
-      tr.innerHTML = '<td>' + (l.label || laneIndex(l)) + '</td><td>' + (i + 1) + '</td><td>' + rf.toFixed(3) + '</td><td>' + b.pct.toFixed(1) + '</td><td>' + fmtInt(b.area) + '</td>';
+      tr.innerHTML = '<td>' + (l.label || laneIndex(l)) + '</td><td>' + (i + 1) + '</td><td>' + rf.toFixed(3) + '</td><td>' + sizeText(b, l, cal) + '</td><td>' + b.pct.toFixed(1) + '</td><td>' + fmtInt(b.area) + '</td>';
       tr.addEventListener('click', () => selectBand(b)); tb.appendChild(tr); rows++;
     });
   }
@@ -1251,8 +1311,9 @@ $('pcv').addEventListener('click', e => {
 });
 $('b-csv').addEventListener('click', () => {
   if (!S.bands.length) { toast('No bands to export'); return; }
-  const rows = [['lane', 'label', 'band', 'y_centre_px', 'y_top_px', 'y_bottom_px', 'Rf', 'peak_intensity', 'integrated_density', 'percent_of_lane_bands']];
-  for (const l of laneOrder()) S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc).forEach((b, i) => rows.push([laneIndex(l), '"' + (l.label || '').replace(/"/g, '""') + '"', i + 1, b.yc.toFixed(1), b.y0.toFixed(0), b.y1.toFixed(0), ((b.yc - l.y0) / (l.y1 - l.y0)).toFixed(4), Math.round(b.peak * 65535), Math.round(b.area), b.pct.toFixed(2)]));
+  const rows = [['lane', 'label', 'band', 'y_centre_px', 'y_top_px', 'y_bottom_px', 'Rf', 'peak_intensity', 'integrated_density', 'percent_of_lane_bands', 'size_' + calKinds()]];
+  const calc = calMarkers();
+  for (const l of laneOrder()) S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc).forEach((b, i) => rows.push([laneIndex(l), '"' + (l.label || '').replace(/"/g, '""') + '"', i + 1, b.yc.toFixed(1), b.y0.toFixed(0), b.y1.toFixed(0), ((b.yc - l.y0) / (l.y1 - l.y0)).toFixed(4), Math.round(b.peak * 65535), Math.round(b.area), b.pct.toFixed(2), calc ? (() => { const r = CB.gelimage.sizeFromMarkers(calc.markers, [(b.yc - l.y0) / (l.y1 - l.y0)]); return r ? (r[0].outside ? '~' : '') + Number(r[0].size.toPrecision(4)) : ''; })() : '']));
   saveBlob(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }), S.name + '_bands.csv');
 });
 
@@ -1308,7 +1369,7 @@ $('b-ladder').addEventListener('click', async () => {
   const o = laneOrder(); if (!o.length) { toast('Detect lanes (and bands) first'); return; }
   const first = o[0], bs = S.bands.filter(b => b.laneId === first.id).sort((a, b) => a.yc - b.yc);
   if (!bs.length) { toast('Detect bands first — labels snap to the first lane\'s bands'); return; }
-  const txt = await askText('Marker sizes from the top band down (comma separated):', '10000,8000,6000,5000,4000,3000,2000,1500,1000,500'); if (!txt) return;
+  const dflt = calSizes(); const txt = await askText('Marker sizes from the top band down (comma separated):', (dflt.length ? dflt : [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500, 1000, 500]).join(',')); if (!txt) return;
   const sizes = txt.split(/[,\s;]+/).filter(Boolean); pushUndo(); const d = defaults(), gap = d.size * 0.5;
   sizes.slice(0, bs.length).forEach((s, i) => { const a = newAnno('text', { text: s, x: 0, y: 0, align: 'right', bold: false }); a.size = Math.round(d.size * 0.85); const g = textGeom(a); a.x = first.x - gap - g.w; a.y = bs[i].yc - g.h / 2; S.annos.push(a); });
   renderObjList(); schedule();

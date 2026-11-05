@@ -156,5 +156,9 @@
     return names.map(n => byName[n]).filter(Boolean);
   }
 
-  return { catalog, prototypes, protoNames, byName, isModDependent, suppliers: data.suppliers, rebaseVersion: data.rebaseVersion, isPalindrome, overhangOf, overhangKind, findSites, scan, overhangSequence, digest, cutCount, enzymesNamed };
+  // Type IIS: the enzyme cuts away from its recognition site (outside the site, on at least one strand), which is what lets Golden Gate
+  // leave a chosen overhang that does not depend on the site itself.
+  const isTypeIIS = e => !!e && (e.top < 0 || e.top > e.site.length || e.bottom < 0 || e.bottom > e.site.length);
+
+  return { catalog, prototypes, protoNames, byName, isTypeIIS, isModDependent, suppliers: data.suppliers, rebaseVersion: data.rebaseVersion, isPalindrome, overhangOf, overhangKind, findSites, scan, overhangSequence, digest, cutCount, enzymesNamed };
 });

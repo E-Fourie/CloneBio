@@ -50,7 +50,7 @@
       { key: 'gelImgDpi', group: 'Gel images', label: 'Resolution written into the file (DPI)', kind: 'number', min: 36, max: 2400 },
       { key: 'gelImgMarkup', group: 'Gel images', label: 'Saved pictures include annotations and lane labels', kind: 'select', options: [['true', 'Yes'], ['false', 'No']] },
       { key: 'gelImgOutlines', group: 'Gel images', label: 'Saved pictures include lane outlines and band boxes', kind: 'select', options: [['true', 'Yes'], ['false', 'No']] },
-      { key: 'ggEnzyme', group: 'Cloning', label: 'Golden Gate enzyme', kind: 'text', placeholder: 'BsaI' },
+      { key: 'ggEnzyme', group: 'Cloning', label: 'Golden Gate enzyme', kind: 'select', options: (CB.enzymelists && CB.enzymes ? CB.enzymelists.GG.filter(n => CB.enzymes.byName[n]).concat(CB.enzymes.prototypes.filter(x => CB.enzymes.isTypeIIS(x) && !CB.enzymelists.GG.includes(x.name)).map(x => x.name).sort()) : ['BsaI']).map(n => [n, n]), help: 'Only Type IIS enzymes, which cut outside their own site, can be used.' },
       { key: 'overlapBases', group: 'Cloning', label: 'Overlap assembly: overlap at each joint (bases)', kind: 'number', min: 10, max: 80 },
       { key: 'overlapMin', group: 'Cloning', label: 'Smallest overlap to accept (bases)', kind: 'number', min: 8, max: 60 },
       { key: 'blastProgram', group: 'BLAST', label: 'DNA search type', kind: 'select', options: [['megablast', 'Megablast (very similar sequences)'], ['blastn', 'blastn (somewhat similar sequences)']] },

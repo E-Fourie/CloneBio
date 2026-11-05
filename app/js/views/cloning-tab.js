@@ -91,6 +91,13 @@
       if (!raw) return undefined;
       return raw.doc.molecule === 'protein' ? derive(raw, wrap, avoid) : raw;
     };
+    // only Type IIS enzymes (those that cut outside their own site) can do Golden Gate: the usual ones first, then the rest
+    const iisOptions = chosen => {
+      const GGN = CB.enzymelists.GG.filter(n => CB.enzymes.byName[n]);
+      const rest = CB.enzymes.prototypes.filter(x => CB.enzymes.isTypeIIS(x) && !GGN.includes(x.name)).map(x => x.name).sort((a, b) => a.localeCompare(b));
+      const opt = n => '<option' + (n === chosen ? ' selected' : '') + '>' + esc(n) + '</option>';
+      return '<optgroup label="Usual for Golden Gate">' + GGN.map(opt).join('') + '</optgroup><optgroup label="Other Type IIS enzymes">' + rest.map(opt).join('') + '</optgroup>';
+    };
     const enzNames = text => {
       const names = [], bad = [];
       for (const w of String(text || '').split(/[\s,;]+/).filter(Boolean)) { const n = lookup.get(w.toLowerCase()); if (n) { if (!names.includes(n)) names.push(n); } else bad.push(w); }
@@ -154,7 +161,7 @@
       if (m === 'golden') {
         const s = state.golden;
         return '<p class="cl-help">Each sequence is cut with a Type IIS enzyme: the shared one below, or its own if you choose one for that row (for example when the vector needs a different enzyme from the parts). The piece that has lost every site is kept, and pieces join through their matching overhangs. The first sequence is the destination vector; the others are parts.</p>' +
-          '<div class="cl-grid"><label>Enzyme<input class="wb-search" list="cb-enzymes" data-f="enzyme" value="' + esc(s.enzyme) + '"></label></div>' +
+          '<div class="cl-grid"><label>Enzyme<select class="wb-select" data-f="enzyme">' + iisOptions(s.enzyme) + '</select></label></div>' +
           '<div class="cl-rows">' + s.parts.map((p, i) => '<div class="cl-row"><span class="cl-n">' + (i === 0 ? 'Vector' : 'Part ' + i) + '</span>' + seqSelect('data-part="' + i + '"', p.tabId, i === 0) + '<label class="cl-mini">enzyme<select class="wb-select" data-part="' + i + '" data-pf3="enzyme"><option value="">same as above</option>' + CB.enzymelists.GG.map(n => '<option' + (n === p.enzyme ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' + (i > 0 && isProteinTab(p.tabId) ? '<label class="cl-mini">left overhang<input class="wb-search" data-part="' + i + '" data-pf2="left" maxlength="4" placeholder="4 bases" value="' + esc(p.left || '') + '"></label><label class="cl-mini">right overhang<input class="wb-search" data-part="' + i + '" data-pf2="right" maxlength="4" placeholder="4 bases" value="' + esc(p.right || '') + '"></label>' : '') + (s.parts.length > 2 ? '<button type="button" data-del-part="' + i + '" aria-label="Remove this part">×</button>' : '') + '</div>').join('') + '</div>' +
           '<div class="cl-actions"><button type="button" data-add-part="1">+ Add a part</button><button type="button" class="primary" data-run="1">Assemble</button></div>';
       }

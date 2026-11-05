@@ -134,3 +134,17 @@ test('lanes run down to the end of the gel, not just to the last band', () => {
   assert.ok(r.y1 >= 315 && r.y1 <= 345, 'ends at the gel edge: ' + r.y1);
   assert.ok(r.y0 > 30 && r.y0 < 80, 'and starts under the wells: ' + r.y0);
 });
+
+test('sizes from markers: log-linear between markers, flagged outside them', () => {
+  const kd = [100, 50, 25, 10];                                  // a ladder that runs evenly in log size
+  const markers = kd.map((size, i) => ({ rf: 0.1 + i * 0.2, size }));
+  const r = A.sizeFromMarkers(markers, [0.1, 0.2, 0.3, 0.05, 0.9]);
+  assert.ok(Math.abs(r[0].size - 100) < 1e-9 && !r[0].outside);
+  assert.ok(Math.abs(r[2].size - 50) < 1e-9);                    // a marker is read back as itself
+  assert.ok(r[1].size < 100 && r[1].size > 50);                  // between 100 and 50
+  assert.ok(Math.abs(r[1].size - Math.sqrt(100 * 50)) < 1e-9);    // halfway in log
+  assert.ok(r[3].outside && r[3].size > 100 && r[4].outside && r[4].size < 10);
+  assert.strictEqual(A.sizeFromMarkers([{ rf: 0.3, size: 10 }], [0.3]), null);
+  assert.deepStrictEqual(A.parseSizes('25, 100 50;oops 10'), [100, 50, 25, 10]);
+  assert.ok(A.PROTEIN_LADDERS.every(l => l.sizes.every((v, i, a) => !i || v < a[i - 1])));
+});

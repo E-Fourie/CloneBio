@@ -19,7 +19,7 @@
   const BARS = '▁▂▃▄▅▆▇█';
 
   function createAlignmentTab(host, options) {
-    const state = { mode: 'reads', picked: new Set(), ref: null, pasted: [], dots: true, colour: false, size: 13, pasteOpen: false, bam: null, bamView: null, scoring: { match: Number(CB.defaults.get('alignMatch')), mismatch: Number(CB.defaults.get('alignMismatch')), gapOpen: Number(CB.defaults.get('alignGapOpen')), gapExtend: Number(CB.defaults.get('alignGapExtend')) }, result: null, error: '', busy: false, per: 60 };
+    const state = { mode: 'reads', picked: new Set(), ref: null, pasted: [], dots: true, colour: false, size: 13, pasteOpen: false, seqMode: 'reads', bam: null, bamView: null, scoring: { match: Number(CB.defaults.get('alignMatch')), mismatch: Number(CB.defaults.get('alignMismatch')), gapOpen: Number(CB.defaults.get('alignGapOpen')), gapExtend: Number(CB.defaults.get('alignGapExtend')) }, result: null, error: '', busy: false, per: 60 };
     let nextPaste = 1;
     const modes = () => MODES.filter(m => m[0] !== 'bam' || options.bam);
 
@@ -44,33 +44,34 @@
       if (!bamMode && state.ref && !state.picked.has(state.ref)) state.ref = null;
       if (!state.ref && !bamMode && state.picked.size) state.ref = [...state.picked][0];
       const refSeq = seqs.find(s => s.key === state.ref);
-      let h = '<div class="al-head"><h2>Alignment</h2><p class="al-sub">Line up sequences, or show sequencing reads, to see where they match and where they differ.</p></div>';
-      h += '<div class="al-seg" role="group" aria-label="What to align">' + modes().map(([id, label, tip]) => '<button type="button" data-mode="' + id + '" class="' + (state.mode === id ? 'on' : '') + '" aria-pressed="' + (state.mode === id) + '" title="' + esc(tip) + '">' + label + '</button>').join('') + '</div>';
-      if (state.mode === 'reads' || bamMode) {
-        h += '<div class="al-refcard' + (refSeq ? '' : ' empty') + '"><span class="al-badge">Reference</span>' + (refSeq ? '<b title="' + esc(refSeq.name) + '">' + esc(refSeq.name) + '</b><span class="al-meta">' + fmt(refSeq.seq.length) + unit(refSeq) + '</span>' : '<span class="al-meta">' + (bamMode ? 'Choose the sequence the reads were aligned to.' : 'Tick sequences below, then choose which one is the reference.') + '</span>') + '</div>';
-      }
+      let h = '<div class="al-head"><h2>Alignment</h2><p class="al-sub">' + (bamMode ? 'Show the reads of a BAM file against a reference.' : 'Tick the sequences to compare, then press Align.') + '</p></div>';
+      // the BAM view is a different job, so it is a separate choice; the three ways of lining up sequences are under More options
+      if (options.bam) h += '<div class="al-seg" role="group" aria-label="What to do">' + [['seq', 'Align sequences', !bamMode], ['bam', 'Show BAM reads', bamMode]].map(([id, label, on]) => '<button type="button" data-top="' + id + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + label + '</button>').join('') + '</div>';
       if (bamMode) {
+        h += '<div class="al-refcard' + (refSeq ? '' : ' empty') + '"><span class="al-badge">Reference</span>' + (refSeq ? '<b title="' + esc(refSeq.name) + '">' + esc(refSeq.name) + '</b><span class="al-meta">' + fmt(refSeq.seq.length) + unit(refSeq) + '</span>' : '<span class="al-meta">Choose the sequence the reads were aligned to.</span>') + '</div>';
         h += '<div class="al-label">Reads</div><div class="al-bamfile">' + (state.bam ? '<span class="al-iname" title="' + esc(state.bam.path || state.bam.name) + '">' + esc(state.bam.name) + '</span><span class="al-meta">' + state.bam.references.length + ' reference' + (state.bam.references.length === 1 ? '' : 's') + '</span>' : '<span class="al-meta">No BAM file chosen yet.</span>') + '</div>';
         h += '<button type="button" class="al-add" data-act="choosebam">' + (state.bam ? 'Choose another BAM file…' : 'Choose a BAM file…') + '</button>';
       }
-      h += '<div class="al-label">' + (bamMode ? 'Reference sequence' : 'Sequences') + (bamMode ? '' : ' <span class="al-count">' + state.picked.size + ' chosen</span>') + '</div>';
+      h += '<div class="al-label">' + (bamMode ? 'Reference sequence' : 'Sequences') + (bamMode ? '' : ' <span class="al-count">' + state.picked.size + ' ticked</span>') + '</div>';
       h += '<div class="al-list">' + (seqs.length ? seqs.map(s => {
-        const on = state.picked.has(s.key), isRef = (state.mode === 'reads' || bamMode) && state.ref === s.key;
-        return '<div class="al-item' + (on || (bamMode && isRef) ? ' on' : '') + (isRef ? ' ref' : '') + '">' +
+        const on = state.picked.has(s.key), isRef = bamMode && state.ref === s.key;
+        return '<div class="al-item' + (on || isRef ? ' on' : '') + (isRef ? ' ref' : '') + '">' +
           (bamMode ? '<button type="button" class="al-pickref" data-makeref="' + esc(s.key) + '" aria-pressed="' + isRef + '"><span class="al-iname" title="' + esc(s.name) + '">' + esc(s.name) + '</span></button>' :
             '<label class="al-pick"><input type="checkbox" data-pick="' + esc(s.key) + '"' + (on ? ' checked' : '') + '><span class="al-iname" title="' + esc(s.name) + '">' + esc(s.name) + '</span></label>') +
-          '<span class="al-meta">' + fmt(s.seq.length) + unit(s) + '</span><span class="al-tag">' + esc(s.source) + '</span>' +
-          (state.mode === 'reads' && on && !isRef ? '<button type="button" class="al-mini" data-makeref="' + esc(s.key) + '" title="Align the others against this one">Make reference</button>' : '') +
-          (isRef ? '<span class="al-badge small">ref</span>' : '') +
+          '<span class="al-meta">' + fmt(s.seq.length) + unit(s) + '</span>' +
           (s.pasted ? '<button type="button" class="al-x" data-del="' + esc(s.key) + '" aria-label="Remove ' + esc(s.name) + '">×</button>' : '') + '</div>';
-      }).join('') : '<p class="al-empty">No sequences yet. Open sequences as tabs, import a FASTA file, or paste one.</p>') + '</div>';
+      }).join('') : '<p class="al-empty">No sequences yet. Open sequences as tabs, or add one below.</p>') + '</div>';
       h += '<div class="al-adds"><button type="button" class="al-add" data-act="import">Open a file…</button><button type="button" class="al-add" data-act="togglepaste" aria-expanded="' + state.pasteOpen + '">Paste a sequence</button></div>';
       if (state.pasteOpen) h += '<div class="al-paste"><input class="wb-search" data-paste="name" placeholder="Name (optional)"><textarea class="st-text mono" rows="4" data-paste="text" placeholder="Paste bases or amino acids, or FASTA" spellcheck="false"></textarea><button type="button" data-act="paste">Add to the list</button></div>';
       if (!bamMode) {
-        const sc = state.scoring;
-        h += '<details class="al-adv"><summary>Scoring</summary><div class="al-score">' + [['match', 'Match (DNA)'], ['mismatch', 'Mismatch (DNA)'], ['gapOpen', 'Gap open'], ['gapExtend', 'Gap extend']].map(([k, l]) => '<label>' + l + '<input class="wb-search" type="number" step="any" data-sc="' + k + '" value="' + sc[k] + '"></label>').join('') + '</div><p class="al-note">A gap of k bases costs the opening cost plus (k − 1) × the extension cost. Proteins use BLOSUM62.</p></details>';
+        const sc = state.scoring, picked = seqs.filter(x => state.picked.has(x.key));
+        // with more than one ticked and the usual way of working, which one is the reference is the only question that matters
+        if (state.mode === 'reads' && picked.length >= 2) h += '<label class="al-refsel">Compare the others with<select data-refsel>' + picked.map(x => '<option value="' + esc(x.key) + '"' + (x.key === state.ref ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>';
+        h += '<details class="al-adv"><summary>More options</summary>' +
+          '<label class="al-how">How to line them up<select data-how>' + [['reads', 'Against one reference (reads)'], ['global', 'Whole sequences, end to end'], ['local', 'Best matching part of two']].map(([v, l]) => '<option value="' + v + '"' + (state.mode === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
+          '<div class="al-score">' + [['match', 'Match (DNA)'], ['mismatch', 'Mismatch (DNA)'], ['gapOpen', 'Gap open'], ['gapExtend', 'Gap extend']].map(([k, l]) => '<label>' + l + '<input class="wb-search" type="number" step="any" data-sc="' + k + '" value="' + sc[k] + '"></label>').join('') + '</div><p class="al-note">A gap of k bases costs the opening cost plus (k − 1) × the extension cost. Proteins use BLOSUM62.</p></details>';
         h += '<button type="button" class="primary al-run" data-act="run"' + (state.picked.size < 2 || state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Aligning…' : 'Align') + '</button>';
-        h += '<p class="al-hint">' + (state.picked.size < 2 ? 'Choose at least two sequences.' : state.mode === 'local' && state.picked.size !== 2 ? 'A local alignment compares exactly two sequences.' : '') + '</p>';
+        h += '<p class="al-hint">' + (state.picked.size < 2 ? 'Tick at least two sequences.' : state.mode === 'local' && state.picked.size !== 2 ? 'A best-matching-part alignment compares exactly two sequences.' : '') + '</p>';
       } else {
         h += '<p class="al-hint">' + (!state.bam ? 'Choose a BAM file to see its reads.' : !state.ref ? 'Choose the reference sequence.' : 'Showing the reads. Duplicate, secondary and supplementary reads are left out.') + '</p>';
       }
@@ -178,11 +179,12 @@
       }
       const rows = r.rows, len = rows[0].length, prot = r.molecule === 'protein', ref = rows[0];
       let h = '<div class="al-bar"><div class="al-title">' + (r.kind === 'reads' ? 'Against ' + esc(r.names[0]) : r.kind === 'local' ? 'Best matching part' : 'Whole sequences') + ' <span class="al-meta">' + fmt(len) + ' columns' + (r.score != null ? ' · score ' + (Math.round(r.score * 10) / 10) : '') + '</span></div>' +
-        '<div class="al-tools"><label class="wb-check"><input type="checkbox" data-dots' + (state.dots ? ' checked' : '') + '> Dots for matches</label>' +
-        '<label class="wb-check"><input type="checkbox" data-colour' + (state.colour ? ' checked' : '') + '> Colour the letters</label>' +
-        '<label class="al-size">Text <input type="range" min="10" max="18" value="' + state.size + '" data-size aria-label="Text size"></label>' +
+        '<div class="al-tools">' +
         (r.kind === 'reads' && /^t\d+$/.test(r.refKey || '') && options.showOnReference && r.molecule !== 'protein' ? '<button type="button" class="primary" data-act="show-under">Show under ' + esc(r.names[0]) + '</button>' : '') +
-        '<button type="button" data-act="fasta">Save as FASTA</button><button type="button" data-act="copy">Copy</button></div></div>';
+        '<button type="button" data-act="fasta">Save as FASTA</button><button type="button" data-act="copy">Copy</button>' +
+        '<details class="al-display"><summary>Display</summary><div class="al-displaybox"><label class="wb-check"><input type="checkbox" data-dots' + (state.dots ? ' checked' : '') + '> Dots for matches</label>' +
+        '<label class="wb-check"><input type="checkbox" data-colour' + (state.colour ? ' checked' : '') + '> Colour the letters</label>' +
+        '<label class="al-size">Text <input type="range" min="10" max="18" value="' + state.size + '" data-size aria-label="Text size"></label></div></details></div></div>';
       if (r.star) h += '<p class="al-note">These sequences are long, so they were lined up in pairs against the most central one (a star alignment) rather than all together. That is quick and fine for sequences that are mostly alike.</p>';
       // a card for each sequence compared with the first
       h += '<div class="al-cards">' + rows.slice(1).map((row, i) => {
@@ -253,8 +255,8 @@
     // ── events ──
     el.addEventListener('click', e => {
       const t = e.target;
-      const mode = t.closest('[data-mode]');
-      if (mode) { state.mode = mode.dataset.mode; state.error = ''; drawForm(); drawOut(); return; }
+      const top = t.closest('[data-top]');
+      if (top) { state.mode = top.dataset.top === 'bam' ? 'bam' : state.seqMode; state.error = ''; drawForm(); drawOut(); return; }
       const mk = t.closest('[data-makeref]');
       if (mk) { state.ref = mk.dataset.makeref; state.picked.add(state.ref); drawForm(); if (state.mode === 'bam') drawOut(); return; }
       const del = t.closest('[data-del]');
@@ -285,7 +287,9 @@
     el.addEventListener('keydown', e => { const vr = e.target.closest && e.target.closest('.al-var'); if (vr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); jumpTo(Number(vr.dataset.col)); } });
     el.addEventListener('change', e => {
       const t = e.target;
-      if (t.dataset.pick) { if (t.checked) state.picked.add(t.dataset.pick); else state.picked.delete(t.dataset.pick); drawForm(); }
+      if (t.hasAttribute('data-refsel')) { state.ref = t.value; drawForm(); }
+      else if (t.hasAttribute('data-how')) { state.mode = state.seqMode = t.value; state.result = null; state.error = ''; drawForm(); drawOut(); }
+      else if (t.dataset.pick) { if (t.checked) state.picked.add(t.dataset.pick); else state.picked.delete(t.dataset.pick); drawForm(); }
       else if (t.dataset.sc) state.scoring[t.dataset.sc] = Number(t.value);
       else if (t.hasAttribute('data-dots')) { state.dots = t.checked; drawOut(); }
       else if (t.hasAttribute('data-colour')) { state.colour = t.checked; drawOut(); }
@@ -303,7 +307,7 @@
     // the sequence the person had open becomes the reference, and reads against it is the default way to align
     function useReference(tabId, mode) {
       if (tabId != null) { state.picked.add('t' + tabId); state.ref = 't' + tabId; }
-      if (mode && modes().some(m => m[0] === mode)) state.mode = mode; else if (tabId != null) state.mode = 'reads';
+      if (mode && modes().some(m => m[0] === mode)) { state.mode = mode; if (mode !== 'bam') state.seqMode = mode; } else if (tabId != null) state.mode = state.seqMode = 'reads';
       state.result = null; state.error = '';
       drawForm(); drawOut();
       if (state.mode === 'bam' && !state.bam && options.bam) chooseBam();
@@ -371,7 +375,7 @@
     // wrap the alignment to the width of the window
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (state.result && state.mode !== 'bam' && out.clientWidth && el.isConnected) { const per = columnsThatFit(Math.min(18, Math.max(6, ...state.result.names.map(n => n.length)))); if (per !== state.per) { const sc = out.scrollTop; drawOut(); out.scrollTop = sc; } } }) : null;
     if (ro) ro.observe(out);
-    if (options.startMode) state.mode = options.startMode;
+    if (options.startMode) { state.mode = options.startMode; if (options.startMode !== 'bam') state.seqMode = options.startMode; }
     if (options.referenceTab != null || options.startMode) useReference(options.referenceTab, options.startMode); else { drawForm(); drawOut(); }
 
     return {

@@ -168,10 +168,12 @@
     const e = enz.byName[spec.enzyme];
     const out = { parts: [], products: [], ends: [], notes: [], errors: [] };
     if (!e) { out.errors.push(spec.enzyme + ' is not an enzyme in the list.'); return out; }
+    if (!enz.isTypeIIS(e)) { out.errors.push(spec.enzyme + ' is not a Type IIS enzyme (it cuts inside its own site), so it cannot be used for Golden Gate. Use one such as BsaI, BsmBI, BbsI or SapI.'); return out; }
     const chosen = [];
     spec.parts.forEach((p, index) => {
       // a part may name its own enzyme (for example a vector cut with a different one from the parts); otherwise the shared one is used
       const pname = p.enzyme || spec.enzyme, ep = enz.byName[pname];
+      if (ep && !enz.isTypeIIS(ep)) { const msg = pname + ' is not a Type IIS enzyme, so it cannot be used for Golden Gate.'; out.errors.push(msg); out.parts.push({ name: p.name || p.doc.name, fragments: [], candidates: [], pick: null, problem: msg }); return; }
       if (!ep) { out.errors.push(pname + ' is not an enzyme in the list.'); out.parts.push({ name: p.name || p.doc.name, fragments: [], candidates: [], pick: null, problem: pname + ' is not an enzyme in the list.' }); return; }
       const r = A.fragmentsFromDigest(p.doc, [pname]);
       const info = { name: p.name || p.doc.name, fragments: r.fragments, candidates: [], pick: null, problem: '', enzyme: pname };
@@ -381,6 +383,7 @@
   function goldenGatePart(spec) {
     const e = enz.byName[spec.enzyme];
     if (!e) throw new Error(spec.enzyme + ' is not an enzyme in the list.');
+    if (!enz.isTypeIIS(e)) throw new Error(spec.enzyme + ' is not a Type IIS enzyme, so it cannot be used for Golden Gate.');
     const ov = Math.abs(enz.overhangOf(e)), spacer = e.top - e.site.length;
     if (!(spacer >= 0) || !ov) throw new Error(spec.enzyme + ' does not cut downstream of its site with an overhang, so it cannot be used to release a part.');
     const left = String(spec.left || '').toUpperCase(), right = String(spec.right || '').toUpperCase(), clamp = spec.clamp == null ? CLAMP : String(spec.clamp).toUpperCase();

@@ -670,5 +670,33 @@ A.detectLanesRobust = function (g, w, h, pol, N) {
   return r;
 };
 
+/* ---------- size standards: working out how big a band is from the markers beside it ---------- */
+// Protein standards, in kDa from the top of the gel down, as the makers print them. Check them against the sheet for your lot, or choose Custom.
+A.PROTEIN_LADDERS = [
+  { id: 'thermo-pagerul-prestained', name: 'Thermo PageRuler Prestained (10–180 kDa)', sizes: [180, 130, 100, 70, 55, 40, 35, 25, 15, 10] },
+  { id: 'thermo-pagerul-plus', name: 'Thermo PageRuler Plus Prestained (10–250 kDa)', sizes: [250, 130, 100, 70, 55, 35, 25, 15, 10] },
+  { id: 'biorad-precision-plus', name: 'Bio-Rad Precision Plus (10–250 kDa)', sizes: [250, 150, 100, 75, 50, 37, 25, 20, 15, 10] },
+  { id: 'neb-color-prestained', name: 'NEB Color Prestained Broad Range (11–245 kDa)', sizes: [245, 180, 135, 100, 75, 63, 48, 35, 25, 20, 17, 11] },
+  { id: 'novex-sharp', name: 'Invitrogen Novex Sharp (3.5–260 kDa)', sizes: [260, 160, 110, 80, 60, 50, 40, 30, 20, 15, 10, 3.5] }
+];
+// Size from position. `markers` is [{ rf, size }] (rf = how far down the lane, 0..1); `rfs` are the positions to size. Between two markers the log of the size
+// is taken to fall in a straight line with distance, which is how gels behave; past the end markers the last stretch is carried on and the answer is
+// flagged `outside`. Returns [{ size, outside }] in the same order, or null when there are fewer than two usable markers.
+A.sizeFromMarkers = function (markers, rfs) {
+  const m = (markers || []).filter(x => x && isFinite(x.rf) && x.size > 0).map(x => ({ rf: x.rf, ls: Math.log(x.size) })).sort((a, b) => a.rf - b.rf);
+  // two markers at the same place cannot define a slope
+  const pts = m.filter((x, i) => i === 0 || x.rf - m[i - 1].rf > 1e-6);
+  if (pts.length < 2) return null;
+  return rfs.map(rf => {
+    let i = 0;
+    while (i < pts.length - 2 && rf > pts[i + 1].rf) i++;
+    const a = pts[i], b = pts[i + 1], t = (rf - a.rf) / (b.rf - a.rf);
+    return { size: Math.exp(a.ls + t * (b.ls - a.ls)), outside: rf < pts[0].rf - 1e-9 || rf > pts[pts.length - 1].rf + 1e-9 };
+  });
+};
+// "250, 150 100" -> [250, 150, 100], largest first
+A.parseSizes = function (text) { return String(text || '').split(/[\s,;]+/).map(Number).filter(n => n > 0 && isFinite(n)).sort((a, b) => b - a); };
+
+
 return A;
 });
