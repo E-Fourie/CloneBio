@@ -30,6 +30,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
+          retention-days: 1      # the free 0.5 GB of storage holds only one pair of builds; download them the same day
           path: |
             dist/*.dmg
             dist/*.exe
