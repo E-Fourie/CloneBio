@@ -7,6 +7,9 @@ const path = require('node:path');
 const EXT = require('./extensions');
 const { writeFileAtomic } = require('./atomic.js');
 const savefile = require('./savefile.js');
+const stateFiles = require('./statefiles.js');
+const rootsLib = require('./roots.js');
+const ids = require('../app/js/core/ids.js').create();
 
 const ALLOWED = new Set(EXT.DIALOG);
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -48,6 +51,9 @@ function addRecent(p) {
 }
 function clearRecent() { recent = []; saveRecent(); try { app.clearRecentDocuments(); } catch (_) { /* ignore */ } buildMenu(); }
 
+// the app's own small files (device-state.json, settings.json) and the folders and files the person has granted (roots.json)
+const stateAccess = stateFiles.create(() => app.getPath('userData'));
+const roots = rootsLib.create({ file: () => path.join(app.getPath('userData'), 'roots.json'), mintId: () => ids.next() });
 const diskState = new Map();                 // real path -> { stamp, style } of files read or saved in this run
 const saveSession = { known: new Map() };    // versions already safe in this run (backed up or written by us)
 const backupDir = () => path.join(app.getPath('userData'), 'backups');
@@ -61,7 +67,7 @@ async function readPath(p) {
     if (st.size > MAX_FILE_BYTES) return { name, path: p, error: 'File is too large to open.' };
     const buf = await fs.readFile(p);
     const bytes = new Uint8Array(buf);
-    openedPaths.add(p);
+    if (!roots.allows(p)) roots.addFile(p);        // the person chose it (dialog, double-click, recent list): it stays allowed after a restart
     // what the file looked like when it was read, so Save can tell if another program changed it, and keep its line ends
     try { diskState.set(await realKey(p), { stamp: await savefile.stampFile(p, buf), style: savefile.styleOf(buf) }); } catch (_) { /* no baseline: the save then skips the change check */ }
     addRecent(p);
@@ -375,7 +381,6 @@ ipcMain.handle('bam:analyze', async (_e, q) => {
 });
 ipcMain.on('blast:cancel', () => { if (blastJob) blastJob.cancelled = true; });
 
-const folderRoots = new Set();
 const SKIP_DIRS = new Set(['node_modules', '.git']);
 const MAX_LISTED = 5000;
 async function listFolder(root) {
@@ -397,19 +402,15 @@ async function listFolder(root) {
 ipcMain.handle('folder:choose', async () => {
   const r = await dialog.showOpenDialog({ properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths.length) return null;
-  folderRoots.add(r.filePaths[0]);
+  roots.addFolder(r.filePaths[0]);       // remembered: the folder is still there after a restart
   return listFolder(r.filePaths[0]);
 });
-ipcMain.handle('folder:refresh', async (_e, root) => (folderRoots.has(root) ? listFolder(root) : null));
+ipcMain.handle('folder:refresh', async (_e, root) => (typeof root === 'string' && roots.folderByPath(root) ? listFolder(root) : null));
 ipcMain.handle('folder:read', async (_e, p) => {
   let full = path.resolve(String(p));
   // judged on the real location, so a link inside the folder that points outside it does not count, and a drive root works
   try { full = fsSync.realpathSync(full); } catch (_) { /* a missing file is reported by readPath */ }
-  const inside = [...folderRoots].some(r => {
-    let root = r; try { root = fsSync.realpathSync(r); } catch (_) { /* use as given */ }
-    const rel = path.relative(root, full);
-    return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
-  });
+  const inside = !!roots.rootOf(full);
   if (!inside) return { name: path.basename(full), path: full, error: 'This file is not in an open folder.' };
   return readPath(full);
 });
@@ -432,8 +433,8 @@ const SAVE_TYPES = [
   { id: 'fa', name: 'FASTA (sequence only)', exts: ['fa', 'fasta', 'fas', 'fna', 'faa'] },
   { id: 'txt', name: 'Plain text (sequence only)', exts: ['txt', 'seq'] }
 ];
-const approvedSavePaths = new Set();
-const openedPaths = new Set();      // files this session opened: Save may write back to them (unless they are a format CloneBio never writes)
+// Save may write back to a file the person chose (opened, saved to, or inside a folder they added), including after a restart.
+const granted = p => typeof p === 'string' && roots.allows(p);
 // Writes one sequence file safely and asks the person what to do when it cannot be done in the usual way.
 // Returns true when the file was written, 'copy' when the person asked to save a copy instead, false otherwise.
 async function writeSequenceFile(target, text) {
@@ -473,7 +474,7 @@ ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, form
   if (!types.length) throw new Error('Nothing to save.');
   let preferred = types.find(t => t.id === format) || types[0];
   // Save: write straight back to the file this session opened or saved, when it is an open format that suits the sequence
-  if (target && !askWhere && (approvedSavePaths.has(target) || openedPaths.has(target))) {
+  if (target && !askWhere && granted(target)) {
     const own = types.find(t => t.exts.includes(extOf(target)));
     let again = false;
     if (own) {
@@ -500,7 +501,7 @@ ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, form
   const chosen = types.find(t => t.exts.includes(ext)) || preferred;
   const wrote = await writeSequenceFile(r.filePath, byFormat[chosen.id]);
   if (wrote !== true) return null;
-  if (chosen.id !== 'fa' && chosen.id !== 'txt') approvedSavePaths.add(r.filePath);
+  if (chosen.id !== 'fa' && chosen.id !== 'txt') roots.addFile(r.filePath);
   return { name: path.basename(r.filePath), path: r.filePath, format: chosen.id };
 });
 
@@ -527,7 +528,7 @@ ipcMain.handle('image:choose', async (_e, { suggestedName, format }) => {
 ipcMain.handle('image:write', async (_e, { path: target, bytes }) => {
   // writable: a path chosen in the Save As window, or a picture file this session opened (Save writes back to it)
   const imageExt = IMAGE_TYPES.some(t => t.exts.includes(extOf(String(target))));
-  if (typeof target !== 'string' || !(approvedImagePaths.has(target) || (openedPaths.has(target) && imageExt)) || !(bytes instanceof Uint8Array)) throw new Error('Choose where to save first.');
+  if (typeof target !== 'string' || !(approvedImagePaths.has(target) || (granted(target) && imageExt)) || !(bytes instanceof Uint8Array)) throw new Error('Choose where to save first.');
   await fs.writeFile(target, Buffer.from(bytes));
   return { name: path.basename(target), path: target };
 });
@@ -543,7 +544,14 @@ ipcMain.handle('file:save-binary', async (_e, { suggestedName, bytes, ext }) => 
   return { name: path.basename(r.filePath), path: r.filePath };
 });
 
-ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform }));
+ipcMain.handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, theme: nativeTheme.themeSource }));
+
+// The page keeps device-state.json and settings.json through these two calls (fixed names only; each write is atomic).
+ipcMain.handle('state:read', (_e, name) => stateAccess.read(name));
+ipcMain.handle('state:write', (_e, name, text) => stateAccess.write(name, text));
+ipcMain.on('state:flush', (e, name, text) => { try { stateAccess.write(name, text); } catch (_) { /* the page is closing */ } e.returnValue = true; });
+// A file that was open at the last quit, opened again from where it is (it must be one the person granted).
+ipcMain.handle('file:reopen', async (_e, p) => (granted(p) ? readPath(path.resolve(String(p))) : { name: path.basename(String(p)), path: String(p), error: 'This file is not one you opened.' }));
 
 // Light, dark or follow the system; keeps native menus and dialogs in step with the page.
 // The chosen theme is also kept here, so the next launch opens in it from the first frame (the page only learns it after it loads).
@@ -584,6 +592,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    roots.load();
     loadSavedTheme();
     loadRecent();
     buildMenu();

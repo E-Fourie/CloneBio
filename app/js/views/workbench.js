@@ -47,7 +47,7 @@
 
     // The stage shows the map and the sequence together (or either one alone); the dock along the bottom holds the other tools,
     // and the Display button opens the choices for what is drawn. Details of whatever is selected float over the stage.
-    const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (_) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* this session only */ } } };
+    const LS = (window.CloneBio && window.CloneBio.libraryStore && window.CloneBio.libraryStore.local) || { get: (k, d) => d, set: () => {} };      // layout choices: kept with the device's window and settings
     state.mapAbove = LS.get('clonebio.mapAbove', '') === '1'; state.spaced = LS.get('clonebio.spaced', '1') !== '0';
     const bar = el('div', 'wb-stagebar');
     const stage = el('div', 'wb-stage');

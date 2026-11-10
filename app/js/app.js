@@ -1,4 +1,4 @@
-(function () {
+(async function () {
   const $ = id => document.getElementById(id);
   const Host = window.CloneBioHost;
   const CB = window.CloneBio;
@@ -6,9 +6,34 @@
   // On the desktop the top bar doubles as the window's title bar; the CSS needs to know which system it is.
   if (Host.isDesktop) document.documentElement.classList.add('platform-' + Host.platform);
 
+  // ── what this computer remembers ──────────────────────────
+  // Benches, folders, pins, layout and settings are kept in the app-data folder (device-state.json, settings.json); the browser's own
+  // storage is no longer written. The files are read once, here, before anything is drawn.
+  const ids = CB.ids.create();
+  const bootNotes = [];
+  const stateStore = CB.store.statestore.create(Host.stateFiles, { ids, now: () => Date.now(), onProblem: t => bootNotes.push(t) });
+  const loaded = await stateStore.load();
+  const device = loaded.device;
+  let hostInfo = {};
+  try { hostInfo = (await Host.info()) || {}; } catch (_) { /* the version and theme are niceties */ }
+  // First start after the upgrade (a transition step): what the old version kept in the browser's own storage is adopted once.
+  if (loaded.freshDevice || loaded.freshSettings) {
+    try {
+      const keys = {};
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^clonebio\./.test(k)) keys[k] = localStorage.getItem(k); }
+      const parsed = CB.store.legacykeys.parse(keys);
+      const built = CB.store.legacykeys.buildState(parsed, { mintId: () => ids.next() }, { keepIds: true });
+      if (loaded.freshDevice && parsed.present) Object.assign(device, { spaces: built.device.spaces, activeSpace: built.device.activeSpace, pins: built.device.pins, window: built.device.window });
+      if (loaded.freshSettings && parsed.present) Object.assign(loaded.settings, { settings: built.settings.settings, pcrConditions: built.settings.pcrConditions, cellcount: built.settings.cellcount, ui: built.settings.ui });
+    } catch (_) { /* nothing to adopt */ }
+  }
+  CB.libraryStore.init({ store: stateStore, device, settings: loaded.settings, sync: (n, t) => Host.stateFiles.flush(n, t) });
+  if (loaded.freshDevice) CB.libraryStore.touchDevice();
+  if (loaded.freshSettings) CB.libraryStore.touchSettings();
+
   // ── theme ────────────────────────────────────────────────
   // System follows the computer's light or dark setting; Light and Dark override it. The choice is
-  // remembered, and the desktop shell is told too so its own menus and dialogs match.
+  // remembered (theme.json, kept by the desktop shell), and the shell is told too so its own menus and dialogs match.
   const THEME_KEY = 'clonebio.theme';
   function applyTheme(mode) {
     if (mode === 'light' || mode === 'dark') document.documentElement.dataset.theme = mode;
@@ -20,11 +45,12 @@
   function setTheme(mode) {
     if (!['system', 'light', 'dark'].includes(mode)) mode = 'system';
     themeMode = mode;
-    try { localStorage.setItem(THEME_KEY, mode); } catch (_) { /* works for this session only */ }
     applyTheme(mode);
   }
   (function initTheme() {
-    try { themeMode = localStorage.getItem(THEME_KEY) || 'system'; } catch (_) { /* default */ }
+    themeMode = hostInfo.theme || 'system';
+    // first start after the upgrade: the choice made in the old version is only in the browser's storage
+    if (hostInfo.themeSaved === false) { try { themeMode = localStorage.getItem(THEME_KEY) || themeMode; } catch (_) { /* default */ } }
     if (!['system', 'light', 'dark'].includes(themeMode)) themeMode = 'system';
     applyTheme(themeMode);
   })();
@@ -57,21 +83,24 @@
   // ── spaces ──
   // A space is a named group of open items, like a project. The sidebar shows the items of the space you are in, and each space has a
   // colour that tints the sidebar so you can tell where you are. Spaces and pins are remembered between sessions.
-  const SPACES_KEY = 'clonebio.spaces', PINS_KEY = 'clonebio.pinned', BENCH_COLOURS = [
+  const BENCH_COLOURS = [
     'hsl(0 62% 60%)', 'hsl(20 70% 57%)', 'hsl(40 78% 54%)', 'hsl(60 62% 50%)', 'hsl(85 45% 52%)', 'hsl(120 36% 52%)', 'hsl(150 42% 48%)', 'hsl(172 55% 52%)',
     'hsl(190 60% 50%)', 'hsl(205 66% 56%)', 'hsl(225 62% 62%)', 'hsl(245 58% 66%)', 'hsl(265 52% 66%)', 'hsl(290 46% 62%)', 'hsl(310 52% 62%)', 'hsl(330 62% 62%)',
     'hsl(0 0% 100%)', 'hsl(0 0% 86%)', 'hsl(0 0% 66%)', 'hsl(215 12% 52%)', 'hsl(30 12% 44%)', 'hsl(0 0% 32%)', 'hsl(215 14% 20%)', 'hsl(0 0% 6%)'];
-  const readJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
-  // The benches and the open items are always kept across updates and restarts. (An update never clears them.)
-  const SESSION_KEY = 'clonebio.session';
-  let spaces = [].concat(readJson(SPACES_KEY, []) || []).filter(x => x && x.id && x.name);
-  if (!spaces.length) spaces = [{ id: 's1', name: 'Bench', color: BENCH_COLOURS[7] }];
-  for (const z of spaces) if (!z.color) z.color = 'hsl(' + (z.hue == null ? 172 : z.hue) + ' 58% 56%)';
-  let activeSpace = spaces[0].id;
-  const pins = new Set([].concat(readJson(PINS_KEY, [])).filter(x => typeof x === 'string'));
-  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* kept for this session only */ } };
-  const saveSpaces = () => save(SPACES_KEY, spaces.filter(z => !z.folder).map(z => ({ id: z.id, name: z.name, color: z.color })));   // a folder's bench lasts as long as the folder is open
-  const pinKey = t => t.path || 'name:' + t.name;
+  // The benches, their folders and the pins come from device-state.json; a first start after the upgrade adopts what the old version
+  // kept in the browser's storage (the full one-time rescue of unsaved work comes first, before this runs).
+  const SESSION_KEY = 'clonebio.session';      // the open tabs: still kept here until unsaved work is kept as files
+  let spaces = device.spaces;
+  let activeSpace = device.spaces.some(z => z.id === device.activeSpace) ? device.activeSpace : spaces[0].id;
+  const pins = new Set(device.pins.map(p => p.path).filter(x => typeof x === 'string'));
+  function saveDevice() {
+    device.spaces = spaces.map(z => { const o = Object.assign({}, z); delete o.folder; delete o.last; return o; });      // what is listed in a folder is looked up again at each start
+    device.activeSpace = activeSpace;
+    device.pins = [...pins].map(p => ({ path: p }));
+    CB.libraryStore.touchDevice();
+  }
+  const saveSpaces = saveDevice;
+  const pinKey = t => t.path || null;       // a bench item that is not a file cannot be pinned for the next start
   const spaceOf = id => spaces.find(x => x.id === id) || spaces[0];
 
   const activeIndex = () => tabs.findIndex(t => t.id === activeId);
@@ -79,6 +108,12 @@
 
   // Files CloneBio cannot read are not opened at all (no empty tab); one note says which.
   let refused = [];
+  // a record with no real name (empty, or a stand-in like 'plasmid' or 'unknown') takes its file's name: XXX.gbk becomes XXX
+  function nameFromFile(doc, fileName, count) {
+    const fromFile = fileName.replace(/\.[A-Za-z0-9]+$/, '');
+    const generic = n => !n || /^(plasmid|unknown|unnamed|untitled|exported|dna|sequence|seq|new|none|na|\.|-)$/i.test(String(n).trim());
+    if (count === 1 && generic(doc.name) && fromFile) doc.name = fromFile;
+  }
   function addFile(f) {
     if (f.path && tabs.some(t => t.path === f.path)) { activeId = tabs.find(t => t.path === f.path).id; return; }
     if (f.error) { refused.push(f.name); return; }                 // a file that cannot be read is not given a tab
@@ -92,11 +127,8 @@
       push({ name, path: f.path, trace, callDoc: { name, molecule: 'DNA', circular: false, seq: trace.bases.replace(/[^ACGTRYSWKMBDHVN]/g, 'N'), features: [], primers: [], meta: {} } }, 0);
       return;
     }
-    // a record with no real name (empty, or a stand-in like 'plasmid' or 'unknown') takes its file's name: XXX.gbk becomes XXX
-    const fromFile = f.name.replace(/\.[A-Za-z0-9]+$/, '');
-    const generic = n => !n || /^(plasmid|unknown|unnamed|untitled|exported|dna|sequence|seq|new|none|na|\.|-)$/i.test(String(n).trim());
     result.docs.forEach((doc, i) => {
-      if (result.docs.length === 1 && generic(doc.name) && fromFile) doc.name = fromFile;
+      nameFromFile(doc, f.name, result.docs.length);
       push({ name: doc.name || f.name, path: result.docs.length === 1 ? f.path : null, doc }, i);
     });
   }
@@ -104,7 +136,7 @@
   function push(t, i) {
     t.id = nextId++;
     t.space = activeSpace;
-    if (pins.has(pinKey(t))) t.pinned = true;
+    if (pinKey(t) && pins.has(pinKey(t))) t.pinned = true;
     tabs.push(t);
     activeId = t.id;
   }
@@ -171,7 +203,7 @@
       { label: 'Close All Tabs', onClick: () => closeMany(tabs.slice(), true) },
       ...(spaces.length > 1 ? [{ separator: true }, ...benchItems([t])] : []),
       { separator: true },
-      { label: t.pinned ? 'Unpin' : 'Pin to the top', onClick: () => { t.pinned = !t.pinned; if (t.pinned) pins.add(pinKey(t)); else pins.delete(pinKey(t)); save(PINS_KEY, [...pins]); render(); } },
+      { label: t.pinned ? 'Unpin' : 'Pin to the top', onClick: () => { t.pinned = !t.pinned; if (pinKey(t)) { if (t.pinned) pins.add(pinKey(t)); else pins.delete(pinKey(t)); saveDevice(); } render(); } },
       ...(t.doc ? [{ separator: true }, { label: 'Rename…', onClick: () => renameTab(t) }, { label: 'Save', hint: MOD + ' S', onClick: () => saveActive(false) }, { label: 'Save As…', hint: MOD + ' ⇧ S', onClick: () => saveActive(true) }] : [])
     ], x, y);
   }
@@ -324,17 +356,47 @@
   let lastSessionWarning = '';
   function warnSession(text) { if (!text) { lastSessionWarning = ''; return; } if (text !== lastSessionWarning) { lastSessionWarning = text; say(text); } }
   const scheduleSession = () => { clearTimeout(sessionTimer); sessionTimer = setTimeout(saveSession, 900); };
-  function restoreSession() {
+  // A saved file that was open at the last quit is read again from where it is, not from a stored copy, so a change made by another
+  // program in the meantime is what the tab shows. A copy kept with unsaved edits stays as it was. If the file is gone, the stored copy
+  // is the only one left, so the tab comes back marked unsaved.
+  async function docFromDisk(path, fileName) {
+    if (!Host.reopenFile) return null;
+    try {
+      const f = await Host.reopenFile(path);
+      if (!f || f.error || !f.bytes) return null;
+      const r = CB.formats.parse(f.name || fileName, f.bytes);
+      if (r.format === 'trace' || !r.docs || r.docs.length !== 1) return null;
+      nameFromFile(r.docs[0], f.name || fileName, 1);
+      return r.docs[0];
+    } catch (_) { return null; }
+  }
+  async function restoreSession() {
     let st = null;
     try { st = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (_) { st = null; }
     if (!st || !Array.isArray(st.items)) return;
     for (const it of st.items) {
-      const t = it.k === 'doc' ? { name: it.name, path: it.path, doc: it.doc, dirty: !!it.dirty, startDirty: !!it.dirty } : { name: it.name, path: null, [it.k]: true };
+      let t;
+      if (it.k === 'doc') {
+        t = { name: it.name, path: it.path, doc: it.doc, dirty: !!it.dirty, startDirty: !!it.dirty };
+        if (it.path && !it.dirty) {
+          const fresh = await docFromDisk(it.path, it.name);
+          if (fresh) { t.doc = fresh; t.name = fresh.name || it.name; }
+          else if (Host.reopenFile) { t.dirty = true; t.startDirty = true; lostFiles.push(it.name); }     // the file is gone: this copy is all there is
+        }
+      } else t = { name: it.name, path: null, [it.k]: true };
       push(t, 0);
       t.space = spaces.some(z => z.id === it.space) ? it.space : spaces[0].id;
     }
     const a = tabs[st.active];
     if (a) { activeId = a.id; activeSpace = a.space; } else { activeId = null; if (spaces.some(z => z.id === st.activeSpace)) activeSpace = st.activeSpace; }
+  }
+  const lostFiles = [];
+  // a folder bench is listed again at each start; a folder that has gone keeps its bench, with the folder remembered
+  async function restoreFolders() {
+    if (!Host.reopenFolder) return;
+    await Promise.all(spaces.filter(z => z.folders && z.folders.length).map(async z => {
+      try { const f = await Host.reopenFolder(z.folders[0].path); if (f) z.folder = f; else z.folderMissing = true; } catch (_) { z.folderMissing = true; }
+    }));
   }
   function renderTabs() {
     scheduleSession();
@@ -605,8 +667,8 @@
   }
   function newBench() {
     clearTimeout(SW.armTimer); SW.armedUntil = 0;
-    const id = 's' + Date.now();
-    spaces.push({ id, name: 'Bench ' + (spaces.length + 1), color: BENCH_COLOURS[(spaces.length * 3 + 7) % 16] });
+    const id = ids.next();
+    spaces.push({ id, name: 'Bench ' + (spaces.length + 1), color: BENCH_COLOURS[(spaces.length * 3 + 7) % 16], folders: [] });
     saveSpaces();
     spaceOf(activeSpace).last = activeId;
     activeSpace = id; activeId = null;
@@ -659,7 +721,7 @@
 
   function setSidebar(open) {
     $('app').classList.toggle('sb-closed', !open);
-    save('clonebio.sidebar', open);
+    CB.libraryStore.local.set('sidebar', open);
   }
   const sidebarOpen = () => !$('app').classList.contains('sb-closed');
 
@@ -668,7 +730,7 @@
   const folderAside = $('folder-pane');
   const folderUi = CB.folderPane(folderAside, {
     isOpen: (e, f) => tabs.some(t => (e.path ? t.path === e.path : t.name === e.name.replace(/\.[A-Za-z0-9]+$/, '') || t.name === e.name)),
-    onClose: () => { const sp = spaces.find(z => z.folder && z.folder === currentFolder); currentFolder = null; folderAside.hidden = true; if (sp) { if (spaces.length > 1) deleteSpace(sp); else { delete sp.folder; render(); } } },
+    onClose: () => { const sp = spaces.find(z => z.folder && z.folder === currentFolder); currentFolder = null; folderAside.hidden = true; if (sp) { if (spaces.length > 1) deleteSpace(sp); else { delete sp.folder; sp.folders = []; saveDevice(); render(); } } },
     onOpen: async (e, f) => {
       const file = await f.read(e);
       addFiles([file]);
@@ -690,11 +752,12 @@
     const f = await Host.openFolder();
     if (!f) return;
     // a folder gets a bench of its own, which goes when the folder is closed
-    const existing = spaces.find(z => z.folder && z.folder.path && z.folder.path === f.path);
+    const existing = spaces.find(z => z.folders && z.folders.some(x => x.path === f.path));
     if (existing) { if (existing.id !== activeSpace) switchSpace(existing.id); else render(); return; }
     spaceOf(activeSpace).last = activeId;
-    const id = 's' + Date.now();
-    spaces.push({ id, name: f.name || 'Folder', color: BENCH_COLOURS[(spaces.length * 3 + 7) % 16], folder: f });
+    const id = ids.next();
+    spaces.push({ id, name: f.name || 'Folder', color: BENCH_COLOURS[(spaces.length * 3 + 7) % 16], folders: [{ path: f.path }], folder: f });
+    saveDevice();
     activeSpace = id; activeId = null;
     render();
   }
@@ -1096,7 +1159,7 @@
   $('btn-sidebar').onclick = () => setSidebar(false);
   $('btn-sidebar-open').onclick = () => setSidebar(true);
   $('cmd-kbd').textContent = MOD === '⌘' ? '⌘ K' : 'Ctrl K';
-  if (readJson('clonebio.sidebar', true) === false) setSidebar(false);
+  if (CB.libraryStore.local.get('sidebar', true) === false) setSidebar(false);
   else if (innerWidth < 720) $('app').classList.add('sb-closed');      // a narrow window starts with the sidebar tucked away
   $('btn-gel').onclick = openGel;
   $('btn-cells').onclick = openCellCounter;
@@ -1145,11 +1208,14 @@
 
   // Closing the window with unsaved edits asks first (the desktop shell shows the question).
   // Unsaved edits are kept in the session, so closing or updating never throws them away and no question is needed.
-  window.addEventListener('beforeunload', () => saveSession());
+  window.addEventListener('beforeunload', () => { saveSession(); saveDevice(); CB.libraryStore.flushSync(); });
 
   Host.onFilesOpened(addFiles);
   Host.onMenu(onMenu);
-  restoreSession();
+  await restoreFolders();
+  await restoreSession();
   render();
+  for (const n of bootNotes) say(n);
+  if (lostFiles.length) say((lostFiles.length === 1 ? '"' + lostFiles[0] + '" was not found where you left it' : lostFiles.length + ' files were not found where you left them') + ', so it is open as an unsaved copy.');
   Host.ready();   // last: files waiting from a double-click are delivered now
 })();

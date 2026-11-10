@@ -21,6 +21,10 @@ contextBridge.exposeInMainWorld('cloneBioHost', {
   writeImage: (path, bytes) => ipcRenderer.invoke('image:write', { path, bytes }),
   saveBinary: (suggestedName, bytes, ext) => ipcRenderer.invoke('file:save-binary', { suggestedName, bytes, ext }),
   info: () => ipcRenderer.invoke('app:info'),
+  stateRead: name => ipcRenderer.invoke('state:read', name),
+  stateWrite: (name, text) => ipcRenderer.invoke('state:write', name, text),
+  stateFlush: (name, text) => ipcRenderer.sendSync('state:flush', name, text),
+  reopenFile: p => ipcRenderer.invoke('file:reopen', p),
   // Files opened by double-click or "Open with" arrive here as [{ name, path, bytes | error }].
   onFilesOpened: cb => { ipcRenderer.on('files:opened', (_e, files) => cb(files)); },
   onMenu: cb => { ipcRenderer.on('menu', (_e, id) => cb(id)); },

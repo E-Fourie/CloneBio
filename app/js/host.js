@@ -72,7 +72,18 @@
     });
   }
 
+  // The app's own small files (device-state.json, settings.json). In a plain browser they live in memory only (development use).
+  const memoryFiles = new Map();
+  const stateFiles = native && native.stateRead
+    ? { read: n => native.stateRead(n), write: (n, t) => native.stateWrite(n, t), flush: (n, t) => native.stateFlush(n, t) }
+    : { read: n => Promise.resolve(memoryFiles.has(n) ? memoryFiles.get(n) : null), write: (n, t) => { memoryFiles.set(n, t); return Promise.resolve(); }, flush: (n, t) => { memoryFiles.set(n, t); } };
+
   window.CloneBioHost = {
+    stateFiles,
+    // a file open at the last quit, read again from where it is: { name, path, bytes } or { error }
+    reopenFile: native && native.reopenFile ? p => native.reopenFile(p) : null,
+    // a folder that was open at the last quit, listed again (null when it is gone)
+    reopenFolder: native && native.refreshFolder ? async p => nativeFolder(await native.refreshFolder(p)) : null,
     checkForUpdates: native && native.checkForUpdates ? () => native.checkForUpdates() : null,
     installUpdate: native && native.installUpdate ? () => native.installUpdate() : null,
     openUpdatePage: native && native.openUpdatePage ? url => native.openUpdatePage(url) : () => {},
