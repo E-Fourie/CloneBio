@@ -12,10 +12,11 @@
 (function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const pr = (typeof module === 'object' && module.exports) ? require('./primers.js') : root.CloneBio.primers;
-  const api = factory(dna, pr);
+  const thermo = (typeof module === 'object' && module.exports) ? require('./thermo.js') : root.CloneBio.thermo;
+  const api = factory(dna, pr, thermo);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.CloneBio = root.CloneBio || {}).pcr = api;
-})(typeof self !== 'undefined' ? self : this, function (dna, pr) {
+})(typeof self !== 'undefined' ? self : this, function (dna, pr, thermo) {
   const cleanPrimer = s => String(s).toUpperCase().replace(/[^ACGTRYSWKMBDHVN]/g, '');
   const mod = (a, n) => ((a % n) + n) % n;
 
@@ -61,7 +62,7 @@
 
     function make(from, to, strand, k) {
       const annealed = p.slice(L - k);
-      return { from, to, strand, matched: k, tail: L - k, perfect: k === L, length: L, tm: /^[ACGT]+$/.test(annealed) ? pr.tm(annealed, o.conditions) : NaN };
+      return { from, to, strand, matched: k, tail: L - k, perfect: k === L, length: L, tm: /^[ACGT]+$/.test(annealed) ? thermo.tm(annealed, o.conditions).tm : NaN };
     }
   }
 
@@ -133,7 +134,7 @@
         const from = strand > 0 ? mod(f0) : mod(n - t0), to = strand > 0 ? mod(t0 - 1) + 1 : mod(n - f0 - 1) + 1, key = strand + ':' + from + ':' + to;
         if (seen.has(key)) continue; seen.add(key);
         const annealed = p.slice(tail);
-        out.push({ from, to, strand, matched: matches, tail, perfect: false, gapped: true, edits, length: L, tm: /^[ACGT]+$/.test(annealed) ? pr.tm(annealed, o.conditions) : NaN });
+        out.push({ from, to, strand, matched: matches, tail, perfect: false, gapped: true, edits, length: L, tm: /^[ACGT]+$/.test(annealed) ? thermo.tm(annealed, o.conditions).tm : NaN });
       }
     }
     return out;
@@ -296,7 +297,7 @@
     if (!doc.circular) throw new Error('Mutagenesis primers are designed for a circular plasmid.');
     if (!(from >= 0 && to >= from && to <= n)) throw new Error('Choose the bases to change inside the sequence first.');
     const warnings = [];
-    const tmOf = s => pr.tm(s, o.conditions);
+    const tmOf = s => thermo.tm(s, o.conditions).tm;
     // the shortest stretch (starting at `at`, going in `dir`) whose Tm reaches the target
     const grow = (at, dir) => {
       for (let len = o.minLen; len <= o.maxLen; len++) {
