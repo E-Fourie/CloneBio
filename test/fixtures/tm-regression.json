@@ -237,6 +237,16 @@
     60.69002277847653,
     60.90277651352528
    ],
+   "flanks": [
+    [
+     "NaN",
+     "NaN"
+    ],
+    [
+     "NaN",
+     "NaN"
+    ]
+   ],
    "seqs": [
     "GGGCCTTTACTATGTCTGGCAACGA",
     "TTGCTGCGCAGGTATACTG"
@@ -245,8 +255,18 @@
   },
   "overlap": {
    "tms": [
-    "NaN",
-    "NaN"
+    77.30146523483887,
+    77.30146523483887
+   ],
+   "flanks": [
+    [
+     60.902776513525225,
+     60.69002277847653
+    ],
+    [
+     60.69002277847653,
+     60.902776513525225
+    ]
    ],
    "seqs": [
     "CAGTATACCTGCGCAGCAAGGGCCTTTACTATGTCTGGCAACGA",

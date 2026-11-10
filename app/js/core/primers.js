@@ -87,9 +87,10 @@
   // Everything worth knowing about one primer, with plain-language warnings.
   function describe(seq, cond) {
     const s = clean(seq), warnings = [];
-    const t = thermo.tm(s, cond).tm, gc = gcPercent(s);
+    const tmInfo = thermo.tm(seq, cond), t = tmInfo.tm, gc = gcPercent(s);
     const last5 = s.slice(-5), clamp = (last5.match(/[GC]/g) || []).length;
     const self = dimerEstimate(s, s), hp = hairpinEstimate(s);
+    if (s.length !== String(seq).toUpperCase().replace(/\s+/g, '').length) warnings.push('Letters other than A, C, G and T were left out of the checks below, and no melting temperature is given.');
     if (s.length < 15) warnings.push('Short: under 15 bases may bind many places.');
     if (gc < 35 || gc > 65) warnings.push('GC content ' + gc.toFixed(0) + '% is outside 35–65%.');
     if (clamp === 0) warnings.push('The last 5 bases have no G or C, so the 3′ end may bind weakly.');

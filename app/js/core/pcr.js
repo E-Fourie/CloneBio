@@ -62,7 +62,8 @@
 
     function make(from, to, strand, k) {
       const annealed = p.slice(L - k);
-      return { from, to, strand, matched: k, tail: L - k, perfect: k === L, length: L, tm: /^[ACGT]+$/.test(annealed) ? thermo.tm(annealed, o.conditions).tm : NaN };
+      const tmInfo = thermo.tm(annealed, o.conditions, { role: 'binding', from: L - k });
+      return { from, to, strand, matched: k, tail: L - k, perfect: k === L, length: L, tm: tmInfo.tm, tmInfo };
     }
   }
 
@@ -134,7 +135,9 @@
         const from = strand > 0 ? mod(f0) : mod(n - t0), to = strand > 0 ? mod(t0 - 1) + 1 : mod(n - f0 - 1) + 1, key = strand + ':' + from + ':' + to;
         if (seen.has(key)) continue; seen.add(key);
         const annealed = p.slice(tail);
-        out.push({ from, to, strand, matched: matches, tail, perfect: false, gapped: true, edits, length: L, tm: /^[ACGT]+$/.test(annealed) ? thermo.tm(annealed, o.conditions).tm : NaN });
+        // the primer bases here are not all paired, so the Tm of a perfect duplex of them is only an upper bound
+        const tmInfo = thermo.tm(annealed, o.conditions, { role: 'binding', from: tail, upperBound: true });
+        out.push({ from, to, strand, matched: matches, tail, perfect: false, gapped: true, upperBound: true, edits, length: L, tm: tmInfo.tm, tmInfo });
       }
     }
     return out;
@@ -310,7 +313,10 @@
     if (o.mode === 'overlap') {
       const left = grow(from, -1), right = grow(to, 1);
       const fwd = left + rep + right;
-      primers = [{ name: 'mut-fwd', seq: fwd, role: 'forward, carries the change' }, { name: 'mut-rev', seq: dna.reverseComplement(fwd), role: 'reverse, complementary to the forward primer' }];
+      // the two primers are complementary to each other, so the whole primer pairs perfectly with its partner: that is
+      // the Tm given (role 'whole primer'); each flank's own Tm is given too, since the flanks are what pair with the template
+      const flanks = { tmLeft: tmOf(left), tmRight: tmOf(right), left, right };
+      primers = [Object.assign({ name: 'mut-fwd', seq: fwd, role: 'forward, carries the change', whole: fwd }, flanks), Object.assign({ name: 'mut-rev', seq: dna.reverseComplement(fwd), role: 'reverse, complementary to the forward primer', whole: fwd }, { tmLeft: flanks.tmRight, tmRight: flanks.tmLeft, left: dna.reverseComplement(right), right: dna.reverseComplement(left) })];
       if (fwd.length > 45) warnings.push('The primers are ' + fwd.length + ' bases long; very long primers may need PAGE purification.');
     } else {
       const down = grow(to, 1);                              // anneals just after the change
@@ -321,7 +327,7 @@
       ];
       if (Math.abs(tmOf(down) - tmOf(up)) > 3) warnings.push('The two annealing regions differ by more than 3 °C.');
     }
-    const result = primers.map(p => Object.assign({}, p, { length: p.seq.length, tm: p.annealed ? tmOf(p.annealed) : NaN }));
+    const result = primers.map(p => Object.assign({}, p, { length: p.seq.length, tm: p.annealed ? tmOf(p.annealed) : tmOf(p.whole), tmPart: p.annealed ? 'pairing part' : 'whole primer (paired with the other primer)' }));
     return { primers: result, mode: o.mode, warnings, replacementLength: rep.length, delta: rep.length - (to - from) };
   }
 

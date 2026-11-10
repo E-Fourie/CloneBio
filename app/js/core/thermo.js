@@ -85,15 +85,43 @@
     ];
   }
 
+  const RANGE_NOTE = ' This is outside the range the published correction was fitted to; treat the number as a rough guide.';
+
+  // Checks on the input and the conditions. Returns { fatal: [..], range: [..] }: fatal problems give NaN.
+  function checkInput(raw, s, c) {
+    const fatal = [], range = [];
+    const compact = String(raw).toUpperCase().replace(/\s+/g, '');
+    if (s.length !== compact.length) fatal.push('The sequence has letters other than A, C, G and T (such as N or U), so no melting temperature is calculated.');
+    else if (s.length < 2) fatal.push('A melting temperature needs at least 2 bases.');
+    const bad = k => !(Number.isFinite(c[k]));
+    if (bad('mono') || bad('mg') || bad('dntp') || bad('conc')) fatal.push('A salt or concentration setting is not a number.');
+    else {
+      if (c.conc <= 0) fatal.push('The primer concentration must be above zero.');
+      if (c.mono < 0 || c.mg < 0 || c.dntp < 0) fatal.push('Salt and dNTP amounts cannot be negative.');
+      else if (!(effectiveMonovalent(c) > 0)) fatal.push('There is no salt (monovalent ions or free Mg2+) in the conditions, so no melting temperature is calculated.');
+    }
+    if (!fatal.length) {
+      const na = effectiveMonovalent(c), free = Math.max(0, c.mg - c.dntp);
+      if (na < 50 - 1e-9 || na > 1100) range.push('The sodium equivalent (' + Math.round(na * 10) / 10 + ' mM) is outside 50 to 1100 mM.' + RANGE_NOTE);
+      if (free > 10) range.push('Free Mg2+ above 10 mM.' + RANGE_NOTE);
+      if (free === 0 && c.mono < 20) range.push('Very little salt (no free Mg2+ and under 20 mM monovalent).' + RANGE_NOTE);
+      if (s.length < 8 || s.length > 60) range.push('A length of ' + s.length + ' bases is outside 8 to 60.' + RANGE_NOTE);
+      if (c.conc < 10 || c.conc > 10000) range.push('A primer concentration of ' + c.conc + ' nM is outside 10 nM to 10 µM.' + RANGE_NOTE);
+    }
+    return { fatal, range };
+  }
+
   // Melting temperature of `seq` paired with its perfect complement. Returns
-  // { tm, model, conditions, assumptions, warnings, parts, upperBound, additiveShift }.
+  // { tm, model, conditions, assumptions, warnings, parts, upperBound, additiveShift }. tm is NaN, with a
+  // warning saying why, for anything that cannot be calculated; letters outside A, C, G, T are never dropped.
   function tm(seq, cond, opts) {
     const o = opts || {};
     const c = conditions(cond), s = clean(seq);
-    const warnings = [];
-    if (s.length !== String(seq).toUpperCase().replace(/\s+/g, '').length) warnings.push('Letters other than A, C, G and T were left out of the calculation.');
+    const chk = checkInput(seq, s, c);
+    const warnings = chk.fatal.concat(chk.range);
+    if (o.upperBound) warnings.push('Contains mismatches or gaps; the Tm of a perfect duplex of these bases is an upper bound.');
     return {
-      tm: coreTm(s, c), model: MODEL, conditions: c, assumptions: describeAssumptions(c), warnings,
+      tm: chk.fatal.length ? NaN : coreTm(s, c), model: MODEL, conditions: c, assumptions: describeAssumptions(c), warnings,
       parts: { role: o.role || 'full', seq: s, from: o.from || 0, to: (o.from || 0) + s.length },
       upperBound: !!o.upperBound, additiveShift: null
     };

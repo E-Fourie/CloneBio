@@ -49,7 +49,7 @@ function collect() {
   out.mutagenesis = {};
   for (const mode of ['back-to-back', 'overlap']) {
     const m = pcr.designMutagenesis(d, { from: 300, to: 303, replacement: 'GGG' }, { mode });
-    out.mutagenesis[mode] = { tms: m.primers.map(p => num(p.tm)), seqs: m.primers.map(p => p.seq), warnings: m.warnings };
+    out.mutagenesis[mode] = { tms: m.primers.map(p => num(p.tm)), flanks: m.primers.map(p => [num(p.tmLeft === undefined ? NaN : p.tmLeft), num(p.tmRight === undefined ? NaN : p.tmRight)]), seqs: m.primers.map(p => p.seq), warnings: m.warnings };
   }
   const vec = doc('vec', randomSeq(1500, 110), true), ins = doc('ins', randomSeq(800, 111), true);
   const ov = C.designOverlapPrimers([
