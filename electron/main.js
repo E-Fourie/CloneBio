@@ -6,6 +6,7 @@ const fsSync = require('node:fs');
 const path = require('node:path');
 const EXT = require('./extensions');
 const { writeFileAtomic } = require('./atomic.js');
+const savefile = require('./savefile.js');
 
 const ALLOWED = new Set(EXT.DIALOG);
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -47,14 +48,22 @@ function addRecent(p) {
 }
 function clearRecent() { recent = []; saveRecent(); try { app.clearRecentDocuments(); } catch (_) { /* ignore */ } buildMenu(); }
 
+const diskState = new Map();                 // real path -> { stamp, style } of files read or saved in this run
+const saveSession = { known: new Map() };    // versions already safe in this run (backed up or written by us)
+const backupDir = () => path.join(app.getPath('userData'), 'backups');
+const realKey = async p => { try { return await fs.realpath(p); } catch (_) { return p; } };
+
 async function readPath(p) {
   const name = path.basename(p);
   try {
     const st = await fs.stat(p);
     if (!st.isFile()) return { name, path: p, error: 'This is not a file.' };
     if (st.size > MAX_FILE_BYTES) return { name, path: p, error: 'File is too large to open.' };
-    const bytes = new Uint8Array(await fs.readFile(p));
+    const buf = await fs.readFile(p);
+    const bytes = new Uint8Array(buf);
     openedPaths.add(p);
+    // what the file looked like when it was read, so Save can tell if another program changed it, and keep its line ends
+    try { diskState.set(await realKey(p), { stamp: await savefile.stampFile(p, buf), style: savefile.styleOf(buf) }); } catch (_) { /* no baseline: the save then skips the change check */ }
     addRecent(p);
     return { name, path: p, bytes };
   } catch (e) {
@@ -425,20 +434,60 @@ const SAVE_TYPES = [
 ];
 const approvedSavePaths = new Set();
 const openedPaths = new Set();      // files this session opened: Save may write back to them (unless they are a format CloneBio never writes)
-ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, format, path: target, askWhere }) => {
+// Writes one sequence file safely and asks the person what to do when it cannot be done in the usual way.
+// Returns true when the file was written, 'copy' when the person asked to save a copy instead, false otherwise.
+async function writeSequenceFile(target, text) {
+  const real = await realKey(target), state = diskState.get(real) || {};
+  const bytes = savefile.applyStyle(text, state.style);
+  const name = path.basename(target);
+  const ask = async (message, detail, buttons) => (await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true })).response;
+  let force = false, skipBackup = false;
+  for (;;) {
+    const r = await savefile.saveFileSafely(target, bytes, { baseline: state.stamp || null, force, skipBackup, backupDir: backupDir(), session: saveSession });
+    if (r.status === 'ok') { diskState.set(r.path, { stamp: r.stamp, style: state.style || savefile.styleOf(bytes) }); return true; }
+    if (r.status === 'conflict') {
+      const i = await ask('"' + name + '" was changed by another program since you opened it.', 'Your version has not been saved. If you replace the file, the version now on disk is first kept as a backup.', ['Cancel', 'Save a copy…', 'Replace the file with my version']);
+      if (i === 1) return 'copy'; if (i === 2) { force = true; continue; } return false;
+    }
+    if (r.status === 'readonly') { return (await ask('"' + name + '" is read-only.', 'It has not been changed. You can save a copy somewhere else.', ['Cancel', 'Save a copy…'])) === 1 ? 'copy' : false; }
+    if (r.status === 'nodirwrite') { return (await ask('CloneBio cannot write in the folder that holds "' + name + '".', 'It has not been changed. You can save a copy somewhere else.', ['Cancel', 'Save a copy…'])) === 1 ? 'copy' : false; }
+    if (r.status === 'locked') {
+      const i = await ask('Could not save "' + name + '": another program is using it.', 'Close it there and try again, or save a copy. Your changes are still open here.', ['Try again', 'Save a copy…', 'Cancel']);
+      if (i === 0) continue; return i === 1 ? 'copy' : false;
+    }
+    if (r.status === 'backup-failed') {
+      const i = await ask('A backup copy of "' + name + '" could not be made first.', (r.message || '') + '\nIf you go on, the old version will not be kept.', ['Cancel', 'Save without a backup']);
+      if (i === 1) { skipBackup = true; continue; } return false;
+    }
+    await ask('Could not save "' + name + '".', (r.message || 'An unknown problem came up.') + (r.backup ? '\nThe version that was there before is kept at ' + r.backup + '.' : ''), ['OK']);
+    return false;
+  }
+}
+
+ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, format, path: target, askWhere, loses }) => {
   const byFormat = {};
   if (texts && typeof texts === 'object') for (const t of SAVE_TYPES) if (typeof texts[t.id] === 'string') byFormat[t.id] = texts[t.id];
   if (typeof text === 'string' && !byFormat.gbk && !texts) byFormat.gbk = text;
   if (typeof fasta === 'string' && !byFormat.fa && !texts) byFormat.fa = fasta;
   const types = SAVE_TYPES.filter(t => byFormat[t.id] !== undefined);
   if (!types.length) throw new Error('Nothing to save.');
-  const preferred = types.find(t => t.id === format) || types[0];
+  let preferred = types.find(t => t.id === format) || types[0];
   // Save: write straight back to the file this session opened or saved, when it is an open format that suits the sequence
   if (target && !askWhere && (approvedSavePaths.has(target) || openedPaths.has(target))) {
     const own = types.find(t => t.exts.includes(extOf(target)));
+    let again = false;
     if (own) {
-      await fs.writeFile(target, byFormat[own.id], 'utf8');
-      return { name: path.basename(target), path: target, format: own.id };
+      // a sequence-only file would lose the annotations and primers: say so before it happens
+      if ((own.id === 'fa' || own.id === 'txt') && Number(loses) > 0) {
+        const i = (await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', noLink: true, message: 'Saving "' + path.basename(target) + '" keeps only the sequence.', detail: Number(loses) + (Number(loses) === 1 ? ' annotation or primer' : ' annotations and primers') + ' would be lost. You can save as GenBank instead, which keeps them.', buttons: ['Cancel', 'Save as GenBank instead…', 'Save the sequence only'], defaultId: 1, cancelId: 0 })).response;
+        if (i === 0) return null;
+        if (i === 1) { again = true; preferred = types.find(t => t.id === 'gbk') || types.find(t => t.id === 'gp') || preferred; }
+      }
+      if (!again) {
+        const done = await writeSequenceFile(target, byFormat[own.id]);
+        if (done === true) return { name: path.basename(target), path: target, format: own.id };
+        if (done !== 'copy') return null;
+      }
     }
   }
   const base = String(suggestedName || 'sequence').replace(/[\\/:*?"<>|]/g, '_').replace(/\.[A-Za-z0-9]+$/, '');
@@ -449,7 +498,8 @@ ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, form
   // the format is read from the name that was chosen
   const ext = path.extname(r.filePath).slice(1).toLowerCase();
   const chosen = types.find(t => t.exts.includes(ext)) || preferred;
-  await fs.writeFile(r.filePath, byFormat[chosen.id], 'utf8');
+  const wrote = await writeSequenceFile(r.filePath, byFormat[chosen.id]);
+  if (wrote !== true) return null;
   if (chosen.id !== 'fa' && chosen.id !== 'txt') approvedSavePaths.add(r.filePath);
   return { name: path.basename(r.filePath), path: r.filePath, format: chosen.id };
 });

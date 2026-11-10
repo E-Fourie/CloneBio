@@ -897,7 +897,7 @@
     const protein = current.molecule === 'protein', first = protein ? 'gp' : 'gbk';
     const target = t.savePath || (t.path && WRITABLE.test(t.path) ? t.path : null);
     let res;
-    try { res = await Host.saveText(current.name, texts[first] || texts.gbk, { path: target, askWhere: !!askWhere, texts, format: t.saveFormat || first }); }
+    try { res = await Host.saveText(current.name, texts[first] || texts.gbk, { path: target, askWhere: !!askWhere, texts, format: t.saveFormat || first, loses: ((current.features && current.features.length) || 0) + ((current.primers && current.primers.length) || 0) }); }
     catch (e) { if (t.bench) t.bench.say('Could not save: ' + (e && e.message ? e.message : 'unknown error')); return; }
     if (!res) return;
     // FASTA and plain text keep only the sequence. Writing back to the sequence's own FASTA / text file is a normal save; a FASTA copy of

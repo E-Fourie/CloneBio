@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('cloneBioHost', {
   chooseFolder: () => ipcRenderer.invoke('folder:choose'),
   refreshFolder: root => ipcRenderer.invoke('folder:refresh', root),
   readFromFolder: p => ipcRenderer.invoke('folder:read', p),
-  saveText: (suggestedName, text, opts) => ipcRenderer.invoke('file:save', { suggestedName, text, fasta: opts && opts.fasta, texts: opts && opts.texts, format: opts && opts.format, path: opts && opts.path, askWhere: !!(opts && opts.askWhere) }),
+  saveText: (suggestedName, text, opts) => ipcRenderer.invoke('file:save', { suggestedName, text, fasta: opts && opts.fasta, texts: opts && opts.texts, format: opts && opts.format, path: opts && opts.path, askWhere: !!(opts && opts.askWhere), loses: opts && opts.loses }),
   chooseImage: (suggestedName, format) => ipcRenderer.invoke('image:choose', { suggestedName, format }),
   writeImage: (path, bytes) => ipcRenderer.invoke('image:write', { path, bytes }),
   saveBinary: (suggestedName, bytes, ext) => ipcRenderer.invoke('file:save-binary', { suggestedName, bytes, ext }),
