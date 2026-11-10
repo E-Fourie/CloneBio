@@ -5,6 +5,7 @@ const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
 const EXT = require('./extensions');
+const { writeFileAtomic } = require('./atomic.js');
 
 const ALLOWED = new Set(EXT.DIALOG);
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -36,7 +37,7 @@ const recentFile = () => path.join(app.getPath('userData'), 'recent.json');
 function loadRecent() {
   try { const r = JSON.parse(fsSync.readFileSync(recentFile(), 'utf8')); if (Array.isArray(r)) recent = r.filter(x => typeof x === 'string' && ALLOWED.has(extOf(x))).slice(0, MAX_RECENT); } catch (_) { recent = []; }
 }
-function saveRecent() { try { fsSync.writeFileSync(recentFile(), JSON.stringify(recent)); } catch (_) { /* the list is a convenience: carry on without it */ } }
+function saveRecent() { try { writeFileAtomic(recentFile(), JSON.stringify(recent)); } catch (_) { /* the list is a convenience: carry on without it */ } }
 function addRecent(p) {
   if (!ALLOWED.has(extOf(p))) return;
   recent = [p].concat(recent.filter(x => x !== p)).slice(0, MAX_RECENT);
@@ -502,7 +503,7 @@ function loadSavedTheme() {
 }
 ipcMain.on('theme:set', (_e, mode) => {
   nativeTheme.themeSource = ['light', 'dark'].includes(mode) ? mode : 'system';
-  try { fsSync.writeFileSync(themeFile(), JSON.stringify({ mode: nativeTheme.themeSource })); } catch (_) { /* not kept */ }
+  try { writeFileAtomic(themeFile(), JSON.stringify({ mode: nativeTheme.themeSource })); } catch (_) { /* not kept */ }
   // the Windows caption buttons are drawn by the system, so they are told the page's colours
   if (process.platform === 'win32' && win && !win.isDestroyed()) {
     const c = currentColors();

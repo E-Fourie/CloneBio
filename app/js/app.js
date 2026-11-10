@@ -62,11 +62,8 @@
     'hsl(190 60% 50%)', 'hsl(205 66% 56%)', 'hsl(225 62% 62%)', 'hsl(245 58% 66%)', 'hsl(265 52% 66%)', 'hsl(290 46% 62%)', 'hsl(310 52% 62%)', 'hsl(330 62% 62%)',
     'hsl(0 0% 100%)', 'hsl(0 0% 86%)', 'hsl(0 0% 66%)', 'hsl(215 12% 52%)', 'hsl(30 12% 44%)', 'hsl(0 0% 32%)', 'hsl(215 14% 20%)', 'hsl(0 0% 6%)'];
   const readJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
-  // A new CLEAN build (CLEAN_BUILD goes up) starts with one bench and nothing open. An ordinary update keeps the benches and the open items.
-  const SESSION_KEY = 'clonebio.session', CLEAN_KEY = 'clonebio.clean', CLEAN_BUILD = 2;
-  try {
-    if (Number(localStorage.getItem(CLEAN_KEY)) !== CLEAN_BUILD) { localStorage.removeItem(SPACES_KEY); localStorage.removeItem(SESSION_KEY); localStorage.setItem(CLEAN_KEY, String(CLEAN_BUILD)); }
-  } catch (_) { /* no storage: everything starts fresh anyway */ }
+  // The benches and the open items are always kept across updates and restarts. (An update never clears them.)
+  const SESSION_KEY = 'clonebio.session';
   let spaces = [].concat(readJson(SPACES_KEY, []) || []).filter(x => x && x.id && x.name);
   if (!spaces.length) spaces = [{ id: 's1', name: 'Bench', color: BENCH_COLOURS[7] }];
   for (const z of spaces) if (!z.color) z.color = 'hsl(' + (z.hue == null ? 172 : z.hue) + ' 58% 56%)';
@@ -307,11 +304,25 @@
         else if (t.cellcount) { items.push({ k: 'cellcount', name: t.name, space: t.space }); kept.push(t); }        // the pictures are too big to keep, so it comes back empty
         else if (t.gel || t.gelimage || t.alignment || t.cloning) { items.push({ k: t.gel ? 'gel' : t.gelimage ? 'gelimage' : t.alignment ? 'alignment' : 'cloning', name: t.name, space: t.space }); kept.push(t); }
       }
-      const act = activeTab();
-      const data = JSON.stringify({ items, active: act ? kept.indexOf(act) : -1, activeSpace });
-      if (data.length < 4e6) localStorage.setItem(SESSION_KEY, data); else localStorage.removeItem(SESSION_KEY);
-    } catch (_) { /* storage full or unavailable: nothing is kept */ }
+      const act = activeTab(), S = CB.session;
+      // when the open documents are too big to keep, leave out the ones whose files already hold them, then the smallest-first rest, and say so
+      let packed = S.pack(items, { extra: { activeSpace } });
+      let data = S.serialise(items, packed, act ? kept.indexOf(act) : -1, { activeSpace });
+      try { localStorage.setItem(SESSION_KEY, data); }
+      catch (_) {
+        // the store refused (it can be smaller than expected): try again with half the room
+        packed = S.pack(items, { cap: S.DEFAULT_CAP / 2, extra: { activeSpace } });
+        data = S.serialise(items, packed, act ? kept.indexOf(act) : -1, { activeSpace });
+        localStorage.setItem(SESSION_KEY, data);
+      }
+      warnSession(S.warning(packed.dropped));
+    } catch (_) {
+      warnSession('CloneBio could not keep your open documents for the next start. Save anything that matters to a file.');
+    }
   }
+  // said once for each different message, so a document that stays too big does not repeat it at every change
+  let lastSessionWarning = '';
+  function warnSession(text) { if (!text) { lastSessionWarning = ''; return; } if (text !== lastSessionWarning) { lastSessionWarning = text; say(text); } }
   const scheduleSession = () => { clearTimeout(sessionTimer); sessionTimer = setTimeout(saveSession, 900); };
   function restoreSession() {
     let st = null;
