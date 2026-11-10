@@ -250,13 +250,12 @@
   const HINTS = ['fromMax', 'toMin', 'pick'];
   // The same part, mirrored in a sequence of `total` bases (a reverse-complement copy).
   function flipPart(p, total) {
-    const q = Object.assign({}, p, { from: total - p.to, to: total - p.from, strand: -(p.strand || 0) });
+    const q = Object.assign({}, p, { from: total - p.to, to: total - p.from, strand: p.strand ? -p.strand : 0 });
     delete q.openFrom; delete q.openTo; delete q.fromMax; delete q.toMin;
     if (p.openTo) q.openFrom = true;
     if (p.openFrom) q.openTo = true;
     if (p.toMin !== undefined) q.fromMax = total - p.toMin;
     if (p.fromMax !== undefined) q.toMin = total - p.fromMax;
-    if (q.strand === 0) q.strand = 0;
     return q;
   }
   // The same part, moved d bases along.
@@ -266,7 +265,17 @@
     if (p.toMin !== undefined) q.toMin = p.toMin + d;
     return q;
   }
+  // Keeps bases [lo, hi) of a part that does not run over the origin and puts them at `newFrom`. A side that is cut becomes a partial end
+  // (openFrom or openTo) and loses its uncertain-position hint; a side that is kept keeps its flag and hint, moved along.
+  function cutPart(ph, lo, hi, newFrom) {
+    const q = Object.assign({}, ph, { from: newFrom, to: newFrom + hi - lo });
+    const delta = newFrom - lo;
+    if (lo > ph.from) { q.openFrom = true; delete q.fromMax; } else if (q.fromMax !== undefined) q.fromMax += delta;
+    if (hi < ph.to) { q.openTo = true; delete q.toMin; } else if (q.toMin !== undefined) q.toMin += delta;
+    if (lo > ph.from || hi < ph.to) delete q.pick;
+    return q;
+  }
   const dropHints = p => { for (const k of HINTS) delete p[k]; return p; };
 
-  return { LIMITS, parseInsdc, formatInsdc, validate, physicalParts, flipPart, shiftPart, dropHints, isSite };
+  return { LIMITS, parseInsdc, formatInsdc, validate, physicalParts, flipPart, shiftPart, cutPart, dropHints, isSite };
 });

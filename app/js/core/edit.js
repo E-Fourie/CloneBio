@@ -11,10 +11,11 @@
 //   - A stale /translation note is dropped from any feature the edit touches.
 (function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
-  const api = factory(dna);
+  const loc = (typeof module === 'object' && module.exports) ? require('./location.js') : root.CloneBio.location;
+  const api = factory(dna, loc);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.CloneBio = root.CloneBio || {}).edit = api;
-})(typeof self !== 'undefined' ? self : this, function (dna) {
+})(typeof self !== 'undefined' ? self : this, function (dna, loc) {
   // Where a start or an end boundary lands after replacing [from, to) with L bases.
   function mapStart(a, from, to, L) {
     if (from === to) return a >= from ? a + L : a;
@@ -25,27 +26,51 @@
     return b <= from ? b : b >= to ? b + L - (to - from) : from + L;
   }
 
-  // One location { from, to, strand } → [location] (empty when its bases are gone). A location over the
-  // origin is handled as its two pieces and joined again if they still meet at the origin.
-  function mapLocation(loc, from, to, L, oldN, newN) {
+  // One location { from, to, strand, ... } → [location] (empty when its bases are gone). A location over the
+  // origin is handled as its two pieces and joined again if they still meet at the origin. A site (from === to, a
+  // position between two bases) is never deleted. Partial-end flags are kept; the uncertain-position hints (fromMax, toMin,
+  // pick) travel with a part that is only moved and are dropped from one that is resized.
+  function mapLocation(part, from, to, L, oldN, newN) {
+    const strandOf = p => (p.strand || 0);
+    const mapped = (src, m) => {
+      const q = Object.assign({}, src, m);
+      const moved = m.from - src.from;
+      if (m.to - m.from === src.to - src.from && src.from <= src.to) {
+        if (moved !== 0) { if (q.fromMax !== undefined) q.fromMax += moved; if (q.toMin !== undefined) q.toMin += moved; }
+      } else loc.dropHints(q);
+      return q;
+    };
+    if (part.from === part.to) {
+      const b = part.from;
+      const nb = b <= from ? b : b >= to ? b + L - (to - from) : from;
+      return [Object.assign({}, part, { from: nb, to: nb, site: true })];
+    }
     const one = (a, b) => {
       const a2 = mapStart(a, from, to, L), b2 = mapEnd(b, from, to, L);
       return a2 < b2 ? { from: a2, to: b2 } : null;
     };
-    if (loc.from <= loc.to) {
-      const m = one(loc.from, loc.to);
-      return m ? [Object.assign({}, loc, m)] : [];
+    if (part.from < part.to) {
+      const m = one(part.from, part.to);
+      return m ? [mapped(part, m)] : [];
     }
     // an insertion exactly at the origin lies inside a feature that runs over it: the feature grows to hold the new bases
     if (from === to && L > 0 && (from === 0 || from === oldN)) {
-      return [from === 0 ? Object.assign({}, loc, { from: loc.from + L, to: loc.to + L }) : Object.assign({}, loc)];
+      return [from === 0 ? loc.shiftPart(part, L) : Object.assign({}, part)];
     }
-    const p1 = one(loc.from, oldN), p2 = one(0, loc.to);
+    const p1 = one(part.from, oldN), p2 = one(0, part.to);
     if (p1 && p2 && p1.to === newN && p2.from === 0) {
       // still one wrapped range; if the gap between its ends was removed it now covers everything
-      return [Object.assign({}, loc, p1.from === p2.to ? { from: 0, to: newN } : { from: p1.from, to: p2.to })];
+      const m = p1.from === p2.to ? { from: 0, to: newN } : { from: p1.from, to: p2.to };
+      const q = Object.assign({}, part, m);
+      if (m.from !== part.from || m.to !== part.to) loc.dropHints(q);
+      return [q];
     }
-    return [p1, p2].filter(Boolean).map(m => Object.assign({}, loc, m));
+    // cut in two: the piece at the end of the sequence keeps the start flag, the piece at the start keeps the end flag, and the
+    // pieces are listed in the reading order of the part's strand
+    const hi = p1 && Object.assign({}, part, p1), lo = p2 && Object.assign({}, part, p2);
+    if (hi) { delete hi.openTo; delete hi.toMin; delete hi.pick; if (hi.fromMax !== undefined && (p1.from !== part.from)) delete hi.fromMax; }
+    if (lo) { delete lo.openFrom; delete lo.fromMax; delete lo.pick; if (lo.toMin !== undefined && (p2.to !== part.to)) delete lo.toMin; }
+    return (strandOf(part) < 0 ? [lo, hi] : [hi, lo]).filter(Boolean);
   }
 
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -62,6 +87,9 @@
       const locations = [].concat(...f.locations.map(l => mapLocation(l, from, to, L, oldN, newN)));
       if (!locations.length) continue;
       const g = Object.assign({}, f, { locations, qualifiers: clone(f.qualifiers) });
+      if (f.qOrder) g.qOrder = clone(f.qOrder);
+      // the text of a location that is partly on another record is only right for the positions it was read at
+      if (g.remote && JSON.stringify(locations) !== JSON.stringify(f.locations)) delete g.remote;
       const touched = f.locations.some(l => {
         const a = l.from, b = l.from > l.to ? oldN + l.to : l.to;
         return from < b && to > a || (from === to && from > a && from < b);
