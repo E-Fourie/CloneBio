@@ -7,11 +7,11 @@
 //   { id, type, name, strand: 1 | -1 | 0, locations: [{ from, to, strand }], qualifiers: { key: [values] }, color }
 // with positions as described in dna.js (0-based, half open; from > to means over the origin).
 (function (root, factory) {
-  const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
-  const api = factory(dna);
+  const load = n => ((typeof module === 'object' && module.exports) ? require('./' + n + '.js') : root.CloneBio[n]);
+  const api = factory(load('dna'), load('coords'), load('location'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.CloneBio = root.CloneBio || {}).formats = api;
-})(typeof self !== 'undefined' ? self : this, function (dna) {
+})(typeof self !== 'undefined' ? self : this, function (dna, coords, loc) {
   // Colours that molecular biologists expect for each feature type.
   const TYPE_COLORS = {
     CDS: '#a9d6f5', gene: '#b9e6d3', promoter: '#ffd9b8', terminator: '#ffbfc4', rep_origin: '#cdd3f5', primer_bind: '#e4f1c4',
@@ -55,37 +55,11 @@
   const strandOf = parts => (parts.length ? parts[0].strand : 0);
 
   // ── GenBank ──────────────────────────────────────────────
-  // Location text such as join(complement(1..5),8..10) → [{ from, to, strand }]. Returns null for
-  // locations on another record, which CloneBio does not follow.
-  function parseLocation(text) {
-    const s = text.replace(/\s+/g, '');
-    let i = 0;
-    function parse(strand) {
-      const word = /^(complement|join|order)\(/.exec(s.slice(i));
-      if (word) {
-        i += word[0].length;
-        if (word[1] === 'complement') {
-          const inner = parse(-strand);
-          i++;   // )
-          // Reading a complement from the other end reverses the order of the parts.
-          return inner.reverse();
-        }
-        const parts = [];
-        do { parts.push(...parse(strand)); } while (s[i] === ',' && ++i);
-        i++;     // )
-        return parts;
-      }
-      const m = /^([<>]?)(\d+)(?:(\.\.|\^|\.)([<>]?)(\d+))?/.exec(s.slice(i));
-      if (!m) throw new Error('location');
-      i += m[0].length;
-      const a = Number(m[2]), b = m[5] ? Number(m[5]) : a;
-      return [{ from: a - 1, to: b, strand, caret: m[3] === '^' }];
-    }
-    try {
-      if (/[A-Za-z_]\w*(\.\d+)?:\d/.test(s.replace(/(complement|join|order)\(/g, ''))) return null;
-      const parts = parse(1);
-      return i === s.length ? parts : null;
-    } catch (e) { return null; }
+  // Location text such as join(complement(1..5),8..10) → [{ from, to, strand, ... }] in reading order (see location.js). Returns null
+  // when no part lies on this record (a location on another record, which CloneBio does not follow, or text that cannot be read).
+  function parseLocation(text, opts) {
+    const r = loc.parseInsdc(text, opts);
+    return r.parts.length ? r.parts : null;
   }
 
   function parseQualifiers(lines) {
