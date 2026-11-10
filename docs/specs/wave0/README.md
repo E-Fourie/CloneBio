@@ -1,73 +1,75 @@
 # Wave 0 specifications: trust foundations
 
-Wave 0 makes CloneBio safe to rely on for real work: no user data lost to a storage change, files that read and write faithfully, numbers that show their assumptions, updates the project can vouch for, and tests that prove it. Nothing here adds a visible tool. Everything later depends on it.
+Wave 0 makes CloneBio safe to rely on for real work: unsaved work can no longer vanish, your own files are the library and are saved safely, files read and write faithfully, numbers show their assumptions, and tests prove it. Nothing here adds a new tool, and the look of the interface stays as it is.
 
-CloneBio is a desktop program. The supported product is the installed Mac app, the installed Windows app and the portable Windows exe. The browser build is a development convenience only and gets no migration or fallback work.
+## Decisions these specifications rely on
+
+- **Licence:** Apache License 2.0, with a notices page (`RESPONSIBILITIES.md`) shown in the app next to the licence. Applied to the whole git history. The aim is risk and legal reduction. Contributions are covered by the licence's own section 5.
+- **No code signing, ever.** A free, optional, project-signed update manifest is described in spec 05; the owner has not decided on it.
+- **No AI assistant for now, no built-in structure viewer, no machine learning.**
+- **Not an ELN or LIMS, and not hosted.** Exports are welcome.
+- **Desktop only.** Users run the Mac dmg and the Windows exe (installed and portable). The browser build is a development convenience.
+- **Your files are the library.** Spaces map to folders of your own `.gb` files. Nothing important lives in a hidden database or browser storage.
+- **Keep the current look.** New features add to the interface in the existing style.
+- **`.dna` reading stays,** read only. Writing other programs' formats is deferred.
 
 ## The specifications
 
 | File | Covers | Main outputs |
 |---|---|---|
-| [01-storage-and-ids.md](01-storage-and-ids.md) | Stable IDs; a versioned, file-based library replacing browser storage | ID format, on-disk layout, storage API, one-time import with backup, Windows write safety |
+| [01-storage-and-ids.md](01-storage-and-ids.md) | Your own files as the library; stable IDs; safe saving | Sidecar folder design, device-local state, atomic saves with changed-on-disk checks and rolling backups, drafts and crash recovery, one-time rescue of the old browser session, portable exe handling, Mac and Windows file behaviour |
 | [02-format-fidelity-and-coordinates.md](02-format-fidelity-and-coordinates.md) | GenBank, EMBL, DDBJ and GFF3 round trips; complete location syntax; one coordinate module | 26 confirmed defects with reproducers, location model, `coords.js`, `location.js`, lossless or lossy statement per format |
-| [03-tests-architecture-and-guardrails.md](03-tests-architecture-and-guardrails.md) | Layering rules, type checking without a build step, performance budgets, test programme, name guard | Layer map, budgets in calibration units, golden corpus plan, property and fuzz plans, packaged-app smoke tests |
+| [03-tests-architecture-and-guardrails.md](03-tests-architecture-and-guardrails.md) | Layering (`core`, pure `store`, interface, host), type checking without a build step, performance budgets, test programme, name guard | Layer map, budgets, golden corpus plan, property and fuzz plans, packaged-app smoke tests, one licence and data inventory |
 | [04-tm-model-and-thermodynamics-display.md](04-tm-model-and-thermodynamics-display.md) | One honest melting-temperature implementation | Single `thermo.js`, conditions schema, generic presets, labelled footer on every Tm |
-| [05-update-security-licences-and-governance.md](05-update-security-licences-and-governance.md) | Signed updates; code-signing decision; licence and dependency audit; licence FAQ; security and privacy statement | Manifest format, key management runbook, SBOM design, notices generation, draft statement text |
+| [05-update-security-licences-and-governance.md](05-update-security-licences-and-governance.md) | Optional signed update manifest; no-signing decision record; licence adopted record; dependency and data audit; security and privacy statement | Manifest format and key runbook, SBOM design, generated notices, draft statement text tied to the code |
 
 Each specification has the same shape: current state with file and line references, numbered testable requirements, design, test plan, rollout in small shippable steps, risks, open questions with a recommended answer, definition of done, and effort.
 
 ## Suggested build order
 
-Dependencies run in this order. Items on the same row can proceed in parallel.
+Items on the same row can proceed in parallel.
 
-1. **Safety nets first, no behaviour change.**
-   - 03 stages 1 to 3: layer map and import test, wall-clock test fixes, the first golden corpus entries.
+1. **Stop the bleeding and add safety nets, no format change.**
+   - 01 step 1: replace the silent session wipe with a visible warning, remove the `CLEAN_BUILD` wipe, make the settings and recent-files writes atomic.
+   - 03 stages 1 to 3: layer map and import test, the wall-clock test fixes, the first golden corpus entries.
    - 04 step 1: the behaviour-neutral Tm wrapper with regression pins.
    - 02 steps 1 and 2: `coords.js` and `location.js` with their tests, not yet used by the readers.
-   - 05 documentation steps: dependency inventory, generated notices, privacy statement, licence FAQ for a lawyer.
-2. **Fidelity release.**
-   - 02 steps 3 and 4: writers, reader fixes, edit, clip, assembly and product clipping on the new location model. This is the first user-visible release of Wave 0 and the one that removes the origin-spanning and minus-strand bug class.
-   - 03: property tests and parser fuzzing using the cases from 02.
-3. **Storage release.**
-   - 01 steps in order: IDs only, then the file store, then the one-time import. The ID embedding in GenBank, EMBL and GFF3 files depends on 02's qualifier handling, so it comes after step 2.
-4. **Update security.**
-   - 05 manifest and verification on both update paths. Independent of 01 and 02, so it can run alongside step 3 once the owner has settled the key questions.
-5. **Tm model.**
-   - 04 later steps (conditions schema, presets, labels). The default model changes only in the last step, after the owner decides.
+   - 05 documentation steps: the single licence inventory, generated notices, the privacy statement, the installer image text.
+2. **Safe saving.** 01 step 2 (atomic write, changed-on-disk check, backups, conflict and lossy-format dialogs). This is the biggest user-visible safety gain.
+3. **Fidelity release.** 02 steps 3 and 4 (writers, reader fixes, edit, clip, assembly and product clipping on the new location model). Property tests and parser fuzzing from 03 join here.
+4. **Folders as the library.** 01 steps 3 to 6: device-local state and roots, folders at scale, drafts and recovery, then the one-time rescue of the old browser session. Drafts and recovery must ship before or with the migration, never after.
+5. **IDs in the files.** 01 step 7 waits for step 3 above, because it relies on 02's qualifier handling. Then the sidecar (step 8), portable mode and Windows hardening (step 9), and the cleanup release (step 10).
+6. **Update safety (optional).** 05's signed manifest, if the owner adopts it. Independent of the rest.
+7. **Tm model.** 04's later steps (conditions schema, presets, labels). The default model changes only in the last step, after the owner decides.
 
-## Points to settle between the specifications
+## Points still to align
 
-These were found by reading the five specifications together.
+1. **One licence and data inventory.** Specs 03 and 05 both build `licences/inventory.json` (with a `kind` field). One implementer should do both together.
+2. **Spec 05 section 2.4** numbers its dependency gaps differently from the table in section 9.2. A small clean-up.
+3. **Name guard and the notices file.** The guard allows the true reference-tool sentence in `NOTICE.md` through a neutral category. Other reference lines in `NOTICE.md` may need their own reviewed entries; check when the guard is built.
+4. **Specs 03 and 05 and the new storage design.** They refer to spec 01 in general terms. When spec 01's step 3 is built, re-read 03's Stage 3 and 05's storage claim rows against the final names.
 
-1. **Where the storage logic lives.** Spec 01 puts it in `app/js/core/`; spec 03 defines a separate `store` layer between `core` and the interface. Recommended: a new `app/js/store/` layer that is pure (no Node, no page), with the Node-backed file access in the host layer, as spec 03 describes. Spec 01's module names move accordingly.
-2. **One licence and data registry.** Spec 03 proposes a registry for data, matrices and model weights; spec 05 proposes `licences/inventory.json` for dependencies. Recommended: one file with a `kind` field (dependency, data, matrix, weights), checked by the same script.
-3. **ID qualifiers versus qualifier handling.** Spec 01 stores IDs in `/clonebio_id` and `/clonebio_uid` qualifiers; spec 02 rewrites how qualifiers are read, ordered and preserved. Spec 01's embedding step must wait for spec 02 step 3.
-4. **The name guard and the notices file.** Spec 03's guard scans for other products' names; the current notices file names one reference tool used during development. Spec 04 schedules removing that mention. Whether to keep a true development-time disclosure or remove it is the owner's decision; the guard's allow-list must match the answer.
-5. **Conditions schema and settings storage.** Spec 04's conditions schema 2 migrates stored settings. It should use whatever settings storage exists when it ships; step 1 of spec 04 does not touch storage and can go first.
-
-## Decisions the owner is asked to make
+## Decisions still open for the owner
 
 Each specification lists its own open questions with a recommended answer. The ones most likely to change the work:
 
-1. Library home on disk: the hidden app-data folder (recommended) or a visible Documents folder (spec 01 Q1).
-2. Whether the portable Windows exe keeps its data beside itself or in app data (spec 01 Q8). Needs a real portable build to confirm how it behaves.
-3. What to do with a primer whose 3′ end does not pair on read: keep dropping it with a visible warning (recommended) or keep it (spec 02 Q1).
-4. LOCUS date policy: keep the file's date and clear it on edit (recommended) or always use today (spec 02 Q3).
-5. Short input of unknown type: ask the user (recommended) or default to DNA (spec 02 Q4).
-6. Offline signing of the update manifest with a hardware token (recommended) or signing in CI (spec 05 Q1, Q6).
-7. Whether to pay for a lawyer to read the licence FAQ and contributor certificate before the project is announced widely (spec 05 Q8).
-8. Restrict external links to an allow-list, and make the BLAST confirmation explicit (spec 05 Q12, Q13).
-9. Default Tm concentration convention and whether to extend the nearest-neighbour model to 120 bases (spec 04 Q3, Q6).
-10. TypeScript as a dev-only dependency and a hashed name list stored in `ci/` (spec 03 Q2, Q3).
+1. Adopt the free signed update manifest at all (spec 05 Q1).
+2. Where the index cache and drafts live, and where `Drafts` sits for untitled documents (spec 01 Q1 to Q3). Recommended: cache in the sidecar only if it already exists, drafts of existing files in app data, untitled drafts visible in `Documents/CloneBio/Drafts`.
+3. Whether the portable exe opts in to keeping its data beside itself with a marker file (spec 01 Q6). Needs a real portable build to confirm.
+4. How a dirty tab reacts when another program changes its file: always ask (recommended); clean tabs reload quietly (spec 01 Q9, Q10).
+5. What to do with a primer whose 3′ end does not pair on read: keep dropping it with a visible warning (recommended) or keep it (spec 02 Q1).
+6. LOCUS date policy and how to handle very short input of unknown type (spec 02 Q3, Q4).
+7. Default Tm concentration convention and whether to extend the nearest-neighbour model to 120 bases (spec 04 Q3, Q6).
+8. TypeScript as a dev-only dependency and a hashed name list stored in the repo (spec 03 Q2, Q3).
 
 ## Things to verify before building
 
-- The portable Windows exe's data location and temporary unpacking behaviour (spec 01).
+- The portable Windows exe's data location and temporary unpacking behaviour; whether Mac privacy prompts return after an unsigned update (spec 01).
 - The pUC19 cut positions, nearest-neighbour sums and the Wallace rule values used as golden numbers (spec 03).
 - Every coefficient in the alternative salt model, against the primary papers (spec 04).
 - Licence terms of the enzyme data source, before the next public release (spec 05).
-- Prices, eligibility and policy details for code signing for an owner in Australia (spec 05).
-- The Windows updater library's behaviour for differential downloads, cache reuse and pre-releases (spec 05).
+- The Windows updater library's behaviour for differential downloads, cache reuse and pre-releases, if the manifest is adopted (spec 05).
+- Whether the name `.clonebio` collides with anything, and the qualifier-name length limits in the current feature-table document (spec 01).
 
 ## Clean-room reminder
 

@@ -1,10 +1,24 @@
-# Wave 0 / Spec 05: Update security, signing decision, licence audit and governance
+# Wave 0 / Spec 05: Update security, signing decision, licence record, dependency audit and governance
 
-Items: G1 (project-signed update manifest), G2 (code-signing decision record), G3 (SBOM and licence audit), G4 (licence clarification and contributor sign-off), G6 (security and privacy statement).
+Items: G1 (project-signed update manifest, optional), G2 (code-signing decision record, resolved), G3 (SBOM and dependency/licence audit), G4 (licence record, resolved), G6 (security and privacy statement).
 
-Status: draft for the owner. Nothing in this document changes code. Every price, eligibility rule and third-party policy is marked "to verify" and must be checked against the provider's current published terms before any decision relies on it. Nothing here is legal advice; sections 10 and 14 are written so the owner can hand them to a lawyer.
+Status: revised after the owner's decisions. Nothing in this document changes code. Third-party policies and prices are not discussed; anything marked "to verify" must be checked against the provider's current published terms. Nothing here is legal advice.
 
-Snapshot basis: repository at version 0.2.0, Electron ^44.9.2, electron-builder ^26.15.3, electron-updater ^6.8.11 (installed 6.8.11), Node 20 in the local shell, Node 22 in CI.
+Snapshot basis: repository at version 0.2.0 (`package.json` licence `Apache-2.0`), Electron ^44.9.2, electron-builder ^26.15.3, electron-updater ^6.8.11 (installed 6.8.11), Node 20 in the local shell, Node 22 in CI. The git history was rewritten when the licence changed, so commit ids quoted in older notes no longer exist.
+
+## What changed since the first version
+
+| Area | First version | Now |
+|---|---|---|
+| G2 code signing | Options, costs and eligibility analysis, recommendation pending | Resolved: no code signing, ever. Short decision record (section 8). All price and eligibility text removed. |
+| G4 licence | Analysis of the custom non-commercial licence, 18 ambiguities, 15-question FAQ, contributor certificate design | Resolved: Apache License 2.0 plus `RESPONSIBILITIES.md`. Short record (section 10). Analysis, FAQ and certificate deleted. Contributions are covered by Apache section 5. |
+| G1 manifest | Presented as the way to ship updates; hardware key and lawyer-style gates | Kept in full as an optional recommendation. The owner has not decided; it costs no money (a software key is enough). |
+| G3 audit | Compared dependencies with a non-commercial licence | Compared with Apache-2.0; also covers `NOTICE.md` and `RESPONSIBILITIES.md`; one inventory file with a `kind` field, shared with spec 03. |
+| G6 statement | Referred to the old licence and browser storage | References the licence, the notices page and the files-are-the-library design; every claim still tied to code; no web-build statements. |
+| Scope | Web build mentioned in places | Only the Mac dmg and the Windows exe (installed and portable) are supported; the web build is a development convenience. |
+| Open questions | 15 | Resolved ones dropped; renumbered (section 14). |
+
+Owner decisions this spec relies on: no code signing, ever; no AI assistant features; no built-in 3D viewer or machine learning; not an ELN or LIMS and not hosted (exports are welcome); the library is the user's own `.gb` and `.gbk` files in folders; `.dna` files stay readable (read-only, never written; the owner knows this carries a possible risk from the other format owner's terms); the interface keeps its look.
 
 ---
 
@@ -12,22 +26,23 @@ Snapshot basis: repository at version 0.2.0, Electron ^44.9.2, electron-builder 
 
 ### 1.1 Goal
 
-Make a CloneBio update installable only if it was authorised by the CloneBio project, not merely by "someone who can write to the GitHub release". Concretely:
+Record the decisions of the owner on signing and licensing, keep the dependency, notice and privacy record honest, and (optionally, owner undecided) make a CloneBio update installable only if it was authorised by the CloneBio project, not merely by someone who can write to the GitHub release. The numbered list below marks which items depend on that option.
 
-1. A pinned Ed25519 public key in the app verifies a signed manifest (version, files, sizes, SHA-256, minimum acceptable version, channel, expiry) before any downloaded installer is installed, on both the Mac disk-image swap path and the Windows installed path.
+1. (Optional, owner has not decided; costs no money) A pinned Ed25519 public key in the app verifies a signed manifest (version, files, sizes, SHA-256, minimum acceptable version, channel, expiry) before any downloaded installer is installed, on both the Mac disk-image swap path and the Windows installed path.
 2. Rollback, replay, truncation, wrong-hash and wrong-channel attacks are rejected, and each rejection is tested.
-3. Keys have a documented generation, backup, rotation and recovery procedure, including a "recovery release" runbook for when a key is lost or exposed.
-4. The owner has a written code-signing decision record that does not depend on the unverified facts it lists.
-5. The dependency tree, bundled data and vendored code have a recorded licence each, an SBOM is produced per release, and CI fails when a dependency has no recorded licence. `NOTICE.md` stops being hand-maintained for third-party components.
-6. The licence's ambiguities are listed, a plain-English FAQ draft exists for a lawyer, and a per-commit contributor certificate is designed.
+3. Keys have a documented generation, backup, rotation and recovery procedure, including a "recovery release" runbook for when a key is lost or exposed. A free software key on an encrypted offline file is enough.
+4. The owner's no-signing decision is recorded together with the cheap mitigations that make unsigned installs and updates usable (section 8).
+5. The dependency tree, bundled data and vendored code have a recorded licence each, every shipped licence is shown to be compatible with Apache-2.0, an SBOM is produced per release, and CI fails when a dependency has no recorded licence. `NOTICE.md` stops being hand-maintained for third-party components.
+6. The licence decision (Apache-2.0 plus `RESPONSIBILITIES.md`) is recorded with what remains to be done and the residual risks (section 10).
 7. A one-page security and privacy statement exists whose every sentence is traceable to code.
 
 ### 1.2 Non-goals
 
-- Not buying certificates or enrolling in any programme (that is the owner's decision, section 8).
+- No code signing or notarisation, no certificates, no developer programmes, no signing services: decided, not revisited here.
 - Not replacing electron-updater on Windows in the first iteration (section 6.3 wraps it).
 - Not building an update server, accounts, telemetry, or staged rollouts.
-- Not changing the licence text (section 10 only analyses it).
+- Not changing `LICENSE` or `RESPONSIBILITIES.md` (section 10 records them).
+- No web build support: the browser build is a development convenience, with no tests, budgets or statements in this spec.
 - Not protecting against a compromised end-user machine, or a compromised owner laptop holding the signing key at the moment of signing (risks, section 13).
 - Not Linux packaging (no Linux target exists in `package.json` build config).
 
@@ -112,6 +127,8 @@ Counts from the lock file: 16 production packages (all reachable only through `e
 
 **Dev-only (not shipped), by licence:** MIT 195, ISC 33, BSD-3-Clause 9, Apache-2.0 6 (`@malept/cross-spawn-promise`, `ejs`, `exponential-backoff`, `filelist`, `jake`, `sumchecker`), BSD-2-Clause 6, BlueOak-1.0.0 7, MPL-2.0 13 (`@resvg/resvg-js` and its 12 per-platform binaries), WTFPL 1 (`truncate-utf8-bytes`), `WTFPL OR ISC` 1 (`sanitize-filename`), `WTFPL OR MIT` 1 (`utf8-byte-length`), `MIT OR CC0-1.0` 1 (`type-fest`), 0BSD 1 (`tslib`), Python-2.0 0. Nothing here is copyleft in a way that affects distribution, because none of it is shipped; `@resvg/resvg-js` (MPL-2.0, file-level copyleft) is used only by `scripts/make-icons.js` at build time and is correctly described in `NOTICE.md`.
 
+**Compatibility with Apache-2.0:** every licence in the shipped set is permissive and compatible (section 9.1).
+
 **Vendored third-party code:** `app/js/vendor/UTIF.js` (MIT, (c) 2017 Photopea) and `app/js/vendor/pako_inflate.min.js` (MIT, with the zlib licence for the ported core). `LICENSES.txt` reproduces the MIT and zlib texts. UTIF's JPEG decoder "appears to be derived" from the JPEG decoder in Mozilla's pdf.js (Apache-2.0), noted in `LICENSES.txt:63` and `NOTICE.md`, but the Apache-2.0 text and any upstream NOTICE content are not reproduced (gap G3-3 below).
 
 **Bundled data:**
@@ -148,9 +165,9 @@ Counts from the lock file: 16 production packages (all reachable only through `e
 
 ## 3. Requirements
 
-Numbering: U = update security, K = keys, S = signing record, L = licence audit, C = contributions, P = privacy statement.
+Numbering: U = update security, K = keys, S = signing record, L = licence audit, P = privacy statement. Contributions need no requirements (Apache section 5 covers them). Sections 3.1 and 3.2 apply only if the owner adopts the optional manifest (G1); the owner has not decided, and it costs no money.
 
-### 3.1 Update security (G1)
+### 3.1 Update security (G1, optional)
 
 - **U1 (MUST)** The app embeds at least two Ed25519 public keys: a `release` key and a `root` key (section 5.1). The private keys are never in the repository.
 - **U2 (MUST)** No file is installed, on any platform, unless a manifest was fetched, its detached signature verified against a pinned key, and every check in section 4.3 passed. A missing, unreadable or unverifiable manifest means "do not install", never "install anyway".
@@ -168,41 +185,40 @@ Numbering: U = update security, K = keys, S = signing record, L = licence audit,
 - **U14 (SHOULD)** The manual-download fallback (portable build, errors) shows the SHA-256 of the file from the verified manifest on the update bar when one is available, so the person can compare it.
 - **U15 (MUST)** Redirects on downloads are limited to `https` and to hosts on a fixed allow-list of GitHub release asset hosts (list to verify at implementation time), and `http` is never followed.
 
-### 3.2 Keys (G1)
+### 3.2 Keys (G1, optional)
 
 - **K1 (MUST)** The root private key is generated on an offline machine, stored on at least two offline media in separate places, and used only for key-set statements and recovery releases.
-- **K2 (MUST)** The release private key is either held offline by the owner (preferred) or held as a CI secret scoped to a protected environment (section 5.2). It is never committed, never in logs, never in artefacts.
+- **K2 (MUST)** The release private key is a free software key (no hardware purchase is required), either held offline by the owner as an encrypted key file (preferred) or held as a CI secret scoped to a protected environment (section 5.2). It is never committed, never in logs, never in artefacts.
 - **K3 (MUST)** A key-set statement signed by the root key can add keys, revoke key ids, and carries its own serial; the client persists the highest accepted serial.
 - **K4 (MUST)** The runbooks in section 5 (rotation, compromise, recovery) are checked in as `docs/runbooks/` text and rehearsed once before the first signed release ships.
 
 ### 3.3 Signing record (G2)
 
-- **S1 (MUST)** A decision record exists with options, criteria, a recommendation and a list of facts to verify first (section 8), with no prices or eligibility stated as fact.
+- **S1 (MUST)** A decision record exists stating that CloneBio is not code-signed, what users will see, how install and update keep working, and the cheap mitigations (section 8). It contains no prices and no eligibility claims.
 
-### 3.4 Licences (G3)
+### 3.4 Licences and notices (G3)
 
-- **L1 (MUST)** Every npm package in the production closure, every vendored file, and every bundled data set has a recorded SPDX identifier (or an explicit `LicenseRef-` id with the text stored) in a machine-readable inventory.
+- **L1 (MUST)** Every npm package in the production closure, every vendored file, and every bundled data set, matrix or model weight file has one entry in the single inventory file `licences/inventory.json` (section 9.4), with a `kind` field (`dependency`, `data`, `matrix`, `weights`), an SPDX identifier (or an explicit `LicenseRef-` id with the text stored) and the terms it is used under. Spec 03 section 14 checks the same file; there is no second registry.
 - **L2 (MUST)** CI fails when a lock-file package has no licence, an `UNLICENSED` licence, or a licence not in the allow-list, unless a named exception with a reason exists.
 - **L3 (MUST)** CI fails when a file is added under `app/js/vendor/` or `app/js/data/` without an inventory entry, or when a vendored file's SHA-256 no longer matches the inventory.
 - **L4 (MUST)** A CycloneDX SBOM is generated for each release, includes Electron, Chromium and Node as components, and is attached to the release.
-- **L5 (MUST)** `THIRD-PARTY-NOTICES.txt` is generated from the inventory and the installed packages' licence files, shipped in the installer (`build.files`), and reachable from the app's licence view. `NOTICE.md` keeps only author-written text (data provenance, methods) and is assembled from a source file.
+- **L5 (MUST)** `THIRD-PARTY-NOTICES.txt` is generated from the inventory and the installed packages' licence files, shipped in the installer (`build.files`), and reachable from the app's licence view. `NOTICE.md` keeps only author-written text (data provenance, methods) plus a generated component table. `LICENSE` and `RESPONSIBILITIES.md` are hand-written, never generated, and always shipped (they already are in `build.files`).
 - **L6 (SHOULD)** The Apache-2.0 text and any upstream notice for the pdf.js-derived decoder are added to the vendored licence file.
-- **L7 (MUST)** REBASE's terms are confirmed in writing (link plus date) and recorded in the inventory before the repository or the data is published beyond the current audience.
+- **L7 (MUST)** REBASE's terms are confirmed in writing (link plus date) and recorded in the inventory.
+- **L8 (MUST)** The audit states, for every licence in the shipped set, that it is compatible with distribution inside an Apache-2.0 product (section 9.7), and fails on a licence not on that list.
 
-### 3.5 Contributions (G4)
-
-- **C1 (MUST)** A contributor certificate exists, is short, and is agreed per commit by a `Signed-off-by:` line.
-- **C2 (MUST)** The certificate grants the Author a perpetual, irrevocable, non-exclusive licence (including to relicense), and does not transfer ownership.
-- **C3 (SHOULD)** CI checks every commit in a pull request for a sign-off line.
-
-### 3.6 Statement (G6)
+### 3.5 Statement (G6)
 
 - **P1 (MUST)** The statement in section 11 is published in the repository (`SECURITY-AND-PRIVACY.md`), in the README privacy section, and in the About window, and each claim has a test or code reference recorded in a checklist.
 - **P2 (MUST)** A test fails if a new network call site is added without updating the table in section 2.2 (section 12, step 9).
 
+
 ---
 
+
 ## 4. Manifest format, verification and failure behaviour
+
+Optional (G1): the owner has not decided; it costs no money. Sections 4 to 7 describe the design in full so the decision can be made quickly.
 
 ### 4.1 Files and where they live
 
@@ -285,7 +301,7 @@ Field rules:
 | `serial` | Integer, strictly increasing across **all** manifests ever issued (not per version). The client stores the highest accepted. Defeats replay of an older but still validly signed manifest. |
 | `version` | Semver, compared with the existing `compare` rule. Must be greater than the running version, and `>= minVersion`. |
 | `minVersion` | The lowest version the project considers acceptable to *be running or to be installed*. Rule A: the manifest's own `version` must be `>= minVersion` (a sanity check). Rule B: the client stores the highest `minVersion` seen and, if the running version is below it, labels the update "required" in the UI and refuses to offer any older file. Rule C: `minVersion` never decreases across manifests, enforced by the client. This is the rollback floor: once a manifest has said "nothing below 0.2.1", even a replayed manifest that is validly signed cannot move a client below that. |
-| `issuedAt`, `expiresAt` | UTC, `YYYY-MM-DDTHH:MM:SSZ`. Default lifetime 180 days (owner decision, question Q6). Expiry limits a "freeze" attack where an attacker keeps serving an old, validly signed manifest that hides a security fix. |
+| `issuedAt`, `expiresAt` | UTC, `YYYY-MM-DDTHH:MM:SSZ`. Default lifetime 180 days (owner decision, question Q3). Expiry limits a "freeze" attack where an attacker keeps serving an old, validly signed manifest that hides a security fix. |
 | `releaseTag`, `notesUrl` | `notesUrl` must start with the project page prefix; shown to the user; informational. |
 | `files[].name` | Basename only, no path separators, no `..`. Must match the asset name served at `PREFIX + releaseTag + "/" + name`. |
 | `files[].platform/arch/kind` | Enumerations. The client picks the single entry matching `process.platform`, `process.arch` (or `universal`) and installed/portable. Zero or more than one match rejects. |
@@ -365,7 +381,7 @@ Key-set statement format (signed with the `"clonebio-keyset-v1\n"` prefix, same 
 | Failure mode | Key leak means revoke and rotate | Lost key means recovery release |
 | Recommended for | Never the `root` key; the `release` key only as a fallback | `release` (a) |
 
-**Recommendation.** Offline signing of the manifest with the `release` key, using a hardware token or an encrypted key file on an offline machine. The flow: CI builds, uploads the artefacts and an **unsigned** `update-manifest.json` draft (computed by CI from the built files); the owner downloads the draft, checks the hashes against the build log or the build attestation, signs it offline (`sign-manifest` script: reads the draft, writes the `.sig`), uploads the two files to the draft release, then publishes. Releases are created as **drafts** by CI and published by the owner (the `gh release create --draft` path), so no release is visible to clients before it is signed. A client rejects a release with no signed manifest (U2), so an unsigned or attacker-published release does not install.
+**Recommendation.** Offline signing of the manifest with the `release` key, using an encrypted key file on an offline machine (a hardware token the owner already owns is fine, but nothing needs to be bought). The flow: CI builds, uploads the artefacts and an **unsigned** `update-manifest.json` draft (computed by CI from the built files); the owner downloads the draft, checks the hashes against the build log or the build attestation, signs it offline (`sign-manifest` script: reads the draft, writes the `.sig`), uploads the two files to the draft release, then publishes. Releases are created as **drafts** by CI and published by the owner (the `gh release create --draft` path), so no release is visible to clients before it is signed. A client rejects a release with no signed manifest (U2), so an unsigned or attacker-published release does not install.
 
 **CI-signing fallback (if the owner prefers automation).** Store the `release` private key as an environment secret on a GitHub Environment named `release-signing` with required reviewers (the owner) and deployment restricted to tags matching `v*`. Run signing as its own job, with `permissions: contents: read`, no third-party actions, a pinned commit of any action used, and signing only a manifest produced by the earlier job. Never print the key; write it to a `tmpfs` file with mode 0600; shred it afterwards. Consequence: a stolen owner session can still trigger a release, so the manifest's protection against the "stolen GitHub account" case is lost, and section 13 must record that. The `root` key never goes to CI in either variant.
 
@@ -378,8 +394,8 @@ Generation (offline, air-gapped if practicable, on the owner's machine with netw
 4. Do a signing round trip with a throwaway manifest before pinning.
 
 Storage:
-- `root`: two encrypted copies on separate USB drives kept in two physically separate places; passphrase kept separately (a password manager entry the owner can recover, plus a sealed paper copy with a trusted second person or lawyer: question Q7).
-- `release-a`: one encrypted copy on the signing machine or token, one backup copy with the root backups.
+- `root`: two encrypted copies on separate USB drives kept in two physically separate places; passphrase kept separately (a password manager entry the owner can recover, plus a sealed paper copy with a trusted second person: question Q6).
+- `release-a`: one encrypted copy on the signing machine, one backup copy with the root backups.
 - `release-b`: encrypted copy with the root backups only.
 - The repository stores only public keys (in `electron/trust.js`) and a `docs/runbooks/key-registry.md` listing key ids, roles, creation dates and status.
 
@@ -415,7 +431,7 @@ Preconditions: the owner still controls the GitHub repository and the app's rele
 1. **Declare.** Create a repository issue and README banner: "CloneBio update keys changed: please download version X manually from the releases page." No automatic update will do this for clients.
 2. **Generate** a new `root` and two new `release` keys offline (5.3). Record in `key-registry.md`.
 3. **Build** a recovery release: a normal release whose `electron/trust.js` pins the new public keys, with a version number higher than any previously published, and a version note stating it is a recovery release.
-4. **Publish** the installers and the manifest signed with the new `release` key, on the release page, together with a plain text `RECOVERY.txt` giving the new `root` key id and the SHA-256 of each installer, **also** published somewhere the attacker cannot edit (the owner's institutional web page or a signed git tag, to be decided: question Q7).
+4. **Publish** the installers and the manifest signed with the new `release` key, on the release page, together with a plain text `RECOVERY.txt` giving the new `root` key id and the SHA-256 of each installer, **also** published somewhere the attacker cannot edit (the owner's institutional web page or a signed git tag, to be decided: question Q6).
 5. **Transition for old clients.** Old clients (trusting the old keys) cannot verify the new signature. Two options, owner's choice: (a) leave them on the old version with the banner and a manual download, or (b) if the old `release` key is intact and only `root` is in doubt, sign a final bridging manifest with the old `release` key that offers the recovery release; the old client installs it because it verifies under the old trust, and the new build brings the new trust. Option (b) is only safe when the old `release` key is known to be uncompromised.
 6. **Raise the floor.** In the recovery manifest, set `minVersion` to the recovery release so the new clients refuse older builds, and set `serial` to above any serial the old key issued.
 7. **Retire.** Mark the old keys revoked in `key-registry.md`; destroy their backups if they were exposed.
@@ -426,6 +442,8 @@ Rehearsal: before the first signed release, perform steps 2 to 4 with test keys 
 ---
 
 ## 6. Integration plan (named places, not edited)
+
+Only if the manifest is adopted.
 
 ### 6.1 New modules and files
 
@@ -469,9 +487,11 @@ Caveats to record (verify in implementation): electron-updater may use a differe
 
 The portable build and non-packaged runs still cannot self-update. For them the update bar shows the verified file name and SHA-256 from the manifest (U14), plus the link.
 
-The installed copy cannot verify an Authenticode publisher while the build is unsigned. If the owner later signs Windows builds (section 8), `win.publisherName` is set in `package.json` and electron-updater will check it in addition to the manifest; the manifest remains the project's own, certificate-independent guarantee.
+The installed copy cannot verify an Authenticode publisher because the build is unsigned and will stay so (section 8). Never set `win.publisherName`, or every update would fail. The manifest, if adopted, is the project's own certificate-independent guarantee.
 
 ### 6.4 The release workflow
+
+The draft-release and manifest steps below apply only if the manifest is adopted. The licence audit and SBOM steps apply regardless.
 
 `.github/workflows/build.yml`:
 - `release` job (lines 41-69): run `scripts/make-manifest.js` after the "Checksums" step (line 54-55) to produce the draft manifest and SBOM, run `scripts/licence-audit.js` (section 9.7) earlier, and create the release as a **draft** (`gh release create --draft`) instead of publishing it immediately (line 67).
@@ -528,61 +548,36 @@ All tests live in `test/updateverify.test.js`, run under `node --test` without E
 
 ---
 
-## 8. Signing decision record (G2)
+## 8. Code-signing decision record (G2): RESOLVED, no signing
 
-Status: decision pending the owner; recommendation below. Authoritative figures, eligibility and policy for every row must be taken from the provider's current published pages. No claim here is a statement of current fact unless it is a property of the code.
+**Decision (owner).** CloneBio will not be code-signed or notarised, now or later. The project will never earn money, so there will be no paid certificate, no developer programme, no signing service and no store distribution. This record is reopened only by an explicit new owner decision.
 
-### 8.1 What signing would change
+### 8.1 What the owner (and users) will see
 
-| Aspect | Today (unsigned Windows, ad-hoc Mac) | Effect of platform code signing |
+| Platform | What happens | Where it is already handled |
 |---|---|---|
-| Mac first run | "could not verify ... free of malware", the person uses Open Anyway (README line 11) | With a Developer ID certificate and notarisation (to verify current requirements) the warning is normally absent |
-| Windows first run | Reputation-based warning, "More info, Run anyway" (`build.yml:69`) | A valid certificate identifies the publisher; the reputation warning can persist for a time with some certificate types (to verify) |
-| Mac silent update | Not possible with the standard framework (needs a signed app); CloneBio's own dmg-swap exists because of this | With signing, the standard in-place updater (electron-updater's Mac updater) becomes possible, but it expects a zip target and a signed app (to verify); the dmg-swap can remain |
-| Windows silent update | Works unsigned (installed copies), with no publisher check | A publisher check can be enabled (`win.publisherName`) |
-| Tamper evidence for users | SHA-256 file and (in future) the project manifest | Adds OS-level trust, independent of the project key |
+| Mac first run | Gatekeeper says it "could not verify CloneBio is free of malware"; the person uses Privacy & Security, Open Anyway (once per installed copy) | README line 11 and the release notes (`build.yml:69`) give the steps and the `xattr` fallback |
+| Windows first run (setup and portable) | SmartScreen shows "Windows protected your PC"; More info, Run anyway | README line 13 and the release notes |
+| Downloads in browsers and security software | Unsigned installers can be flagged or blocked more often, and no reputation attaches to a publisher | Not fixable without signing; README tells people how to check the SHA-256 |
+| Managed or locked-down computers | A policy that only allows signed software will block CloneBio | Say so in the README: the person needs their IT office to allow it |
 
-Signing does **not** replace the manifest (G1): the manifest protects the update channel with a key the project fully controls; platform signing proves the identity of the publisher to the operating system. They address different failures.
+### 8.2 How the unsigned install and update flows keep working
 
-### 8.2 Options
+- **Mac build.** `mac.identity` is `null` and `hardenedRuntime` is `false` in `package.json`; `afterSign` runs `scripts/adhoc-sign.js`, which gives the app an ad-hoc signature so it launches. Keep this exactly as is.
+- **Mac update.** The standard in-place updater needs a signed app, which is why `electron/macupdate.js` swaps the app from a verified disk image and strips the quarantine attribute from the new copy (`macupdate.js:57`). It keeps working unsigned. A person who updates through the app should not see the first-run warning again (to confirm in a release test, because the OS decides).
+- **Windows installed update.** `win.signExecutable` is `false` and no `publisherName` is set, so electron-updater skips the publisher check (`NsisUpdater.js:84-99`). Updates keep working. **Do not set `publisherName`**: with no certificate every update would then fail.
+- **Windows portable.** Cannot self-update; it opens the release page (`main.js:274-285`).
 
-| ID | Option | Platform | What is needed | Cost (all "to verify") | Effect | Main drawback |
-|---|---|---|---|---|---|---|
-| M0 | Stay ad-hoc signed | Mac | Nothing | None | Status quo, README steps | Warning stays; no standard silent updater |
-| M1 | Apple Developer Program, Developer ID certificate, hardened runtime, notarisation | Mac | Programme enrolment (individual or organisation), certificate, `hardenedRuntime: true` and entitlements in the build, a notarisation step (currently `package.json` has `hardenedRuntime: false`, `identity: null`; `scripts/adhoc-sign.js` is the ad-hoc step), CI secrets or local signing | Annual programme fee: to verify (range to confirm) | Removes the standard warning; enables standard updater; notarisation needs an Apple account credential or key in CI | Cost; Apple account bound to a person or an entity; hardened runtime may need entitlements for Electron |
-| W0 | Stay unsigned | Windows | Nothing | None | Status quo | Warning stays; the reputation never attaches to a publisher |
-| W1 | Standard code-signing certificate from a commercial authority (individual or organisation validation) | Windows | Identity validation, hardware-backed private key (industry rules require key protection on hardware or a cloud HSM; to verify), signing in CI via a cloud signing service or a token on the owner's machine | Annual cost: to verify (range to confirm, varies by validation type and authority) | Publisher identity shown; reputation builds with use; "extended validation" types may get more favourable reputation (to verify) | Recurring cost, hardware or cloud service; individual validation availability depends on the authority and country (to verify) |
-| W2 | Platform vendor's managed signing service | Windows | Account with the vendor; identity validation | Monthly fee: to verify | Short-lived certificates, no token to manage, CI-friendly | Eligibility by country and by organisation versus individual: to verify for Australia; service terms to verify |
-| W3 | Free signing programme for open-source projects | Windows | Project meets the programme's conditions | Free, but conditions to verify | Would remove cost | These programmes commonly require an OSI-approved open-source licence and a public repository (to verify). CloneBio's licence forbids commercial use, so it is **not** open source under the OSI definition, and it very likely does not qualify. Applying would require either a licence change or an explicit exception (to verify with the programme). |
-| W4 | Store distribution (Microsoft Store, Mac App Store) | Both | Developer accounts, packaging (MSIX, sandboxed Mac build), review | Fees: to verify | Store signs and updates; no warnings | Large engineering change; sandbox limits (file access, helper scripts); review rules; out of scope for Wave 0 |
+### 8.3 Cheap mitigations (all free)
 
-Individual-developer eligibility by country: the owner is in Australia (app id `au.clonebio.app`, licence governed by Western Australia). For each of M1, W1, W2, W3 the following are all "to verify": whether an individual (sole trader) may enrol or be validated, whether an ABN or business registration is required, whether validation documents from Australia are accepted, and whether the programme is open to Australian residents.
+1. Clear first-run instructions in the README and in every release's notes, kept in step with the operating systems' wording (screenshots are optional). They exist today; add the line about managed computers (8.1).
+2. SHA-256 checksums: `SHA256SUMS.txt` is published with every release (`build.yml:54-55`) and the README and notes say how to check it (`shasum -a 256` on Mac, `Get-FileHash` on Windows). Keep this.
+3. **Optional, owner has not decided; costs no money:** the project-signed update manifest (sections 3 to 7). It proves an update came from the project key, independent of any operating-system trust. It does not remove the first-run warnings.
+4. The build provenance attestation (`build.yml:56-57`, public repositories only) lets a technical user check which workflow built a file (`gh attestation verify`). Mention it in the release notes if the repository is public.
 
-### 8.3 Criteria
+### 8.4 What this does not do
 
-1. Reduces user friction for scientists (first-run warnings, silent update).
-2. Total cost over three years for an unfunded free project.
-3. Eligibility for an individual in Australia.
-4. Compatibility with the non-commercial licence.
-5. Operational burden (hardware tokens, CI secrets, annual renewals).
-6. Security (key custody; does not weaken G1).
-7. Reversibility.
-
-### 8.4 Recommendation
-
-1. **Ship G1 first, independent of any certificate.** It delivers update authenticity at no recurring cost.
-2. **Mac:** apply for the Apple Developer Program only if the owner is willing to pay the annual fee; it is the single change that most reduces Mac first-run friction, and an individual enrolment is normally possible (to verify for Australia). Until then, M0 plus the README steps.
-3. **Windows:** do not pursue W3 unless the programme explicitly accepts a non-OSI licence (get it in writing). Evaluate W2 first (no hardware to manage; eligibility for Australia to verify), then W1 with a cloud signing service. Defer W4.
-4. **Decision gate:** revisit when there are, say, 500 active users or a recurring support burden from first-run warnings (a threshold the owner sets).
-
-### 8.5 What to verify first (in this order)
-
-1. Each programme's current licence condition (does a "non-commercial" source-available licence qualify?).
-2. Whether an Australian individual can enrol or be validated, and what documents or business registration they need.
-3. Current annual or monthly costs and renewal terms.
-4. The vendor's requirements for storing signing keys (hardware or cloud) and whether they work from GitHub-hosted runners.
-5. Whether the cheapest option removes the *first-run warning* or only shows a publisher name.
-6. Whether Apple's notarisation tooling currently accepts the electron-builder output without a custom entitlements file.
+The warnings stay. Some users will give up at them; the README is the support channel for that. Signing would not be reconsidered for cost reasons alone.
 
 ---
 
@@ -592,180 +587,159 @@ Individual-developer eligibility by country: the owner is in Australia (app id `
 
 Section 2.3 is the audit table. In summary:
 - No copyleft, no missing licence field, no `UNLICENSED` package anywhere in the lock file.
-- Every shipped npm package is permissive (MIT, ISC, BlueOak-1.0.0, Python-2.0/PSF). BlueOak-1.0.0 and PSF are permissive but unusual: a licence allow-list must name them.
-- Nothing incompatible with the CloneBio licence was found. The licences of the third-party components are permissive and allow redistribution inside a non-commercial product, provided their notices travel with the installer (MIT, ISC, BSD, PSF, zlib require it; Apache-2.0 additionally requires the licence text and a statement of changes).
-- The CloneBio licence's clause 2.3 and 3.1 restrict only CloneBio's own code; its clause 9.2 correctly leaves third-party licences untouched, but nothing yet ships their texts (gap G3-5).
+- Every shipped npm package is permissive (MIT, ISC, BlueOak-1.0.0, Python-2.0/PSF). BlueOak-1.0.0 and PSF are permissive but unusual: the allow-list must name them.
+- **Compatibility with Apache-2.0:** each shipped licence (MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, BlueOak-1.0.0, Python-2.0, zlib, CC0-1.0, and Apache-2.0 itself for the pdf.js-derived decoder) permits redistribution inside an Apache-2.0 product, provided its own notice and licence text travel with the installer. None imposes a condition that conflicts with Apache-2.0 terms. MPL-2.0 (resvg, build-time only) and WTFPL are not shipped and are dev-only. Electron and Chromium carry their own bundled licences (permissive and some others); the inventory and SBOM must list them and the licence files must ship (G3-2). This is a technical reading, not legal advice.
+- CloneBio's own `LICENSE` is the unmodified Apache-2.0 text. `RESPONSIBILITIES.md` is explicitly not part of the licence and cannot conflict with third-party terms; its item 6 states that components keep their own licences.
+- **Apache-2.0 obligations CloneBio itself must meet when it ships Apache-licensed code** (the pdf.js-derived decoder): include the licence text, keep copyright and attribution notices, state changes. `NOTICE.md` is the project's notices file in the Apache sense and is shipped (`build.files`).
 
 ### 9.2 Gaps and required fixes
 
 | ID | Gap | Fix |
 |---|---|---|
-| G3-1 | `lazy-val@1.0.5` has no licence file; only the `package.json` says MIT | Record an exception in the inventory with the package's repository URL, and include the SPDX MIT text with the package name in the generated notices. (The author's declared licence in `package.json` is the evidence.) |
-| G3-2 | Electron and Chromium notices not confirmed in installers; Electron is a dev dependency so production SBOMs omit it | Inspect a built dmg and exe for `LICENSE` and `LICENSES.chromium.html`; add Electron, Chromium and Node as explicit SBOM components; ship the Chromium licence page (copy it into `THIRD-PARTY-NOTICES` or keep the file) |
+| G3-1 | `lazy-val@1.0.5` has no licence file; only the `package.json` says MIT | Record an exception in the inventory with the package's repository URL, and include the SPDX MIT text with the package name in the generated notices. |
+| G3-2 | Electron and Chromium notices not confirmed in installers; Electron is a dev dependency so production SBOMs omit it | Inspect a built dmg and exe for `LICENSE` and `LICENSES.chromium.html`; add Electron, Chromium and Node as explicit SBOM components; ship the Chromium licence page |
 | G3-3 | pdf.js-derived JPEG decoder inside UTIF.js: Apache-2.0 text and upstream notice not reproduced | Add the Apache-2.0 text and the upstream copyright line to `app/js/vendor/LICENSES.txt`; confirm by diffing the decoder block against the upstream source (to verify) |
-| G3-4 | REBASE terms unconfirmed | Obtain the current terms from the database's site and record URL and date; if redistribution of the extracted data requires permission, ask for it in writing |
-| G3-5 | `NOTICE.md` names four components, not the shipped tree | Generated notices (9.6) |
+| G3-4 | REBASE terms unconfirmed (`NOTICE.md` says so) | Obtain the current terms from the database's site and record URL and date; if redistribution of the extracted data needs permission, ask in writing |
+| G3-5 | `NOTICE.md` names four components, not the shipped tree | Generated component table (9.6) |
 | G3-6 | Codon usage database terms not recorded | Record the current terms and date (to verify) |
 | G3-7 | UniProt CC BY 4.0 | Ensure attribution includes the licence name and link; confirm the data shipped is unchanged apart from format (to verify) |
 | G3-8 | `MPL-2.0` (resvg) is dev only | Keep it out of the installer; the check in 9.5 asserts it is not in the built asar |
+| G3-9 | `NOTICE.md` and `RESPONSIBILITIES.md` must stay consistent with each other and with `LICENSE` | The audit checks that all three exist, are listed in `build.files`, and that `gen-license.js` output contains the current `RESPONSIBILITIES.md` and `LICENSE` text (it is generated from them) |
 
 ### 9.3 SBOM design
 
-- **Format:** CycloneDX 1.6 JSON (an OWASP/Ecma standard), one file per release, named `CloneBio-<version>.cdx.json`. SPDX 2.3 JSON is a conversion target if a recipient asks. CycloneDX is chosen because it represents `library`, `framework`, `application` and `data` components, licence expressions, hashes and dependency relationships in one file, and has a published JSON schema usable in CI.
-- **Contents:** 
-  - The application component (`CloneBio`, version, licence `LicenseRef-CloneBio-Non-Commercial` with the text attached).
-  - Platform components: Electron (exact version from the lock file), Chromium and Node (versions from the Electron release; to be read from `process.versions` in a build script), the installer helpers (NSIS stub, `elevate.exe`) once their licences are confirmed.
+- **Format:** CycloneDX 1.6 JSON, one file per release, named `CloneBio-<version>.cdx.json`. SPDX 2.3 JSON is a conversion target if a recipient asks. CycloneDX represents `library`, `framework`, `application` and `data` components, licence expressions, hashes and dependency relationships in one file and has a published JSON schema usable in CI.
+- **Contents:**
+  - The application component (`CloneBio`, version, licence `Apache-2.0`).
+  - Platform components: Electron (exact version from the lock file), Chromium and Node (versions read from `process.versions` in a build script), the installer helpers (NSIS stub, `elevate.exe`) once their licences are confirmed.
   - Every npm package in the production closure with `purl` (`pkg:npm/...@version`), SPDX licence, and SHA-512 integrity from the lock file.
   - Vendored files as `library` components with the SHA-256 of the file.
-  - Data sets as `data` components with source URL, version (for example REBASE 610), terms text and retrieval date.
-  - Dev-only packages in a second SBOM file (`CloneBio-<version>.dev.cdx.json`) or marked with `scope: excluded`, so the release SBOM states what ships.
-- **Generation:** a small repository script reads `package-lock.json`, the production closure (`npm ls --omit=dev --all --json`), and `licences/inventory.json`; it writes the SBOM. Writing it in-house avoids a new dependency in the supply chain; an off-the-shelf CycloneDX generator is an acceptable alternative (its own licence to verify before adoption).
-- **Hash of the SBOM** goes into the signed manifest (`sbom` field, 4.3).
+  - Data sets, matrices and weights as `data` components with source, version, terms text and retrieval date.
+  - Dev-only packages in a second file (`CloneBio-<version>.dev.cdx.json`) or marked `scope: excluded`, so the release SBOM states what ships.
+- **Generation:** a small repository script reads `package-lock.json`, the production closure (`npm ls --omit=dev --all --json`) and `licences/inventory.json`. Writing it in-house avoids a new dependency; an off-the-shelf CycloneDX generator is acceptable (its own licence to verify first).
+- **Hash of the SBOM** goes into the signed manifest (`sbom` field, 4.3) if the manifest is adopted.
 
-### 9.4 Inventory file
+### 9.4 Inventory file (one file for specs 03 and 05)
 
-`licences/inventory.json` (new), hand-curated for non-npm items and exceptions, machine-checked:
+`licences/inventory.json` (new, in the repository, not shipped; the generated `THIRD-PARTY-NOTICES.txt` is what ships). It replaces the separate registry proposed in spec 03 section 14: spec 03 describes the tests that read it. Every item has a `kind`:
+
+| `kind` | Meaning |
+|---|---|
+| `dependency` | npm package exception, vendored library (`vendored: true`, with `sha256`), or a tool used only as a test oracle (`role: "test-oracle"`, `bundled: false`) |
+| `data` | a bundled data set (enzymes, codon usage, reference proteins, feature library, ladders, methylation, tags) |
+| `matrix` | a substitution or parameter matrix (for example BLOSUM62, nearest-neighbour parameters) |
+| `weights` | any future model weight file (none exist; the machine-learning non-goal means the list stays empty, and the test still fails on a stray weight file) |
 
 ```json
 {
-  "policy": { "allow": ["MIT","ISC","BSD-2-Clause","BSD-3-Clause","Apache-2.0","0BSD","BlueOak-1.0.0","Python-2.0","CC0-1.0","MPL-2.0 (dev only)"] },
-  "exceptions": [
-    { "package": "lazy-val@1.0.5", "licence": "MIT", "reason": "package.json declares MIT; no licence file shipped", "evidence": "<repo URL>" }
-  ],
-  "vendored": [
-    { "path": "app/js/vendor/UTIF.js", "sha256": "...", "licence": "MIT", "origin": "https://github.com/photopea/UTIF.js", "version": "..." }
-  ],
-  "data": [
-    { "path": "app/js/data/enzymes.js", "source": "REBASE 610", "terms": "...", "termsUrl": "...", "termsChecked": "YYYY-MM-DD" }
+  "schema": 1,
+  "policy": {
+    "allow": ["MIT","ISC","BSD-2-Clause","BSD-3-Clause","Apache-2.0","0BSD","BlueOak-1.0.0","Python-2.0","CC0-1.0","Zlib"],
+    "devAllow": ["MPL-2.0","WTFPL"]
+  },
+  "items": [
+    { "id": "lazy-val", "kind": "dependency", "package": "lazy-val@1.0.5", "licence": "MIT",
+      "reason": "package.json declares MIT; no licence file shipped", "evidence": "<repo URL>", "bundled": true },
+    { "id": "utif", "kind": "dependency", "vendored": true, "files": ["app/js/vendor/UTIF.js"], "sha256": "...",
+      "licence": "MIT", "source": "https://github.com/photopea/UTIF.js", "version": "...", "bundled": true },
+    { "id": "enzymes", "kind": "data", "files": ["app/js/data/enzymes.js"], "source": "REBASE 610",
+      "licence": "see terms", "terms": "permissive-attribution", "termsText": "...", "termsUrl": "...",
+      "checked": "YYYY-MM-DD", "checkedBy": "EF", "attribution": "NOTICE.md#data", "bundled": true },
+    { "id": "blosum62", "kind": "matrix", "files": ["app/js/data/blosum62.js"], "source": "Henikoff and Henikoff 1992",
+      "terms": "public-domain", "checked": "YYYY-MM-DD", "attribution": "NOTICE.md#methods", "bundled": true }
   ]
 }
 ```
 
+The terms vocabulary and the required fields are defined once, in spec 03 section 14 (`public-domain`, `permissive-attribution`, `author-own`, `restricted`, `unknown`).
+
 ### 9.5 CI check (fails on a missing licence)
 
 New `scripts/licence-audit.js`, run in `npm test` and in the build workflow before packaging:
-1. Read `package-lock.json`. For every package: take `license`; if absent, fall back to the installed `node_modules/<pkg>/package.json`; if still absent, fail. `UNLICENSED`, `SEE LICENSE IN ...` and unknown ids fail unless an `exceptions` entry names the exact `name@version`.
-2. Split the lock into production closure (`dev` flag false) and dev. The licence must satisfy `policy.allow` for production packages (an `OR` expression passes if any alternative is allowed). Dev packages may use the allow-list plus an explicit `devAllow` list (for example MPL-2.0, WTFPL).
-3. Fail if any production package has no licence **text** file in `node_modules` and no exception that supplies text (catches the `lazy-val` case; the exception route is the documented fix).
-4. Fail if a file exists under `app/js/vendor/` or `app/js/data/` that is not in `inventory.json`, or if a vendored file's SHA-256 differs.
-5. Fail if a package from the dev-only set appears in the built `app.asar` listing (run after `electron-builder`, using the asar list; closes G3-8).
+1. Read `package-lock.json`. For every package: take `license`; if absent, fall back to the installed `node_modules/<pkg>/package.json`; if still absent, fail. `UNLICENSED`, `SEE LICENSE IN ...` and unknown ids fail unless an inventory item names the exact `name@version`.
+2. Split the lock into production closure (`dev` flag false) and dev. Production licences must satisfy `policy.allow` (an `OR` expression passes if any alternative is allowed). Dev packages may use the allow-list plus `devAllow`.
+3. Fail if any production package has no licence **text** file in `node_modules` and no inventory item that supplies text (catches the `lazy-val` case).
+4. Fail if a file exists under `app/js/vendor/` or `app/js/data/` that is not in some item's `files`, or if a vendored file's SHA-256 differs.
+5. Fail if a package from the dev-only set appears in the built `app.asar` listing (run after `electron-builder`; closes G3-8).
 6. Validate the generated SBOM against the CycloneDX JSON schema.
-7. Regenerate `THIRD-PARTY-NOTICES.txt` and `NOTICE.md` into a temporary location and fail if they differ from the committed copies (so the committed files are always current). The same pattern as `scripts/gen-license.js`.
+7. Regenerate `THIRD-PARTY-NOTICES.txt` and the component table of `NOTICE.md` into a temporary location and fail if they differ from the committed copies. Check that `LICENSE`, `RESPONSIBILITIES.md`, `NOTICE.md` and `THIRD-PARTY-NOTICES.txt` are in `build.files` and that `package.json` `license` is `Apache-2.0` (G3-9).
 8. Output a table to the job summary.
 
-Run on every pull request and on tags. A lock-file change with a new, unlisted licence therefore fails the build until someone records it.
+Run on every pull request and on tags. A lock-file change with a new, unlisted licence fails the build until someone records it.
 
 ### 9.6 Generated notices
 
-- `THIRD-PARTY-NOTICES.txt` (generated): header, then for each shipped component: name, version, SPDX id, copyright line extracted from its licence file, and the full licence text (deduplicated: a licence text is printed once with the list of components that use it, where the copyright line is identical; texts with differing copyright lines are printed separately). Includes the Apache-2.0 block and the Chromium licence references.
-- `NOTICE.md` (generated): assembled from `licences/notice-source.md` (author-written provenance and methods text, the current "Data", "Methods", "Cell Counter", "Gel Image Editor", "Ladders" sections), plus a generated "Software components" table. The author-written source is the only hand-edited file; third-party component rows are never typed by hand.
-- `build.files` in `package.json` gains `THIRD-PARTY-NOTICES.txt` and `licences/**` (the file list already includes `LICENSE` and `NOTICE.md`).
-- The in-app licence view (`app/js/data/license.js`, generated by `scripts/gen-license.js`) gets a "Third-party notices" tab built the same way, so the notices are visible without opening files.
+- `THIRD-PARTY-NOTICES.txt` (generated): header, then for each shipped component: name, version, SPDX id, copyright line extracted from its licence file, and the full licence text (deduplicated where the copyright line is identical). Includes the Apache-2.0 block and the Chromium licence references.
+- `NOTICE.md` (generated): assembled from `licences/notice-source.md` (the author-written text: header, "Data", "Methods", "Cell Counter", "Gel Image Editor", "Ladders" sections, including the true sentence that a reference tool was used only during development and none of its code is included), plus a generated "Software components" table. Third-party component rows are never typed by hand.
+- `RESPONSIBILITIES.md` is hand-written and stays separate; the in-app dialog already shows it before `LICENSE` (`scripts/gen-license.js`).
+- `build.files` in `package.json` gains `THIRD-PARTY-NOTICES.txt` (it already lists `LICENSE`, `RESPONSIBILITIES.md`, `NOTICE.md`).
+- The in-app licence view (`app/js/data/license.js`, generated by `scripts/gen-license.js`) gets a "Third-party notices" section built the same way.
 
 ### 9.7 Compatibility conclusions
 
-Permissive dependencies combine with a proprietary, non-commercial licence without conflict. The binding obligations are notice-carrying (all) and licence-text inclusion (Apache-2.0). The data sets are the real exposure: REBASE terms, the codon database terms, and CC BY attribution. The licence's own definition of "Software" includes data files (LICENSE 1.1), while clause 9.2 and `NOTICE.md` say third-party data keeps its own terms; the generated notices should state per data set which regime applies.
+Permissive dependencies combine with Apache-2.0 without conflict. The binding obligations are notice-carrying (all) and licence-text inclusion (Apache-2.0). The data sets are the real exposure: REBASE terms, the codon database terms, and CC BY attribution. The generated notices state per data set which terms apply.
 
 ---
 
-## 10. Licence analysis (G4)
 
-### 10.1 What the licence says (LICENSE version 1.6, README, CITATION.cff)
+## 10. Licence record (G4): RESOLVED, Apache-2.0
 
-- Grant (2.1): free, non-exclusive, non-transferable, revocable, worldwide, for the person's "own lawful NON-COMMERCIAL scientific, educational, personal and research purposes only". Commercial licences by written request.
-- Commercial Use (1.6): "primarily intended for, or directed toward, commercial advantage or monetary compensation", including (a) use "by or for a for-profit company or in the course of a commercial service", (b) selling, renting, licensing, hosting or charging for the Software, access to it, or services performed with it, (c) distributing it with a product or service that is sold, (d) using it "to develop, test or support a product or service that is sold". Academic, educational, personal and not-for-profit research use is stated not to be Commercial Use.
-- Sharing (2.2) and forks: allowed free of charge for non-commercial use with the licence attached and every recipient bound. Modified Versions (3.2) must be labelled and must not imply the Author's endorsement.
-- 2.4: any doubt is to be treated as commercial.
-- 3.1(g): the Software or "any Result" must not be used for Commercial Use.
-- 5.4: not for clinical, patient-care, regulatory, biosafety or biosecurity use.
-- 9.1: users own their files and results. 9.3: citation required when publishing. 9.4: feedback gets a perpetual, irrevocable, royalty-free licence to the Author (feedback, not code contributions).
-- 10: privacy text; two network exceptions (update check, BLAST).
-- 12: revocable at any time; terminates on breach. 13.6: terms may change; continued use is acceptance. 13.1: Western Australian law. 1.2: "You" is an individual or a single organisation on whose behalf an individual accepts.
-- Acceptance is by use, with no click: "no signature or click is required".
-- README line 5 summarises it as free for non-commercial use, fork under the same terms, you own your files.
-- `package.json` has `"license": "SEE LICENSE IN LICENSE"`; `CITATION.cff` has `license: "LicenseRef-CloneBio-Non-Commercial"`. The two identifiers are consistent in intent but are not an SPDX-listed licence.
+### 10.1 Decision
 
-### 10.2 Ambiguities (for the lawyer)
+CloneBio is under the **Apache License, Version 2.0** (`LICENSE`, the standard text, unmodified), with a separate **notices page** (`RESPONSIBILITIES.md`, eight plain items: research and teaching only, check results, your files and your right to open them, law and biosecurity, included data may be wrong, third-party components keep their licences, names, no promises). The notices page says it is not part of the licence and that the licence governs. The whole git history was rewritten so every commit is under Apache-2.0; the earlier custom "non-commercial freeware" licence no longer exists in the tree or the history.
 
-| # | Question | Where it arises | Why it is unclear |
-|---|---|---|---|
-| A1 | A university lab whose project is sponsored or co-funded by a company | 1.6 first limb ("by or for a for-profit company") versus the academic carve-out | "Primarily" in the opening phrase and the flat "by or for" wording point in different directions; no rule for industry-sponsored academic work |
-| A2 | A core facility that charges internal or external users a fee | 1.6 "charging for ... services performed with it" | Cost recovery by a non-profit may or may not be "monetary compensation"; internal versus external users |
-| A3 | A consultant or freelancer | 1.6 "in the course of a commercial service" | Clearly commercial for paid work; unclear for pro bono or for a consultant working for a university |
-| A4 | A clinical or diagnostic laboratory (public, hospital-based, non-profit) | 5.4 excludes clinical use; 1.6 is silent on non-profit clinical | 5.4 separately forbids, but a research lab inside a hospital is a grey area |
-| A5 | Teaching: a paid course, a commercial training provider, a university continuing-education course with fees | 1.6 "educational ... use is not Commercial Use" | Does a fee-charging provider count; is the education carve-out limited to non-profit bodies |
-| A6 | Government agencies and publicly funded research institutes that license inventions | 1.6 "not-for-profit research" | Commercialisation of outputs; technology transfer offices |
-| A7 | Results used later in a commercial product (a plasmid design that a company later uses; a published design reused by industry) | 3.1(g) "any Result" | Restricts downstream use of outputs while 9.1 says the user owns Results; the two sit in tension, and enforceability over outputs is doubtful |
-| A8 | Start-ups, pre-revenue companies, student spin-outs | 1.6 first limb | "Use by a for-profit company" applies regardless of revenue |
-| A9 | A researcher who is also a company employee or director, using the software at home on academic work | 1.2, 1.6 | Which "You" and which purpose governs |
-| A10 | Open-source projects or other software that would include or link CloneBio code | 2.2, 2.3 "must not bundle with a product or service that is sold", licence compatibility with OSI licences | An OSI-approved project cannot include code under a field-of-use restriction; the licence itself is incompatible with most open licences |
-| A11 | Contract formation by use ("browsewrap") and enforceability of the indemnity (7.1) and release (6.4) against consumers | Preamble, 6, 7, 8 | Formation, unfair-terms rules and the Australian Consumer Law interaction (8.1, 8.2) |
-| A12 | The right to change terms by continued use (13.6) | 13.6 | Possible unfairness; version pinning for people who rely on an earlier version |
-| A13 | Revocability at will (2.1, 12.1) versus a research project's reliance interest | 2.1, 12.1 | Practical effect on users; may deter institutional adoption |
-| A14 | Who "You" is when a lab uses it: lab head, institution, each student | 1.2 | "Single organisation" with an individual accepting; institutional policy (13.8) |
-| A15 | Data sets: 1.1 treats data as part of the Software; 9.2 and NOTICE say third-party terms govern | 1.1, 4.5, 9.2 | Which terms govern each data set when they conflict |
-| A16 | Trademark: "CloneBio" name and logo (9.1, 3.2) | 3.2 | Whether registered; forks' use of the name |
-| A17 | Circumventing "licence-acceptance mechanism" (3.1(f)) | 3.1(f) | The Software has no acceptance mechanism; the clause may be meaningless or unclear |
-| A18 | Export of the Software outside Australia, sanctions (13.7) | 13.7 | Informational |
+The owner's only aim is risk and legal reduction; the source will always be distributed free. Contributions are covered by Apache section 5, so no contributor certificate or sign-off check is needed (dropped from this spec).
 
-### 10.3 Draft plain-English FAQ (for the owner to give to a lawyer; not legal advice)
+### 10.2 What was changed (in the repository)
 
-Each answer is the owner's *intended* reading, to be confirmed or corrected by the lawyer, then reconciled with the licence text.
+- `LICENSE`: the standard Apache-2.0 text.
+- `RESPONSIBILITIES.md`: new notices page.
+- `NOTICE.md`: header now points to both; still holds data provenance, methods and component credits.
+- `README.md`: licence paragraph rewritten (free software, you own your files, no warranty, research and teaching, points to `RESPONSIBILITIES.md`).
+- `package.json`: `"license": "Apache-2.0"`; `build.files` ships `LICENSE`, `RESPONSIBILITIES.md`, `NOTICE.md`. `CITATION.cff` already says Apache-2.0.
+- `scripts/gen-license.js`: the in-app licence dialog is generated from `RESPONSIBILITIES.md` followed by `LICENSE`.
 
-1. **Can I use CloneBio in my university lab?** Yes for research and teaching in a university or other not-for-profit institution.
-2. **My lab has an industry partner or industry funding. Can I still use it?** Intended: yes if the work is academic research whose purpose is knowledge, not product development for the partner; no if you use it to design, test or support something the company sells. If unsure, ask for permission (the licence says to treat doubt as commercial).
-3. **Can a company use it, even for a quick check?** No, not without written permission. Contact the author.
-4. **Can a university core facility use it?** Intended: yes for facility staff doing non-profit work; ask first if the facility charges outside companies.
-5. **Can I use it for paid consulting?** No without written permission.
-6. **Can a hospital or diagnostic lab use it?** Not for diagnosis, patient care or regulatory work (clause 5.4). A research lab in a hospital may use it for research.
-7. **Can I teach a course with it?** Yes in a school, university or not-for-profit course. A course sold by a commercial trainer is commercial.
-8. **Do I own my sequences and results?** Yes (clause 9.1), subject to third-party rights in the files you open.
-9. **Can I publish figures made with it?** Yes, and please cite it (CITATION.cff).
-10. **Can I fork it?** Yes, free of charge, non-commercially, with the licence attached, labelled as changed, and without implying the author endorsed it.
-11. **Can I send a fix?** Yes, with a sign-off line (section 10.4). You keep your copyright and give the author a licence to include it.
-12. **Does it send my data anywhere?** See the privacy statement (section 11).
-13. **Can I put it on a lab server for others?** Only for your own non-commercial group; not as a service to others for a fee.
-14. **Why isn't it "open source"?** Open-source licences, by definition, do not restrict who may use the software or for what. This licence restricts commercial use, so it is "source-available, free for non-commercial use".
-15. **Can I get a commercial licence?** Ask the author in writing (clause 2.1).
+### 10.3 Why Apache-2.0
 
-### 10.4 Contributor sign-off design
+A standard, widely tested and widely recognised text, so no custom drafting to get wrong or to explain to institutions; an explicit patent grant; a clear warranty disclaimer and limitation of liability; and the same text is accepted by package managers and by university policies.
 
-Goal: a lightweight per-commit certificate that records that the contributor has the right to submit the change and agrees to the project's licence, without transferring ownership.
+### 10.4 What it cannot do
 
-Mechanism:
-- A `CONTRIBUTING.md` and a short **CloneBio Contribution Certificate** (version 1), modelled on the structure of a widely used developer certificate of origin but rewritten, because the common text assumes the project is open source ("appropriate open source license" language) and this project is not.
-- A contributor agrees by adding `Signed-off-by: Name <email>` to every commit (`git commit -s`).
-- CI check: a workflow step runs over the commits of a pull request and fails if any lacks a well-formed `Signed-off-by` matching the commit author; the contributor amends with `git rebase --signoff`.
+- **No user indemnity.** Nothing in it makes a user compensate the author. The protection is the disclaimer of warranty and limit of liability, whose force varies by jurisdiction and consumer law.
+- **No restrictions on use.** Anyone, including companies, may use CloneBio for any purpose. `RESPONSIBILITIES.md` states the intended use (research and teaching) and the user's duties, but it is evidence of what the author said, not binding terms.
+- **It cannot stop others selling copies** or hosting it. Apache permits both, with the licence and notices attached.
+- **It does not grant the name.** Apache section 6 excludes trademark rights; `RESPONSIBILITIES.md` item 7 says the name and logo of CloneBio may be used only to say where the software came from.
 
-Draft certificate text (for the lawyer):
+### 10.5 What remains to be done
 
-> By adding a Signed-off-by line to a commit, I certify that:
-> (a) the contribution is entirely my own work, or I have the right to submit it under the terms below;
-> (b) if my employer or institution has rights in it, they have allowed me to submit it;
-> (c) I keep my copyright in the contribution;
-> (d) I grant the CloneBio author a perpetual, worldwide, irrevocable, non-exclusive, royalty-free licence to use, copy, modify, distribute and sublicense the contribution as part of CloneBio, under the CloneBio licence or any later version of it or any other licence the author chooses, including a commercial licence;
-> (e) it does not include code or data from others unless I have said so in the pull request and it comes with a licence that permits this use;
-> (f) I understand the contribution and the record of my sign-off are public and kept with the project.
+| # | Task | Where |
+|---|---|---|
+| 1 | The installer images still say "Free for academic and personal use". The text is in the source `build/dmg-background.svg` and baked into the rasters `build/background.png`, `build/background@2x.png`, `build/background.tiff` (and check `build/installer-sidebar.svg` and `.bmp`). Edit the SVG text, then regenerate the images with `node scripts/make-icons.js` (the script uses `@resvg/resvg-js`; `tiffutil` is needed for the TIFF on a Mac) and commit them | `build/` |
+| 2 | Search and update remaining wording about non-commercial use in docs, the built-in user guide (`app/js/data/help.js`), plan pages and release notes templates | `docs/`, `app/js/data/help.js`, `.github/workflows/build.yml` |
+| 3 | README promise "free": keep it to what is true (free of charge, source available under Apache-2.0). `RESPONSIBILITIES.md` item 8 promises no support or updates, so avoid "free forever" or similar | `README.md` line 3 |
+| 4 | Trademark note: one sentence in the README and `NOTICE.md` that Apache-2.0 does not grant the CloneBio name or logo, and that a modified copy should not present itself as CloneBio | `README.md`, `NOTICE.md` |
+| 5 | Check the About window and Settings text for the old licence name | `app/js/` |
+| 6 | Third-party notices, inventory and SBOM (section 9) | G3 steps |
 
-This is a licence (non-exclusive), not a copyright assignment, which is the point: the owner can keep a single non-commercial licence now and relicense later, and the contributor retains rights. Consequences to confirm: (d) lets the author offer a commercial licence that includes contributions; some contributors will not want that, so state it up front.
+### 10.6 Residual risks (not removed by the licence)
 
-### 10.5 Consequences of the current licence
+| Risk | Status |
+|---|---|
+| **Reading `.dna` files.** Another format owner's terms might be read to restrict reading their files in other software. The owner has been told and chose to keep it. | Keep reading read-only; no writer for that format is in scope (spec 02). Keep the reader in one place so it can be removed quickly if ever needed. `RESPONSIBILITIES.md` item 3 states that the user must have the right to open any file. |
+| **Enzyme data terms.** The recognition-site and supplier data come from a public database whose terms for bulk redistribution were never confirmed (`NOTICE.md` says so). | G3-4 and L7: confirm in writing and record in the inventory. Keep `scripts/gen-enzymes.js` so the data can be regenerated or replaced. |
+| **Other data terms.** Codon usage database terms unrecorded; UniProt CC BY attribution; ladder, methylation and enzyme-supplier data use product and company names factually. | G3-6, G3-7; the existing disclaimers in `NOTICE.md` stay. |
+| **Third-party notices.** Shipped components need their licence texts to travel with the installer; Electron and Chromium files are unconfirmed; the pdf.js-derived decoder needs the Apache text. | G3-1 to G3-3, section 9. |
+| **Reference-tool disclosure.** `NOTICE.md` contains a true sentence that a reference tool was used only during development and none of its code is included. | Keep. Spec 03 section 13.3 allows it under a neutral `licence-notice` entry. |
+| **Biosecurity and misuse.** `RESPONSIBILITIES.md` item 4 asks users to follow the law; it cannot prevent misuse. | Accept; keep the statement. |
 
-**For signing programmes (G2):** free open-source signing programmes generally require an OSI-approved licence (to verify each); the current licence is not one. Paid signing options do not examine the licence. Store distribution may require the licence to be acceptable to the store or an end-user licence agreement shown at install (to verify).
-
-**For packaging:** language and OS package managers (Homebrew casks, winget, Chocolatey, Flathub, a Linux distribution) differ on whether non-open freeware is accepted, whether the licence must be shown, and whether redistribution of binaries is allowed (all to verify). The licence permits redistribution only non-commercially with the licence attached (2.2), which a package repository generally satisfies but which an organisation mirroring it might not. A Linux distribution policy requiring free-software licences would exclude it.
-
-**For contributions:** only "feedback" is licensed to the author (9.4). Source contributions have no inbound licence today, so the author may not have the right to include them in a relicensed or commercial edition. The design in 10.4 fixes this going forward; past contributions (if any beyond the owner's own commits; the `git log` shows 36 commits, authorship to confirm) need confirmation.
-
-**For research use:** institutions may require legal review of licences with indemnity (clause 7) and release (clause 6.4) terms; some will refuse. This is an adoption risk, not a legal one, and a reason for the FAQ.
-
-**For dependencies:** no conflict (section 9.7).
+A lawyer's review of this record is optional and the owner's call.
 
 ---
+
 
 ## 11. Security and privacy statement (G6): final wording
 
-Paste as `SECURITY-AND-PRIVACY.md`, and paste the short version (the "In one paragraph" block) into the README privacy section and the About window. Each claim has a code cross-reference in the table that follows; the table is for maintainers and is not part of the pasted text.
+Paste as `SECURITY-AND-PRIVACY.md`, and paste the short version (the "In one paragraph" block) into the README privacy section and the About window. Each claim has a code cross-reference in the table that follows; the table is for maintainers and is not part of the pasted text. Only the desktop app (Mac dmg, Windows setup and portable exe) is described; the development-only browser build is not mentioned. Bracketed alternatives depend on whether the files-as-library storage spec (spec 01) and the optional manifest have shipped.
 
 ### 11.1 Text to publish
 
@@ -773,11 +747,15 @@ Paste as `SECURITY-AND-PRIVACY.md`, and paste the short version (the "In one par
 >
 > **In one paragraph.** CloneBio has no accounts and sends no usage data, crash reports or analytics. It talks to the internet in only three situations: it can ask GitHub whether a newer version exists (about once a day, and you can switch this off in Settings); if you press "Update now" it downloads the new version from CloneBio's GitHub release; and if you press "Send to NCBI" in the BLAST tab it sends the sequence you chose to NCBI. Your files stay on your computer unless you send them somewhere yourself.
 >
-> **What is stored on your computer.** CloneBio keeps, in its own application folder on your computer: your settings (for example the theme, enzyme lists, PCR conditions, the optional contact email for BLAST), a list of the last ten files you opened (their file paths), and a copy of the tabs you had open so they can be restored the next time you start (this includes the sequences in those tabs, up to a size limit, but not gel or cell-counter pictures). If you want these removed, quit CloneBio and delete its application data folder (on macOS `~/Library/Application Support/CloneBio`, on Windows `%APPDATA%\CloneBio`; confirm the exact names for your version). CloneBio also adds opened files to your operating system's "recent documents" list. Nothing in this folder is sent anywhere by CloneBio.
+> **Your files are your library.** CloneBio keeps your sequences as ordinary GenBank files (`.gb`, `.gbk`) in folders you choose, and your spaces are folders. It does not hide them in a database. CloneBio reads some formats made by other software only so you can view files you already have, and it saves in open formats, by default GenBank. [Valid once spec 01 ships; until then say: "CloneBio keeps its library in its own application folder."]
+>
+> **What else is stored on your computer.** In its own application folder CloneBio keeps your settings (for example the theme, enzyme lists, PCR conditions, the optional contact email for BLAST), a list of the last ten files you opened (their file paths), and the tabs you had open so they can be restored the next time you start (this includes the sequences in those tabs, up to a size limit, but not gel or cell-counter pictures). If you want these removed, quit CloneBio and delete its application data folder (on macOS `~/Library/Application Support/CloneBio`, on Windows `%APPDATA%\CloneBio`; confirm the exact names for your version). CloneBio also adds opened files to your operating system's "recent documents" list. Nothing in this folder is sent anywhere by CloneBio.
+>
+> **Licence and your responsibilities.** CloneBio is free software under the Apache License 2.0 (the file `LICENSE`). A separate notices page, `RESPONSIBILITIES.md`, says plainly that CloneBio is for research and teaching, that you must check results, that you are responsible for having the right to open any file you use and for following the laws that apply to your work, and that included data may be wrong. It is not part of the licence. The app shows the notices page and then the licence in its licence window. Libraries and data from other people keep their own licences, listed in `NOTICE.md`.
 >
 > **When CloneBio contacts the internet.**
 > 1. *Update check.* A web request to GitHub's public releases list, with a User-Agent of "CloneBio-update-check". GitHub sees your IP address, as any website does. No file, sequence, name or identifier is sent. Turn it off: Settings, "check for updates". You can also use Help, "Check for Updates…" whenever you like.
-> 2. *Installing an update (only when you click it).* The installer and a small signed information file are downloaded from CloneBio's releases on GitHub. CloneBio installs the update only if the information file's signature and the installer's size and SHA-256 match what the CloneBio project published. [Include this sentence only once the manifest is shipped; until then say: "The download is compared with the checksum published with the release."]
+> 2. *Installing an update (only when you click it).* The installer and a small signed information file are downloaded from CloneBio's releases on GitHub. CloneBio installs the update only if the information file's signature and the installer's size and SHA-256 match what the CloneBio project published. [Include this wording only if the manifest is adopted; otherwise say: "The download is compared with the checksum published with the release."]
 > 3. *BLAST (only when you press Send to NCBI).* The sequence you chose, the program and database you selected, the name "CloneBio" as the tool, and your contact email only if you entered one in Settings, are sent directly from your computer to NCBI's public BLAST service. NCBI handles them under its own terms and privacy policy, and CloneBio's author never receives them. Do not send confidential or restricted sequences.
 > 4. *Links.* If you click a web link inside CloneBio, it opens in your normal web browser; CloneBio does not load web pages itself.
 >
@@ -785,9 +763,9 @@ Paste as `SECURITY-AND-PRIVACY.md`, and paste the short version (the "In one par
 >
 > **How the app is built to limit harm.** The window that shows CloneBio's screens cannot use the network and has no direct access to your files: it runs with Electron's sandbox and context isolation on, with Node integration off, and with a content policy that allows only the app's own scripts and forbids all outgoing connections from the page. File access goes through a small set of requests handled by the main program. CloneBio reads a file only after you choose it (File, Open, drag and drop, "open with", or a folder you chose), and writes only to a place you chose in a Save window, or back to a file you opened in this session in a format CloneBio writes. Sequences, your files and the contents of tabs are never executed as code.
 >
-> **How updates are protected.** [After G1 ships] Each release carries a signed information file. CloneBio checks it against a public key built into the app, and refuses downloads whose size or checksum differ, releases for a different channel, older information than it has already seen, and expired information. [Before G1 ships, replace with: "Each release is published with a checksum file, which CloneBio checks before installing on a Mac; on Windows, electron-updater checks the installer against the release's own metadata. These checks detect a damaged download but do not prove the release came from the project."]
+> **How updates are protected.** [Only if the optional manifest (G1) is adopted and shipped] Each release carries a signed information file. CloneBio checks it against a public key built into the app, and refuses downloads whose size or checksum differ, releases for a different channel, older information than it has already seen, and expired information. [Without the manifest, use: "Each release is published with a checksum file, which CloneBio checks before installing on a Mac; on Windows, electron-updater checks the installer against the release's own metadata. These checks detect a damaged download but do not prove the release came from the project."]
 >
-> **What is not protected.** CloneBio for Windows is not signed with a code-signing certificate, and the Mac app carries only an ad-hoc signature, so your system will warn you the first time you open it (see the README). The warning is expected; compare your download's SHA-256 with the value on the release page. CloneBio cannot protect a computer that is already compromised, and it does not encrypt your saved files.
+> **What is not protected.** CloneBio is not code-signed and will not be: the Windows build is unsigned and the Mac app carries only an ad-hoc signature, so your system will warn you the first time you open it (see the README for the steps). The warning is expected. Compare your download's SHA-256 with `SHA256SUMS.txt` on the release page. CloneBio cannot protect a computer that is already compromised, and it does not encrypt your saved files.
 >
 > **Reporting a problem.** Please report security issues privately to [contact address, owner to supply] rather than in a public issue. You will get an acknowledgement within [N] days (owner decision).
 
@@ -800,7 +778,7 @@ Paste as `SECURITY-AND-PRIVACY.md`, and paste the short version (the "In one par
 | Update check sends no files | `updates.js:33` sends headers only | `test/updates.test.js` stub inspects the request |
 | Update download only on click | `app.js:1113-1114` (button) -> `update:install` (`main.js:287`) | Reading the UI code |
 | Install check (today) | Mac: `macupdate.js:89-91` SHA-256 against `SHA256SUMS.txt`; Windows: electron-updater sha512 against `latest.yml` | Existing macupdate tests |
-| Install check (after G1) | `updateverify.js` | Section 7 tests |
+| Install check (if the manifest is adopted) | `updateverify.js` | Section 7 tests |
 | BLAST sends sequence only on button press, directly to NCBI | `blast.js:7,16-26`, `main.js:318`, `blast-pane.js` button text and confirmation | `test/blast.test.js` |
 | BLAST sends email only if entered | `blast.js:20` (`email` param only when non-empty); `main.js:323` takes it from the request | Add a test asserting the body without an email setting |
 | Links open in the browser | `main.js:105-106`, `119`: only `https://` URLs; `will-navigate` prevented `main.js:116` | Manual |
@@ -808,10 +786,13 @@ Paste as `SECURITY-AND-PRIVACY.md`, and paste the short version (the "In one par
 | Sandbox, context isolation, no Node in the page | `main.js:93-99`; pop-ups `main.js:112` | Static test on the `webPreferences` object |
 | Files read only after a user choice | `file:open` dialog `main.js:407`; `folder:read` limited to chosen folder roots `main.js:394-405`; `bam:*` limited to a chosen or dropped `.bam` | Review of every handler (table 11.3) |
 | Files written only where chosen or back to an opened file | `file:save` `main.js:427-454`; `image:write` `main.js:476-482`; `file:save-binary` `main.js:486-493` | Tests of the guard sets |
-| Stored items | `recent.json` and `theme.json` in userData (`main.js:35`, `499`); `localStorage` keys `clonebio.*` (`library-store.js`, `app.js:12,60,66,312`); session size cap 4 MB (`app.js:312`) | Inspect a profile after a run |
+| Stored items (today) | `recent.json` and `theme.json` in userData (`main.js:35`, `499`); `localStorage` keys `clonebio.*` (`library-store.js`, `app.js:12,60,66,312`); session size cap 4 MB (`app.js:312`) | Inspect a profile after a run |
+| Library is the user's own `.gb`/`.gbk` files in folders (after spec 01) | The `store` layer (pure, spec 03) over host-layer file access (Node `fs` only in `electron/`); no sequence database | Spec 01 tests; layer test (spec 03 R2) |
+| Licence and notices shown in the app | `scripts/gen-license.js` builds `app/js/data/license.js` from `RESPONSIBILITIES.md` then `LICENSE` | Run the generator and compare |
+| Other formats are read, never written | `app/js/core/formats.js` header: reads GenBank, EMBL, GFF3, FASTA, plain text and the legacy binary `.dna`; writes only open formats | `formats` tests |
 | Gel and cell pictures not in the session | `app.js:307-309` | Reading the code |
 | No data to the author | Absence of any request to a project-operated host | Network table |
-| Not signed on Windows, ad-hoc on Mac | `package.json` `win.signExecutable:false`, `mac.identity:null`; `scripts/adhoc-sign.js` | Build config |
+| Not signed (Windows), ad-hoc signature only (Mac) | `package.json` `win.signExecutable:false`, `mac.identity:null`; `scripts/adhoc-sign.js` | Build config |
 
 ### 11.3 IPC surface (for the statement's accuracy and for review)
 
@@ -837,7 +818,7 @@ Items to fix or record as follow-ups from this review (not blocking the statemen
 
 ## 12. Rollout: small shippable steps
 
-Each step is independently mergeable, has its own tests, and leaves the app working.
+Each step is independently mergeable, has its own tests, and leaves the app working. Steps 1 to 8 are the optional manifest (G1); the owner has not decided, and it costs no money. Steps 9 to 14 do not depend on it.
 
 1. **Write the runbooks and key registry** (documents only): key roles, generation, rotation, compromise, recovery (sections 5.3-5.6), plus the statement checklist. No code.
 2. **Verification module and tests** (`electron/updateverify.js`, `electron/trust.js` with *test* keys only, `test/updateverify.test.js`): the pure functions and tests T1-T27, not wired into the app.
@@ -848,13 +829,13 @@ Each step is independently mergeable, has its own tests, and leaves the app work
 7. **Windows path wiring** (section 6.3) and tests T30-T32.
 8. **Raise the floor policy**: the next release's manifest sets `minVersion` to the first release that verifies manifests (so a client that has verified one never accepts an unverified path).
 9. **Network-surface test and CSP/webPreferences tests**: static tests that fail if a new `fetch(`, `https.request`, `net.request` or `electron-updater` call site, or a weakened `webPreferences` or CSP, appears without updating the table in section 2.2 (a source-scan test with an allow-list of the known files and lines).
-10. **Licence inventory and audit script** (`licences/inventory.json`, `scripts/licence-audit.js`), wired into `npm test` and the build, fixing G3-1 to G3-4 (documents plus the vendored licence file).
+10. **Licence inventory and audit script** (`licences/inventory.json` with a `kind` field, `scripts/licence-audit.js`), wired into `npm test` and the build, fixing G3-1 to G3-4 (documents plus the vendored licence file). Spec 03 step 7 uses the same file.
 11. **Generated notices** (`THIRD-PARTY-NOTICES.txt`, generated `NOTICE.md`, in-app tab) and **SBOM** attached to releases, hash added to the manifest.
-12. **Publish `SECURITY-AND-PRIVACY.md`**, update the README privacy section and About window to the pasted text (with the "after G1" sentences once step 7 has shipped).
-13. **Contribution certificate** (`CONTRIBUTING.md`, sign-off check) and **licence FAQ** after the lawyer's review.
-14. **Signing decision**: owner reviews section 8 with the "to verify" items resolved; implement M1 or W2 as separate specs if chosen.
+12. **Publish `SECURITY-AND-PRIVACY.md`**, update the README privacy section and About window to the pasted text (with the manifest wording once steps 6 and 7 have shipped, if the manifest is adopted).
+13. **Licence follow-ups** (section 10.5): regenerate the installer images, update docs, plan pages and the user guide, check the README "free" wording, add the trademark note.
+14. **First-run help**: keep README and release-notes first-run steps and the SHA-256 instructions current; add the managed-computer line (section 8).
 
-Steps 1-3 and 10 can run in parallel. The statement (12) can ship earlier in its "before G1" wording, which is accurate today.
+Steps 1-3 and 10 can run in parallel (steps 1-3 only if G1 is adopted). The statement (12) can ship earlier in its "before G1" wording, which is accurate today.
 
 ---
 
@@ -863,7 +844,7 @@ Steps 1-3 and 10 can run in parallel. The statement (12) can ship earlier in its
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Owner loses the `root` key | Cannot rotate in-band; recovery release needed | Two backups, annual restore test, runbook 5.6 |
-| Signing key held on a networked laptop that is compromised | Attacker can sign | Prefer a hardware token or an offline machine; keep `root` air-gapped |
+| Signing key held on a networked laptop that is compromised | Attacker can sign | Keep keys as encrypted files on an offline machine; keep `root` air-gapped |
 | CI signing chosen for convenience | G1 does not defend against a stolen account | Record the trade-off; protected environment with required reviewer |
 | A bug in the verifier blocks all updates | Users stuck on an old version | Staged rollout: first release ships the verifier but keeps manual fallback; always show the releases page link; test on a throwaway fork |
 | Over-aggressive `minVersion` or `serial` jump (including a compromised-key lockout in 5.5) | Clients refuse legitimate manifests | `serialFloor` in the key-set statement, runbook, never set `minVersion` above a published, verified release |
@@ -871,10 +852,10 @@ Steps 1-3 and 10 can run in parallel. The statement (12) can ship earlier in its
 | Local clock wrong | False "expired" or "stale" | Friendly informational message; do not treat as an attack |
 | electron-updater behaviour changes between versions (for example `autoInstallOnAppQuit`, cache reuse) | Windows wrapper silently loses a check | Tests T30-T32 and a pinned dependency version; re-run on every electron-updater upgrade |
 | GitHub rate limiting or API change | Update check fails | Messages exist; the manifest fetch uses `releases/download` URLs, not the API |
-| Windows remains unsigned for a long time | Warnings remain; no OS-level publisher identity | Section 8; manifest still protects the channel |
-| Licence cannot qualify for free signing | Higher cost to remove warnings | Section 8 recommendation; consider a separate permissive licence for a subset only after legal advice |
-| Contribution certificate does not fit the legal system | Unenforceable grant | Lawyer review (question Q8) |
 | REBASE terms prohibit redistribution of the extracted data | Must remove or replace the enzyme data | Confirm now (L7); keep the generator script and the option to fetch data at build time on the user's side |
+| Gatekeeper and SmartScreen warnings stay (no signing) | Some users give up; locked-down computers block the app | Clear README and release-note steps, checksums, section 8 |
+| `.dna` reading draws an objection from the other format owner | Pressure to remove the reader | Read-only, isolated reader; can be removed quickly (section 10.6) |
+| Notices page read as binding terms | Over-reliance | It says the licence governs; section 10.4 |
 | Statement drifts from the code | Overclaim | Step 9 source-scan test and the claim table 11.2, reviewed at every release |
 | Manifest forbids installs for users who build from source or run unpackaged | None: canInstall already requires a packaged app (`main.js:276`, `279`) | n/a |
 
@@ -882,38 +863,34 @@ Steps 1-3 and 10 can run in parallel. The statement (12) can ship earlier in its
 
 ## 14. Open questions for the owner (recommended answers)
 
+Resolved and removed: the code-signing decision (no signing), the licence (Apache-2.0), the contributor certificate, the lawyer review of the old licence, the commercial licence route, signing programmes, the hardware token, and the question of past contributors (history rewritten).
+
 | # | Question | Recommended answer |
 |---|---|---|
-| Q1 | Offline signing or CI signing of the manifest? | Offline signing by the owner, with draft releases from CI (section 5.2). |
-| Q2 | How long is a manifest valid? | 180 days, and a scripted re-issue when no release has happened for 120 days. |
-| Q3 | Channel names? | `beta` now (all releases are pre-releases), `stable` from 1.0, with a transition release signed for both. |
-| Q4 | Pin a spare release key and a root key from the first signed release? | Yes; both. |
-| Q5 | Keep the Mac dmg-swap if the owner later pays for an Apple certificate? | Yes in the first year; evaluate the standard updater later (needs a zip target). |
-| Q6 | Is a hardware token acceptable (cost, availability)? | Yes, one token for `release-a`; the root key on encrypted media only. |
-| Q7 | Who holds the sealed copy of the root passphrase, and where is the out-of-band public record of key ids and installer hashes published for recovery (an institutional page or a signed git tag)? | A trusted second person for the passphrase; both the repository and an institutional web page for the record. |
-| Q8 | Will the owner pay for a lawyer review of sections 10.2-10.4? | Yes, before announcing the project widely; the FAQ and the certificate are drafted for that review. |
-| Q9 | Should a commercial licence route be advertised in the README (contact address)? | Yes, one line with a contact address. |
-| Q10 | Should the Windows manual fallback show the SHA-256 on the update bar (U14)? | Yes. |
-| Q11 | Contact address and response time for security reports | A dedicated address (not personal); acknowledgement within 7 days. |
-| Q12 | Should `shell.openExternal` of arbitrary https links be restricted to an allow-list? | Yes, to `github.com`, `ncbi.nlm.nih.gov`, and the project's documentation hosts; a prompt for anything else. |
-| Q13 | Should the BLAST confirmation dialog be made explicit (a separate confirm step) rather than the button text only? | Yes; the statement then points at the dialog. |
-| Q14 | Past commits and outside contributors: are all 36 commits the owner's own work? | Confirm; if any contributor exists, ask them for a retrospective sign-off under the certificate. |
-| Q15 | Pursue open-source signing programmes by changing the licence? | No; the non-commercial intent is incompatible; pay for signing if the friction justifies it (section 8.4). |
-
----
+| Q1 | Adopt the free project-signed update manifest (G1) at all? Not decided; costs no money, but adds a release routine and a key to look after. | Yes if releases will be frequent or the project gains many users; otherwise keep SHA-256 checksums only. |
+| Q2 | If adopted: offline signing or CI signing of the manifest? | Offline signing by the owner, with draft releases from CI (section 5.2). |
+| Q3 | How long is a manifest valid? | 180 days, and a scripted re-issue when no release has happened for 120 days. |
+| Q4 | Channel names? | `beta` now (all releases are pre-releases), `stable` from 1.0, with a transition release signed for both. |
+| Q5 | Pin a spare release key and a root key from the first signed release? | Yes; both (free software keys). |
+| Q6 | Who holds the sealed copy of the root passphrase, and where is the out-of-band public record of key ids and installer hashes published for recovery (an institutional page or a signed git tag)? | A trusted second person for the passphrase; both the repository and an institutional web page for the record. |
+| Q7 | Should the Windows manual fallback show the SHA-256 on the update bar (U14)? | Yes. |
+| Q8 | Contact address and response time for security reports | A dedicated address (not personal); acknowledgement within 7 days. |
+| Q9 | Should `shell.openExternal` of arbitrary https links be restricted to an allow-list? | Yes, to `github.com`, `ncbi.nlm.nih.gov`, and the project's documentation hosts; a prompt for anything else. |
+| Q10 | Should the BLAST confirmation dialog be made explicit (a separate confirm step) rather than the button text only? | Yes; the statement then points at the dialog. |
+| Q11 | Add a one-sentence trademark note about the CloneBio name (section 10.5)? | Yes; do not register the name for now. |
 
 ## 15. Definition of done
 
-1. A release created by the workflow carries `update-manifest.json` and `update-manifest.json.sig`, signed offline, and `scripts/verify-release.js` passes on it in CI.
-2. With a real signed release, a Mac copy and an installed Windows copy each update successfully through the app; each refuses (with the section 4.5 message) every case T2-T24 in a manual run on throwaway test builds.
+1. (Only if the manifest is adopted.) A release created by the workflow carries `update-manifest.json` and `update-manifest.json.sig`, signed offline, and `scripts/verify-release.js` passes on it in CI.
+2. (Only if the manifest is adopted.) With a real signed release, a Mac copy and an installed Windows copy each update successfully through the app; each refuses (with the section 4.5 message) every case T2-T24 in a manual run on throwaway test builds.
 3. `npm test` includes all tests in section 7 and passes on macOS and Windows runners (Mac helper tests macOS only); the existing update tests still pass.
-4. `autoInstallOnAppQuit` is false on Windows and the downloaded installer is hashed before `quitAndInstall`.
-5. Key roles, backups and the recovery runbook exist and the recovery rehearsal was completed and timed.
-6. `licences/inventory.json`, `scripts/licence-audit.js`, `THIRD-PARTY-NOTICES.txt`, generated `NOTICE.md` and a CycloneDX SBOM exist; CI fails on a package with no recorded licence (demonstrated by a deliberately failing test branch); the shipped installers contain the notices (verified by listing a built dmg and exe).
+4. (Only if the manifest is adopted.) `autoInstallOnAppQuit` is false on Windows and the downloaded installer is hashed before `quitAndInstall`.
+5. (Only if the manifest is adopted.) Key roles, backups and the recovery runbook exist and the recovery rehearsal was completed and timed.
+6. `licences/inventory.json` (with `kind`), `scripts/licence-audit.js`, `THIRD-PARTY-NOTICES.txt`, generated `NOTICE.md` and a CycloneDX SBOM exist; every shipped licence is recorded as Apache-2.0 compatible; CI fails on a package with no recorded licence (demonstrated by a deliberately failing test branch); the shipped installers contain the notices (verified by listing a built dmg and exe).
 7. G3-1 to G3-4 are closed or have a dated owner decision; the Apache-2.0 text for the decoder is in `app/js/vendor/LICENSES.txt`.
-8. The licence FAQ and the contribution certificate are in the repository after the lawyer's review; the sign-off check runs on pull requests.
-9. `SECURITY-AND-PRIVACY.md`, the README privacy paragraph and the About window contain the section 11 text, with the "after G1" wording, and every row of 11.2 has been ticked against the code at release time; the source-scan test (step 9) passes.
-10. The signing decision record has every "to verify" item resolved or marked with the date it was last checked, and the owner's decision is written at its head.
+8. The licence follow-ups in section 10.5 are done: the installer images no longer say "Free for academic and personal use" (checked by viewing the regenerated images), docs and the user guide have no non-commercial wording, and the trademark note is in place.
+9. `SECURITY-AND-PRIVACY.md`, the README privacy paragraph and the About window contain the section 11 text, with the wording for the chosen update protection, and every row of 11.2 has been ticked against the code at release time; the source-scan test (step 9) passes.
+10. The first-run instructions and SHA-256 steps in the README and release notes match the current operating-system wording.
 
 ---
 
@@ -935,7 +912,7 @@ S: under one day. M: one to three days. L: more than three days. (Owner-action i
 | 10 | Licence inventory and audit script (fixing G3-1 to G3-4) | M |
 | 11 | Generated notices, in-app tab, SBOM generator and release attachment | M |
 | 12 | Statement, README and About text | S |
-| 13 | Contribution certificate, sign-off check, FAQ (excluding lawyer time) | S |
-| 14 | *Signing decision research (items in 8.5)* and, if chosen, implementation | M to L (implementation is a separate spec) |
+| 13 | Licence follow-ups (images, docs, README wording, trademark note) | S |
+| 14 | First-run help and checksum instructions kept current | S |
 
-Total for the update-security core (steps 2-8): roughly L overall (about a week of focused work); the licence and statement work (steps 9-13): roughly M to L.
+Total for the optional update-security core (steps 2-8): roughly L overall (about a week of focused work); the audit, notices, statement and licence follow-ups (steps 9-14): roughly M.

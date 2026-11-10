@@ -11,6 +11,7 @@ Baseline: `node --test` = 264 passing. All file:line references are to the tree 
 
 **Non-goals.**
 - No new file formats (no GenBank-to-XML, no binary formats). No change to the legacy binary reader beyond calling the new coordinate helpers.
+- Reading the legacy binary `.dna` format is kept, read-only. No writer for that format is in scope and none is to be added (owner decision; the owner knows reading it carries a possible risk from the other format owner's terms).
 - No translation, ORF or annotation logic changes; no UI redesign. Renderers get only the minimum change needed to draw a zero-length site (section 4.6).
 - No following of locations on other records (`AB000001.1:10..20`). They are kept verbatim and not drawn.
 - No build step: modules stay plain JS UMD, pure, in `app/js/core`.

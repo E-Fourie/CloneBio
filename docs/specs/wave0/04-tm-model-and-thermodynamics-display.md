@@ -206,7 +206,7 @@ The interface shows both "Tm (model)" and, when additives are set, "adjusted by 
 ```
 
 - `strandModel`: `"ct4"` (current behaviour: C_T = primer_nM, C_eff = C_T/4, the default so step 1 is neutral), `"primerExcess"` (4.3), or `"equimolar"` (C_T = 2 × primer_nM). Labels say "each primer 500 nM, C/4 form" so the ambiguity of 2.4(6) disappears.
-- Old stored object `{mono, mg, dntp, conc}` (key `clonebio.pcrConditions`): `normalise()` maps `mono to mono_mM, mg to mg_mM, dntp to dntp_mM, conc to primer_nM`, sets `schema: 2`, `preset: "custom"` unless the numbers equal a preset exactly, in which case that preset id. The old key is read, never rewritten with fewer fields; the new object is written under the same key (the loader accepts both shapes), so a downgrade still finds `mono, mg, dntp, conc` because the writer also writes those four legacy fields.
+- Old stored object `{mono, mg, dntp, conc}` (key `clonebio.pcrConditions`, or the same object in the settings file once spec 01 ships): `normalise()` maps `mono to mono_mM, mg to mg_mM, dntp to dntp_mM, conc to primer_nM`, sets `schema: 2`, `preset: "custom"` unless the numbers equal a preset exactly, in which case that preset id. The old key is read, never rewritten with fewer fields; the new object is written under the same key (the loader accepts both shapes), so a downgrade still finds `mono, mg, dntp, conc` because the writer also writes those four legacy fields.
 - Defaults equal the current `DEFAULT_CONDITIONS` so every existing test passes unchanged.
 
 ### 5.1 Presets (generic; labelled as approximations)
@@ -223,7 +223,7 @@ Presets set numeric fields and an `annealRule` (section 8). They do not claim to
 
 The exact numbers of the proofreading and high-Mg presets are placeholders chosen to be typical; Q2 asks the owner to confirm or edit them. The buffer's monovalent content is often not published, so the proofreading preset must keep its disclaimer.
 
-**Persistence.** Stored in `localStorage` under `clonebio.pcrConditions` via `libraryStore.setConditions`; `getConditions()` returns the normalised schema-2 object. A preset change writes all fields. `onChange` redraw already exists (`primers-pane.js:476`).
+**Persistence.** Stored through the `store` layer as part of the app's settings (spec 03 layer rule): today in `localStorage` under `clonebio.pcrConditions` via `libraryStore.setConditions`, and after the files-as-library work (spec 01) in the settings file in the app's data folder, with the same object and the same migration; the conditions are never written into the user's `.gb` files and nothing depends on browser storage; `getConditions()` returns the normalised schema-2 object. A preset change writes all fields. `onChange` redraw already exists (`primers-pane.js:476`).
 
 **Showing a preset.** The footer (7.2) shows "Preset: Standard thermostable polymerase, generic buffer (approximation)" or "Custom" when edited. The settings pane shows the preset select, the numeric fields, and the annealing rule in a read-only line.
 

@@ -1,6 +1,6 @@
 # Wave 0 / 03: Tests, architecture and guardrails (F9, F10, F11, F14)
 
-Status: proposed. Scope: tooling, tests, CI and one small registry. No shipped behaviour changes except the three small code moves listed in 4.5.
+Status: proposed. Scope: tooling, tests, CI and one licence inventory file (shared with spec 05). No shipped behaviour changes except the three small code moves listed in 4.5.
 
 ## 1 Goal and non-goals
 
@@ -11,11 +11,11 @@ Make correctness, layering, speed and provenance of CloneBio machine-checked, so
 1. F9: an enforced layer rule (data, core, store, ui, host) with an automated import test, and JSDoc types checked in CI, with no build step for shipped code.
 2. F10: performance budgets written as tests, measured stably on shared runners, and a rule for moving slow work to workers.
 3. F11: a test programme: golden corpus, worked examples from published sources, property tests, fuzzing, a regression corpus, optional differential checks, and flaky-test control.
-4. F14: a CI guard against names of other software products in the repository, a licence registry for data, matrices and model weights, and a citation rule for every formula or table.
+4. F14: a CI guard against names of other software products in the repository, a licence inventory (the one file `licences/inventory.json`, with a `kind` field for dependencies, data, matrices and weights, defined with spec 05) and a citation rule for every formula or table.
 
 ### 1.2 Product scope
 
-The only supported product is the desktop app: installed macOS (dmg), installed Windows (NSIS setup) and portable Windows (exe). The plain-browser build (`app/js/host.js` falls back to a file input and a download) is a development convenience only. No CI job, test or budget targets it, and no rule below is justified by it.
+The only supported product is the desktop app: installed macOS (dmg), installed Windows (NSIS setup) and portable Windows (exe). The plain-browser build (`app/js/host.js` falls back to a file input and a download) is a development convenience only. No CI job, test or budget targets it, and no rule below is justified by it. The library is the user's own `.gb`/`.gbk` files in folders (spaces are folders) and the app must not hide sequences in a database: the `store` layer is pure logic over an injected file-access interface, and Node file access lives in the host layer.
 
 The layering rule keeps `core` pure for these reasons: it runs unchanged in Node (the test runner, the main process, worker threads) and in the renderer (page and Web Worker), and a pure function can be tested, fuzzed and benchmarked without a window.
 
@@ -69,7 +69,7 @@ Scan method: a script read every file under `app/js` (minus `vendor`) and `elect
 
 Allowed and documented rather than violations: four core files require `../data/*.js` (`align.js:17`, `codon.js:16`, `enzymes.js:12`, `protein.js:12`), which the rule permits (core may depend on data). `core/formats.js` uses the global `TextDecoder`, which exists in Node and in the renderer; the allow-list names such platform globals explicitly.
 
-There is no bench-file store at all yet (sessions are one `localStorage` string). F9 defines the layer so Wave 1 work has a place to land.
+There is no file-based store yet (sessions and settings are `localStorage` strings; the library design is in spec 01: the user's own `.gb`/`.gbk` files in folders). F9 defines the `store` layer so that work has a place to land.
 
 ### 2.4 Time-based and flaky tests
 
@@ -98,7 +98,7 @@ Lowest line coverage: `core/layout.js` 57.8% (tick, column-packing and spread he
 
 A word-boundary scan finds the following categories (no edits proposed here):
 
-- Network service and database names used factually in code and UI: the NCBI sequence-search service (about 60 hits across `electron/blast.js`, `electron/main.js`, `electron/preload.js`, `app/js/views/blast-pane.js`, `defaults.js`, `settings-dialog.js`, `host.js`, `data/help.js`, README, LICENSE), the enzyme database cited in `NOTICE.md`, `data/enzymes.js`, `core/enzymes.js`, `scripts/gen-enzymes.js`, and a protein database cited in `scripts/gen-proteins.js` and `NOTICE.md`. These are factual, required source or format names.
+- Network service and database names used factually in code and UI: the NCBI sequence-search service (about 60 hits across `electron/blast.js`, `electron/main.js`, `electron/preload.js`, `app/js/views/blast-pane.js`, `defaults.js`, `settings-dialog.js`, `host.js`, `data/help.js`, README), the enzyme database cited in `NOTICE.md`, `data/enzymes.js`, `core/enzymes.js`, `scripts/gen-enzymes.js`, and a protein database cited in `scripts/gen-proteins.js` and `NOTICE.md`. These are factual, required source or format names.
 - Reference-tool names in test fixture file names and comments: `test/fixtures/` has 4 JSON files whose names embed the generating reference tool; `test/protein.test.js`, `test/align.test.js`, `test/primers.test.js`, `core/primers.js` (4 hits), `core/protein.js`, `data/protein-constants.js` and `views/primers-pane.js` mention a reference library or calculator.
 - Substring false positives: short names appear inside sequence or accession text in data (for example in `data/protein-features.js`, `test/fixtures/*.json`); only token-aware matching avoids these.
 
@@ -116,6 +116,7 @@ Layers (F9)
 - R5 MUST: `tsc --noEmit -p tsconfig.check.json` passes in CI; no output files are written; shipped files are unchanged by the type work.
 - R6 SHOULD: new and modified core files carry JSDoc types for their exported functions (strict per-file opt-in, 5.3).
 - R7 MUST: the layer test runs in under 3 s and has no dependency beyond Node and the dev-only TypeScript package.
+- R7a MUST: the `store` layer imports no Node module and no browser storage; it reaches files only through an injected file-access interface (list, read, write, rename, delete) that the host layer implements with Node `fs`. Store tests run in Node against an in-memory fake of that interface and against a temporary folder, and one test asserts that after any store operation every sequence is recoverable from the `.gb`/`.gbk` files alone (no hidden database, no sequence data in any other file).
 
 Performance (F10)
 - R8 MUST: budgets live in one file (`test/perf/budgets.json`) and each budget names a measured workload, a unit, a warn level and a fail level.
@@ -141,8 +142,8 @@ Packaged apps
 Provenance (F14)
 - R23 MUST: a CI step fails if any scanned file contains a token sequence matching the name list, unless a reviewed allow-list entry covers that file and name.
 - R24 MUST: the name list is not stored in plain text anywhere in the repository (hashes only).
-- R25 MUST: `docs/licences/registry.json` has an entry for every data file in `app/js/data/`, every substitution matrix, every model weight file and every vendored library; a check fails on a missing entry or a stale `checked` date older than 400 days (warn) or 800 days (fail).
-- R26 MUST: every formula constant or data table in `core/` or `data/` has a `Source:` comment citing a published reference (author, year, title or table number); a lint test fails if a file listed in the registry's `codeRefs` lacks it.
+- R25 MUST: `licences/inventory.json` has an item for every data file in `app/js/data/`, every substitution matrix, every model weight file and every vendored library; a check fails on a missing entry or a stale `checked` date older than 400 days (warn) or 800 days (fail).
+- R26 MUST: every formula constant or data table in `core/` or `data/` has a `Source:` comment citing a published reference (author, year, title or table number); a lint test fails if a file listed in the inventory's `codeRefs` lacks it.
 
 ## 4 Layering design
 
@@ -152,12 +153,12 @@ Provenance (F14)
 |---|---|---|---|
 | data | `app/js/data/*.js` (tables, help text, generated licence) | `CloneBioData.*` | nothing |
 | core | `app/js/core/*.js` (pure logic) | `CloneBio.<name>` | core, data |
-| store | `app/js/library-store.js` plus new bench-file code | `CloneBio.libraryStore`, `CloneBio.bench` | core, data |
+| store | pure logic for the library (user-owned `.gb`/`.gbk` files in folders, spaces as folders, settings, session): `app/js/library-store.js` today, `app/js/store/**` after spec 01 | `CloneBio.libraryStore`, `CloneBio.bench` | core, data |
 | ui | `app/js/views/*.js`, `app/js/*.js` shell | `CloneBio.views.*`, others | core, data, store, host (adapter only) |
 | host-renderer | `app/js/host.js` (the adapter) | `CloneBioHost` | nothing from ui |
-| host-main | `electron/*.js` | none | core, data, Node, Electron (via `require`) |
+| host-main | `electron/*.js` (implements the file-access interface the store is given; the only place Node `fs` is used) | none | core, data, store, Node, Electron (via `require`) |
 
-Strict direction: ui to store to core to data; nothing points upward. `store` must not touch `document` or `window` itself; it takes an injected key-value backend (`localStorage` in the renderer, an in-memory map in tests), which makes migrations testable in Node. Only `host-renderer` may read `window.cloneBioHost` (the contextBridge object); only `host-main` may `require` `fs`, `electron`, `child_process`, `os`, `worker_threads`.
+Strict direction: ui to store to core to data; nothing points upward. `store` must not touch `document`, `window`, `localStorage` or Node itself; it takes an injected file-access interface (implemented by the host layer in the app, an in-memory fake in tests), which makes the library, schema checks and migrations testable in Node. Only `host-renderer` may read `window.cloneBioHost` (the contextBridge object); only `host-main` may `require` `fs`, `electron`, `child_process`, `os`, `worker_threads`.
 
 ### 4.2 Banned ambient identifiers
 
@@ -175,12 +176,12 @@ Strict direction: ui to store to core to data; nothing points upward. `store` mu
   "may": {
     "data": [], "core": ["core", "data"], "store": ["core", "data"],
     "ui": ["core", "data", "store", "host-renderer"],
-    "host-renderer": [], "host-main": ["core", "data"]
+    "host-renderer": [], "host-main": ["core", "data", "store"]
   },
   "ambient": {
     "core":  ["document", "window", "localStorage", "sessionStorage", "fetch", "XMLHttpRequest", "navigator", "Worker", "importScripts", "postMessage", "Date.now", "performance", "Math.random", "setTimeout", "setInterval", "process", "require:node:*", "require:electron"],
     "data":  ["...same as core, plus window"],
-    "store": ["document", "window", "fetch", "Date.now", "Math.random"],
+    "store": ["document", "window", "localStorage", "sessionStorage", "fetch", "Date.now", "Math.random", "require:node:*", "require:electron"],
     "ui":    ["localStorage", "sessionStorage", "cloneBioHost", "require"]
   },
   "platformGlobals": ["TextDecoder", "TextEncoder", "Uint8Array", "Float32Array", "structuredClone", "console"],
@@ -217,7 +218,7 @@ The rule is applied to the logical edge, whichever the wrapper uses. `require('.
 - Stage 0 (test lands green): write `layers.json` with every V1-V10 in `allow`; the test passes; nothing in shipped code changes.
 - Stage 1 (small, safe): V1 add an `opts.now` clock function to the history constructor (default: a counter that increments by one, so tests are deterministic); `app.js` passes `Date.now`; V3/V4 turn `license.js` generator output and `enzyme-sets.js` into the UMD shape (generator `scripts/gen-license.js` writes the wrapper), so Node can load them. Remove their `allow` lines.
 - Stage 2: V2 move `cellcount-worker.js` to `app/js/workers/cellcount-worker.js`, change `importScripts('../core/cellcount.js')` and the `new Worker('js/workers/cellcount-worker.js')` path in `cellcount-tab.js:119`; check the packaged app still starts the worker (CSP `worker-src` falls back to `script-src 'self'`, no change).
-- Stage 3: V5-V7 introduce `app/js/store/` with `kv(backend)`, `schema(name, version, migrations)` and port the five direct users onto it. Each key gets a version and a migration table, and a test that feeds the previous shape. V11 lands here.
+- Stage 3: V5-V7 introduce `app/js/store/` with a file-access interface, `schema(name, version, migrations)` and port the five direct `localStorage` users onto it (settings and session through the host's file access, the library as `.gb`/`.gbk` files in folders per spec 01). Each stored item gets a version and a migration table, and a test that feeds the previous shape. V11 lands here.
 - Stage 4: V8/V9 route through `CloneBioHost` (add `host.bam.*` to the adapter). Remove the last two `allow` lines.
 - Stage 5 (optional): V10 split `electron/bam.js` into a pure record decoder (`core/bam.js`, takes bytes) and a file-reading shell. This makes BAM parsing fuzzable without disk.
 
@@ -227,7 +228,7 @@ Each stage ends with `npm test` and the packaged-app smoke job green; a stage ne
 
 ### 5.1 Configuration
 
-Add TypeScript as a dev-only dependency (devDependencies only; the electron-builder `files` list already excludes everything but `electron/**`, `app/**`, `LICENSE`, `NOTICE.md`, `package.json`, so tooling never ships). Types live outside `app/`, in `types/`, so they are not packaged.
+Add TypeScript as a dev-only dependency (devDependencies only; the electron-builder `files` list already excludes everything but `electron/**`, `app/**`, `LICENSE`, `RESPONSIBILITIES.md`, `NOTICE.md`, `package.json`, so tooling never ships). Types live outside `app/`, in `types/`, so they are not packaged.
 
 ```json
 // tsconfig.check.json
@@ -398,7 +399,7 @@ Expected files are produced by `node test/golden/update.js <id>` which refuses t
 14. FASTA protein with terminal `*` and `X` letters.
 15. EMBL record with `FT` lines and `SQ` header counts.
 16. GFF3 with an embedded `##FASTA` block and a CDS with parent/child lines.
-17. Legacy binary `.dna`-style file (generated by the repo's own writer, declared CC0).
+17. Legacy binary `.dna`-style file for the read-only reader (made by a test-only helper under `test/`, never shipped, declared CC0; no writer for that format exists in the product).
 18. ABIF trace: short (200 bases) with quality values and a poor tail.
 19. ABIF trace with no `PCON` quality (older instrument version).
 20. TIFF gel image, 8-bit, 600 x 400 (synthetic, generator seed recorded).
@@ -534,7 +535,7 @@ Purpose: compare CloneBio output against independent implementations on the same
 - Inputs: golden corpus entries plus 200 seeded random cases per check. Each check calls the oracle through `child_process.execFile` with an argument array (never a shell string), a 30 s timeout, and parses its text output.
 - Tolerated-difference registry `test/diff/tolerated.json`: each entry has `check`, `case` (id or predicate), `field`, `delta` (numeric tolerance or `ignore`), `reason` (cited, for example a known convention difference in end gap scoring) and `expires` (a date at most one year out). A difference without an entry fails the job; an entry that no longer triggers fails too, so the registry cannot rot.
 - Output: a markdown table in the job summary (check, cases, agree, tolerated, failed). Failures upload a small JSON (under 100 KB) with 7-day retention.
-- Licensing: the oracle packages are only executed, never copied or linked; the licence registry (section 14) has a `role: "test-oracle"` entry for each, with `bundled: false`.
+- Licensing: the oracle packages are only executed, never copied or linked; the licence inventory (section 14) has a `kind: "dependency"`, `role: "test-oracle"` item for each, with `bundled: false`.
 - The tolerated differences also feed back: a difference traced to CloneBio becomes a regression-corpus entry.
 
 ## 13 The name-scan guard
@@ -574,16 +575,21 @@ Factual uses are listed in `ci/name-allow.json`. Because the match is by hash, e
       "paths": ["electron/blast.js", "electron/main.js", "electron/preload.js", "app/js/views/blast-pane.js", "app/js/defaults.js", "app/js/settings-dialog.js", "app/js/data/help.js", "test/blast.test.js"],
       "kind": "factual-service", "reviewed": "2026-11-10" },
     { "hash": "<hash>", "label": "enzyme database cited as data source",
-      "paths": ["NOTICE.md", "app/js/data/enzymes.js", "app/js/core/enzymes.js", "scripts/gen-enzymes.js", "LICENSE"],
+      "paths": ["NOTICE.md", "app/js/data/enzymes.js", "app/js/core/enzymes.js", "scripts/gen-enzymes.js"],
       "kind": "factual-source", "reviewed": "2026-11-10" },
     { "hash": "<hash>", "label": "reference tool named in fixture file name",
       "paths": ["test/fixtures/*.json", "test/align.test.js", "test/protein.test.js", "test/primers.test.js"],
-      "kind": "factual-test-source", "reviewed": "2026-11-10" }
+      "kind": "factual-test-source", "reviewed": "2026-11-10" },
+    { "hash": "<hash>", "label": "reference-tool disclosure in NOTICE.md",
+      "paths": ["NOTICE.md"],
+      "kind": "licence-notice", "reviewed": "2026-11-10" }
   ]
 }
 ```
 
 Rules: an allow entry covers one hash in listed paths only (no `**`); `kind` is one of `factual-service`, `factual-source`, `factual-format`, `factual-test-source`, `licence-notice`; an entry for a competing editor or any commercial tool is not permitted (the checker rejects `kind: product` entries in the allow-list); every entry needs a review date and CODEOWNERS approval; an entry that matches nothing fails (rot check). Names of the reference tools used for differential tests appear only in `ci/` workflow variables, so they need no allow entry in shipped code. Where a source name is not needed (the citation can say the database and year), prefer rewording to an allow entry.
+
+`NOTICE.md` keeps the true sentence that a reference tool was used only during development as a value check and that none of its code is included (the owner has not asked to remove it). It is covered by the neutral `licence-notice` entry above, with `NOTICE.md` as its only path; the same name in any other file still fails. The phrase "the same approach as ..." in the same paragraph of `NOTICE.md` is covered by that entry as well. The label in the allow-list names no product.
 
 ### 13.4 Failure message
 
@@ -600,9 +606,9 @@ The excerpt is printed because it is already in the file; the hash list is never
 
 `test/arch/name-guard.test.js` runs the scanner over a temp directory containing synthetic files (using a throwaway hash for an invented word) and checks detection of plain, camelCase, spaced and joined forms, the allow-list, the rot check and binary skipping.
 
-## 14 Licence registry
+## 14 Licence inventory
 
-`docs/licences/registry.json` (not shipped; repo only). One entry per item of data, matrix, model weight, vendored library or oracle:
+`licences/inventory.json` (not shipped; repo only). It is the single inventory shared with spec 05 section 9.4, which defines the file and the audit script `scripts/licence-audit.js`; there is no separate registry. One item per npm exception, vendored library, test oracle, data set, matrix or model weight file, each with a `kind`:
 
 ```json
 {
@@ -614,7 +620,8 @@ The excerpt is printed because it is already in the file; the hash list is never
       "kind": "data",
       "source": "Restriction enzyme database release file (see NOTICE.md)",
       "version": "release stored in data.rebaseVersion",
-      "terms": "free for academic and commercial use with attribution (as stated by the database)",
+      "terms": "permissive-attribution",
+      "termsText": "as stated by the database; confirm before relying (spec 05 G3-4)",
       "termsUrl": "<url>",
       "checked": "2026-11-10",
       "checkedBy": "EF",
@@ -625,18 +632,18 @@ The excerpt is printed because it is already in the file; the hash list is never
 }
 ```
 
-Kinds: `data`, `matrix`, `model`, `library`, `oracle`, `generated`. Required fields for `bundled: true`: `files`, `source`, `version`, `terms`, `checked`, `attribution`.
+`kind` is one of `dependency` (npm exception, vendored library with `vendored: true`, or a test oracle with `role: "test-oracle"` and `bundled: false`), `data`, `matrix`, `weights`. Required fields for `bundled: true` items of kind `data`, `matrix` and `weights`: `files`, `source`, `version`, `terms`, `checked`, `attribution`; for `dependency`: `licence` (SPDX) and `files` or `package`.
 
 CI check (`test/arch/licences.test.js`):
-- every file in `app/js/data/` and `app/js/vendor/` appears in some entry's `files`, and every listed file exists;
+- every file in `app/js/data/` and `app/js/vendor/` appears in some item's `files`, and every listed file exists;
 - every entry has the required fields; `checked` parses as an ISO date; age over 400 days is a warning, over 800 days a failure;
 - `attribution` points to a heading that exists in `NOTICE.md` (the file already holds a data table, a software table, and one section each for the Cell Counter and Gel Image Editor);
-- any future model-weight file (an extension in a list: `.onnx`, `.bin`, `.safetensors`, `.npz`) found outside the registry fails;
-- `terms` must be one of an allowed vocabulary (`public-domain`, `permissive-attribution`, `non-commercial-only`, `author-own`, `unknown`); `unknown` fails; `non-commercial-only` fails unless the item is marked `bundled: false`.
+- any future model-weight file (an extension in a list: `.onnx`, `.bin`, `.safetensors`, `.npz`) found outside the inventory fails (no weights exist today and none are planned);
+- `terms` must be one of an allowed vocabulary (`public-domain`, `permissive-attribution`, `author-own`, `restricted`, `unknown`); `unknown` fails; `restricted` (terms that do not allow redistribution under Apache-2.0) fails unless the item is marked `bundled: false`.
 
 ### 14.1 Citation rule for formulas and tables
 
-Every constant table or published formula in `core/` or `data/` has a block comment starting `Source:` with author, year, title or table number (and a page or equation number where one exists), for example in `core/primers.js` for the nearest-neighbour table and in `core/protein.js` for the hydropathy and mass tables. Enforcement: `test/arch/citations.test.js` reads `docs/licences/registry.json -> codeRefs` (a list of `{ file, symbol, source }`) and checks that each file contains the exact `source` string in a comment near the symbol; and a heuristic rule fails a core or data file containing an array or object literal of 20 or more numeric entries with no `Source:` comment in the file. Generated data files cite their source in the generator and in the generated header (already the practice in `scripts/gen-*.js`).
+Every constant table or published formula in `core/` or `data/` has a block comment starting `Source:` with author, year, title or table number (and a page or equation number where one exists), for example in `core/primers.js` for the nearest-neighbour table and in `core/protein.js` for the hydropathy and mass tables. Enforcement: `test/arch/citations.test.js` reads `licences/inventory.json -> codeRefs` (a list of `{ file, symbol, source }`) and checks that each file contains the exact `source` string in a comment near the symbol; and a heuristic rule fails a core or data file containing an array or object literal of 20 or more numeric entries with no `Source:` comment in the file. Generated data files cite their source in the generator and in the generated header (already the practice in `scripts/gen-*.js`).
 
 ## 15 CI changes
 
@@ -671,7 +678,7 @@ Free-tier minutes: for a public repository the standard runners are free; for a 
 4. S: Stage 1 and 2 fixes (clock injection, UMD data files, move the worker).
 5. M: type-check config, `types/clonebio.d.ts`, first six core files annotated, CI step.
 6. M: name guard, hash list, allow-list; seed list with the names in section 2.6 categories (hashed).
-7. S: licence registry with current data, matrices and vendored libraries; test.
+7. S: licence inventory (`licences/inventory.json`, shared with spec 05 step 10) with current data, matrices and vendored libraries; test.
 8. M: worked examples W01 to W15 and header lint.
 9. M: golden corpus, manifest test, first 12 entries; remaining entries as follow-ups.
 10. M: property tests P1 to P18.
@@ -717,7 +724,7 @@ Steps 1 to 4 can ship in one week; every step is independently releasable.
 - `test/perf` has the nine budgets with measured values from CI, and the `perf` job is green on the default branch for 5 consecutive runs.
 - Golden corpus with at least 12 of the 26 entries, all with manifests and expected files; worked examples W01 to W15 pass with header lint; P1 to P18 pass for 5 seeds and a nightly run of 200 seeds; fuzz harness runs for the five targets.
 - Regression corpus index lint is green and the back-fill is complete.
-- Name guard and licence registry run in `check`, with the allow-list reviewed.
+- Name guard and licence inventory run in `check`, with the allow-list reviewed.
 - The packaged-app smoke test passes for the macOS dmg, Windows installed and Windows portable in one tagged run.
 - The README (or `docs/`) lists how to add a golden entry, a worked example, a regression file and an allow-list entry.
 
@@ -731,7 +738,7 @@ Steps 1 to 4 can ship in one week; every step is independently releasable.
 | 4 stages 1 and 2 code moves | S | one day |
 | 5 type-check set-up and first files | M | 2 days |
 | 6 name guard | M | 1 to 2 days |
-| 7 licence registry | S | one day |
+| 7 licence inventory | S | one day |
 | 8 worked examples W01 to W15 | M | 3 days (each needs a source check) |
 | 9 golden corpus | M | 3 days (sourcing and review) |
 | 10 property tests | M | 3 days |
