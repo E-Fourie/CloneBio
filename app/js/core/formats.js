@@ -87,17 +87,25 @@
     return q;
   }
 
-  // Returns { features, source }; `source` holds the qualifiers of the whole-molecule "source" entry, which
-  // is kept apart from the features so it does not draw as one giant feature.
-  function parseFeatureTable(lines) {
-    const features = [];
+  // Returns { features, source, unplaced }; `source` holds the qualifiers of the whole-molecule "source" entry, which
+  // is kept apart from the features so it does not draw as one giant feature. `unplaced` lists features none of whose
+  // parts lie on this record: they cannot be drawn, so they are kept as they were and written back.
+  function parseFeatureTable(lines, ctx) {
+    const c = ctx || {};
+    const features = [], unplaced = [];
     let source = null;
     let cur = null;
     const finish = () => {
       if (!cur) return;
-      const parts = parseLocation(cur.loc.join(''));
-      if (cur.type === 'source') source = { qualifiers: parseQualifiers(cur.q) };
-      else if (parts && parts.length) {
+      const text = cur.loc.join('');
+      const r = loc.parseInsdc(text, { n: c.n, circular: c.circular });
+      for (const w of r.warnings) if (c.warn) c.warn(w.code, w.message + ' (' + cur.type + ' ' + text.slice(0, 60) + ')');
+      if (cur.type === 'source') source = { qualifiers: parseQualifiers(cur.q), location: text };
+      else if (!r.parts.length) {
+        unplaced.push({ type: cur.type, location: r.remote || text, qualifiers: parseQualifiers(cur.q) });
+        if (c.warn) c.warn('LOC_DROPPED', 'The ' + cur.type + ' at ' + text.slice(0, 60) + ' has no part on this record, so it is kept but not drawn.');
+      } else {
+        const parts = r.parts;
         const q = parseQualifiers(cur.q);
         // GenBank cannot say "no direction"; CloneBio notes it in a qualifier so a saved file reads back the same.
         const undirected = q.clonebio_direction && q.clonebio_direction[0] === 'none';
@@ -107,7 +115,10 @@
         if (undirected) parts.forEach(p => { p.strand = 0; });
         const strand = strandOf(parts);
         const color = (strand < 0 ? (q.ApEinfo_revcolor || q.ApEinfo_fwdcolor) : (q.ApEinfo_fwdcolor || q.ApEinfo_revcolor));
-        features.push({ type: cur.type, name: featureName(cur.type, q), strand, locations: parts.map(p => ({ from: p.from, to: p.to, strand: p.strand })), qualifiers: q, color: color ? color[0] : null });
+        const f = { type: cur.type, name: featureName(cur.type, q), strand, locations: parts, qualifiers: q, color: color ? color[0] : null };
+        if (r.locOp === 'order') f.locOp = 'order';
+        if (r.remote) f.remote = r.remote;
+        features.push(f);
       }
       cur = null;
     };
@@ -124,7 +135,7 @@
       }
     }
     finish();
-    return { features, source };
+    return { features, source, unplaced };
   }
 
   function parseGenBank(text) {
@@ -147,10 +158,14 @@
       if (acc) meta.accession = acc[1].trim();
       const com = /^COMMENT\s+([\s\S]*?)(?=^\S)/m.exec(block);
       if (com) meta.comment = com[1].replace(/^ {12}/gm, '').trim();
-      const table = parseFeatureTable(featureLines);
+      const W = makeWarn();
+      const circular = !protein && /\bcircular\b/i.test(locus[4]);
+      const table = parseFeatureTable(featureLines, { n: seq.length, circular, warn: W.warn });
       if (table.source) meta.source = table.source;
+      if (table.unplaced.length) meta.unplaced = table.unplaced;
       pullHistory(meta);
-      const doc = makeDoc({ name: locus[1], molecule: protein ? 'protein' : 'DNA', seq, circular: !protein && /\bcircular\b/i.test(locus[4]), features: protein ? table.features : dropUnpairedPrimers(table.features, seq), meta });
+      attachWarnings(meta, W);
+      const doc = makeDoc({ name: locus[1], molecule: protein ? 'protein' : 'DNA', seq, circular, features: protein ? table.features : dropUnpairedPrimers(table.features, seq), meta });
       meta.declaredLength = Number(locus[2]);
       docs.push(doc);
     }
@@ -187,22 +202,26 @@
     return out;
   }
 
-  function locationText(f, n) {
-    // A part running over the origin is written as two parts.
-    const parts = [];
-    for (const p of f.locations) {
-      if (p.from > p.to) { parts.push({ from: p.from, to: n, strand: p.strand }, { from: 0, to: p.to, strand: p.strand }); } else parts.push(p);
-    }
-    const range = p => (p.to - p.from <= 1 ? String(p.from + 1) : (p.from + 1) + '..' + p.to);
-    if (parts.every(p => p.strand < 0)) {
-      const inner = parts.slice().reverse().map(range);
-      return 'complement(' + (inner.length > 1 ? 'join(' + inner.join(',') + ')' : inner[0]) + ')';
-    }
-    const each = parts.map(p => (p.strand < 0 ? 'complement(' + range(p) + ')' : range(p)));
-    return each.length > 1 ? 'join(' + each.join(',') + ')' : each[0];
+  // A warning collector for one record: at most 200 are kept, all are counted.
+  function makeWarn() {
+    const list = []; let count = 0;
+    return { list, warn(code, message, line) { count++; if (list.length < 200) list.push(line ? { code, line, message } : { code, message }); }, count: () => count };
   }
+  const attachWarnings = (meta, W) => { if (W.count()) { meta.warnings = W.list; meta.warningCount = W.count(); } };
+  const featureLocation = (f, doc, o) => loc.formatInsdc(f, doc.seq.length, { circular: doc.circular, warnings: o && o.warnings });
 
   const UNQUOTED = new Set(['codon_start', 'transl_table', 'number', 'estimated_length']);
+  // The text lines (without the left margin) of a feature's qualifiers.
+  function qualifierLines(q) {
+    const lines = [];
+    for (const key of Object.keys(q)) {
+      for (const v of q[key]) {
+        const val = (UNQUOTED.has(key) && /^\d+$/.test(v)) || v === '' ? v : '"' + String(v).replace(/"/g, '""') + '"';
+        for (const l of wrapQualifier(v === '' ? '/' + key : '/' + key + '=' + val, key, 58)) lines.push(l);
+      }
+    }
+    return lines;
+  }
 
   function writeGenBank(doc, opts) {
     const o = opts || {};
@@ -222,11 +241,10 @@
     const srcOut = sourceWithHistory(meta);
     if (srcOut) {
       out.push('     source          1..' + n);
-      for (const key of Object.keys(srcOut.qualifiers)) for (const v of srcOut.qualifiers[key]) for (const l of wrapQualifier(v === '' ? '/' + key : '/' + key + '="' + String(v).replace(/"/g, '""') + '"', key, 58)) out.push(' '.repeat(21) + l);
+      for (const l of qualifierLines(srcOut.qualifiers)) out.push(' '.repeat(21) + l);
     }
     for (const f of doc.features) {
-      const loc = locationText(f, n);
-      const locLines = wrapText(loc, 58);
+      const locLines = wrapText(featureLocation(f, doc, o), 58);
       out.push('     ' + featureKey(f).padEnd(16) + locLines[0]);
       for (const l of locLines.slice(1)) out.push(' '.repeat(21) + l);
       const q = Object.assign({}, f.qualifiers);
@@ -235,13 +253,13 @@
       if (!q.label && !q.gene && !q.product && f.name && f.name !== f.type) q.label = [f.name];
       if (f.strand === 0) q.clonebio_direction = ['none'];
       if (featureKey(f) !== f.type) q.clonebio_type = [f.type];
-      for (const key of Object.keys(q)) {
-        for (const v of q[key]) {
-          const val = (UNQUOTED.has(key) && /^\d+$/.test(v)) || v === '' ? v : '"' + String(v).replace(/"/g, '""') + '"';
-          const text = v === '' ? '/' + key : '/' + key + '=' + val;
-          for (const l of wrapQualifier(text, key, 58)) out.push(' '.repeat(21) + l);
-        }
-      }
+      for (const l of qualifierLines(q)) out.push(' '.repeat(21) + l);
+    }
+    for (const u of meta.unplaced || []) {
+      const locLines = wrapText(u.location, 58);
+      out.push('     ' + String(u.type).padEnd(16) + locLines[0]);
+      for (const l of locLines.slice(1)) out.push(' '.repeat(21) + l);
+      for (const l of qualifierLines(u.qualifiers || {})) out.push(' '.repeat(21) + l);
     }
     out.push('ORIGIN');
     for (let i = 0; i < n; i += 60) {
@@ -284,7 +302,8 @@
   // ── EMBL ─────────────────────────────────────────────────
   // Flat file: two-letter line codes, XX spacer lines, FT feature table (same locations and qualifiers as GenBank, with an FT
   // prefix) and an SQ sequence block of lines 80 wide: six groups of ten, then the running base count. Nucleotides only.
-  function writeEmbl(doc) {
+  function writeEmbl(doc, opts) {
+    const o = opts || {};
     if (doc.molecule === 'protein') throw new Error('EMBL files hold nucleotide sequences. Save a protein as GenBank, FASTA or plain text.');
     const n = doc.seq.length, meta = doc.meta || {};
     const name = (doc.name || 'Untitled').replace(/\s+/g, '_').slice(0, 24);
@@ -298,19 +317,11 @@
     if (meta.comment) { for (const c of meta.comment.split('\n')) for (const l of wrapQualifier(c, 'comment', 75)) out.push('CC   ' + l); out.push('XX'); }
     out.push('FH   Key             Location/Qualifiers');
     out.push('FH');
-    const quals = q => {
-      for (const key of Object.keys(q)) {
-        for (const v of q[key]) {
-          const val = (UNQUOTED.has(key) && /^\d+$/.test(v)) || v === '' ? v : '"' + String(v).replace(/"/g, '""') + '"';
-          const text = v === '' ? '/' + key : '/' + key + '=' + val;
-          for (const l of wrapQualifier(text, key, 58)) out.push('FT' + ' '.repeat(19) + l);
-        }
-      }
-    };
+    const quals = q => { for (const l of qualifierLines(q)) out.push('FT' + ' '.repeat(19) + l); };
     const srcOut = sourceWithHistory(meta);
     if (srcOut) { out.push('FT   ' + 'source'.padEnd(16) + '1..' + n); quals(srcOut.qualifiers); }
     for (const f of doc.features) {
-      const locLines = wrapText(locationText(f, n), 58);
+      const locLines = wrapText(featureLocation(f, doc, o), 58);
       out.push('FT   ' + featureKey(f).padEnd(16) + locLines[0]);
       for (const l of locLines.slice(1)) out.push('FT' + ' '.repeat(19) + l);
       const q = Object.assign({}, f.qualifiers);
@@ -320,6 +331,12 @@
       if (f.strand === 0) q.clonebio_direction = ['none'];
       if (featureKey(f) !== f.type) q.clonebio_type = [f.type];
       quals(q);
+    }
+    for (const u of meta.unplaced || []) {
+      const locLines = wrapText(u.location, 58);
+      out.push('FT   ' + String(u.type).padEnd(16) + locLines[0]);
+      for (const l of locLines.slice(1)) out.push('FT' + ' '.repeat(19) + l);
+      quals(u.qualifiers || {});
     }
     out.push('XX');
     const lower = doc.seq.toLowerCase(), count = ch => (lower.match(new RegExp(ch, 'g')) || []).length;
@@ -348,12 +365,15 @@
       const cc = lines.filter(l => /^CC\s/.test(l)).map(l => l.slice(5)).join('\n').trim();
       if (cc) meta.comment = cc;
       // the feature table, with the FT prefix turned to spaces, is laid out exactly as a GenBank one
-      const table = parseFeatureTable(lines.filter(l => /^FT/.test(l)).map(l => '  ' + l.slice(2)));
-      if (table.source) meta.source = table.source;
-      pullHistory(meta);
       const iSq = lines.findIndex(l => /^SQ\s/.test(l));
       const seq = iSq < 0 ? '' : dna.cleanDna(lines.slice(iSq + 1).join('').replace(/[^A-Za-z]/g, '')).seq;
-      docs.push(makeDoc({ name: id[1], molecule: 'DNA', seq, circular: /circular/i.test(id[2] || ''), features: dropUnpairedPrimers(table.features, seq), meta }));
+      const W = makeWarn(), circular = /circular/i.test(id[2] || '');
+      const table = parseFeatureTable(lines.filter(l => /^FT/.test(l)).map(l => '  ' + l.slice(2)), { n: seq.length, circular, warn: W.warn });
+      if (table.source) meta.source = table.source;
+      if (table.unplaced.length) meta.unplaced = table.unplaced;
+      pullHistory(meta);
+      attachWarnings(meta, W);
+      docs.push(makeDoc({ name: id[1], molecule: 'DNA', seq, circular, features: dropUnpairedPrimers(table.features, seq), meta }));
     }
     return docs;
   }
@@ -575,13 +595,22 @@
   // not a place the primer can be extended from, so it is not kept as a primer site. A feature with no direction is read as forward, as GenBank
   // does (only a complement() location is on the bottom strand). A feature in several parts, or one that runs over the origin, is judged at its
   // real 3′ end: the end of its last part for a top-strand primer, the start of its first part for a bottom-strand one.
+  // The stretch of the top strand a feature covers, whatever order its parts are read in: a part ending at the last base joined to one
+  // starting at the first base is one stretch over the origin (from the first to the second); otherwise lowest start to highest end.
+  function topSpan(locations, n) {
+    const pieces = loc.physicalParts(locations, n);
+    if (locations.length === 1 && locations[0].from > locations[0].to) return { from: locations[0].from, to: locations[0].to };
+    const hi = pieces.find(p => p.to === n && p.from < n), lo = pieces.find(p => p.from === 0 && p.to > 0);
+    if (hi && lo && hi !== lo && pieces.length === 2) return { from: hi.from, to: lo.to };
+    return { from: Math.min(...pieces.map(p => p.from)), to: Math.max(...pieces.map(p => p.to)) };
+  }
   function dropUnpairedPrimers(features, template) {
     return features.filter(f => {
       if (f.type !== 'primer_bind' || !f.locations.length) return true;
       const m = /primer\s+([ACGTRYSWKMBDHVN]+)(?![A-Za-z])/i.exec(((f.qualifiers && f.qualifiers.note) || [''])[0] || '');
       if (!m || m[1].length < 8) return true;
-      const first = f.locations[0], last = f.locations[f.locations.length - 1], strand = f.strand < 0 ? -1 : 1;
-      return threePrimePairs(m[1], template, first.from, last.to, strand);
+      const span = topSpan(f.locations, template.length), strand = f.strand < 0 ? -1 : 1;
+      return threePrimePairs(m[1], template, span.from, span.to, strand);
     });
   }
   function parseDnaPrimers(xml, n, template) {
