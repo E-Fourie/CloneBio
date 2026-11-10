@@ -13,7 +13,8 @@ test('a result carries the model, assumptions, warnings, parts and conditions', 
   assert.ok(r.assumptions.length >= 3 && r.assumptions.some(a => /SantaLucia 1998/.test(a)) && r.assumptions.some(a => /dangling/.test(a)));
   assert.deepStrictEqual(r.warnings, []);
   assert.deepStrictEqual([r.parts.role, r.parts.seq, r.upperBound, r.additiveShift], ['full', 'GTAAAACGACGGCCAGT', false, null]);
-  assert.strictEqual(r.conditions.mono, 50);
+  assert.strictEqual(r.conditions.mono_mM, 50);
+  assert.strictEqual(r.conditions.schema, 2);
 });
 
 test('tail-aware and overlap variants give the role and the part', () => {

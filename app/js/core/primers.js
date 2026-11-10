@@ -11,7 +11,9 @@
   else (root.CloneBio = root.CloneBio || {}).primers = api;
 })(typeof self !== 'undefined' ? self : this, function (dna, thermo) {
   const NN = thermo.NN, DEFAULT_CONDITIONS = thermo.DEFAULT_CONDITIONS;
-  const clean = thermo.clean, conditions = thermo.conditions, effectiveMonovalent = thermo.effectiveMonovalent;
+  const clean = thermo.clean, effectiveMonovalent = thermo.effectiveMonovalent;
+  // the old four-field conditions with defaults filled in (the stored shape); the model itself reads schema 2
+  const conditions = c => Object.assign({}, DEFAULT_CONDITIONS, c || {});
   const duplexDG = thermo.duplexDG, stackDG = thermo.stackDG;
 
   // Melting temperature in °C of `seq` paired with its perfect complement: a number. The full result (model,
