@@ -135,7 +135,6 @@
     const last5 = s.slice(-5), clamp = (last5.match(/[GC]/g) || []).length;
     const self = dimerEstimate(s, s), hp = hairpinEstimate(s);
     if (s.length < 15) warnings.push('Short: under 15 bases may bind many places.');
-    if (s.length > 35) warnings.push('Long: over 35 bases is expensive and rarely needed.');
     if (gc < 35 || gc > 65) warnings.push('GC content ' + gc.toFixed(0) + '% is outside 35–65%.');
     if (clamp === 0) warnings.push('The last 5 bases have no G or C, so the 3′ end may bind weakly.');
     if (clamp === 5) warnings.push('The last 5 bases are all G/C; a very strong 3′ end can mis-prime.');
