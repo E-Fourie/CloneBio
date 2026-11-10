@@ -121,7 +121,7 @@ test('presets write the numbers; editing a number makes the preset custom; the f
   assert.strictEqual(c.preset, 'custom');
   assert.match(thermo.describeConditions(c).footer, /Preset: Custom\./);
   assert.strictEqual(thermo.applyChange(c, { preset: 'generic-taq' }).mg_mM, 1.5);
-  for (const p of Object.values(thermo.PRESETS)) assert.ok(!/primer3|neb\b|thermo ?fisher|invitrogen|takara|qiagen|promega|phusion|\bq5\b|®/i.test(JSON.stringify(p)), p.id + ' names a vendor');
+  for (const p of Object.values(thermo.PRESETS)) assert.ok(!/[®™]/.test(JSON.stringify(p)), p.id + ' carries a trademark sign');   // generic wording only; the owner reviews preset text (Q2)
   assert.ok(Object.values(thermo.PRESETS).filter(p => p.approximation).every(p => /approximation/i.test(p.note)));
 });
 

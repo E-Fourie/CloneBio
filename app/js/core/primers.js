@@ -86,10 +86,11 @@
     return best;
   }
 
-  // Everything worth knowing about one primer, with plain-language warnings.
+  // Everything worth knowing about one primer, with plain-language warnings. The sequence given is taken to be the part
+  // that pairs with the template, so its Tm is the 'binding' Tm (tmInfo has the model, conditions and warnings).
   function describe(seq, cond) {
     const s = clean(seq), warnings = [];
-    const tmInfo = thermo.tm(seq, cond), t = tmInfo.tm, gc = gcPercent(s);
+    const tmInfo = thermo.tm(seq, cond, { role: 'binding' }), t = tmInfo.tm, gc = gcPercent(s);
     const last5 = s.slice(-5), clamp = (last5.match(/[GC]/g) || []).length;
     const self = dimerEstimate(s, s), hp = hairpinEstimate(s);
     if (s.length !== String(seq).toUpperCase().replace(/\s+/g, '').length) warnings.push('Letters other than A, C, G and T were left out of the checks below, and no melting temperature is given.');
@@ -102,19 +103,27 @@
     if (self.endsAt3 && self.dg <= -6) warnings.push('The 3′ end can pair with another copy of this primer (self-dimer, about ' + self.dg.toFixed(1) + ' kcal/mol).');
     else if (self.dg <= -9) warnings.push('Can pair with itself (self-dimer, about ' + self.dg.toFixed(1) + ' kcal/mol).');
     if (hp.dg <= -3) warnings.push('Can fold back on itself (hairpin, about ' + hp.dg.toFixed(1) + ' kcal/mol).');
-    return { seq: s, length: s.length, tm: t, gc, clamp, selfDimer: self, hairpin: hp, warnings };
+    return { seq: s, length: s.length, tm: t, tmInfo, gc, clamp, selfDimer: self, hairpin: hp, warnings };
   }
 
-  // Length, GC content and melting temperature of any piece of DNA. Short pieces (up to 70 bases of A, C, G and T) use the
+  // Length, GC content and melting temperature of any piece of DNA. Short pieces (8 to 70 bases of A, C, G and T) use the
   // nearest-neighbour method like primers; longer ones the GC-content formula for long duplexes
-  // (Tm = 81.5 + 16.6 log10[Na+] + 0.41 GC% - 675 / length), which is only a rough guide.
+  // (Tm = 81.5 + 16.6 log10[Na+] + 0.41 GC% - 675 / length), which is only a rough guide. The two methods give
+  // different numbers where they meet (a step of about 1.7 °C between 70 and 71 bases), so the result names the method:
+  // `label` is the short wording for a status bar, `note` the sentence for a tooltip or footer, `rough` is true for the formula.
+  // Whether to extend the nearest-neighbour method to 120 bases is an open owner decision (spec 04, Q6); not changed here.
   function dnaFacts(text, cond) {
     const s = String(text || '').toUpperCase().replace(/[^A-Z]/g, ''), acgt = s.replace(/[^ACGT]/g, '');
     const gc = acgt.length ? (acgt.replace(/[^GC]/g, '').length / acgt.length) * 100 : NaN;
-    let t = NaN, method = '';
-    if (acgt.length >= 8 && acgt.length === s.length && acgt.length <= 70) { t = thermo.tm(acgt, cond).tm; method = 'nearest-neighbour'; }
-    else if (acgt.length > 70) { t = thermo.longDnaTm(gc, acgt.length, cond); method = 'GC formula for long DNA'; }
-    return { length: s.length, gc, tm: t, method };
+    let t = NaN, method = '', label = '', note = '', rough = false, info = null;
+    if (acgt.length >= 8 && acgt.length === s.length && acgt.length <= 70) {
+      info = thermo.tm(acgt, cond, { role: 'full' }); t = info.tm; method = 'nearest-neighbour'; label = 'nearest-neighbour';
+      note = thermo.describeConditions(cond, info).tooltip;
+    } else if (acgt.length > 70) {
+      t = thermo.longDnaTm(gc, acgt.length, cond); method = 'GC formula for long DNA'; label = 'long-DNA formula (rough)'; rough = true;
+      note = 'Tm from the long-DNA formula 81.5 + 16.6 log10[Na+] + 0.41 GC% - 675 / length with a sodium equivalent of ' + (Math.round(thermo.effectiveMonovalent(cond) * 10) / 10) + ' mM. A rough guide only; it does not agree exactly with the nearest-neighbour value used for shorter pieces.';
+    }
+    return { length: s.length, gc, tm: t, method, label, note, rough, info };
   }
 
   return { dnaFacts, NN, DEFAULT_CONDITIONS, conditions, effectiveMonovalent, tm, duplexDG, gcPercent, longestRun, longestDinucRepeat, dimerEstimate, hairpinEstimate, describe, clean };

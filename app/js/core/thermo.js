@@ -260,7 +260,7 @@
     const role = role0 || (result && result.parts ? result.parts.role : 'binding');
     const noMg = free === 0 && (c.mg_mM > 0 || c.dntp_mM > 0);
     const footer = 'Tm: nearest-neighbour model (SantaLucia 1998), ' + (SALT_LABEL[c.saltModel] || SALT_LABEL['sl98-vonahsen']) + '; ' +
-      fix(c.mono_mM, 3) + ' mM Na⁺/K⁺, ' + fix(c.mg_mM, 3) + ' mM Mg²⁺, ' + fix(c.dntp_mM, 3) + ' mM dNTP, ' + fix(c.primer_nM, 3) + ' nM primer (' + STRAND_LABEL[c.strandModel] + ')' + additiveText(c) + '. ' +
+      fix(c.mono_mM, 3) + ' mM Na⁺/K⁺, ' + fix(c.mg_mM, 3) + ' mM Mg²⁺, ' + fix(c.dntp_mM, 3) + ' mM dNTP, ' + fix(role === 'overlap' && c.overlapConc_nM !== null ? c.overlapConc_nM : c.primer_nM, 3) + ' nM ' + (role === 'overlap' ? 'strands' : 'primer') + ' (' + (role === 'overlap' ? 'C/4 form' : STRAND_LABEL[c.strandModel]) + ')' + additiveText(c) + '. ' +
       (noMg ? 'No free Mg²⁺ after dNTP binding. ' : '') +
       'Preset: ' + presetLabel(c) + '. Part used: ' + (PART_LABEL[role] || PART_LABEL.binding) + '. Calculated Tm is an estimate; other tools can differ by several °C.';
     const partWord = { binding: 'the pairing part', full: 'the whole primer', overlap: 'the shared overlap' }[role] || 'the pairing part';
@@ -281,19 +281,31 @@
     ];
   }
 
-  // The lines of the details popover for one result: assumptions, warnings, equations with citations, numbers.
-  function detailLines(result) {
-    const out = [].concat(result.assumptions);
-    for (const w of result.warnings) out.push('Warning: ' + w);
+  // The lines of the details popover: assumptions, warnings, equations with citations, numbers. `result` is a
+  // thermo.tm result (its own numbers are included); without one, the lines describe the conditions `cond` only.
+  function detailLines(result, cond) {
+    const out = [].concat(result ? result.assumptions : describeAssumptions(cond));
+    if (result) for (const w of result.warnings) out.push('Warning: ' + w);
     out.push('Tm = 1000 ΔH / (ΔS + 0.368 (n − 1) ln[Na⁺] + R ln C_eff) − 273.15 (SantaLucia 1998; Marky and Breslauer 1987)');
     out.push('[Na⁺] equivalent = [monovalent] + 120 √[free Mg²⁺] (von Ahsen et al. 2001)');
-    if (result.energies && Number.isFinite(result.energies.dH)) {
+    if (result && result.energies && Number.isFinite(result.energies.dH)) {
       const e = result.energies;
       out.push('ΔH ' + fix(e.dH, 1) + ' kcal/mol, ΔS ' + fix(e.dS, 1) + ' cal/K/mol, ΔG37 ' + fix(e.dG37, 2) + ' kcal/mol; equivalent monovalent ' + fix(e.na, 1) + ' mM; strand term ' + fix(e.ceff * 1e9, 3) + ' nM');
     }
     out.push('Different tools use different nearest-neighbour sets, salt corrections and concentration conventions, so the same primer can show several degrees\' difference. What matters is using one model consistently when comparing your own primers.');
     return out;
   }
+
+  const escHtml = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // The note that goes under every table or panel showing a Tm, as an HTML string in the app's small muted hint style:
+  // the footer wording, and a small native disclosure (reachable by keyboard) with the details. `sample` is an optional
+  // thermo.tm result whose own numbers go in the details.
+  function noteHtml(cond, role, sample) {
+    const d = describeConditions(cond, sample || null, role), lines = detailLines(sample || null, cond);
+    return '<div class="pp-hint pp-tmnote">' + escHtml(d.footer) + ' <details class="pp-tmdet" style="display:inline"><summary style="display:inline;cursor:pointer" title="How this Tm was calculated" aria-label="Details of the Tm calculation">ⓘ</summary><ul>' +
+      lines.map(l => '<li>' + escHtml(l) + '</li>').join('') + '</ul></details></div>';
+  }
+  const tipText = (cond, result) => describeConditions(cond, result).tooltip;
 
   // ── input checks and the public Tm ─────────────────────────
 
@@ -389,7 +401,7 @@
   // Callers inside this module go through `api` so a test can replace `api.tm` and watch every route.
   const api = {
     tm, tmPrimer, tmOverlap, longDnaTm, duplexDG, stackDG, clean, annealing, additiveShift,
-    normaliseConditions, toStored, applyChange, loadConditions, saveConditions, describeConditions, describeAssumptions, detailLines,
+    normaliseConditions, toStored, applyChange, loadConditions, saveConditions, describeConditions, describeAssumptions, detailLines, noteHtml, tipText,
     conditions: normaliseConditions, effectiveMonovalent, freeMg, NN, DEFAULT_CONDITIONS, PRESETS, MODEL_IDS, SALT_MODELS, STRAND_MODELS, EXPERIMENTAL, ADDITIVE_DEFAULTS
   };
   return api;

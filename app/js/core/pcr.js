@@ -290,8 +290,8 @@
 
   // Primers to replace bases [from, to) with `replacement` (empty to delete, longer than the region to insert),
   // for a circular template. Mode 'back-to-back' makes two primers that sit side by side and point away from
-  // the change (Q5-style: amplify the whole plasmid, then ligate the ends); mode 'overlap' makes a pair that
-  // are complementary to each other and carry the change in the middle (QuikChange-style).
+  // the change (amplify the whole plasmid, then ligate the ends); mode 'overlap' makes a pair that
+  // are complementary to each other and carry the change in the middle (whole-plasmid amplification with a complementary pair).
   function designMutagenesis(doc, change, opts) {
     const o = Object.assign({ mode: 'back-to-back', targetTm: 60, minLen: 18, maxLen: 35, conditions: null }, opts || {});
     const seq = doc.seq, n = seq.length;
