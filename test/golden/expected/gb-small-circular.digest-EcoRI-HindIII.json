@@ -1,0 +1,16 @@
+{
+  "cuts": [
+    1101,
+    1152
+  ],
+  "enzymes": [
+    "EcoRI",
+    "HindIII"
+  ],
+  "fragments": [
+    51,
+    2606
+  ],
+  "notes": [],
+  "unknown": []
+}

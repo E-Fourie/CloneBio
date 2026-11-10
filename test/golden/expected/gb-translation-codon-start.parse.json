@@ -1,0 +1,58 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              50,
+              113,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "codon_start": [
+              "1"
+            ],
+            "gene": [
+              "t1"
+            ],
+            "translation": [
+              "MLLPGVRFRQGTAHDWISVG"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              153,
+              178,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "codon_start": [
+              "2"
+            ],
+            "gene": [
+              "t2"
+            ],
+            "translation": [
+              "MAIVMGR"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        }
+      ],
+      "length": 208,
+      "molecule": "DNA",
+      "name": "synTrans",
+      "seqSha256": "24bb9fb5bb8d03d003365a779edda9a5e50af5f2214289c8edf8571bb385c96e"
+    }
+  ]
+}

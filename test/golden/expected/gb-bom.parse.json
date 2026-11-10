@@ -1,0 +1,30 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": true,
+      "features": [
+        {
+          "locations": [
+            [
+              9,
+              99,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "gene": [
+              "bom1"
+            ]
+          },
+          "strand": 1,
+          "type": "gene"
+        }
+      ],
+      "length": 240,
+      "molecule": "DNA",
+      "name": "synBOM",
+      "seqSha256": "c100391cf09f3bdca8395b6aab8afc3e725c7c3ce474e5b0557f6805434ad304"
+    }
+  ]
+}

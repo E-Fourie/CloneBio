@@ -1,0 +1,51 @@
+{
+  "format": "embl",
+  "records": [
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              9,
+              60,
+              1
+            ],
+            [
+              99,
+              150,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "gene": [
+              "e1"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              199,
+              250,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "note": [
+              "reverse feature"
+            ]
+          },
+          "strand": -1,
+          "type": "misc_feature"
+        }
+      ],
+      "length": 300,
+      "molecule": "DNA",
+      "name": "synEMBL",
+      "seqSha256": "465ace761163c6d815a73ca0f5b1f7baf95b1b783e2a380c7d7eb296f0e70848"
+    }
+  ]
+}

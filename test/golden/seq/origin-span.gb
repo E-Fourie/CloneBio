@@ -1,0 +1,27 @@
+LOCUS       synWrap             900 bp    DNA    circular SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synWrap
+FEATURES             Location/Qualifiers
+     gene            join(850..900,1..120)
+                     /gene="wrapF"
+     gene            complement(join(870..900,1..60))
+                     /gene="wrapR"
+     misc_feature    300..420
+                     /label=plain
+ORIGIN
+        1 ttgacatgaa tgtggtctcg gagaggtagt catgtttaac aagtgaatgt gaaatacaac
+       61 atttgcggta ccggcgtccg tcgaaaagct attatccaaa cgcggtataa cactatccgc
+      121 ccaacaactt cgtcaggtgt attagtggct catcggcact aacgacctta ttaagtaata
+      181 tcatacccct caaaatgaga tcatgcattt agccatcctt agcgacttaa aacgccctgt
+      241 ttatggctat cagccccctg agggacgtct tccgaggcgc tatctacgcg tccgcggaag
+      301 gggcttgaag cgaagaaacg agtcccacag acactctcgt gtttcttcgc cactaatatt
+      361 caactggcaa aacacaccgg tgcggccgtt agttttgacg ccaaccttgt agcgtccaca
+      421 ggtatatcta ttcccagaat gtcggtgatc taagattcgc ggccaaggac ttccgtgata
+      481 caagcaatca ctccgcattt aacaaacggg gccgaccttt tccgaaaatc tggacgtcct
+      541 acagctcgct gactggtcaa catgagcaag gtaagcaaga gaggagaact cacattaaag
+      601 actgtggaag ccacttcaag gccaaagcgc cctgcgggca aacttagtaa aggcttggga
+      661 ctgtatgagt ccagaatata gcctcgacgt gtaactgagg tccatttagt gtcaaatgtc
+      721 ctcgacttta tcaaggggga tcccagcccg accagccgcg taagcttggt agttgttctc
+      781 aatatggctg caaatcccgc actgaatagc attacttcgt ggacgggctc agtcagaata
+      841 tgatggaccg ttattatatt aaataccttg atactggaag ctaaccgcca cattggtagg
+//

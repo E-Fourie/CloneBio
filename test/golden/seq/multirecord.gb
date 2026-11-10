@@ -1,0 +1,34 @@
+LOCUS       synMultiA           300 bp    DNA    circular SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synMultiA
+FEATURES             Location/Qualifiers
+     gene            10..99
+                     /gene="a"
+ORIGIN
+        1 ttgacggact caaccgtaag tgtgcatttg ttagcaacca cccagggatg ctcgactcta
+       61 cacattgcta tgcgacgtac acgtttagct aaccctttgt gacccttacc gcggccttct
+      121 accatacagc gcaaaaccgc atgggggggt tcttaacacc atagaattag acacgcccac
+      181 aggccggcgg gagagtgcca ggagcgggac ctgagctagg cgctaaccgg gcggtagagg
+      241 gatgagtgga ggtggcgtga agagagatac cgtaggaggt agtagattgg attagtcgac
+//
+LOCUS       synMultiB           200 bp    DNA    linear   SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synMultiB
+FEATURES             Location/Qualifiers
+     gene            complement(20..80)
+                     /gene="b"
+ORIGIN
+        1 aatgttttga gtattgctgt ttttggcatt taccctataa ccctgtcggg atcccttggt
+       61 aacattaaac tagctcacag ctgcaccaat cgcgatagat cttcgcgact ggccgtactg
+      121 tgttccttca tgggctctga ttttatgaca catccgggaa tggtcgtcat tgaccctcgt
+      181 aagatggaca tataatgtat
+//
+LOCUS       synMultiC           150 bp    DNA    circular SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synMultiC
+FEATURES             Location/Qualifiers
+ORIGIN
+        1 accgggaggt tgacattatc actcgttagg cgtctttccg aacttgagaa aaagtatgcg
+       61 ccatcaaggt actccccaac cttgcaccct acgcaggttt accagcaaag cacccccgta
+      121 acagttccag atgggtacac aatgcttgcc
+//
