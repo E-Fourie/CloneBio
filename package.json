@@ -11,6 +11,9 @@
     "start": "electron .",
     "test": "node --test",
     "icons": "node scripts/make-icons.js",
+    "licence-audit": "node scripts/licence-audit.js",
+    "notices": "node scripts/gen-notices.js",
+    "sbom": "node scripts/gen-sbom.js",
     "dist": "electron-builder --publish never",
     "dist:mac": "electron-builder --mac --publish never",
     "dist:win": "electron-builder --win --publish never",
@@ -38,6 +41,7 @@
       "LICENSE",
       "RESPONSIBILITIES.md",
       "NOTICE.md",
+      "THIRD-PARTY-NOTICES.txt",
       "package.json"
     ],
     "compression": "maximum",

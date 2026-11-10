@@ -1,0 +1,506 @@
+{
+  "schema": 1,
+  "note": "The single inventory of what CloneBio ships (specs 03 and 05). Checked by scripts/licence-audit.js; THIRD-PARTY-NOTICES.txt, the SBOM and the notices are generated from it. Anything not confirmed is marked unknown with a reason: never guess.",
+  "policy": {
+    "allow": [
+      "MIT",
+      "ISC",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "Apache-2.0",
+      "0BSD",
+      "BlueOak-1.0.0",
+      "Python-2.0",
+      "CC0-1.0",
+      "Zlib"
+    ],
+    "devAllow": [
+      "MPL-2.0",
+      "WTFPL"
+    ],
+    "termsVocabulary": [
+      "public-domain",
+      "permissive-attribution",
+      "author-own",
+      "restricted",
+      "unknown"
+    ]
+  },
+  "items": [
+    {
+      "id": "argparse",
+      "kind": "dependency",
+      "package": "argparse@2.0.1",
+      "lockPath": "node_modules/argparse",
+      "licence": "Python-2.0",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "builder-util-runtime",
+      "kind": "dependency",
+      "package": "builder-util-runtime@9.7.0",
+      "lockPath": "node_modules/builder-util-runtime",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "debug",
+      "kind": "dependency",
+      "package": "debug@4.4.3",
+      "lockPath": "node_modules/debug",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "electron-updater",
+      "kind": "dependency",
+      "package": "electron-updater@6.8.11",
+      "lockPath": "node_modules/electron-updater",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "fs-extra",
+      "kind": "dependency",
+      "package": "fs-extra@10.1.0",
+      "lockPath": "node_modules/fs-extra",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "graceful-fs",
+      "kind": "dependency",
+      "package": "graceful-fs@4.2.11",
+      "lockPath": "node_modules/graceful-fs",
+      "licence": "ISC",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "js-yaml",
+      "kind": "dependency",
+      "package": "js-yaml@4.3.2",
+      "lockPath": "node_modules/js-yaml",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "jsonfile",
+      "kind": "dependency",
+      "package": "jsonfile@6.2.1",
+      "lockPath": "node_modules/jsonfile",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "lazy-val",
+      "kind": "dependency",
+      "package": "lazy-val@1.0.5",
+      "lockPath": "node_modules/lazy-val",
+      "licence": "MIT",
+      "licenceFile": null,
+      "bundled": true,
+      "role": "runtime-npm",
+      "exception": "No licence text file ships in this package; its package.json declares MIT. The generated notices carry the standard MIT text under the package name (spec 05 G3-1).",
+      "evidence": "https://github.com/develar/lazy-val"
+    },
+    {
+      "id": "lodash.escaperegexp",
+      "kind": "dependency",
+      "package": "lodash.escaperegexp@4.1.2",
+      "lockPath": "node_modules/lodash.escaperegexp",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "lodash.isequal",
+      "kind": "dependency",
+      "package": "lodash.isequal@4.5.0",
+      "lockPath": "node_modules/lodash.isequal",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "ms",
+      "kind": "dependency",
+      "package": "ms@2.1.3",
+      "lockPath": "node_modules/ms",
+      "licence": "MIT",
+      "licenceFile": "license.md",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "sax",
+      "kind": "dependency",
+      "package": "sax@1.6.1",
+      "lockPath": "node_modules/sax",
+      "licence": "BlueOak-1.0.0",
+      "licenceFile": "LICENSE.md",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "semver",
+      "kind": "dependency",
+      "package": "semver@7.7.4",
+      "lockPath": "node_modules/electron-updater/node_modules/semver",
+      "licence": "ISC",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "tiny-typed-emitter",
+      "kind": "dependency",
+      "package": "tiny-typed-emitter@2.1.0",
+      "lockPath": "node_modules/tiny-typed-emitter",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "universalify",
+      "kind": "dependency",
+      "package": "universalify@2.0.1",
+      "lockPath": "node_modules/universalify",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-npm"
+    },
+    {
+      "id": "electron",
+      "kind": "dependency",
+      "package": "electron@44.9.2",
+      "lockPath": "node_modules/electron",
+      "licence": "MIT",
+      "licenceFile": "LICENSE",
+      "bundled": true,
+      "role": "runtime-platform",
+      "note": "Listed as a development dependency in package.json, but its runtime is packed into every installer. The licence text is the npm package LICENSE (the Electron licence). Electron distributions also carry LICENSES.chromium.html; whether electron-builder copies it into each installer is to verify from a built artefact (spec 05 G3-2)."
+    },
+    {
+      "id": "chromium",
+      "kind": "dependency",
+      "package": "chromium",
+      "version": "unknown",
+      "licence": "LicenseRef-Chromium",
+      "bundled": true,
+      "role": "runtime-platform",
+      "reason": "Chromium and its third-party components are inside Electron. The exact Chromium version is fixed by the Electron version and is not recorded in the lock file; read it from process.versions of a built app. The licence texts are in LICENSES.chromium.html inside Electron's distribution: to verify they ship in each installer."
+    },
+    {
+      "id": "nodejs",
+      "kind": "dependency",
+      "package": "node",
+      "version": "unknown",
+      "licence": "MIT",
+      "bundled": true,
+      "role": "runtime-platform",
+      "reason": "Node.js is inside Electron. The version is fixed by the Electron version and is not recorded in the lock file; read it from process.versions of a built app. Node bundles further third-party components under their own licences (listed in Electron's licence files): to verify."
+    },
+    {
+      "id": "installer-helpers",
+      "kind": "dependency",
+      "package": "electron-builder installer helpers (NSIS stub, elevate.exe)",
+      "version": "unknown",
+      "licence": "unknown",
+      "bundled": true,
+      "role": "installer-tooling",
+      "reason": "Tooling that electron-builder places inside the Windows installer. Licences not confirmed offline: to verify from a built installer (spec 05 section 2.3)."
+    },
+    {
+      "id": "electron-builder",
+      "kind": "dependency",
+      "package": "electron-builder@26.15.3",
+      "lockPath": "node_modules/electron-builder",
+      "licence": "MIT",
+      "bundled": false,
+      "role": "build-tool"
+    },
+    {
+      "id": "resvg-js",
+      "kind": "dependency",
+      "package": "@resvg/resvg-js@2.6.2",
+      "lockPath": "node_modules/@resvg/resvg-js",
+      "licence": "MPL-2.0",
+      "bundled": false,
+      "role": "build-tool",
+      "note": "Used only by scripts/make-icons.js to draw icon and installer images. Never packed into the app."
+    },
+    {
+      "id": "utif",
+      "kind": "dependency",
+      "vendored": true,
+      "package": "UTIF.js",
+      "files": [
+        "app/js/vendor/UTIF.js"
+      ],
+      "sha256": "42b18e0ea4bb996991aa311e92a970aa29d775939aa8da6599c7f6cf0712dd7b",
+      "licence": "MIT",
+      "source": "https://github.com/photopea/UTIF.js",
+      "version": "unknown",
+      "bundled": true,
+      "role": "vendored",
+      "reason": "The file carries no version string, so the upstream version is not recorded. It contains a JPEG decoder that appears to be derived from the one in pdf.js (Apache-2.0); the Apache-2.0 text is reproduced in app/js/vendor/LICENSES.txt. Whether the decoder block matches upstream pdf.js is to verify by diffing against the upstream source.",
+      "extraLicences": [
+        "Apache-2.0"
+      ]
+    },
+    {
+      "id": "pako-inflate",
+      "kind": "dependency",
+      "vendored": true,
+      "package": "pako (inflate only)",
+      "files": [
+        "app/js/vendor/pako_inflate.min.js"
+      ],
+      "sha256": "55c363ef14b64bfb147a4be06e7df088d06cb7d2f895e28a39508c913b1197af",
+      "licence": "MIT",
+      "source": "https://github.com/nodeca/pako",
+      "version": "unknown",
+      "bundled": true,
+      "role": "vendored",
+      "reason": "The minified file carries no version string, so the upstream version is not recorded. The ported zlib core is covered by the zlib licence (SPDX Zlib), reproduced in app/js/vendor/LICENSES.txt.",
+      "extraLicences": [
+        "Zlib"
+      ]
+    },
+    {
+      "id": "vendor-licences",
+      "kind": "dependency",
+      "vendored": true,
+      "package": "licence texts for the vendored libraries",
+      "files": [
+        "app/js/vendor/LICENSES.txt"
+      ],
+      "licence": "MIT",
+      "bundled": true,
+      "role": "vendored",
+      "note": "Text file that carries the licences of the two vendored libraries and the icon notes."
+    },
+    {
+      "id": "enzymes",
+      "kind": "data",
+      "files": [
+        "app/js/data/enzymes.js"
+      ],
+      "source": "REBASE, the Restriction Enzyme Database (release 610); recognition sites, cut positions and supplier codes of commercially sold enzymes, produced by scripts/gen-enzymes.js",
+      "terms": "unknown",
+      "bundled": true,
+      "version": "610",
+      "termsUrl": "http://rebase.neb.com",
+      "reason": "The REBASE terms for bulk redistribution of the extracted data were never confirmed (NOTICE.md says so; spec 05 G3-4 and L7). Not verified offline; to verify against the provider's current published terms.",
+      "checked": null,
+      "attribution": "NOTICE.md#data"
+    },
+    {
+      "id": "enzyme-sets",
+      "kind": "data",
+      "files": [
+        "app/js/data/enzyme-sets.js"
+      ],
+      "source": "Compiled by the author for his own lab (a list of enzyme names)",
+      "terms": "author-own",
+      "bundled": true,
+      "version": "n/a",
+      "checked": null,
+      "attribution": "NOTICE.md#data"
+    },
+    {
+      "id": "codon-usage",
+      "kind": "data",
+      "files": [
+        "app/js/data/codon-usage.js"
+      ],
+      "source": "Codon Usage Database (Kazusa DNA Research Institute); Nakamura Y, Gojobori T, Ikemura T. Nucleic Acids Res 28:292, 2000; counts made by scripts/gen-codon.js",
+      "terms": "unknown",
+      "bundled": true,
+      "version": "unknown",
+      "termsUrl": "https://www.kazusa.or.jp/codon/",
+      "reason": "Terms of the database were not recorded. Not verified offline; to verify against the provider's current published terms.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods"
+    },
+    {
+      "id": "feature-library",
+      "kind": "data",
+      "files": [
+        "app/js/data/feature-library.js"
+      ],
+      "source": "Names, types and sequences of well-known elements found in public GenBank / cloning-vector records at NCBI; scripts/gen-features.js and scripts/curate-features.js",
+      "terms": "unknown",
+      "bundled": true,
+      "version": "unknown",
+      "termsUrl": "https://www.ncbi.nlm.nih.gov/home/about/policies/",
+      "reason": "Public records, only name, type and sequence kept. NCBI states that individual submitters can claim rights in records they submitted; not reviewed record by record. Not verified offline; to verify against the provider's current published terms.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods"
+    },
+    {
+      "id": "protein-features",
+      "kind": "data",
+      "files": [
+        "app/js/data/protein-features.js"
+      ],
+      "source": "UniProt Consortium reference proteins (18 accessions listed in NOTICE.md); scripts/gen-proteins.js",
+      "terms": "permissive-attribution",
+      "bundled": true,
+      "licence": "CC-BY-4.0",
+      "version": "unknown",
+      "termsUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "reason": "UniProt data is distributed under CC BY 4.0 as stated in the file header and NOTICE.md. Whether the attribution (name, link, licence) satisfies CC BY, and whether the data is unchanged apart from format, is to verify (spec 05 G3-7).",
+      "checked": null,
+      "attribution": "NOTICE.md#methods"
+    },
+    {
+      "id": "protein-tags",
+      "kind": "data",
+      "files": [
+        "app/js/data/protein-tags.js"
+      ],
+      "source": "Short peptide tags, protease sites and signals in common use; sequences only",
+      "terms": "unknown",
+      "bundled": true,
+      "version": "n/a",
+      "reason": "Short published sequences used as facts. Some tags and their uses are or were covered by patents or trademarks held by others; not reviewed. Not verified offline; to verify against the provider's current published terms.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods"
+    },
+    {
+      "id": "help-text",
+      "kind": "data",
+      "files": [
+        "app/js/data/help.js"
+      ],
+      "source": "Written for CloneBio (the user guide)",
+      "terms": "author-own",
+      "bundled": true,
+      "version": "n/a",
+      "checked": null,
+      "attribution": "NOTICE.md"
+    },
+    {
+      "id": "license-text",
+      "kind": "data",
+      "files": [
+        "app/js/data/license.js"
+      ],
+      "source": "Generated by scripts/gen-license.js from LICENSE and RESPONSIBILITIES.md (the file is not committed; it is created before start and before packaging)",
+      "terms": "author-own",
+      "bundled": true,
+      "version": "n/a",
+      "generated": true,
+      "checked": null,
+      "attribution": "NOTICE.md"
+    },
+    {
+      "id": "ladders",
+      "kind": "data",
+      "files": [
+        "app/js/core/gel.js"
+      ],
+      "source": "Band sizes of standard DNA ladders as published in the manufacturers' datasheets (product names used only to say which ladder is meant)",
+      "terms": "unknown",
+      "bundled": true,
+      "version": "n/a",
+      "reason": "Published size values used as facts; no manufacturer terms were reviewed. Not verified offline; to verify against the provider's current published terms.",
+      "checked": null,
+      "attribution": "NOTICE.md#ladders"
+    },
+    {
+      "id": "methylation",
+      "kind": "data",
+      "files": [
+        "app/js/core/methylation.js"
+      ],
+      "source": "Dam and Dcm methylation sensitivity of restriction enzymes, from the manufacturers' published tables (facts only)",
+      "terms": "unknown",
+      "bundled": true,
+      "version": "n/a",
+      "reason": "Published facts compared across two manufacturers; no manufacturer terms were reviewed. Not verified offline; to verify against the provider's current published terms.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods"
+    },
+    {
+      "id": "app-icons",
+      "kind": "data",
+      "files": [
+        "app/js/icons.js",
+        "build/icon.svg",
+        "build/doc.svg",
+        "build/dmg-background.svg",
+        "build/installer-sidebar.svg"
+      ],
+      "source": "Drawn for CloneBio (the small tool icons are plain stroke drawings that may coincide with shapes in common MIT or ISC icon sets, whose licences are in app/js/vendor/LICENSES.txt)",
+      "terms": "author-own",
+      "bundled": true,
+      "version": "n/a",
+      "checked": null,
+      "attribution": "NOTICE.md#gel-image-editor"
+    },
+    {
+      "id": "blosum62",
+      "kind": "matrix",
+      "files": [
+        "app/js/data/blosum62.js"
+      ],
+      "source": "Henikoff S, Henikoff JG. Proc Natl Acad Sci USA 89:10915, 1992 (BLOSUM62, the standard published table)",
+      "version": "n/a",
+      "terms": "public-domain",
+      "basis": "A published numeric table (the spec 03 example classes it this way). The owner's reading, not legal advice.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods",
+      "bundled": true
+    },
+    {
+      "id": "protein-constants",
+      "kind": "matrix",
+      "files": [
+        "app/js/data/protein-constants.js"
+      ],
+      "source": "Published residue masses, pK values, Kyte-Doolittle hydropathy (1982), dipeptide instability weights (Guruprasad 1990), extinction coefficients (Pace 1995), aliphatic index (Ikai 1980); see NOTICE.md",
+      "version": "n/a",
+      "terms": "unknown",
+      "reason": "The values come from the published papers but the tables were read out of a third-party library's own tables, whose licence for those tables was not reviewed. Not verified offline; to verify against the provider's current published terms.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods",
+      "bundled": true
+    },
+    {
+      "id": "nn-parameters",
+      "kind": "matrix",
+      "files": [
+        "app/js/core/primers.js"
+      ],
+      "source": "SantaLucia J Jr. Proc Natl Acad Sci USA 95:1460, 1998 (unified nearest-neighbour parameters, table 1); salt correction of von Ahsen N et al., Clin Chem 47:1956, 2001",
+      "version": "n/a",
+      "terms": "public-domain",
+      "basis": "Published numeric parameters. The owner's reading, not legal advice.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods",
+      "bundled": true
+    }
+  ]
+}
