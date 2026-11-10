@@ -6,10 +6,11 @@
 //   api: { getDoc(), getSelection(), select(range), addFeatures(features), removeFeature(id), openDoc(doc),
 //          sendSizes({ label, sizes }), notify(text), store }
 (function (root) {
-  const CB = root.CloneBio, dna = CB.dna, pr = CB.primers, pcr = CB.pcr, PL = CB.primerlist, layout = CB.layout, edit = CB.edit, fmt = CB.formats;
+  const CB = root.CloneBio, dna = CB.dna, pr = CB.primers, thermo = CB.thermo, pcr = CB.pcr, PL = CB.primerlist, layout = CB.layout, edit = CB.edit, fmt = CB.formats;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = n => Number(n).toLocaleString('en-US');
   const deg = v => (Number.isFinite(v) ? v.toFixed(1) + ' °C' : '—');
+  const degSite = s => (s.upperBound && Number.isFinite(s.tm) ? 'up to ' : '') + deg(s.tm);   // an imperfect site's Tm is an upper bound
 
   function createPrimersPane(container, api) {
     const store = api.store;
@@ -22,18 +23,17 @@
     for (const [id, label] of SUBS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.sub = id; b.textContent = label; b.setAttribute('role', 'tab'); subEl.appendChild(b); }
 
     const doc = () => api.getDoc();
-    const cond = () => store.getConditions();
+    const cond = () => thermo.loadConditions(store);
+    // The note under every table or panel that shows a Tm: the model, the conditions and the part used, with a
+    // small details control (a native disclosure, so the keyboard reaches it). `sample` is a thermo.tm result shown in the details.
+    const tmTip = info => esc(thermo.tipText(cond(), info));
+    const tmNote = (role, sample) => thermo.noteHtml(cond(), role, sample);
     const seqHtml = (seq, tail) => (tail ? '<span class="pp-tail">' + esc(seq.slice(0, tail)) + '</span>' : '') + esc(seq.slice(tail));
     const rangeOf = (a, b) => layout.rangeText({ from: a, to: b }, doc().seq.length);
 
     // ── conditions ──
     function renderConditions() {
       condEl.hidden = true; condEl.innerHTML = '';   // the reaction conditions are set in Settings, not on this tab
-      return;
-      const c = cond();
-      condEl.innerHTML = '<span class="pp-cond-title">Reaction</span>' +
-        ['mono:Na⁺ / K⁺ (mM)', 'mg:Mg²⁺ (mM)', 'dntp:dNTPs total (mM)', 'conc:Primer (nM)'].map(x => { const [k, label] = x.split(':'); return '<label>' + label + ' <input type="number" step="any" min="0" data-cond="' + k + '" value="' + c[k] + '"></label>'; }).join('') +
-        '<span class="pp-cond-note" title="Melting temperatures use the nearest-neighbour values of SantaLucia (1998) with the salt correction used by Primer3. Other calculators, and polymerase vendors\' own, use other models and will differ by a few degrees.">Melting temperatures: SantaLucia 1998, Primer3 salt correction</span>';
     }
 
     // ── shared bits ──
@@ -82,10 +82,10 @@
             (d.warnings.length ? '<span class="pp-warn-pill" title="' + warnTitle(d) + '">⚠ ' + d.warnings.length + '</span>' : '') +
             '<span class="pp-actions">' + (p.bound ? '<button type="button" data-act="select">Select</button>' : '') + (p.featureId ? '<button type="button" data-act="remove" aria-label="Remove ' + esc(p.name) + '">×</button>' : '') + '</span></header>' +
             '<div class="mono pp-seq pp-card-seq">' + seqHtml(p.seq, p.tail) + '</div>' + strip +
-            '<div class="pp-chips"><span>' + p.seq.length + ' nt</span><span>Tm ' + deg(d.tm) + '</span><span>GC ' + d.gc.toFixed(0) + '%</span>' +
+            '<div class="pp-chips"><span>' + p.seq.length + ' nt</span><span title="' + tmTip(d.tmInfo) + '">Tm (pairing part) ' + deg(d.tm) + '</span><span>GC ' + d.gc.toFixed(0) + '%</span>' +
             (p.bound ? '<span class="pp-where">' + (p.strand > 0 ? '→ ' : '← ') + rangeOf(p.from, p.to) + '</span>' + (sites.length > 1 ? '<span class="pp-warn-pill" title="This primer binds in ' + sites.length + ' places. Click its name to see them all.">+' + extra + ' more</span>' : '') : '<span class="pp-where off">not on this sequence</span>') + '</div></article>';
         }
-        h += '</div><p class="pp-hint">Tm is for the part of the primer that pairs with this sequence (a 5′ tail, shown dimmed, is not counted). ⚠ marks a quality warning. Click a primer\'s name for all the places it binds.</p>';
+        h += '</div><p class="pp-hint">Tm is for the part of the primer that pairs with this sequence (a 5′ tail, shown dimmed, is not counted). ⚠ marks a quality warning. Click a primer\'s name for all the places it binds.</p>' + tmNote('binding', null);
       }
       body.innerHTML = h + '</div>';
     }
@@ -98,10 +98,10 @@
       else {
         h += '<div class="pp-checks">';
         for (const e of all) {
-          const d = /^[ACGT]+$/.test(e.seq.slice(e.tail || 0)) ? pr.tm(e.seq.slice(e.tail || 0), cond()) : NaN;
-          h += '<label class="pp-check"><input type="checkbox" data-key="' + esc(e.key) + '"' + (keys.has(e.key) ? ' checked' : '') + '><span class="pp-check-name">' + esc(e.name) + '</span><span class="pp-check-src">' + (e.src === 'sequence' ? 'on sequence' : 'typed') + '</span><span class="mono pp-check-seq">' + esc(e.seq.length > 34 ? e.seq.slice(0, 32) + '…' : e.seq) + '</span><span class="wb-muted">' + deg(d) + '</span></label>';
+          const info = thermo.tm(e.seq.slice(e.tail || 0), cond(), { role: 'binding' }), d = info.tm;
+          h += '<label class="pp-check"><input type="checkbox" data-key="' + esc(e.key) + '"' + (keys.has(e.key) ? ' checked' : '') + '><span class="pp-check-name">' + esc(e.name) + '</span><span class="pp-check-src">' + (e.src === 'sequence' ? 'on sequence' : 'typed') + '</span><span class="mono pp-check-seq">' + esc(e.seq.length > 34 ? e.seq.slice(0, 32) + '…' : e.seq) + '</span><span class="wb-muted" title="' + tmTip(info) + '">Tm ' + deg(d) + '</span></label>';
         }
-        h += '</div>';
+        h += '</div>' + tmNote('binding', null);
       }
       h += '<div class="pp-form"><input class="wb-search" data-f="xname" placeholder="Name"><input class="wb-search pp-wide mono" data-f="xseq" placeholder="Type another primer 5′→3′"><button type="button" data-act="add-extra">Use this primer</button></div>' +
         '<div class="pp-form pp-opts"><label>Pairs at least <input type="number" min="6" max="30" data-opt="minExact" value="' + state.minExact + '"> matching bases at the 3′ end</label><label>Largest product <input type="number" min="100" step="100" data-opt="maxProduct" value="' + state.maxProduct + '"> bp</label></div></div>';
@@ -124,17 +124,17 @@
         return;
       }
       let h = '<p class="pp-summary">' + prods.length + ' product' + (prods.length === 1 ? '' : 's') + (prods.length > 1 ? ' — more than one means some primer binds more than one place, or several pairs are present.' : '.') + '</p>' +
-        '<table class="wb-table pp-table"><thead><tr><th>#</th><th>Size</th><th>Primers</th><th>Position on the template</th><th>Tm</th><th>Notes</th><th></th></tr></thead><tbody>';
+        '<table class="wb-table pp-table"><thead><tr><th>#</th><th>Size</th><th>Primers</th><th>Position on the template</th><th>Tm (pairing part)</th><th>Notes</th><th></th></tr></thead><tbody>';
       for (const p of prods) {
         const notes = [];
         if (p.tailF || p.tailR) notes.push('tails add ' + (p.tailF.length + p.tailR.length) + ' bp');
         if (!p.fwd.site.perfect || !p.rev.site.perfect) notes.push('5′ tail on a primer');
         const dim = pr.dimerEstimate(p.fwd.seq, p.rev.seq);
         if (dim.dg <= -9 || (dim.endsAt3 && dim.dg <= -6)) notes.push('primers can pair with each other (about ' + dim.dg.toFixed(1) + ' kcal/mol)');
-        h += '<tr data-pid="' + p.id + '"><td>' + p.id + '</td><td><b>' + num(p.size) + ' bp</b></td><td>' + esc(p.fwd.name) + ' → ← ' + esc(p.rev.name) + '</td><td>' + rangeOf(p.from, p.to) + '</td><td>' + deg(p.fwd.site.tm) + ' / ' + deg(p.rev.site.tm) + '</td><td class="pp-note">' + esc(notes.join('; ')) + '</td><td class="pp-actions"><button type="button" data-act="p-select">Select</button><button type="button" data-act="p-open">Open</button><button type="button" data-act="p-gel">Gel</button></td></tr>';
+        h += '<tr data-pid="' + p.id + '"><td>' + p.id + '</td><td><b>' + num(p.size) + ' bp</b></td><td>' + esc(p.fwd.name) + ' → ← ' + esc(p.rev.name) + '</td><td>' + rangeOf(p.from, p.to) + '</td><td title="' + tmTip(p.fwd.site.tmInfo) + '">' + degSite(p.fwd.site) + ' / ' + degSite(p.rev.site) + '</td><td class="pp-note">' + esc(notes.join('; ')) + '</td><td class="pp-actions"><button type="button" data-act="p-select">Select</button><button type="button" data-act="p-open">Open</button><button type="button" data-act="p-gel">Gel</button></td></tr>';
       }
-      const lowTm = Math.min(...prods.map(p => Math.min(p.fwd.site.tm, p.rev.site.tm)).filter(Number.isFinite));
-      h += '</tbody></table>' + (Number.isFinite(lowTm) ? '<p class="pp-hint">The lower primer Tm is ' + deg(lowTm) + '. A common starting point for the annealing step is 3–5 °C below it; check your polymerase\'s own advice, since its buffer changes the effective Tm.</p>' : '');
+      const advice = thermo.annealing(prods.reduce((l, p) => l.concat([p.fwd.site, p.rev.site]), []), cond());
+      h += '</tbody></table>' + (advice.text ? '<p class="pp-hint">' + esc(advice.text) + '</p>' : '') + tmNote('binding', null);
       el.innerHTML = h;
     }
 
@@ -176,11 +176,11 @@
         const ft = p.fwd.full.length - p.fwd.binding.length, rt = p.rev.full.length - p.rev.binding.length;
         const note = esc(p.notes.join('; ') || (p.tmDiff < 1 ? 'Melting temperatures match within 1 °C' : ''));
         h += '<div class="pp-pair" data-i="' + i + '"><div class="pp-pair-head"><b>Pair ' + (i + 1) + '</b><span>' + num(p.size) + ' bp product</span><button type="button" class="primary" data-act="use-pair">Add to sequence</button></div>' +
-          '<div class="pp-pair-row"><span>Forward</span><code class="mono pp-seq">' + seqHtml(p.fwd.full, ft) + '</code><em>' + deg(p.fwd.info.tm) + '</em></div>' +
-          '<div class="pp-pair-row"><span>Reverse</span><code class="mono pp-seq">' + seqHtml(p.rev.full, rt) + '</code><em>' + deg(p.rev.info.tm) + '</em></div>' +
+          '<div class="pp-pair-row"><span>Forward</span><code class="mono pp-seq">' + seqHtml(p.fwd.full, ft) + '</code><em title="' + tmTip(p.fwd.info.tmInfo) + '">Tm ' + deg(p.fwd.info.tm) + '</em></div>' +
+          '<div class="pp-pair-row"><span>Reverse</span><code class="mono pp-seq">' + seqHtml(p.rev.full, rt) + '</code><em title="' + tmTip(p.rev.info.tmInfo) + '">Tm ' + deg(p.rev.info.tm) + '</em></div>' +
           (note ? '<div class="pp-pair-note">' + note + '</div>' : '') + '</div>';
       });
-      el.innerHTML = h + '</div><p class="pp-hint">Best first. Each pair was checked for uniqueness, 3′ end strength, runs, hairpins and primer-dimers (estimates). Melting temperature is for the pairing part; dimmed tails are not counted.</p>';
+      el.innerHTML = h + '</div><p class="pp-hint">Best first. Each pair was checked for uniqueness, 3′ end strength, runs, hairpins and primer-dimers (estimates). Tm is for the pairing part; dimmed tails are not counted.</p>' + tmNote('binding', null);
     }
     function runDesign() {
       const d = state.design, reg = regionOfSelection();
@@ -215,9 +215,12 @@
       const m = state.mut;
       if (!m) { el.innerHTML = ''; return; }
       if (typeof m === 'string') { el.innerHTML = '<p class="wb-flag">' + esc(m) + '</p>'; return; }
-      let h = '<table class="wb-table pp-table"><thead><tr><th>Primer</th><th>Sequence 5′→3′</th><th>Length</th><th>Tm (pairing part)</th><th>Role</th></tr></thead><tbody>';
-      for (const p of m.primers) h += '<tr><td>' + esc(p.name) + '</td><td class="mono pp-seq">' + esc(p.seq) + '</td><td>' + p.length + '</td><td>' + deg(p.tm) + '</td><td>' + esc(p.role) + '</td></tr>';
-      h += '</tbody></table>';
+      // back-to-back primers pair with the template by their annealing part; overlap-mode primers pair with each other
+      // along their whole length and with the template by the two flanks, so those get their own labelled numbers
+      const ov = m.mode === 'overlap';
+      let h = '<table class="wb-table pp-table"><thead><tr><th>Primer</th><th>Sequence 5′→3′</th><th>Length</th>' + (ov ? '<th>Tm (whole primer, paired with the other primer)</th><th>Tm (flanks that pair with the template, left / right)</th>' : '<th>Tm (pairing part)</th>') + '<th>Role</th></tr></thead><tbody>';
+      for (const p of m.primers) h += '<tr><td>' + esc(p.name) + '</td><td class="mono pp-seq">' + esc(p.seq) + '</td><td>' + p.length + '</td><td>' + deg(p.tm) + '</td>' + (ov ? '<td>' + deg(p.tmLeft) + ' / ' + deg(p.tmRight) + '</td>' : '') + '<td>' + esc(p.role) + '</td></tr>';
+      h += '</tbody></table>' + tmNote(ov ? 'full' : 'binding', null) + (ov ? '<p class="pp-hint">The whole-primer figure is high because the two primers are complementary to each other; the flank figures are what to compare with your annealing step.</p>' : '');
       if (m.warnings.length) h += '<ul class="pp-warn">' + m.warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>';
       h += '<p class="pp-hint">' + (m.mode === 'overlap' ? 'Use both primers in a PCR on the plasmid, then remove the original (methylated) template with DpnI before transforming.' : 'Amplify the whole plasmid with these two primers, then ligate the ends (a kinase, ligase and DpnI step) before transforming. The new bases are on the 5′ end of the forward primer.') + ' The sequence will change by ' + (m.delta >= 0 ? '+' : '') + m.delta + ' bp.</p>' +
         '<div class="pp-actions"><button type="button" data-act="mut-open">Open the changed sequence</button></div>';
@@ -284,7 +287,7 @@
     function siteRow(site, idx, opts) {
       const where = (site.strand > 0 ? '→ ' : '← ') + rangeOf(site.from, site.to);
       const kind = site.gapped ? 'pairs across ' + site.edits + (site.edits === 1 ? ' gap or mismatch' : ' gaps or mismatches') + (site.tail ? ', 5′ tail of ' + site.tail : '') : site.tail ? '5′ tail of ' + site.tail + (site.tail === 1 ? ' base' : ' bases') : 'whole primer pairs';
-      return '<tr data-site="' + idx + '"><td>' + (opts.check ? '<input type="checkbox" data-pdc="' + idx + '"' + (opts.checked ? ' checked' : '') + ' aria-label="Add this binding site">' : '') + '</td><td>' + (idx + 1) + '</td><td>' + where + '</td><td>' + (site.strand > 0 ? 'top strand (forward)' : 'bottom strand (reverse)') + '</td><td>' + site.matched + ' of ' + site.length + ' bases</td><td>' + esc(kind) + '</td><td>' + deg(site.tm) + '</td><td class="pp-actions"><button type="button" data-pda="show">Show</button>' + (opts.annotate && !site.annotated ? '<button type="button" data-pda="annotate">Annotate</button>' : '') + '</td></tr>' +
+      return '<tr data-site="' + idx + '"><td>' + (opts.check ? '<input type="checkbox" data-pdc="' + idx + '"' + (opts.checked ? ' checked' : '') + ' aria-label="Add this binding site">' : '') + '</td><td>' + (idx + 1) + '</td><td>' + where + '</td><td>' + (site.strand > 0 ? 'top strand (forward)' : 'bottom strand (reverse)') + '</td><td>' + site.matched + ' of ' + site.length + ' bases</td><td>' + esc(kind) + '</td><td title="' + tmTip(site.tmInfo) + '">' + degSite(site) + '</td><td class="pp-actions"><button type="button" data-pda="show">Show</button>' + (opts.annotate && !site.annotated ? '<button type="button" data-pda="annotate">Annotate</button>' : '') + '</td></tr>' +
         (opts.annotate ? '' : '');
     }
     function openPrimerDialog(cfg) {
@@ -327,14 +330,15 @@
         if (seq.length < 8) { el.innerHTML = '<p class="pp-hint">Type or paste the primer to see its melting temperature, quality checks and everywhere it binds.</p>'; actions.querySelector('[data-pda=add]') && (actions.querySelector('[data-pda=add]').disabled = true); return; }
         const annealed = sites.length ? seq.slice(seq.length - sites[0].matched) : seq;
         const d = /^[ACGT]+$/.test(annealed) ? pr.describe(annealed, cond()) : null;
-        let h = '<div class="pp-facts"><span><b>' + seq.length + '</b> bases</span>' + (d ? '<span>Tm <b>' + deg(d.tm) + '</b>' + (sites.length && sites[0].tail ? ' (pairing part)' : '') + '</span><span>GC <b>' + d.gc.toFixed(0) + '%</b></span>' : '<span class="wb-muted">Tm needs A, C, G, T only</span>') + '</div>';
+        let h = '<div class="pp-facts"><span><b>' + seq.length + '</b> bases</span>' + (d ? '<span title="' + tmTip(d.tmInfo) + '">Tm (pairing part) <b>' + (sites.length && sites[0].upperBound ? 'up to ' : '') + deg(d.tm) + '</b></span><span>GC <b>' + d.gc.toFixed(0) + '%</b></span>' : '<span class="wb-muted">Tm needs A, C, G, T only</span>') + '</div>';
         if (d && d.warnings.length) h += '<ul class="pp-warn">' + d.warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>';
         if (!sites.length) h += '<p class="pp-hint">This primer does not bind this sequence: it needs ' + 12 + ' or more matching bases at its 3′ end.</p>';
         else {
           if (sites.length > 1) h += '<p class="pp-multi">⚠ This primer binds in <b>' + sites.length + ' places</b>. In a PCR it will prime from every one of them. Tick the sites you want to annotate.</p>';
           else h += '<p class="pp-ok">Binds in one place.</p>';
-          h += '<table class="wb-table pp-table pp-sites"><thead><tr><th></th><th>#</th><th>Position</th><th>Strand</th><th>Pairs</th><th>Tail</th><th>Tm</th><th></th></tr></thead><tbody>' + sites.map((x, i) => siteRow(x, i, { check: isNew, checked: st.checked.has(i), annotate: !isNew })).join('') + '</tbody></table>' + sites.slice(0, 4).map((x, i) => bindingPicture(x, i, seq, sites.length)).join('');
+          h += '<table class="wb-table pp-table pp-sites"><thead><tr><th></th><th>#</th><th>Position</th><th>Strand</th><th>Pairs</th><th>Tail</th><th>Tm (pairing part)</th><th></th></tr></thead><tbody>' + sites.map((x, i) => siteRow(x, i, { check: isNew, checked: st.checked.has(i), annotate: !isNew })).join('') + '</tbody></table>' + sites.slice(0, 4).map((x, i) => bindingPicture(x, i, seq, sites.length)).join('');
         }
+        if (d) h += tmNote('binding', d.tmInfo);
         el.innerHTML = h;
         const add = actions.querySelector('[data-pda=add]');
         if (add) add.disabled = !(sites.length && (st.checked.size || !isNew));
@@ -454,8 +458,7 @@
 
     container.addEventListener('input', e => {
       const t = e.target;
-      if (t.dataset.cond) { const c = cond(); c[t.dataset.cond] = Number(t.value); store.setConditions(c); }
-      else if (t.dataset.opt) { state[t.dataset.opt] = Number(t.value) || state[t.dataset.opt]; renderProducts(); }
+      if (t.dataset.opt) { state[t.dataset.opt] = Number(t.value) || state[t.dataset.opt]; renderProducts(); }
       else if (t.dataset.d && state.sub === 'design') {
         const k = t.dataset.d;
         state.design[k] = t.type === 'checkbox' ? t.checked : (k === 'fwdTail' || k === 'revTail') ? PL.cleanSeq(t.value) : Number(t.value);
