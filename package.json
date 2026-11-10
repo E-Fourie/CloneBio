@@ -17,7 +17,8 @@
     "prestart": "node scripts/gen-license.js",
     "predist": "node scripts/gen-license.js",
     "predist:mac": "node scripts/gen-license.js",
-    "predist:win": "node scripts/gen-license.js"
+    "predist:win": "node scripts/gen-license.js",
+    "test:perf": "node scripts/run-perf.js"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",

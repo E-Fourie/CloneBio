@@ -9,3 +9,6 @@ build/doc.png
 build/doc.icns
 build/doc.ico
 build/icon.icns
+.cache/
+perf-summary.md
+perf-history.json

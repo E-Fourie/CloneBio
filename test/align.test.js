@@ -157,31 +157,26 @@ test('the banded path finds the same best alignment as the exact one for mutated
   assert.strictEqual(same, total, same + ' of ' + total + ' alignments were identical to the exact ones');
 });
 
-test('a read against a long reference, on either strand, is found quickly by the banded path', () => {
+test('a read against a long reference, on either strand, is found by the banded path (its speed is a budget in test/perf)', () => {
   const r = rng(21);
   const ref = randomDna(12000, r), read = mutate(ref.slice(4000, 4900), r, 0.03);
   const dna = require('../app/js/core/dna.js');
-  const t0 = Date.now();
   const f = A.readAgainstReference(ref, read), v = A.readAgainstReference(ref, dna.reverseComplement(read));
-  assert.ok(Date.now() - t0 < 3000, 'took ' + (Date.now() - t0) + ' ms');
   assert.strictEqual(f.reversed, false); assert.strictEqual(v.reversed, true);
   assert.ok(f.identity > 0.9 && v.identity > 0.9);
   const exact = A.pairwise(ref, read, { mode: 'overlap', band: false });
   assert.strictEqual(f.score, exact.score);
 });
 
-test('whole plasmid-sized sequences align end to end in about a second', () => {
+test('whole plasmid-sized sequences align end to end (their speed is a budget in test/perf)', () => {
   const r = rng(33);
   const a = randomDna(12000, r), b = mutate(a, r, 0.01, [5000, 5050]);
-  const t0 = Date.now();
   const x = A.pairwise(a, b, { mode: 'global' });
-  assert.ok(Date.now() - t0 < 4000, 'took ' + (Date.now() - t0) + ' ms');
   assert.ok(x.banded && x.identity > 0.97);
   assert.strictEqual(x.a.replace(/-/g, ''), a); assert.strictEqual(x.b.replace(/-/g, ''), b);
   // several long sequences are aligned as a star around the most central one, and keep every letter
   const c = mutate(a, r, 0.01), seqs = [a, b, c];
-  const t1 = Date.now(), p = A.progressive(seqs);
-  assert.ok(Date.now() - t1 < 8000, 'took ' + (Date.now() - t1) + ' ms');
+  const p = A.progressive(seqs);
   assert.ok(p.star);
   p.rows.forEach((row, i) => assert.strictEqual(row.replace(/-/g, ''), seqs[i]));
 });
