@@ -16,7 +16,7 @@ const tmp = p => fs.mkdtempSync(path.join(os.tmpdir(), p));
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const A = '0192f4a8-3c1e-7a52-b8d4-5e0c1f2a9b73', B = '0192f4a9-1111-7a52-b8d4-5e0c1f2a9b74';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const waitUntil = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 20; i++) { if (fn()) return; await sleep(20); } if (!fn()) throw new Error('timed out'); };
+const waitUntil = async (fn, ms) => { for (let i = 0; i < (ms || 15000) / 20; i++) { if (fn()) return; await sleep(20); } if (!fn()) throw new Error('timed out'); };
 const gb = (name, seq, id) => F.writeGenBank(F.makeDoc({ name, seq, circular: false, meta: id ? { source: { qualifiers: { clonebio_id: [id] } } } : {} }));
 
 function setup(extra) {

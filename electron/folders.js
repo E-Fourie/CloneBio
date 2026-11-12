@@ -140,7 +140,17 @@ function create(opts) {
   }
 
   // read the start of a file and keep what it says
-  async function scanFile(state, ent) {
+  // the same file asked for twice at once (the first walk and a watcher event) is read once
+  function scanFile(state, ent) {
+    if (indexcache.isCurrent(state.index.get(ent.rel), ent)) return Promise.resolve(state.index.get(ent.rel));
+    state.inflight = state.inflight || new Map();
+    const key = ent.rel + '|' + ent.size + '|' + ent.mtimeMs;
+    if (state.inflight.has(key)) return state.inflight.get(key);
+    const p = scanFileNow(state, ent).finally(() => state.inflight.delete(key));
+    state.inflight.set(key, p);
+    return p;
+  }
+  async function scanFileNow(state, ent) {
     const abs = path.join(state.path, ent.rel);
     const have = state.index.get(ent.rel);
     if (indexcache.isCurrent(have, ent)) return have;
