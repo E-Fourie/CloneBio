@@ -82,10 +82,9 @@
     const L = text.length;
     const seq = doc.seq.slice(0, from) + text + doc.seq.slice(to);
     const newN = seq.length;
-    const features = [];
-    for (const f of doc.features) {
+    const mapFeature = f => {
       const locations = [].concat(...f.locations.map(l => mapLocation(l, from, to, L, oldN, newN)));
-      if (!locations.length) continue;
+      if (!locations.length) return null;
       const g = Object.assign({}, f, { locations, qualifiers: clone(f.qualifiers) });
       if (f.qOrder) g.qOrder = clone(f.qOrder);
       // the text of a location that is partly on another record is only right for the positions it was read at
@@ -95,12 +94,21 @@
         return from < b && to > a || (from === to && from > a && from < b);
       });
       if (touched) delete g.qualifiers.translation;
-      features.push(g);
+      return g;
+    };
+    const features = doc.features.map(mapFeature).filter(Boolean);
+    // what the file said beyond the features follows the edit too: dropped features, the soft-mask runs, and the date of the record
+    let meta = doc.meta;
+    if (meta) {
+      meta = Object.assign({}, meta);
+      if (meta.locus && meta.locus.date) { meta.locus = Object.assign({}, meta.locus); delete meta.locus.date; }
+      if (meta.extra && meta.extra.droppedFeatures) meta.extra = Object.assign({}, meta.extra, { droppedFeatures: meta.extra.droppedFeatures.map(mapFeature).filter(Boolean) });
+      if (meta.caseRuns) meta.caseRuns = meta.caseRuns.map(([a, b]) => [mapStart(a, from, to, L), mapEnd(b, from, to, L)]).filter(([a, b]) => b > a);
     }
     const primers = (doc.primers || []).map(p => Object.assign({}, p, {
       binding: [].concat(...(p.binding || []).map(l => mapLocation(l, from, to, L, oldN, newN)))
     }));
-    return Object.assign({}, doc, { seq, features, primers });
+    return Object.assign({}, doc, meta ? { seq, features, primers, meta } : { seq, features, primers });
   }
 
   const insert = (doc, pos, text) => replaceRange(doc, pos, pos, text);

@@ -128,7 +128,7 @@
   function parseFeatureTable(lines, ctx) {
     const c = ctx || {};
     const features = [], unplaced = [];
-    let source = null;
+    const sources = [];
     let cur = null;
     const finish = () => {
       if (!cur) return;
@@ -136,7 +136,7 @@
       const r = loc.parseInsdc(text, { n: c.n, circular: c.circular });
       for (const w of r.warnings) if (c.warn) c.warn(w.code, w.message + ' (' + cur.type + ' ' + text.slice(0, 60) + ')');
       const pq = parseQualifiers(cur.q, c);
-      if (cur.type === 'source') source = { qualifiers: pq.q, qOrder: pq.order, location: text };
+      if (cur.type === 'source') { const s = { qualifiers: pq.q, qOrder: pq.order, location: text }; if (c.n !== undefined && text === '1..' + c.n) s.whole = true; sources.push(s); }
       else if (!r.parts.length) {
         unplaced.push({ type: cur.type, location: r.remote || text, qualifiers: pq.q, qOrder: pq.order });
         if (c.warn) c.warn('LOC_DROPPED', 'The ' + cur.type + ' at ' + text.slice(0, 60) + ' has no part on this record, so it is kept but not drawn.');
@@ -171,39 +171,189 @@
       }
     }
     finish();
-    return { features, source, unplaced };
+    return { features, source: sources[0] || null, sources, unplaced };
+  }
+
+  // ── sequence letters of a flat file ──
+  // Reads the sequence section of a record: digits and white space are ignored; U is read as T (meta.rna says so); a gap or any
+  // character that is not a nucleotide code becomes N so that no position shifts, and every such change is counted into a warning.
+  // Case is kept as runs of lower-case letters (see applySequenceMeta). A protein record keeps its letters.
+  function readSequence(raw, protein, warn) {
+    const text = String(raw);
+    if (protein) return { seq: dna.cleanProtein(text.replace(/\d/g, '')), protein: true };
+    const out = [], runs = [];
+    let gaps = 0, invalid = 0, sawT = false, sawU = false, lowerN = 0, upperN = 0, runFrom = -1;
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      if (c <= 32 || (c >= 48 && c <= 57)) continue;
+      let ch = text[i];
+      const isLetter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+      const lower = c >= 97 && c <= 122;
+      if (isLetter) {
+        ch = ch.toUpperCase();
+        if (ch === 'U') { sawU = true; ch = 'T'; } else if (ch === 'T') sawT = true;
+        if (!'ACGTRYSWKMBDHVN'.includes(ch)) { invalid++; ch = 'N'; }
+        if (lower) lowerN++; else upperN++;
+      } else { if (ch === '-' || ch === '.') gaps++; else invalid++; ch = 'N'; }
+      const pos = out.length;
+      out.push(ch);
+      if (lower && isLetter) { if (runFrom < 0) runFrom = pos; } else if (runFrom >= 0) { runs.push([runFrom, pos]); runFrom = -1; }
+    }
+    if (runFrom >= 0) runs.push([runFrom, out.length]);
+    const res = { seq: out.join(''), rna: sawU && !sawT, mixedUT: sawU && sawT };
+    if (gaps && warn) warn('SEQ_GAP', gaps + ' gap character(s) in the sequence were read as N so that positions do not move.');
+    if (invalid && warn) warn('SEQ_INVALID', invalid + ' character(s) that are not nucleotide codes were read as N.');
+    if (res.mixedUT && warn) warn('SEQ_MIXED_UT', 'The sequence has both T and U; every U was read as T.');
+    if (!lowerN && !upperN) res.style = null;
+    else if (!upperN && !runs.length) res.style = 'lower';
+    else if (!runs.length) res.style = 'upper';
+    else if (runs.length > 100000) { res.style = 'upper'; if (warn) warn('QUAL_CAP', 'More than 100000 lower-case runs; the letters were read as upper case.'); }
+    else { res.style = 'mixed'; res.runs = runs; }
+    // a record with lower-case letters only is the usual case in a flat file; it needs no note
+    return res;
+  }
+  function applySequenceMeta(meta, sq) {
+    if (sq.rna) meta.rna = true;
+    if (sq.style) meta.caseStyle = sq.style;
+    if (sq.runs) meta.caseRuns = sq.runs;
+  }
+  // The letters of a document as a file writes them: U for T when the record is RNA, and the case it had (flat files default to lower
+  // case, FASTA to upper case, when the record carries no case of its own).
+  function sequenceText(doc, dflt) {
+    const meta = doc.meta || {};
+    let s = doc.seq;
+    if (meta.rna && doc.molecule !== 'protein') s = s.replace(/T/g, 'U');
+    if (meta.caseStyle === 'mixed' && meta.caseRuns && doc.molecule !== 'protein') {
+      const up = s.toUpperCase();
+      let out = '', at = 0;
+      for (const [a, b] of meta.caseRuns) { const x = Math.min(a, s.length), y = Math.min(b, s.length); if (y <= x || x < at) continue; out += up.slice(at, x) + up.slice(x, y).toLowerCase(); at = y; }
+      return out + up.slice(at);
+    }
+    if (meta.caseStyle === 'upper') return s.toUpperCase();
+    if (meta.caseStyle === 'lower') return s.toLowerCase();
+    return dflt === 'lower' ? s.toLowerCase() : s.toUpperCase();
+  }
+
+  // ── header blocks (shared by GenBank and EMBL) ──
+  const stripBom = s => (s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s);
+  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const cleanName = s => String(s || 'Untitled').replace(/\s+/g, '_').slice(0, 255);
+  const joinText = parts => parts.map(x => x.trim()).filter(Boolean).join(' ');
+
+  // LOCUS <name> <length> bp|aa [<molecule type>] [linear|circular] [<division>] [<date>], read by tokens.
+  function parseLocusLine(line, warn) {
+    const tok = line.trim().split(/\s+/);
+    if (tok.length < 4 || !/^\d+$/.test(tok[2]) || !/^(bp|aa)$/i.test(tok[3])) return null;
+    const out = { name: tok[1], length: Number(tok[2]), unit: tok[3].toLowerCase() };
+    if (out.name.length > 255) { if (warn) warn('QUAL_CAP', 'A record name longer than 255 characters was cut.'); out.name = out.name.slice(0, 255); }
+    let rest = tok.slice(4);
+    const di = rest.findIndex(x => /^\d{1,2}-[A-Za-z]{3}-\d{4}$/.test(x));
+    if (di >= 0) { out.date = rest[di]; rest = rest.filter((x, i) => i !== di); }
+    const ti = rest.findIndex(x => /^(linear|circular)$/i.test(x));
+    if (ti >= 0) { out.topology = rest[ti].toLowerCase(); out.moleculeType = rest.slice(0, ti).join(' '); rest = rest.slice(ti + 1); }
+    else if (rest.length && /DNA|RNA/i.test(rest[0])) { out.moleculeType = rest[0]; rest = rest.slice(1); }
+    if (rest.length && /^[A-Z]{3}$/.test(rest[0])) out.division = rest[0];
+    if (!out.moleculeType) delete out.moleculeType;
+    return out;
+  }
+
+  // The header of a GenBank record (the lines between LOCUS and FEATURES) as blocks: a line starting in column 1 opens a block, indented
+  // lines continue it.
+  function genbankBlocks(lines, warn) {
+    const blocks = [];
+    let size = 0;
+    for (const l of lines) {
+      if (!l.trim()) continue;
+      if (/^\S/.test(l)) { const m = /^(\S+)\s*(.*)$/.exec(l); blocks.push({ tag: m[1], head: m[2], rest: [] }); size = l.length; }
+      else if (blocks.length) {
+        size += l.length;
+        if (size > CAPS.block) { if (size - l.length <= CAPS.block && warn) warn('QUAL_CAP', 'A header block longer than ' + CAPS.block + ' characters was cut.'); continue; }
+        blocks[blocks.length - 1].rest.push(l);
+      }
+    }
+    return blocks;
+  }
+  const REF_FIELDS = { AUTHORS: 'authors', CONSRTM: 'consrtm', TITLE: 'title', JOURNAL: 'journal', MEDLINE: 'medline', PUBMED: 'pubmed', REMARK: 'remark' };
+  function genbankReference(b) {
+    const m = /^(\d+)\s*(.*)$/.exec(b.head) || [0, '', b.head];
+    const ref = { n: m[1] === '' ? null : Number(m[1]), range: m[2] };
+    let cur = null, text = [];
+    const end = () => { if (cur) { if (REF_FIELDS[cur]) ref[REF_FIELDS[cur]] = joinText(text); else (ref.other = ref.other || []).push([cur, joinText(text)]); } cur = null; text = []; };
+    for (const l of b.rest) {
+      const s = /^ {1,3}([A-Z]+)\s*(.*)$/.exec(l);
+      if (s && /^ {1,3}[A-Z]/.test(l) && !/^ {4,}/.test(l)) { end(); cur = s[1]; text = [s[2]]; } else text.push(l);
+    }
+    end();
+    return ref;
+  }
+  function applyGenbankBlocks(blocks, meta) {
+    const extra = [];
+    for (const b of blocks) {
+      const all = [b.head].concat(b.rest);
+      switch (b.tag) {
+        case 'DEFINITION': meta.definition = joinText(all); break;
+        case 'ACCESSION': meta.accession = joinText(all); break;
+        case 'VERSION': meta.version = joinText(all); break;
+        case 'KEYWORDS': meta.keywords = joinText(all); break;
+        case 'DBLINK': meta.dblink = all.map(x => x.trim()).filter(Boolean); break;
+        case 'COMMENT': meta.comment = [b.head].concat(b.rest.map(x => x.replace(/^ {1,12}/, ''))).join('\n').trim(); break;
+        case 'SOURCE': {
+          const org = { source: b.head.trim() };
+          const i = b.rest.findIndex(x => /^ {1,3}ORGANISM\b/.test(x));
+          if (i >= 0) { org.name = b.rest[i].replace(/^ {1,3}ORGANISM\s*/, '').trim(); org.lineage = joinText(b.rest.slice(i + 1)); }
+          meta.organism = org; break;
+        }
+        case 'REFERENCE': (meta.references = meta.references || []).push(genbankReference(b)); break;
+        default: extra.push({ tag: b.tag, lines: [b.head].concat(b.rest.map(x => x.replace(/^ {1,12}/, ''))) });
+      }
+    }
+    if (extra.length) meta.extra = { format: 'genbank', blocks: extra };
+  }
+
+  // Puts what the feature table gave into the record's meta: the sources (the first is also meta.source), and the features that
+  // have no part on this record.
+  function applyTable(meta, table) {
+    if (table.sources.length) { meta.sources = table.sources; meta.source = table.sources[0]; }
+    if (table.unplaced.length) meta.unplaced = table.unplaced;
   }
 
   function parseGenBank(text) {
     const docs = [];
-    for (const block of text.replace(/\r\n?/g, '\n').split(/^\/\/[ \t]*$/m)) {
-      const locus = /^LOCUS\s+(\S+)\s+(\d+)\s+(bp|aa)\b([^\n]*)/m.exec(block);
-      if (!locus) continue;
+    for (const block of stripBom(String(text)).replace(/\r\n?/g, '\n').split(/^\/\/[ \t]*$/m)) {
       const lines = block.split('\n');
+      const iLocus = lines.findIndex(l => /^LOCUS\s/.test(l));
+      if (iLocus < 0) continue;
+      const W = makeWarn();
+      const locus = parseLocusLine(lines[iLocus], W.warn);
+      if (!locus) continue;
       const iFeat = lines.findIndex(l => /^FEATURES\b/.test(l));
       const iOrig = lines.findIndex(l => /^ORIGIN\b/.test(l));
-      const iEnd = [iOrig, lines.findIndex(l => /^(CONTIG|BASE COUNT)\b/.test(l))].filter(i => i >= 0).sort((a, b) => a - b)[0];
+      const iEnd = [iOrig, lines.findIndex((l, i) => i > iFeat && /^(CONTIG|BASE COUNT)\b/.test(l))].filter(i => i >= 0).sort((a, b) => a - b)[0];
       const featureLines = iFeat < 0 ? [] : lines.slice(iFeat + 1, iEnd >= 0 ? iEnd : lines.length);
-      const protein = locus[3] === 'aa';
-      const raw = iOrig < 0 ? '' : lines.slice(iOrig + 1).join('\n');
-      const seq = protein ? dna.cleanProtein(raw.replace(/\d/g, '')) : dna.cleanDna(raw.replace(/\d/g, '')).seq;
+      const iHeadEnd = [iFeat, iOrig].filter(i => i >= 0).sort((a, b) => a - b)[0];
+      const protein = locus.unit === 'aa';
+      const rawSeq = iOrig < 0 ? '' : lines.slice(iOrig + 1).join('\n');
+      const sq = readSequence(rawSeq, protein, W.warn);
+      const seq = sq.seq;
       const meta = {};
-      const def = /^DEFINITION\s+([\s\S]*?)(?=^\S)/m.exec(block);
-      if (def) meta.definition = def[1].replace(/\s*\n\s*/g, ' ').trim();
-      const acc = /^ACCESSION\s+(\S.*)$/m.exec(block);
-      if (acc) meta.accession = acc[1].trim();
-      const com = /^COMMENT\s+([\s\S]*?)(?=^\S)/m.exec(block);
-      if (com) meta.comment = com[1].replace(/^ {12}/gm, '').trim();
-      const W = makeWarn();
-      const circular = !protein && /\bcircular\b/i.test(locus[4]);
+      const headerLines = lines.slice(iLocus + 1, iHeadEnd >= 0 ? iHeadEnd : lines.length);
+      const blocks = genbankBlocks(headerLines, W.warn);
+      // a CONTIG block sits after the features in a file; it is kept with the others
+      if (iFeat >= 0) { const iC = lines.findIndex((l, i) => i > iFeat && /^CONTIG\b/.test(l)); if (iC >= 0) blocks.push(...genbankBlocks(lines.slice(iC, iOrig >= 0 && iOrig > iC ? iOrig : lines.length).filter(l => !/^BASE COUNT\b/.test(l)), W.warn)); }
+      applyGenbankBlocks(blocks, meta);
+      meta.locus = { name: locus.name };
+      for (const k of ['moleculeType', 'topology', 'division', 'date']) if (locus[k]) meta.locus[k] = locus[k];
+      const circular = !protein && locus.topology === 'circular';
       const table = parseFeatureTable(featureLines, { n: seq.length, circular, warn: W.warn });
-      if (table.source) meta.source = table.source;
-      if (table.unplaced.length) meta.unplaced = table.unplaced;
+      applyTable(meta, table);
+      applySequenceMeta(meta, sq);
       pullHistory(meta);
+      meta.declaredLength = locus.length;
+      if (!protein && locus.length !== seq.length) W.warn('SEQ_LENGTH_MISMATCH', 'The header says ' + locus.length + ' bases but ' + seq.length + ' were read.');
+      const kept = protein ? { features: table.features, dropped: [] } : dropUnpairedPrimers(table.features, seq, W.warn);
+      if (kept.dropped.length) meta.extra = Object.assign(meta.extra || { format: 'genbank', blocks: [] }, { droppedFeatures: kept.dropped });
       attachWarnings(meta, W);
-      const doc = makeDoc({ name: locus[1], molecule: protein ? 'protein' : 'DNA', seq, circular, features: protein ? table.features : dropUnpairedPrimers(table.features, seq), meta });
-      meta.declaredLength = Number(locus[2]);
-      docs.push(doc);
+      docs.push(makeDoc({ name: locus.name, molecule: protein ? 'protein' : 'DNA', seq, circular, features: kept.features, meta }));
     }
     return docs;
   }
@@ -308,8 +458,16 @@
   function featureEntries(doc, o) {
     const n = doc.seq.length, meta = doc.meta || {}, entries = [];
     const srcOut = sourceWithHistory(meta);
-    if (srcOut) entries.push({ key: 'source', location: '1..' + n, quals: orderedQualifiers(srcOut.qualifiers, srcOut.qOrder) });
+    if (srcOut) {
+      const first = meta.source || {};
+      entries.push({ key: 'source', location: first.location && !first.whole ? first.location : '1..' + n, quals: orderedQualifiers(srcOut.qualifiers, srcOut.qOrder) });
+      for (const s of (meta.sources || []).slice(1)) {
+        const q = {}; for (const k of Object.keys(s.qualifiers || {})) q[k] = s.qualifiers[k].slice();
+        entries.push({ key: 'source', location: s.location && !s.whole ? s.location : '1..' + n, quals: orderedQualifiers(q, s.qOrder) });
+      }
+    }
     for (const f of doc.features) entries.push(featureEntry(f, doc, o));
+    for (const g of (meta.extra && meta.extra.droppedFeatures) || []) entries.push(featureEntry(g, doc, o));
     for (const u of meta.unplaced || []) {
       const q = {}; for (const k of Object.keys(u.qualifiers || {})) q[k] = u.qualifiers[k].slice();
       entries.push({ key: String(u.type), location: u.location, quals: orderedQualifiers(q, u.qOrder) });
@@ -328,26 +486,53 @@
     return out;
   }
 
+  // A header block: TAG padded to 12 columns, the text wrapped to the rest of the line, continuation lines indented 12.
+  function headerBlock(tag, text, out, indent) {
+    const ind = indent || 12;
+    const lines = wrapValue(String(text).replace(/[\r\n]+/g, ' '), 79 - ind, false);
+    out.push(tag.padEnd(ind) + lines[0]);
+    for (const l of lines.slice(1)) out.push(' '.repeat(ind) + l);
+  }
+  const rangeToGenbank = r => { const m = /^(\d+)\s*-\s*(\d+)$/.exec(String(r || '').trim()); return m ? '(bases ' + m[1] + ' to ' + m[2] + ')' : String(r || ''); };
+  const rangeToEmbl = r => { const m = /^\(bases (\d+) to (\d+)\)$/.exec(String(r || '').trim()); return m ? m[1] + '-' + m[2] : String(r || ''); };
+
   function writeGenBank(doc, opts) {
-    const o = opts || {};
+    const o = opts || {}, warn = warnTo(o);
     const n = doc.seq.length, isProt = doc.molecule === 'protein';
-    const name = (doc.name || 'Untitled').replace(/\s+/g, '_').slice(0, 24);
-    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const meta = doc.meta || {}, lc = meta.locus || {};
+    const name = cleanName(doc.name);
     const d = o.date || new Date();
-    const date = String(d.getDate()).padStart(2, '0') + '-' + months[d.getMonth()] + '-' + d.getFullYear();
+    const today = String(d.getDate()).padStart(2, '0') + '-' + MONTHS[d.getMonth()] + '-' + d.getFullYear();
+    const mol = lc.moleculeType || (meta.rna ? 'RNA' : 'DNA');
     const out = [];
-    out.push('LOCUS       ' + name.padEnd(16) + ' ' + String(n).padStart(11) + (isProt ? ' aa            ' : ' bp    DNA     ') + (isProt ? '' : (doc.circular ? 'circular' : 'linear  ')) + ' SYN ' + date);
-    const meta = doc.meta || {};
-    out.push('DEFINITION  ' + (meta.definition || '.'));
-    out.push('ACCESSION   ' + (meta.accession || '.'));
-    if (o.ddbj) out.push('KEYWORDS    .');
-    if (meta.comment) out.push('COMMENT     ' + meta.comment.split('\n').join('\n            '));
+    out.push('LOCUS       ' + name.padEnd(16) + ' ' + String(n).padStart(11) + (isProt ? ' aa            ' : ' bp    ' + mol.padEnd(8) + (doc.circular ? 'circular' : 'linear  ')) + ' ' + (lc.division || 'SYN') + ' ' + (lc.date || today));
+    headerBlock('DEFINITION', meta.definition || '.', out);
+    headerBlock('ACCESSION', meta.accession || '.', out);
+    if (meta.version) headerBlock('VERSION', meta.version, out);
+    if (meta.dblink && meta.dblink.length) { out.push('DBLINK      ' + meta.dblink[0]); for (const l of meta.dblink.slice(1)) out.push(' '.repeat(12) + l); }
+    if (meta.keywords || o.ddbj) headerBlock('KEYWORDS', meta.keywords || '.', out);
+    if (meta.organism) {
+      const org = meta.organism;
+      headerBlock('SOURCE', org.source || org.name || '.', out);
+      if (org.name) { headerBlock('  ORGANISM', org.name, out); if (org.lineage) for (const l of wrapValue(org.lineage, 67, false)) out.push(' '.repeat(12) + l); }
+    }
+    for (const r of meta.references || []) {
+      out.push('REFERENCE   ' + (r.n == null ? '' : r.n) + (r.range ? '  ' + rangeToGenbank(r.range) : ''));
+      for (const [tag, key] of [['AUTHORS', 'authors'], ['CONSRTM', 'consrtm'], ['TITLE', 'title'], ['JOURNAL', 'journal'], ['MEDLINE', 'medline'], ['PUBMED', 'pubmed'], ['REMARK', 'remark']]) if (r[key]) headerBlock('  ' + tag, r[key], out);
+      for (const [tag, v] of r.other || []) headerBlock('  ' + tag, v, out);
+    }
+    if (meta.comment) out.push('COMMENT     ' + meta.comment.replace(/[\r]/g, '').split('\n').join('\n            '));
+    const sameFamily = meta.extra && meta.extra.format === 'genbank';
+    if (meta.extra && meta.extra.blocks && meta.extra.blocks.length) {
+      if (sameFamily) for (const b of meta.extra.blocks) { out.push(String(b.tag).padEnd(12) + (b.lines[0] || '')); for (const l of b.lines.slice(1)) out.push(' '.repeat(12) + l); }
+      else if (warn) warn('HDR_DROPPED', meta.extra.blocks.length + ' header block(s) of another format were not written.');
+    }
     out.push('FEATURES             Location/Qualifiers');
-    for (const l of entryLines(featureEntries(doc, o), '     ', ' '.repeat(21), warnTo(o))) out.push(l);
+    for (const l of entryLines(featureEntries(doc, o), '     ', ' '.repeat(21), warn)) out.push(l);
     out.push('ORIGIN');
+    const letters = sequenceText(doc, 'lower');
     for (let i = 0; i < n; i += 60) {
-      const chunk = doc.seq.slice(i, i + 60).toLowerCase();
-      const groups = chunk.match(/.{1,10}/g) || [];
+      const groups = letters.slice(i, i + 60).match(/.{1,10}/g) || [];
       out.push(String(i + 1).padStart(9) + ' ' + groups.join(' '));
     }
     out.push('//');
@@ -357,7 +542,7 @@
   // ── FASTA ────────────────────────────────────────────────
   function parseFasta(text) {
     const docs = [];
-    for (const block of text.replace(/\r\n?/g, '\n').split(/^>/m).slice(1)) {
+    for (const block of stripBom(String(text)).replace(/\r\n?/g, '\n').split(/^>/m).slice(1)) {
       const nl = block.indexOf('\n');
       const header = (nl < 0 ? block : block.slice(0, nl)).trim();
       const body = nl < 0 ? '' : block.slice(nl + 1);
@@ -385,28 +570,60 @@
   // ── EMBL ─────────────────────────────────────────────────
   // Flat file: two-letter line codes, XX spacer lines, FT feature table (same locations and qualifiers as GenBank, with an FT
   // prefix) and an SQ sequence block of lines 80 wide: six groups of ten, then the running base count. Nucleotides only.
+  function emblLines(tag, text, out, width) {
+    for (const l of wrapValue(String(text).replace(/[\r\n]+/g, ' '), width || 75, false)) out.push(tag + '   ' + l);
+  }
   function writeEmbl(doc, opts) {
-    const o = opts || {};
+    const o = opts || {}, warn = warnTo(o);
     if (doc.molecule === 'protein') throw new Error('EMBL files hold nucleotide sequences. Save a protein as GenBank, FASTA or plain text.');
-    const n = doc.seq.length, meta = doc.meta || {};
-    const name = (doc.name || 'Untitled').replace(/\s+/g, '_').slice(0, 24);
+    const n = doc.seq.length, meta = doc.meta || {}, lc = meta.locus || {};
+    const fromEmbl = meta.extra && meta.extra.format === 'embl';
+    const name = cleanName(doc.name);
+    const mol = fromEmbl && lc.moleculeType ? lc.moleculeType : (meta.rna ? 'genomic RNA' : 'genomic DNA');
+    const sv = fromEmbl && lc.sv ? lc.sv : (meta.version && /\.(\d+)/.exec(meta.version) ? /\.(\d+)/.exec(meta.version)[1] : '1');
     const out = [];
-    out.push('ID   ' + name + '; SV 1; ' + (doc.circular ? 'circular' : 'linear') + '; genomic DNA; STD; SYN; ' + n + ' BP.');
+    out.push('ID   ' + name + '; SV ' + sv + '; ' + (doc.circular ? 'circular' : 'linear') + '; ' + mol + '; ' + (fromEmbl && lc.dataClass ? lc.dataClass : 'STD') + '; ' + (lc.division || 'SYN') + '; ' + n + ' BP.');
     out.push('XX');
     out.push('AC   ' + (meta.accession && meta.accession !== '.' ? meta.accession.replace(/;?\s*$/, ';') : 'unknown;'));
     out.push('XX');
-    for (const l of wrapQualifier(meta.definition || '.', 'definition', 75)) out.push('DE   ' + l);
+    if (fromEmbl && meta.extra.blocks) for (const b of meta.extra.blocks) if (b.tag === 'DT') { for (const l of b.lines) out.push('DT   ' + l); out.push('XX'); }
+    emblLines('DE', meta.definition || '.', out);
     out.push('XX');
-    if (meta.comment) { for (const c of meta.comment.split('\n')) for (const l of wrapQualifier(c, 'comment', 75)) out.push('CC   ' + l); out.push('XX'); }
+    if (meta.keywords) { emblLines('KW', meta.keywords, out); out.push('XX'); }
+    if (meta.organism && meta.organism.name) {
+      emblLines('OS', meta.organism.name, out);
+      if (meta.organism.lineage) emblLines('OC', meta.organism.lineage, out);
+      out.push('XX');
+    }
+    for (const r of meta.references || []) {
+      out.push('RN   [' + (r.n == null ? 1 : r.n) + ']');
+      if (r.remark) emblLines('RC', r.remark, out);
+      if (r.range) out.push('RP   ' + rangeToEmbl(r.range));
+      if (r.pubmed) out.push('RX   PUBMED; ' + r.pubmed + '.');
+      if (r.consrtm) emblLines('RG', r.consrtm, out);
+      if (r.authors) emblLines('RA', r.authors.replace(/;?$/, ';'), out);
+      if (r.title) emblLines('RT', '"' + r.title + '";', out);
+      if (r.journal) emblLines('RL', r.journal, out);
+      for (const [tag, v] of r.other || []) emblLines('RL', tag + ': ' + v, out);
+      out.push('XX');
+    }
+    for (const x of meta.dblink || []) { const m = /^([^:]+):\s*(.*)$/.exec(x); emblLines('DR', m ? m[1] + '; ' + m[2] + '.' : x, out); }
+    if (meta.dblink && meta.dblink.length) out.push('XX');
+    if (meta.comment) { for (const c of meta.comment.replace(/\r/g, '').split('\n')) out.push('CC   ' + c); out.push('XX'); }
+    if (meta.extra && meta.extra.blocks && meta.extra.blocks.length) {
+      if (fromEmbl) {
+        for (const b of meta.extra.blocks) if (b.tag !== 'DT') { for (const l of b.lines) out.push(String(b.tag).slice(0, 2) + '   ' + l); out.push('XX'); }
+      } else if (warn) warn('HDR_DROPPED', meta.extra.blocks.length + ' header block(s) of another format were not written.');
+    }
     out.push('FH   Key             Location/Qualifiers');
     out.push('FH');
-    for (const l of entryLines(featureEntries(doc, o), 'FT   ', 'FT' + ' '.repeat(19), warnTo(o))) out.push(l);
+    for (const l of entryLines(featureEntries(doc, o), 'FT   ', 'FT' + ' '.repeat(19), warn)) out.push(l);
     out.push('XX');
-    const lower = doc.seq.toLowerCase(), count = ch => (lower.match(new RegExp(ch, 'g')) || []).length;
-    const a = count('a'), c = count('c'), g = count('g'), t = count('t');
+    const letters = sequenceText(doc, 'lower'), lower = letters.toLowerCase(), count = ch => (lower.match(new RegExp(ch, 'g')) || []).length;
+    const a = count('a'), c = count('c'), g = count('g'), t = count('t') + count('u');
     out.push('SQ   Sequence ' + n + ' BP; ' + a + ' A; ' + c + ' C; ' + g + ' G; ' + t + ' T; ' + (n - a - c - g - t) + ' other;');
     for (let i = 0; i < n; i += 60) {
-      const groups = lower.slice(i, i + 60).match(/.{1,10}/g) || [];
+      const groups = letters.slice(i, i + 60).match(/.{1,10}/g) || [];
       const body = '     ' + groups.map(x => x.padEnd(10)).join(' ');
       out.push(body.padEnd(71) + String(Math.min(n, i + 60)).padStart(9));
     }
@@ -414,29 +631,92 @@
     return out.join('\n') + '\n';
   }
 
+  // ID line, new form (name; SV 1; circular; genomic DNA; STD; SYN; 400 BP.) and old form (name  standard; circular DNA; SYN; 40 BP.).
+  function parseEmblId(rest) {
+    const f = rest.split(';').map(x => x.trim());
+    const out = { name: (f[0].split(/\s+/)[0] || '').slice(0, 255) };
+    if (/^SV\s+\S+/i.test(f[1] || '')) {
+      out.sv = f[1].replace(/^SV\s+/i, '');
+      if (/^(linear|circular)$/i.test(f[2] || '')) out.topology = f[2].toLowerCase();
+      if (f[3]) out.moleculeType = f[3];
+      if (f[4]) out.dataClass = f[4];
+      if (f[5]) out.division = f[5];
+    } else {
+      const m = /(circular|linear)/i.exec(f[1] || '');
+      if (m) out.topology = m[1].toLowerCase();
+      const mt = (f[1] || '').replace(/(circular|linear)/i, '').trim();
+      if (mt) out.moleculeType = mt;
+      const cls = f[0].split(/\s+/).slice(1).join(' ');
+      if (cls) out.dataClass = cls;
+      if (/^[A-Z]{3}$/.test(f[2] || '')) out.division = f[2];
+    }
+    const len = /(\d+)\s*(BP|AA)\b/i.exec(rest);
+    if (len) out.length = Number(len[1]);
+    return out;
+  }
+
   function parseEmbl(text) {
     const docs = [];
-    for (const block of text.replace(/\r\n?/g, '\n').split(/^\/\/[ \t]*$/m)) {
-      const id = /^ID\s+(\S+?);(?:\s*SV\s+\d+;)?\s*(linear|circular)?/m.exec(block);
-      if (!id) continue;
+    for (const block of stripBom(String(text)).replace(/\r\n?/g, '\n').split(/^\/\/[ \t]*$/m)) {
       const lines = block.split('\n');
+      const idLine = lines.find(l => /^ID {3}\S/.test(l));
+      if (!idLine) continue;
+      const W = makeWarn();
+      const id = parseEmblId(idLine.slice(5));
       const meta = {};
-      const de = lines.filter(l => /^DE\s/.test(l)).map(l => l.slice(5).trim()).join(' ').trim();
+      const text = tag => lines.filter(l => l.startsWith(tag + ' ') || l === tag).map(l => l.slice(5));
+      const de = joinText(text('DE'));
       if (de && de !== '.') meta.definition = de;
-      const ac = /^AC\s+(\S[^;]*);?/m.exec(block);
-      if (ac && ac[1] !== 'unknown') meta.accession = ac[1].trim();
-      const cc = lines.filter(l => /^CC\s/.test(l)).map(l => l.slice(5)).join('\n').trim();
+      const ac = joinText(text('AC')).replace(/;\s*$/, '');
+      if (ac && ac !== 'unknown') meta.accession = ac;
+      if (id.sv && meta.accession) meta.version = meta.accession.split(/[;\s]/)[0] + '.' + id.sv;
+      const kw = joinText(text('KW'));
+      if (kw) meta.keywords = kw;
+      const os = joinText(text('OS'));
+      if (os) meta.organism = { name: os, lineage: joinText(text('OC')) };
+      const dr = text('DR').map(x => x.trim()).filter(Boolean);
+      if (dr.length) meta.dblink = dr.map(x => { const m = /^([^;]+);\s*(.*?)\.?$/.exec(x); return m ? m[1] + ': ' + m[2] : x; });
+      const cc = lines.filter(l => /^CC( |$)/.test(l)).map(l => l.slice(5)).join('\n').trim();
       if (cc) meta.comment = cc;
-      // the feature table, with the FT prefix turned to spaces, is laid out exactly as a GenBank one
+      // references: RN opens one, the other R lines belong to it
+      let ref = null;
+      const extra = [];
+      let lastTag = null, lastBlock = null;
+      for (const l of lines) {
+        const tag = l.slice(0, 2);
+        if (!/^[A-Z]{2}( |$)/.test(l)) continue;
+        const body = l.slice(5);
+        if (tag === 'RN') { ref = { n: Number((/\d+/.exec(body) || [0])[0]) || null }; (meta.references = meta.references || []).push(ref); continue; }
+        if (ref && /^R[CPXGATL]$/.test(tag)) {
+          const add = (k, v) => { ref[k] = ref[k] ? ref[k] + ' ' + v.trim() : v.trim(); };
+          if (tag === 'RP') ref.range = body.trim();
+          else if (tag === 'RX') { const m = /PUBMED;\s*(\d+)/i.exec(body); if (m) ref.pubmed = m[1]; }
+          else if (tag === 'RA') add('authors', body.replace(/;\s*$/, ''));
+          else if (tag === 'RT') add('title', body.replace(/^"/, '').replace(/";?\s*$/, ''));
+          else if (tag === 'RL') add('journal', body);
+          else if (tag === 'RG') add('consrtm', body);
+          else if (tag === 'RC') add('remark', body);
+          continue;
+        }
+        if (['ID', 'AC', 'DE', 'KW', 'OS', 'OC', 'DR', 'CC', 'XX', 'FH', 'FT', 'SQ', 'SV'].includes(tag)) { lastTag = null; continue; }
+        if (tag === lastTag && lastBlock) lastBlock.lines.push(body); else { lastBlock = { tag, lines: [body] }; extra.push(lastBlock); lastTag = tag; }
+      }
+      if (extra.length) meta.extra = { format: 'embl', blocks: extra };
+      meta.locus = { name: id.name };
+      for (const k of ['moleculeType', 'topology', 'division', 'dataClass', 'sv']) if (id[k]) meta.locus[k] = id[k];
+      if (!meta.extra) meta.extra = { format: 'embl', blocks: [] };
       const iSq = lines.findIndex(l => /^SQ\s/.test(l));
-      const seq = iSq < 0 ? '' : dna.cleanDna(lines.slice(iSq + 1).join('').replace(/[^A-Za-z]/g, '')).seq;
-      const W = makeWarn(), circular = /circular/i.test(id[2] || '');
+      const sq = readSequence(iSq < 0 ? '' : lines.slice(iSq + 1).join('\n'), false, W.warn);
+      const seq = sq.seq, circular = id.topology === 'circular';
       const table = parseFeatureTable(lines.filter(l => /^FT/.test(l)).map(l => '  ' + l.slice(2)), { n: seq.length, circular, warn: W.warn });
-      if (table.source) meta.source = table.source;
-      if (table.unplaced.length) meta.unplaced = table.unplaced;
+      applyTable(meta, table);
+      applySequenceMeta(meta, sq);
       pullHistory(meta);
+      if (id.length !== undefined && id.length !== seq.length) W.warn('SEQ_LENGTH_MISMATCH', 'The header says ' + id.length + ' bases but ' + seq.length + ' were read.');
+      const kept = dropUnpairedPrimers(table.features, seq, W.warn);
+      if (kept.dropped.length) meta.extra.droppedFeatures = kept.dropped;
       attachWarnings(meta, W);
-      docs.push(makeDoc({ name: id[1], molecule: 'DNA', seq, circular, features: dropUnpairedPrimers(table.features, seq), meta }));
+      docs.push(makeDoc({ name: id.name, molecule: 'DNA', seq, circular, features: kept.features, meta }));
     }
     return docs;
   }
@@ -476,7 +756,7 @@
   }
 
   function parseGff3(text) {
-    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    const lines = stripBom(String(text)).replace(/\r\n?/g, '\n').split('\n');
     const iFa = lines.findIndex(l => /^##FASTA/.test(l));
     const fasta = iFa < 0 ? [] : parseFasta(lines.slice(iFa + 1).join('\n'));
     const rows = (iFa < 0 ? lines : lines.slice(0, iFa)).filter(l => l && !l.startsWith('#')).map(l => l.split('\t')).filter(c => c.length >= 8);
@@ -519,7 +799,7 @@
     return lines.join('\n') + '\n';
   }
   function parsePlain(text, name) {
-    const letters = text.replace(/[\s\d]/g, '');
+    const letters = stripBom(String(text)).replace(/[\s\d]/g, '');
     if (!letters || !/^[A-Za-z*-]+$/.test(letters)) return [];
     const up = letters.replace(/-/g, '').toUpperCase();
     const isDna = looksLikeDna(up);
@@ -667,14 +947,24 @@
     if (hi && lo && hi !== lo && pieces.length === 2) return { from: hi.from, to: lo.to };
     return { from: Math.min(...pieces.map(p => p.from)), to: Math.max(...pieces.map(p => p.to)) };
   }
-  function dropUnpairedPrimers(features, template) {
-    return features.filter(f => {
-      if (f.type !== 'primer_bind' || !f.locations.length) return true;
-      const m = /primer\s+([ACGTRYSWKMBDHVN]+)(?![A-Za-z])/i.exec(((f.qualifiers && f.qualifiers.note) || [''])[0] || '');
-      if (!m || m[1].length < 8) return true;
-      const span = topSpan(f.locations, template.length), strand = f.strand < 0 ? -1 : 1;
-      return threePrimePairs(m[1], template, span.from, span.to, strand);
-    });
+  function dropUnpairedPrimers(features, template, warn) {
+    const kept = [], dropped = [];
+    for (const f of features) {
+      let ok = true;
+      if (f.type === 'primer_bind' && f.locations.length) {
+        const m = /primer\s+([ACGTRYSWKMBDHVN]+)(?![A-Za-z])/i.exec(((f.qualifiers && f.qualifiers.note) || [''])[0] || '');
+        if (m && m[1].length >= 8) {
+          const span = topSpan(f.locations, template.length), strand = f.strand < 0 ? -1 : 1;
+          ok = threePrimePairs(m[1], template, span.from, span.to, strand);
+        }
+      }
+      if (ok) kept.push(f);
+      else {
+        dropped.push(f);
+        if (warn) warn('LOC_DROPPED', 'The primer site "' + f.name + '" was not used because its 3′ end does not pair with the DNA there; it is kept in the file.');
+      }
+    }
+    return { features: kept, dropped };
   }
   function parseDnaPrimers(xml, n, template) {
     const primers = [];
@@ -760,7 +1050,7 @@
       const docs = parseGenBank(text);
       if (docs.length) return { format: 'genbank', docs };
     }
-    if (/^\s*ID\s{3}\S+;/m.test(text.slice(0, 3000))) {
+    if (/^ID {3}\S/m.test(text.slice(0, 3000))) {
       const docs = parseEmbl(text);
       if (docs.length) return { format: 'embl', docs };
     }
