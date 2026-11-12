@@ -41,7 +41,7 @@ No accounts and no usage data. The only network uses are the update check (about
 
 If you use CloneBio in work you publish or present, please cite it (see [CITATION.cff](CITATION.cff), or Settings > About in the app, which has a Copy button):
 
-> Fourie E (2026). CloneBio (version 0.2.0) [Computer software]. https://github.com/E-Fourie/CloneBio
+> Fourie E (2026). CloneBio (version 0.3.0) [Computer software]. https://github.com/E-Fourie/CloneBio
 
 Please also cite the sources behind what you used: REBASE for enzymes, SantaLucia (1998) for melting temperatures, and NCBI BLAST if you used it. Full references and credits are in [NOTICE.md](NOTICE.md).
 

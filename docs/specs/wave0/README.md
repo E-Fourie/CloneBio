@@ -12,7 +12,7 @@ Built, merged and tested on a Mac (unit tests, a real-file round trip over the o
 | 02 formats | Steps 1 to 9 | The Wave 0 warnings now show as notes when a file opens or saves; no dialog asks DNA or protein for very short input (it is said in a note) |
 | 03 tests and guardrails | Layer map, budgets, type checking, golden corpus, worked examples, property tests, fuzzing, regression corpus, name guard, CI workflows | Packaged-app smoke tests, the differential-tool job, the store-layer code moves (violations stay on the reviewed allow-list) |
 | 04 Tm model | Steps 1 to 7 | Step 8 (default model change) waits for the owner's decision. The alternative salt model stays switched off until its coefficients are checked against the papers |
-| 05 governance | Licence inventory and audit, SBOM, generated notices, privacy statement, link and BLAST confirmations, installer image text | The optional signed update manifest (owner undecided), a security contact address, the About-window privacy text |
+| 05 governance | Licence inventory and audit, SBOM, generated notices, privacy statement, link and online-search confirmations, installer image text | The optional signed update manifest (owner undecided), a security contact address, the About-window privacy text |
 
 Known findings still marked as to-do in the tests: the Tm model is not strictly monotonic when a G or C is added at the 3′ end of some 20 to 39 base primers; the vertebrate mitochondrial genetic code, the Wallace rule and BAM bin calculation are not implemented. The update-swap test is timing-sensitive and can flake when the machine is busy.
 
