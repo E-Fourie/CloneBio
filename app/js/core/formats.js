@@ -178,7 +178,8 @@
   // Reads the sequence section of a record: digits and white space are ignored; U is read as T (meta.rna says so); a gap or any
   // character that is not a nucleotide code becomes N so that no position shifts, and every such change is counted into a warning.
   // Case is kept as runs of lower-case letters (see applySequenceMeta). A protein record keeps its letters.
-  function readSequence(raw, protein, warn) {
+  function readSequence(raw, protein, warn, opts) {
+    const dropGaps = !!(opts && opts.gaps === 'drop');
     const text = String(raw);
     if (protein) return { seq: dna.cleanProtein(text.replace(/\d/g, '')), protein: true };
     const out = [], runs = [];
@@ -194,14 +195,14 @@
         if (ch === 'U') { sawU = true; ch = 'T'; } else if (ch === 'T') sawT = true;
         if (!'ACGTRYSWKMBDHVN'.includes(ch)) { invalid++; ch = 'N'; }
         if (lower) lowerN++; else upperN++;
-      } else { if (ch === '-' || ch === '.') gaps++; else invalid++; ch = 'N'; }
+      } else if (dropGaps && (ch === '-' || ch === '.')) { gaps++; continue; } else { if (ch === '-' || ch === '.') gaps++; else invalid++; ch = 'N'; }
       const pos = out.length;
       out.push(ch);
       if (lower && isLetter) { if (runFrom < 0) runFrom = pos; } else if (runFrom >= 0) { runs.push([runFrom, pos]); runFrom = -1; }
     }
     if (runFrom >= 0) runs.push([runFrom, out.length]);
     const res = { seq: out.join(''), rna: sawU && !sawT, mixedUT: sawU && sawT };
-    if (gaps && warn) warn('SEQ_GAP', gaps + ' gap character(s) in the sequence were read as N so that positions do not move.');
+    if (gaps && warn) warn('SEQ_GAP', gaps + (dropGaps ? ' gap character(s) were removed from the sequence.' : ' gap character(s) in the sequence were read as N so that positions do not move.'));
     if (invalid && warn) warn('SEQ_INVALID', invalid + ' character(s) that are not nucleotide codes were read as N.');
     if (res.mixedUT && warn) warn('SEQ_MIXED_UT', 'The sequence has both T and U; every U was read as T.');
     if (!lowerN && !upperN) res.style = null;
@@ -540,24 +541,69 @@
   }
 
   // ── FASTA ────────────────────────────────────────────────
+  // Is a string of letters DNA or protein? A RefSeq-style accession prefix in the header decides first. Any letter that only a protein
+  // uses (E F I J L O P Q Z) means protein. All letters in ACGTUN and 12 or more of them is DNA. A string that is mostly nucleotide
+  // letters but is short, holds X or an ambiguity code, is called DNA with low confidence ({ guess: 'low' }) so the program can ask.
+  function guessMolecule(letters, header) {
+    const first = String(header || '').split(/\s+/)[0];
+    if (/^(NP_|XP_|YP_|WP_)/.test(first)) return { molecule: 'protein' };
+    if (/^(NC_|NM_|NR_|XM_|XR_|NG_)/.test(first)) return { molecule: 'DNA' };
+    if (!letters.length) return { molecule: 'DNA' };
+    if (/[EFIJLOPQZ*]/.test(letters)) return { molecule: 'protein' };
+    let plain = 0;
+    for (let i = 0; i < letters.length; i++) if ('ACGTUN'.includes(letters[i])) plain++;
+    const frac = plain / letters.length;
+    if (frac < 0.7) return { molecule: 'protein' };
+    if (frac === 1 && letters.length >= 12) return { molecule: 'DNA' };
+    return { molecule: 'DNA', guess: 'low' };
+  }
+  const guessWarning = 'The sequence is short or has unusual letters, so it is not certain that it is DNA. Check whether it is DNA or protein.';
+
+  // One record's sequence text → { seq, molecule, meta pieces }. Used by FASTA and plain text.
+  function readPlainSequence(body, header, W) {
+    const letters = body.replace(/[^A-Za-z*]/g, '').toUpperCase();
+    const g = guessMolecule(letters, header);
+    if (g.molecule === 'protein') return { molecule: 'protein', seq: letters };
+    const sq = readSequence(body, false, W.warn, { gaps: 'drop' });
+    if (g.guess) W.warn('GUESS_MOLECULE', guessWarning);
+    return { molecule: 'DNA', seq: sq.seq, sq, guess: g.guess };
+  }
+
   function parseFasta(text) {
     const docs = [];
     for (const block of stripBom(String(text)).replace(/\r\n?/g, '\n').split(/^>/m).slice(1)) {
       const nl = block.indexOf('\n');
       const header = (nl < 0 ? block : block.slice(0, nl)).trim();
-      const body = nl < 0 ? '' : block.slice(nl + 1);
-      const letters = body.replace(/[^A-Za-z*]/g, '').toUpperCase();
-      const isDna = looksLikeDna(letters);
-      const seq = isDna ? dna.cleanDna(letters.replace(/U/g, /T/.test(letters) ? 'U' : 'T')).seq : letters;
+      // lines starting with ; inside a record are comments
+      const body = nl < 0 ? '' : block.slice(nl + 1).split('\n').filter(l => l[0] !== ';').join('\n');
+      const W = makeWarn();
+      const r = readPlainSequence(body, header, W);
+      const meta = { definition: header };
+      if (r.sq) applySequenceMeta(meta, r.sq);
+      if (r.guess) meta.guess = r.guess;
+      attachWarnings(meta, W);
       const circular = /\bcircular\b/i.test(header);
-      docs.push(makeDoc({ name: header.split(/\s+/)[0] || 'Untitled', molecule: isDna ? 'DNA' : 'protein', seq, circular: isDna && circular, meta: { definition: header } }));
+      docs.push(makeDoc({ name: header.split(/\s+/)[0] || 'Untitled', molecule: r.molecule, seq: r.seq, circular: r.molecule === 'DNA' && circular, meta }));
     }
     return docs;
   }
 
-  function writeFasta(doc) {
-    const lines = ['>' + (doc.name || 'Untitled').replace(/\s+/g, '_') + (doc.circular ? ' circular' : '')];
-    for (let i = 0; i < doc.seq.length; i += 70) lines.push(doc.seq.slice(i, i + 70));
+  // A format that holds no annotations says so when the record has some.
+  function warnLossy(doc, o, what) {
+    const w = warnTo(o), meta = doc.meta || {};
+    if (!w) return;
+    if (doc.features.length || (meta.references && meta.references.length) || meta.comment) w('FMT_UNSUPPORTED_BY_TARGET', what + ' holds only the sequence; the features, references and comments were not written.');
+  }
+
+  function writeFasta(doc, opts) {
+    warnLossy(doc, opts, 'FASTA');
+    const name = (doc.name || 'Untitled').replace(/\s+/g, '_');
+    const def = doc.meta && doc.meta.definition && doc.meta.definition !== '.' ? String(doc.meta.definition).replace(/[\r\n]+/g, ' ') : '';
+    let header = def ? (def === name || def.startsWith(name + ' ') ? def : name + ' ' + def) : name;
+    if (doc.circular && !/\bcircular\b/i.test(header)) header += ' circular';
+    const lines = ['>' + header];
+    const letters = sequenceText(doc, 'upper');
+    for (let i = 0; i < letters.length; i += 70) lines.push(letters.slice(i, i + 70));
     return lines.join('\n') + '\n';
   }
 
@@ -793,18 +839,23 @@
 
   // ── plain text ───────────────────────────────────────────
   // Only the letters of the sequence, in blocks of ten with sixty to a line, and nothing else (no name, numbers or annotations).
-  function writePlain(doc) {
-    const lines = [];
-    for (let i = 0; i < doc.seq.length; i += 60) lines.push((doc.seq.slice(i, i + 60).match(/.{1,10}/g) || []).join(' '));
+  function writePlain(doc, opts) {
+    warnLossy(doc, opts, 'Plain text');
+    const lines = [], letters = sequenceText(doc, 'upper');
+    for (let i = 0; i < letters.length; i += 60) lines.push((letters.slice(i, i + 60).match(/.{1,10}/g) || []).join(' '));
     return lines.join('\n') + '\n';
   }
   function parsePlain(text, name) {
-    const letters = stripBom(String(text)).replace(/[\s\d]/g, '');
+    const raw = stripBom(String(text));
+    const letters = raw.replace(/[\s\d]/g, '');
     if (!letters || !/^[A-Za-z*-]+$/.test(letters)) return [];
-    const up = letters.replace(/-/g, '').toUpperCase();
-    const isDna = looksLikeDna(up);
-    const seq = isDna ? dna.cleanDna(up.replace(/U/g, /T/.test(up) ? 'U' : 'T')).seq : up;
-    return [makeDoc({ name: name || 'Untitled', molecule: isDna ? 'DNA' : 'protein', seq })];
+    const W = makeWarn();
+    const r = readPlainSequence(raw, '', W);
+    const meta = {};
+    if (r.sq) applySequenceMeta(meta, r.sq);
+    if (r.guess) meta.guess = r.guess;
+    attachWarnings(meta, W);
+    return [makeDoc({ name: name || 'Untitled', molecule: r.molecule, seq: r.seq, meta })];
   }
 
   // The formats a document can be saved as. A protein cannot go into the nucleotide-only ones.
@@ -1070,5 +1121,5 @@
     throw new Error('CloneBio could not tell what kind of sequence file this is.');
   }
 
-  return { threePrimePairs, TYPE_COLORS, colorForType, makeDoc, parseLocation, parseGenBank, writeGenBank, writeDdbj, parseEmbl, writeEmbl, parseGff3, writeGff3, writePlain, parsePlain, SAVE_FORMATS, saveFormatsFor, writeAs, parseFasta, writeFasta, isLegacyDna, readLegacyDna, parse };
+  return { guessMolecule, threePrimePairs, TYPE_COLORS, colorForType, makeDoc, parseLocation, parseGenBank, writeGenBank, writeDdbj, parseEmbl, writeEmbl, parseGff3, writeGff3, writePlain, parsePlain, SAVE_FORMATS, saveFormatsFor, writeAs, parseFasta, writeFasta, isLegacyDna, readLegacyDna, parse };
 });
