@@ -776,63 +776,125 @@
   const gffEsc = v => String(v).replace(/[%;=&,\t\n\r]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
   const gffUnesc = v => { try { return decodeURIComponent(v); } catch (_) { return v; } };
 
-  function writeGff3(doc) {
+  // Phase of part i of a CDS read in `parts` order: the bases to skip at its start so that it begins on a codon boundary.
+  const gffPhase = (consumed, codonStart) => (3 - ((((consumed - (codonStart - 1)) % 3) + 3) % 3)) % 3;
+
+  function writeGff3(doc, opts) {
+    const o = opts || {}, warn = warnTo(o);
     if (doc.molecule === 'protein') throw new Error('GFF3 describes nucleotide sequences. Save a protein as GenBank, FASTA or plain text.');
+    const meta = doc.meta || {};
     const n = doc.seq.length, id = (doc.name || 'Untitled').replace(/\s+/g, '_').replace(/[^\w.:^*$@!+?\-|]/g, '_');
-    const out = ['##gff-version 3', '##sequence-region ' + id + ' 1 ' + n];
+    if (warn && ((meta.references && meta.references.length) || (meta.extra && meta.extra.blocks && meta.extra.blocks.length) || meta.comment || meta.keywords)) warn('HDR_DROPPED', 'GFF3 holds no header blocks (references, keywords, comments); they were not written.');
+    const out = ['##gff-version 3', '##sequence-region ' + id + ' ' + coords.toGff({ from: 0, to: n }).start + ' ' + n];
+    for (const pr of meta.gffPragmas || []) out.push(pr);
     out.push([id, 'CloneBio', 'region', 1, n, '.', '+', '.', 'ID=' + gffEsc(id) + '_region;Name=' + gffEsc(doc.name || id) + (doc.circular ? ';Is_circular=true' : '')].join('\t'));
     doc.features.forEach((f, i) => {
       const q = Object.assign({}, f.qualifiers);
       delete q.ApEinfo_fwdcolor; delete q.ApEinfo_revcolor; delete q.label;
-      const phase = f.type === 'CDS' ? String(Math.max(0, (parseInt((q.codon_start || ['1'])[0], 10) || 1) - 1)) : '.';
-      const attrs = ['ID=feature' + (i + 1), 'Name=' + gffEsc(f.name || f.type)];
+      const g = f.gff || {};
+      const codonStart = parseInt((q.codon_start || ['1'])[0], 10) || 1;
+      const attrs = ['ID=' + gffEsc(g.id || 'feature' + (i + 1)), 'Name=' + gffEsc(f.name || f.type)];
+      if (g.parent) attrs.push('Parent=' + gffEsc(g.parent));
       if (f.color && f.color !== colorForType(f.type)) attrs.push('color=' + gffEsc(f.color));
       for (const k of Object.keys(q)) attrs.push(gffEsc(k) + '=' + q[k].map(gffEsc).join(','));
       if (f.strand === 0) attrs.push('clonebio_direction=none');
-      const parts = [];
-      for (const p of f.locations) { if (p.from > p.to) parts.push({ from: p.from, to: n, strand: p.strand }, { from: 0, to: p.to, strand: p.strand }); else parts.push(p); }
-      for (const p of parts) {
+      if (warn && f.remote) warn('LOC_REMOTE', 'The ' + f.type + ' "' + f.name + '" has parts on another record or gaps; only the parts on this record were written.');
+      if (warn && f.locations.some(p => p.fromMax !== undefined || p.toMin !== undefined || p.pick)) warn('FMT_UNSUPPORTED_BY_TARGET', 'An uncertain position of "' + f.name + '" was written as its outer span.');
+      const parts = loc.physicalParts(f.locations, n);
+      let consumed = 0;
+      parts.forEach((p, k) => {
         const strand = f.strand === 0 ? '.' : (p.strand < 0 ? '-' : '+');
-        out.push([id, 'CloneBio', SO_OF[f.type] || f.type, p.from + 1, Math.max(p.to, p.from + 1), '.', strand, phase, attrs.join(';')].join('\t'));
-      }
+        const own = attrs.slice();
+        if (parts.length > 1) own.push('clonebio_part=' + (k + 1));
+        let r;
+        if (loc.isSite(p)) { r = coords.siteToGff(p.from); own.push('clonebio_site=' + p.from); } else r = coords.toGff(p);
+        const open = [p.openFrom ? 'from' : '', p.openTo ? 'to' : ''].filter(Boolean).join(',');
+        if (open) own.push('clonebio_open=' + open);
+        const phase = f.type === 'CDS' ? String(gffPhase(consumed, codonStart)) : '.';
+        consumed += loc.isSite(p) ? 0 : p.to - p.from;
+        out.push([id, g.source || 'CloneBio', SO_OF[f.type] || f.type, r.start, r.end, g.score || '.', strand, phase, own.join(';')].join('\t'));
+      });
     });
     out.push('##FASTA', '>' + id + (doc.circular ? ' circular' : ''));
-    for (let i = 0; i < n; i += 70) out.push(doc.seq.slice(i, i + 70));
+    const letters = sequenceText(doc, 'upper');
+    for (let i = 0; i < n; i += 70) out.push(letters.slice(i, i + 70));
     return out.join('\n') + '\n';
   }
+
+  const GFF_OWN = new Set(['ID', 'Name', 'color', 'Parent', 'clonebio_direction', 'clonebio_part', 'clonebio_site', 'clonebio_open']);
 
   function parseGff3(text) {
     const lines = stripBom(String(text)).replace(/\r\n?/g, '\n').split('\n');
     const iFa = lines.findIndex(l => /^##FASTA/.test(l));
     const fasta = iFa < 0 ? [] : parseFasta(lines.slice(iFa + 1).join('\n'));
-    const rows = (iFa < 0 ? lines : lines.slice(0, iFa)).filter(l => l && !l.startsWith('#')).map(l => l.split('\t')).filter(c => c.length >= 8);
+    const head = iFa < 0 ? lines : lines.slice(0, iFa);
+    const pragmas = head.filter(l => l.startsWith('##') && !/^##(gff-version|sequence-region|FASTA)\b/.test(l));
+    const rows = head.map((l, i) => ({ c: l.split('\t'), line: i + 1 })).filter(r => r.c[0] && !r.c[0].startsWith('#') && r.c.length >= 8);
     return fasta.map(doc => {
-      const mine = rows.filter(c => c[0] === doc.name);
+      const W = makeWarn();
+      for (const w of (doc.meta.warnings || [])) W.warn(w.code, w.message);
+      const n = doc.seq.length;
       const byId = new Map(), features = [];
-      for (const c of mine) {
+      for (const { c, line } of rows.filter(r => r.c[0] === doc.name)) {
         const attrs = {};
         for (const kv of (c[8] || '').split(';')) { const e = kv.indexOf('='); if (e > 0) attrs[kv.slice(0, e)] = kv.slice(e + 1).split(',').map(gffUnesc); }
-        if (c[2] === 'region' && attrs.ID && /_region$/.test(attrs.ID[0]) && +c[3] === 1 && +c[4] === doc.seq.length) { if (attrs.Is_circular) doc.circular = /true/i.test(attrs.Is_circular[0]); continue; }
-        const part = { from: +c[3] - 1, to: +c[4], strand: c[6] === '-' ? -1 : c[6] === '+' ? 1 : 0 };
+        if (c[2] === 'region' && attrs.ID && /_region$/.test(attrs.ID[0]) && +c[3] === 1 && +c[4] === n) { if (attrs.Is_circular) doc.circular = /true/i.test(attrs.Is_circular[0]); continue; }
+        const strand = c[6] === '-' ? -1 : c[6] === '+' ? 1 : 0;
+        let part;
+        try {
+          const siteAt = coords.siteFromGff(+c[3], +c[4], attrs.clonebio_site && attrs.clonebio_site[0]);
+          if (siteAt !== null) { if (siteAt > n) throw new RangeError('The site is past the end of the sequence.'); part = { from: siteAt, to: siteAt, strand, site: true }; }
+          else {
+            if (!/^\d+$/.test(c[3]) || !/^\d+$/.test(c[4])) throw new RangeError('The start and end must be whole numbers.');
+            const r = coords.fromGff(+c[3], +c[4]);
+            if (r.to > n) throw new RangeError('The end ' + r.to + ' is past the end of the sequence (' + n + ' bases).');
+            part = { from: r.from, to: r.to, strand };
+          }
+        } catch (e) {
+          if (!(e instanceof RangeError)) throw e;
+          W.warn('LOC_RANGE', 'Line ' + line + ' (' + c[2] + ' ' + c[3] + '..' + c[4] + ') was not used: ' + e.message, line);
+          continue;
+        }
+        if (attrs.clonebio_open) { const o = attrs.clonebio_open[0]; if (/from/.test(o)) part.openFrom = true; if (/to/.test(o)) part.openTo = true; }
+        const k = attrs.clonebio_part ? Number(attrs.clonebio_part[0]) : null;
         const key = (attrs.ID && attrs.ID[0]) + '|' + c[2];
         let f = attrs.ID ? byId.get(key) : null;
         if (!f) {
           const q = {};
-          for (const k of Object.keys(attrs)) if (!['ID', 'Name', 'color', 'Parent', 'clonebio_direction'].includes(k)) q[k] = attrs[k];
+          for (const a of Object.keys(attrs)) if (!GFF_OWN.has(a)) q[a] = attrs[a];
           if (attrs.Name) q.label = [attrs.Name[0]];
           const type = TYPE_OF[c[2]] || c[2];
-          if (type === 'CDS' && /^[012]$/.test(c[7]) && +c[7] > 0 && !q.codon_start) q.codon_start = [String(+c[7] + 1)];
-          f = { type, name: featureName(type, q), strand: part.strand, locations: [], qualifiers: q, color: attrs.color ? attrs.color[0] : null, none: !!attrs.clonebio_direction };
+          f = { type, name: featureName(type, q), strand, locations: [], qualifiers: q, color: attrs.color ? attrs.color[0] : null, none: !!attrs.clonebio_direction, rows: [] };
+          const g = { source: c[1] !== '.' && c[1] !== 'CloneBio' ? c[1] : undefined, score: c[5] !== '.' ? c[5] : undefined, id: attrs.ID && attrs.ID[0], parent: attrs.Parent && attrs.Parent[0] };
+          for (const x of Object.keys(g)) if (g[x] === undefined) delete g[x];
+          if (Object.keys(g).length) f.gff = g;
           features.push(f); if (attrs.ID) byId.set(key, f);
         }
         f.locations.push(part);
+        f.rows.push({ k, phase: c[7] });
       }
       for (const f of features) {
+        // parts in reading order: by clonebio_part when every line has it; otherwise by position (the far end first for the minus strand),
+        // with a pair of parts meeting at the origin of a circular record read across it
+        const idx = f.locations.map((p, i) => i);
+        if (f.rows.every(r => r.k !== null && r.k >= 1)) idx.sort((a, b) => f.rows[a].k - f.rows[b].k);
+        else if (f.locations.length > 1) {
+          idx.sort((a, b) => f.locations[a].from - f.locations[b].from || f.locations[a].to - f.locations[b].to);
+          const hasEnd = f.locations.some(p => p.to === n && !loc.isSite(p)), lo = idx.find(i => f.locations[i].from === 0 && f.locations[i].to > 0);
+          if (doc.circular && hasEnd && lo !== undefined) { idx.splice(idx.indexOf(lo), 1); idx.push(lo); }
+          if (f.strand < 0) idx.reverse();
+        }
+        const firstPhase = f.rows[idx[0]].phase;
+        f.locations = idx.map(i => f.locations[i]);
+        if (f.type === 'CDS' && /^[012]$/.test(firstPhase) && +firstPhase > 0 && !f.qualifiers.codon_start) f.qualifiers.codon_start = [String(+firstPhase + 1)];
+        f.strand = f.locations[0].strand;
         if (f.none) { f.strand = 0; f.locations.forEach(p => { p.strand = 0; }); }
-        delete f.none;
+        delete f.none; delete f.rows;
       }
       doc.features = features;
       doc.features.forEach((f, i) => { f.id = i + 1; if (!f.color) f.color = colorForType(f.type); });
+      if (pragmas.length) doc.meta.gffPragmas = pragmas;
+      attachWarnings(doc.meta, W);
       return doc;
     });
   }
@@ -936,9 +998,10 @@
         if (sa.type && sa.type !== 'standard') continue;
         const r = /^(\d+)-(\d+)$/.exec(sa.range || '');
         if (!r) continue;
-        const from = Number(r[1]) - 1, to = Number(r[2]);
-        if (from < 0 || to > n || from === to) continue;
-        locations.push({ from, to });
+        let range;
+        try { range = coords.fromOneBased(Number(r[1]), Number(r[2])); } catch (e) { continue; }
+        if (range.to > n) continue;
+        locations.push({ from: range.from, to: range.to });
       }
       if (!locations.length) continue;
       const strand = a.directionality === '2' ? -1 : a.directionality === '1' ? 1 : 0;
@@ -1031,7 +1094,9 @@
         const ba = attrs(b[1]);
         const r = /^(\d+)-(\d+)$/.exec(ba.location || '');
         if (!r) continue;
-        const from = Number(r[1]), to = Number(r[2]) + 1;
+        let site;
+        try { site = coords.fromZeroBasedInclusive(Number(r[1]), Number(r[2])); } catch (e) { continue; }
+        const from = site.from, to = site.to;
         const annealed = ba.annealedBases ? ba.annealedBases.length : to - from;
         if (to > n || annealed < Math.max(12, 0.6 * seq.length)) continue;     // a weak partial match, not a binding site
         const strand = ba.boundStrand === '1' ? -1 : 1;
