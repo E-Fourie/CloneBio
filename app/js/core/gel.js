@@ -1,11 +1,13 @@
+// @ts-check
 // The numbers behind a simulated agarose gel: standard ladders, how far a fragment of a given size runs in a
 // given gel, and how bright its band is. Drawing is done elsewhere (views/gel-view.js).
 //
 // A band's position is a fraction of the gel's length: 0 at the well, 1 at the front. Real gels depend on
 // voltage, buffer and stain, so this is a guide to what to expect, not a measurement.
-(function (root, factory) {
+(/** @param {{ CloneBio?: any, CloneBioData?: any }} root @param {Function} factory */ function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
+  // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).gel = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   // Band sizes in bp as published by the manufacturers. Check them against the datasheet for your lot, and

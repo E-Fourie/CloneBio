@@ -1,0 +1,30 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              25,
+              29,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "rpt_type": [
+              "tandem"
+            ]
+          },
+          "strand": 1,
+          "type": "repeat_region"
+        }
+      ],
+      "length": 129,
+      "molecule": "DNA",
+      "name": "synRepeat",
+      "seqSha256": "bca53ac1d9518b3cf4cd50aaef232da926462f923fa3e2132db5341455daa6c7"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+// @ts-check
 // Restriction enzymes: finding sites, working out where each strand is cut, and digesting.
 //
 // An enzyme is { name, site, top, bottom, suppliers } as in data/enzymes.js: `site` is the IUPAC
@@ -7,11 +8,12 @@
 //   PstI  CTGCAG 5/1  → CTGCA^G, a 4 base 3' overhang
 //   BsaI  GGTCTC 7/11 → cuts downstream of the site, leaving a 4 base 5' overhang
 // A found site reports where each strand is cut as a boundary position (a cut between base i-1 and i).
-(function (root, factory) {
+(/** @param {{ CloneBio?: any, CloneBioData?: any }} root @param {Function} factory */ function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const data = (typeof module === 'object' && module.exports) ? require('../data/enzymes.js') : root.CloneBioData.enzymes;
   const api = factory(dna, data);
   if (typeof module === 'object' && module.exports) module.exports = api;
+  // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).enzymes = api;
 })(typeof self !== 'undefined' ? self : this, function (dna, data) {
   const catalog = data.enzymes.map(e => ({ name: e[0], site: e[1], top: e[2], bottom: e[3], suppliers: e[4] }));

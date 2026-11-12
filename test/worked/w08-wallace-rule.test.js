@@ -1,0 +1,18 @@
+// WORKED EXAMPLE W08: the Wallace rule for the melting temperature of a short oligonucleotide.
+// Source: Wallace RB, Shaffer J, Murphy RF, Bonner J, Hirose T, Itakura K (1979) "Hybridization of synthetic oligodeoxyribonucleotides to
+//   phi chi 174 DNA: the effect of single base pair mismatch", Nucleic Acids Res 6:3543-3557.
+// Derivation: Tm = 2 (A + T) + 4 (G + C) in degrees C. ATGCATGC has four A or T and four G or C: 2 x 4 + 4 x 4 = 24 C.
+// Checked: 2026-11-11 by the test author. The rule is not implemented in the app (primers.tm uses nearest-neighbour only), so the application
+//   test is pending; the arithmetic check below runs. Tolerance: exact.
+const test = require('node:test');
+const assert = require('node:assert');
+
+const wallace = s => { let at = 0, gc = 0; for (const c of s) { if (c === 'A' || c === 'T') at++; else if (c === 'G' || c === 'C') gc++; } return 2 * at + 4 * gc; };
+
+test('W08 the rule gives 24 C for ATGCATGC', () => {
+  assert.strictEqual(wallace('ATGCATGC'), 24);
+});
+test('W08 the app reports a Wallace-rule temperature', { todo: 'not implemented: the app has no Wallace-rule function' }, () => {
+  const primers = require('../../app/js/core/primers.js');
+  assert.strictEqual(typeof primers.wallace, 'function');
+});

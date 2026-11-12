@@ -1,3 +1,4 @@
+// @ts-check
 // Where primers bind, what a PCR would make, and designing primers.
 //
 // Conventions (positions as in dna.js, 0-based half-open on the top strand):
@@ -9,12 +10,13 @@
 //   matched how many bases of the primer's 3′ end pair exactly; tail the unpaired bases left at its 5′ end.
 // A primer is paired starting from its 3′ end, since that is the end the polymerase extends. Only an exact
 // run of at least `minExact` bases at the 3′ end counts as a site; mismatches further in are not searched for.
-(function (root, factory) {
+(/** @param {{ CloneBio?: any, CloneBioData?: any }} root @param {Function} factory */ function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const pr = (typeof module === 'object' && module.exports) ? require('./primers.js') : root.CloneBio.primers;
   const thermo = (typeof module === 'object' && module.exports) ? require('./thermo.js') : root.CloneBio.thermo;
   const api = factory(dna, pr, thermo);
   if (typeof module === 'object' && module.exports) module.exports = api;
+  // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).pcr = api;
 })(typeof self !== 'undefined' ? self : this, function (dna, pr, thermo) {
   const cleanPrimer = s => String(s).toUpperCase().replace(/[^ACGTRYSWKMBDHVN]/g, '');
@@ -149,7 +151,7 @@
     const o = Object.assign({ minExact: 12, maxProduct: 20000, conditions: null }, opts || {});
     const seq = doc.seq, n = seq.length, circular = !!doc.circular;
     const all = primers.map(p => ({ name: p.name, seq: cleanPrimer(p.seq), sites: bindingSites(doc, p.seq, { minExact: o.minExact, conditions: o.conditions }) }));
-    const products = [];
+    /** @type {any[]} */ const products = [];
     for (const f of all) for (const fs of f.sites.filter(s => s.strand === 1)) {
       for (const r of all) for (const rs of r.sites.filter(s => s.strand === -1)) {
         const kf = fs.matched, kr = rs.matched;

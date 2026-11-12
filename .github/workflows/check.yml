@@ -1,0 +1,39 @@
+name: Check
+
+# Every push and pull request: the whole test suite, types, name guard and the licence audit, on one Linux runner (about 3 minutes; Linux minutes are the cheap ones).
+# Wave 0 spec 03, section 15. The packaged-app builds stay on tags and manual runs (build.yml) because minutes on the other platforms cost several times as much on a private repository.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # the type checker's cache is a few kilobytes; it is not a build artefact of the app
+      - uses: actions/cache@v4
+        with:
+          path: .cache/tsc.buildinfo
+          key: tsc-${{ hashFiles('tsconfig.check.json', 'package-lock.json') }}
+      # unit, worked-example, golden, regression, property (5 seeds), fuzz (300 cases per target), layer and name tests
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run check:names
+      # The licence inventory audit (licences/inventory.json): every data file, matrix and vendored library has a reviewed entry.
+      - run: npm run licence-audit

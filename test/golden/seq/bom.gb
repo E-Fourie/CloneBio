@@ -1,0 +1,12 @@
+﻿LOCUS       synBOM              240 bp    DNA    circular SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synBOM
+FEATURES             Location/Qualifiers
+     gene            10..99
+                     /gene="bom1"
+ORIGIN
+        1 ccgtgcccat gtccatcccg ttcaacggtg agataggcac ttagacaact gcattagcat
+       61 gaagaatgtt gtggacgccg tttcatggtc aagacccatt agaagcgacg aggctctcga
+      121 gccttgccat aacgcgtact cttgatggac tcaagtttct ttcatacgcc ccttgggacc
+      181 aaggtatggc tcgcgcaaga tgagctggac cgaacggact aataagtgac tcagcacaag
+//

@@ -1,0 +1,18 @@
+LOCUS       synNoSites          600 bp    DNA    circular SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synNoSites
+FEATURES             Location/Qualifiers
+     misc_feature    1..60
+                     /label=plain
+ORIGIN
+        1 aacctcacac tcacattctt cttcaacaca tctttcctcc actctacatc ttctctctct
+       61 aaccaccacc actctaacct ctctttcaac ttccactcta caaacacatc tctcttctct
+      121 ctcctcacaa cattcttcac actccacaca tctcactcta caaacctctt cctctctttc
+      181 ctctctacac tccacttcaa caacacactc ctcttcctcc acacattctc tttctcttct
+      241 ctcaactctt tcaacctctc tacatctctc cacaactctc tcttcctctc taacacactc
+      301 ctcctccacc actctcacca cacacacaac cacaaccact ctctcacact cttcacactc
+      361 cactctacac tctctttcac actcaaccac cacctctcta caacatctct cctcacaaca
+      421 tcttctcacc tccaccactc tcacctcaca ctcaacacat ctttccactt caacttcaca
+      481 ttcctctctt tcctcttcct ccaccactct cacttctcta acttccacac atctaacctc
+      541 acaaaccact tcaacacact cttctctaac ttctcttctc tccacctcac attcacatct
+//

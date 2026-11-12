@@ -1,0 +1,31 @@
+LOCUS       synLong             400 bp    DNA    linear   SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synLong
+FEATURES             Location/Qualifiers
+     misc_feature    1..400
+                     /note="This note is deliberately long so that it wraps ove
+                     r many lines in the feature table: alpha beta gamma delta 
+                     epsilon zeta eta theta iota kappa lambda mu alpha beta gam
+                     ma delta epsilon zeta eta theta iota kappa lambda mu alpha
+                      beta gamma delta epsilon zeta eta theta iota kappa lambda
+                      mu alpha beta gamma delta epsilon zeta eta theta iota kap
+                     pa lambda mu alpha beta gamma delta epsilon zeta eta theta
+                      iota kappa lambda mu alpha beta gamma delta epsilon zeta 
+                     eta theta iota kappa lambda mu alpha beta gamma delta epsi
+                     lon zeta eta theta iota kappa lambda mu alpha beta gamma d
+                     elta epsilon zeta eta theta iota kappa lambda mu alpha bet
+                     a gamma delta epsilon zeta eta theta iota kappa lambda mu 
+                     alpha beta gamma delta epsilon zeta eta theta iota kappa l
+                     ambda mu alpha beta gamma delta epsilon zeta eta theta iot
+                     a kappa lambda mu alpha beta gamma delta epsilon zeta eta 
+                     theta iota kappa lambda mu"
+                     /label=long
+ORIGIN
+        1 atttacgatg atcttgccag ggggcgaagt agtcatgaaa actaagggga tggaggcaga
+       61 atggccagac ctgctttggg tcaggtattg ggatcaggcc tatgattttc attactctaa
+      121 tgtgatgatg gtacttaact aagagaatag ccgttcgttg atctcggggt gtgcctactc
+      181 actctgacgc taaaggggca acgtggttga tcgggcgtct tttgcgccgg gactacatga
+      241 gaagtatttg cgataagcta cgggtgtgca tccccttcca taaatactga ccgactttcg
+      301 tgacactcgc ggggggctta agtgatcata acgcccaagt ccgaaccccc ctagcgcaac
+      361 ctagccgtcg gcctatgtgg cttagtgcct cccgggacta
+//

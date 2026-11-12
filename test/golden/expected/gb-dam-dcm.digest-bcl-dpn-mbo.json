@@ -1,0 +1,26 @@
+{
+  "cuts": [
+    83,
+    85,
+    131
+  ],
+  "enzymes": [
+    "BclI",
+    "EcoRII",
+    "MboI",
+    "Sau3AI",
+    "DpnI",
+    "DpnII"
+  ],
+  "fragments": [
+    83,
+    2,
+    46,
+    67
+  ],
+  "notes": [
+    "DpnI cuts only methylated DNA, so it may not cut DNA that is not methylated (for example a PCR product).",
+    "Sites marked with Dam or Dcm are blocked by that methylation in DNA from a dam+ / dcm+ strain, but are cut here. Check the supplier's notes."
+  ],
+  "unknown": []
+}

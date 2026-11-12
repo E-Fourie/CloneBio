@@ -1,0 +1,30 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": true,
+      "features": [
+        {
+          "locations": [
+            [
+              0,
+              60,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "plain"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        }
+      ],
+      "length": 600,
+      "molecule": "DNA",
+      "name": "synNoSites",
+      "seqSha256": "ea3100b75c47812af9fd57f960d921dead58a620edf883bf52601626332e294e"
+    }
+  ]
+}

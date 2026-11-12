@@ -1,0 +1,18 @@
+LOCUS       synTrans            208 bp    DNA    linear   SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synTrans
+FEATURES             Location/Qualifiers
+     CDS             51..113
+                     /gene="t1"
+                     /codon_start=1
+                     /translation="MLLPGVRFRQGTAHDWISVG"
+     CDS             154..178
+                     /gene="t2"
+                     /codon_start=2
+                     /translation="MAIVMGR"
+ORIGIN
+        1 acttgctatg taaaaccacc aaacacaggg gatctgccca gcggcctgtt atgttacttc
+       61 caggcgtacg attcagacag gggacggccc acgactggat atcagttgga taaataaaga
+      121 acttagttat ttagcgctag tagaagatag acccatggcc attgtaatgg gccgctgaca
+      181 ttgtcaaatt cattttgcca cgtttcgt
+//

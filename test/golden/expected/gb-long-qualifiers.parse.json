@@ -1,0 +1,33 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              0,
+              400,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "long"
+            ],
+            "note": [
+              "This note is deliberately long so that it wraps ove r many lines in the feature table: alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu alpha beta gam ma delta epsilon zeta eta theta iota kappa lambda mu alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu alpha beta gamma delta epsilon zeta eta theta iota kap pa lambda mu alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu alpha beta gamma delta epsi lon zeta eta theta iota kappa lambda mu alpha beta gamma d elta epsilon zeta eta theta iota kappa lambda mu alpha bet a gamma delta epsilon zeta eta theta iota kappa lambda mu alpha beta gamma delta epsilon zeta eta theta iota kappa l ambda mu alpha beta gamma delta epsilon zeta eta theta iot a kappa lambda mu alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        }
+      ],
+      "length": 400,
+      "molecule": "DNA",
+      "name": "synLong",
+      "seqSha256": "3e8564dbd86814ce4a7d7076eb22cbe2994e7134c536749b182566e553dbac2f"
+    }
+  ]
+}

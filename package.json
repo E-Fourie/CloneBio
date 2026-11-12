@@ -20,12 +20,19 @@
     "prestart": "node scripts/gen-license.js",
     "predist": "node scripts/gen-license.js",
     "predist:mac": "node scripts/gen-license.js",
-    "predist:win": "node scripts/gen-license.js"
+    "predist:win": "node scripts/gen-license.js",
+    "test:perf": "node scripts/run-perf.js",
+    "typecheck": "tsc --noEmit -p tsconfig.check.json",
+    "check:names": "node scripts/scan-names.js",
+    "nightly:property": "node scripts/run-nightly.js property",
+    "nightly:fuzz": "node scripts/run-nightly.js fuzz"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^22.20.5",
     "electron": "^44.9.2",
-    "electron-builder": "^26.15.3"
+    "electron-builder": "^26.15.3",
+    "typescript": "~5.9.0"
   },
   "build": {
     "appId": "au.clonebio.app",
