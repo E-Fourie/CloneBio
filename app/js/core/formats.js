@@ -8,10 +8,10 @@
 // with positions as described in dna.js (0-based, half open; from > to means over the origin).
 (function (root, factory) {
   const load = n => ((typeof module === 'object' && module.exports) ? require('./' + n + '.js') : root.CloneBio[n]);
-  const api = factory(load('dna'), load('coords'), load('location'));
+  const api = factory(load('dna'), load('coords'), load('location'), load('so'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.CloneBio = root.CloneBio || {}).formats = api;
-})(typeof self !== 'undefined' ? self : this, function (dna, coords, loc) {
+})(typeof self !== 'undefined' ? self : this, function (dna, coords, loc, so) {
   // Colours that molecular biologists expect for each feature type.
   const TYPE_COLORS = {
     CDS: '#a9d6f5', gene: '#b9e6d3', promoter: '#ffd9b8', terminator: '#ffbfc4', rep_origin: '#cdd3f5', primer_bind: '#e4f1c4',
@@ -152,8 +152,8 @@
         if (q.clonebio_type) { cur.type = q.clonebio_type[0]; delete q.clonebio_type; }
         if (undirected) parts.forEach(p => { p.strand = 0; });
         const strand = strandOf(parts);
-        const color = (strand < 0 ? (q.ApEinfo_revcolor || q.ApEinfo_fwdcolor) : (q.ApEinfo_fwdcolor || q.ApEinfo_revcolor));
-        const f = { type: cur.type, name: featureName(cur.type, q), strand, locations: parts, qualifiers: q, qOrder: pq.order, color: color ? color[0] : null };
+        const color = colourOf(q, strand);
+        const f = { type: cur.type, name: featureName(cur.type, q), strand, locations: parts, qualifiers: q, qOrder: pq.order, color };
         if (r.locOp === 'order') f.locOp = 'order';
         if (r.remote) f.remote = r.remote;
         features.push(f);
@@ -450,12 +450,28 @@
     }
     return lines;
   }
-  // The type's own colour travels in two qualifiers; they are left exactly as read unless the colour was changed since.
+  // Private colour qualifiers (Wave 1 spec 03, S7). Other programs keep a feature's colour in a pair of qualifiers named like
+  // <prefix>_fwdcolor and <prefix>_revcolor. They are opaque here: held and written like any other qualifier, in the order read.
+  // The colour shown for a feature is read from the first pair (the reverse one for a minus-strand feature). Only when the colour
+  // was changed in CloneBio are the values of the pairs present set to the new colour, in place; with no pair present, one is added.
+  const COLOUR_KEY = /_(fwd|rev)colou?r$/i;
+  // The names written for a colour chosen in CloneBio on a feature that had none; interchange qualifier names, not a reference.
+  const DEFAULT_COLOUR_KEYS = ['ApEinfo_fwdcolor', 'ApEinfo_revcolor'];
+  const colourKeys = q => Object.keys(q).filter(k => COLOUR_KEY.test(k) && q[k].length);
+  function colourOf(q, strand) {
+    const ks = colourKeys(q);
+    const pick = which => ks.find(k => COLOUR_KEY.exec(k)[1].toLowerCase() === which);
+    const k = strand < 0 ? (pick('rev') || pick('fwd')) : (pick('fwd') || pick('rev'));
+    return k ? q[k][0] : null;
+  }
   function withColour(q, f) {
-    const def = colorForType(f.type), fromFile = (f.strand < 0 ? (q.ApEinfo_revcolor || q.ApEinfo_fwdcolor) : (q.ApEinfo_fwdcolor || q.ApEinfo_revcolor));
-    if ((f.color || def) === (fromFile ? fromFile[0] : def)) return;
-    delete q.ApEinfo_fwdcolor; delete q.ApEinfo_revcolor;
-    if (f.color && f.color !== def) { q.ApEinfo_fwdcolor = [f.color]; q.ApEinfo_revcolor = [f.color]; }
+    const def = colorForType(f.type), fromFile = colourOf(q, f.strand);
+    if ((f.color || def) === (fromFile === null ? def : fromFile)) return;
+    const ks = colourKeys(q), want = f.color && f.color !== def ? f.color : null;
+    if (ks.length) {
+      // set in place: the same names and positions; a colour that is back to the type's own removes the pairs
+      for (const k of ks) { if (want) q[k] = q[k].map((v, i) => (i === 0 ? want : v)); else delete q[k]; }
+    } else if (want) for (const k of DEFAULT_COLOUR_KEYS) q[k] = [want];
   }
   // Everything a flat file writes for one feature: its key, location text and qualifier list. Nothing is invented for a feature that was
   // read from a file; one made in the program gets /label from its name so the name survives.
@@ -782,21 +798,35 @@
 
   // ── GFF3 ─────────────────────────────────────────────────
   // Annotation lines (seqid, source, type, start, end, score, strand, phase, attributes) followed by the sequence in a ##FASTA
-  // section. A feature of several parts is several lines sharing an ID; a part over the origin is split at the origin (as the GenBank
-  // reader also gives it back, as two parts). A few INSDC feature types are renamed to their Sequence Ontology terms and back.
-  const SO_OF = { rep_origin: 'origin_of_replication', misc_feature: 'region', primer_bind: 'primer_binding_site', polyA_signal: 'polyA_signal_sequence', sig_peptide: 'signal_peptide', protein_bind: 'protein_binding_site', regulatory: 'regulatory_region', misc_recomb: 'recombination_feature', RBS: 'ribosome_entry_site' };
-  const TYPE_OF = {}; for (const k of Object.keys(SO_OF)) TYPE_OF[SO_OF[k]] = k;
-  const gffEsc = v => String(v).replace(/[%;=&,\t\n\r]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
-  const gffUnesc = v => { try { return decodeURIComponent(v); } catch (_) { return v; } };
+  // section (specification: GFF3 version 1.26, https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md).
+  // A feature of several parts is several lines sharing an ID; a part over the origin is split at the origin (as the GenBank
+  // reader also gives it back, as two parts). The type column is a Sequence Ontology term (so.js).
+  const hex2 = c => '%' + c.toString(16).toUpperCase().padStart(2, '0');
+  // Column 9 values and tag names: tab, newline, carriage return, every control character, % ; = & , are written as %XX.
+  const gffEsc = v => { let out = ''; for (const ch of String(v)) { const c = ch.codePointAt(0); out += (c < 0x20 || c === 0x7f || ch === '%' || ch === ';' || ch === '=' || ch === '&' || ch === ',') ? hex2(c) : ch; } return out; };
+  // Column 1 (the sequence id): everything outside [a-zA-Z0-9.:^*$@!+_?-|] is written as %XX per UTF-8 byte.
+  const gffSeqid = v => { let out = ''; const enc = new TextEncoder(); for (const ch of String(v)) { if (/[a-zA-Z0-9.:^*$@!+_?|-]/.test(ch)) out += ch; else for (const b of enc.encode(ch)) out += hex2(b); } return out; };
+  // %XX runs are decoded as UTF-8; a run that is not valid UTF-8 stays as written (only that run, not the whole value).
+  const gffUnesc = v => String(v).replace(/(?:%[0-9A-Fa-f]{2})+/g, run => { try { return decodeURIComponent(run); } catch (_) { return run; } });
+  // The defined tags of the specification keep their capital letter; CloneBio's /note and /db_xref are written under them.
+  const GFF_TAG_OF = { note: 'Note', db_xref: 'Dbxref' }, QUAL_OF_TAG = { Note: 'note', Dbxref: 'db_xref' };
+  const GFF_CHILD_OF_GENE = new Set(['exon', 'mRNA', 'CDS', 'tRNA', 'rRNA', 'ncRNA', 'misc_RNA']);
 
   // Phase of part i of a CDS read in `parts` order: the bases to skip at its start so that it begins on a codon boundary.
   const gffPhase = (consumed, codonStart) => (3 - ((((consumed - (codonStart - 1)) % 3) + 3) % 3)) % 3;
+
+  // The tag that ties a transcript or coding part to its gene in a flat file.
+  const geneTag = f => { const q = f.qualifiers || {}; return (q.locus_tag && q.locus_tag[0]) || (q.gene && q.gene[0]) || ''; };
+  const insidePieces = (inner, outer, n) => {
+    const a = loc.physicalParts(inner.locations, n), b = loc.physicalParts(outer.locations, n);
+    return a.length > 0 && a.every(p => b.some(r => p.from >= r.from && p.to <= r.to));
+  };
 
   function writeGff3(doc, opts) {
     const o = opts || {}, warn = warnTo(o);
     if (doc.molecule === 'protein') throw new Error('GFF3 describes nucleotide sequences. Save a protein as GenBank, FASTA or plain text.');
     const meta = doc.meta || {};
-    const n = doc.seq.length, id = (doc.name || 'Untitled').replace(/\s+/g, '_').replace(/[^\w.:^*$@!+?\-|]/g, '_');
+    const n = doc.seq.length, name = doc.name || 'Untitled', id = gffSeqid(name);
     if (warn && ((meta.references && meta.references.length) || (meta.extra && meta.extra.blocks && meta.extra.blocks.length) || meta.comment || meta.keywords)) warn('HDR_DROPPED', 'GFF3 holds no header blocks (references, keywords, comments); they were not written.');
     // the identifier travels as a plain comment line (every reader ignores it) and as an attribute of the region line
     const gq = (meta.source && meta.source.qualifiers) || {}, gffIdent = k => { const v = gq[k] && gq[k][0]; return typeof v === 'string' && /^[0-9a-fA-F-]{36}$/.test(v) ? v : null; };
@@ -806,19 +836,47 @@
     if (gffParent) out.push('# clonebio_parent=' + gffParent);
     out.push('##sequence-region ' + id + ' ' + coords.toGff({ from: 0, to: n }).start + ' ' + n);
     for (const pr of meta.gffPragmas || []) out.push(pr);
-    out.push([id, 'CloneBio', 'region', 1, n, '.', '+', '.', 'ID=' + gffEsc(id) + '_region;Name=' + gffEsc(doc.name || id) + (doc.circular ? ';Is_circular=true' : '') + (gffId ? ';clonebio_id=' + gffId : '')].join('\t'));
+    out.push([id, 'CloneBio', 'region', 1, n, '.', '+', '.', 'ID=' + gffEsc(name + '_region') + ';Name=' + gffEsc(name) + (doc.circular ? ';Is_circular=true' : '') + (gffId ? ';clonebio_id=' + gffId : '')].join('\t'));
+
+    // one ID per feature, never two the same (a copied feature would otherwise merge with its original on reading)
+    const used = new Set([name + '_region']), finalId = [], firstOf = new Map();
+    doc.features.forEach((f, i) => {
+      const want = (f.gff && f.gff.id) || 'feature' + (i + 1);
+      let idv = want, k = 2;
+      while (used.has(idv)) idv = want + '_' + k++;
+      used.add(idv); finalId.push(idv);
+      if (!firstOf.has(want)) firstOf.set(want, idv);
+    });
+    // a feature with no parent of its own, from a flat file: the mRNA or gene that has its tag and holds its span
+    const parentOf = (f, i) => {
+      const g = f.gff || {};
+      if (g.parent) return (Array.isArray(g.parent) ? g.parent : [g.parent]).map(p => firstOf.get(p) || p);
+      if (!GFF_CHILD_OF_GENE.has(f.type)) return null;
+      const tag = geneTag(f); if (!tag) return null;
+      const want = f.type === 'CDS' || f.type === 'exon' ? ['mRNA', 'gene'] : ['gene'];
+      for (const t of want) {
+        const j = doc.features.findIndex((h, k) => k !== i && h.type === t && geneTag(h) === tag && insidePieces(f, h, n));
+        if (j >= 0) return [finalId[j]];
+      }
+      return null;
+    };
+    const unmapped = new Set();
     doc.features.forEach((f, i) => {
       const q = Object.assign({}, f.qualifiers);
-      delete q.ApEinfo_fwdcolor; delete q.ApEinfo_revcolor; delete q.label;
+      delete q.label;
       const g = f.gff || {};
       const codonStart = parseInt((q.codon_start || ['1'])[0], 10) || 1;
-      const attrs = ['ID=' + gffEsc(g.id || 'feature' + (i + 1)), 'Name=' + gffEsc(f.name || f.type)];
-      if (g.parent) attrs.push('Parent=' + gffEsc(g.parent));
+      const attrs = ['ID=' + gffEsc(finalId[i]), 'Name=' + gffEsc(f.name || f.type)];
+      const parents = parentOf(f, i);
+      if (parents && parents.length) attrs.push('Parent=' + parents.map(gffEsc).join(','));
       if (f.color && f.color !== colorForType(f.type)) attrs.push('color=' + gffEsc(f.color));
-      for (const k of Object.keys(q)) attrs.push(gffEsc(k) + '=' + q[k].map(gffEsc).join(','));
+      for (const k of Object.keys(q)) attrs.push(gffEsc(GFF_TAG_OF[k] || k) + '=' + q[k].map(gffEsc).join(','));
       if (f.strand === 0) attrs.push('clonebio_direction=none');
       if (warn && f.remote) warn('LOC_REMOTE', 'The ' + f.type + ' "' + f.name + '" has parts on another record or gaps; only the parts on this record were written.');
       if (warn && f.locations.some(p => p.fromMax !== undefined || p.toMin !== undefined || p.pick)) warn('FMT_UNSUPPORTED_BY_TARGET', 'An uncertain position of "' + f.name + '" was written as its outer span.');
+      const soTerm = so.termForKey(f.type);
+      if (!soTerm && !unmapped.has(f.type)) { unmapped.add(f.type); if (warn) warn('SO_UNMAPPED', 'The feature type "' + f.type + '" has no Sequence Ontology term in the built-in table; it was written as it is.'); }
+      const typeCol = gffEsc(soTerm || f.type);
       const parts = loc.physicalParts(f.locations, n);
       let consumed = 0;
       parts.forEach((p, k) => {
@@ -831,7 +889,7 @@
         if (open) own.push('clonebio_open=' + open);
         const phase = f.type === 'CDS' ? String(gffPhase(consumed, codonStart)) : '.';
         consumed += loc.isSite(p) ? 0 : p.to - p.from;
-        out.push([id, g.source || 'CloneBio', SO_OF[f.type] || f.type, r.start, r.end, g.score || '.', strand, phase, own.join(';')].join('\t'));
+        out.push([id, gffEsc(g.source || 'CloneBio'), typeCol, r.start, r.end, g.score || '.', strand, phase, own.join(';')].join('\t'));
       });
     });
     out.push('##FASTA', '>' + id + (doc.circular ? ' circular' : ''));
@@ -841,26 +899,46 @@
   }
 
   const GFF_OWN = new Set(['ID', 'Name', 'color', 'Parent', 'clonebio_direction', 'clonebio_part', 'clonebio_site', 'clonebio_open']);
+  // the stated phases of a CDS (in reading order, from the first) against the part lengths: the phase after a part is fixed by its length
+  const phasesAgree = (stated, lengths) => {
+    let ph = +stated[0];
+    for (let i = 0; i < lengths.length; i++) {
+      if (+stated[i] !== ph) return false;
+      ph = (3 - ((((lengths[i] - ph) % 3) + 3) % 3)) % 3;
+    }
+    return true;
+  };
 
   function parseGff3(text) {
     const lines = stripBom(String(text)).replace(/\r\n?/g, '\n').split('\n');
-    const iFa = lines.findIndex(l => /^##FASTA/.test(l));
-    const fasta = iFa < 0 ? [] : parseFasta(lines.slice(iFa + 1).join('\n'));
+    const iFa = lines.findIndex(l => /^##FASTA\s*$/.test(l));
+    const isFeatureLine = l => { const c = l.split('\t'); return c.length >= 9 && /^\d+$/.test(c[3]) && /^\d+$/.test(c[4]); };
+    const fasta = iFa < 0 ? [] : parseFasta(lines.slice(iFa + 1).filter(l => !isFeatureLine(l)).join('\n'));
     const head = iFa < 0 ? lines : lines.slice(0, iFa);
     const pragmas = head.filter(l => l.startsWith('##') && !/^##(gff-version|sequence-region|FASTA)\b/.test(l));
+    const regions = new Map();
+    for (const l of head) { const m = /^##sequence-region\s+(\S+)\s+(\d+)\s+(\d+)/.exec(l); if (m) regions.set(m[1], { start: +m[2], end: +m[3] }); }
     const rows = head.map((l, i) => ({ c: l.split('\t'), line: i + 1 })).filter(r => r.c[0] && !r.c[0].startsWith('#') && r.c.length >= 8);
+    const afterFasta = iFa < 0 ? 0 : lines.slice(iFa + 1).filter(isFeatureLine).length;
+    // every ID in the file, to check each Parent against
+    const attrsOf = c => { const a = {}; for (const kv of (c[8] || '').split(';')) { const e = kv.indexOf('='); if (e > 0) a[gffUnesc(kv.slice(0, e))] = kv.slice(e + 1).split(',').map(gffUnesc); } return a; };
+    const allIds = new Set();
+    for (const { c } of rows) { const a = attrsOf(c); if (a.ID) allIds.add(a.ID[0]); }
     // the identifier: a comment line near the top, or the attribute of the region line (a file with several sequences names none)
     const commentOf = key => { for (const l of head) { const m = new RegExp('^#[ \\t]*' + key + '=(\\S+)').exec(l); if (m) return m[1]; } return null; };
     return fasta.map(doc => {
       const W = makeWarn();
       for (const w of (doc.meta.warnings || [])) W.warn(w.code, w.message);
-      const n = doc.seq.length;
-      let regionId = null;
+      const n = doc.seq.length, rawName = doc.name;
+      if (afterFasta) W.warn('GFF_AFTER_FASTA', afterFasta + ' feature line' + (afterFasta === 1 ? '' : 's') + ' after the ##FASTA line ' + (afterFasta === 1 ? 'was' : 'were') + ' not used (annotations come before the sequence).');
+      const reg = regions.get(rawName);
+      if (reg && (reg.start !== 1 || reg.end !== n)) W.warn('GFF_REGION', 'The ##sequence-region line says ' + reg.start + '..' + reg.end + ' but the sequence has ' + n + ' bases.');
+      let regionId = null, regionName = null;
       const byId = new Map(), features = [];
-      for (const { c, line } of rows.filter(r => r.c[0] === doc.name)) {
-        const attrs = {};
-        for (const kv of (c[8] || '').split(';')) { const e = kv.indexOf('='); if (e > 0) attrs[kv.slice(0, e)] = kv.slice(e + 1).split(',').map(gffUnesc); }
-        if (c[2] === 'region' && attrs.ID && /_region$/.test(attrs.ID[0]) && +c[3] === 1 && +c[4] === n) { if (attrs.Is_circular) doc.circular = /true/i.test(attrs.Is_circular[0]); if (attrs.clonebio_id) regionId = attrs.clonebio_id[0]; continue; }
+      for (const { c, line } of rows.filter(r => r.c[0] === rawName)) {
+        const attrs = attrsOf(c);
+        const typeName = gffUnesc(c[2]);
+        if (typeName === 'region' && attrs.ID && /_region$/.test(attrs.ID[0]) && +c[3] === 1 && +c[4] === n) { if (attrs.Is_circular) doc.circular = /true/i.test(attrs.Is_circular[0]); if (attrs.clonebio_id) regionId = attrs.clonebio_id[0]; if (attrs.Name) regionName = attrs.Name[0]; continue; }
         const strand = c[6] === '-' ? -1 : c[6] === '+' ? 1 : 0;
         let part;
         try {
@@ -874,7 +952,7 @@
           }
         } catch (e) {
           if (!(e instanceof RangeError)) throw e;
-          W.warn('LOC_RANGE', 'Line ' + line + ' (' + c[2] + ' ' + c[3] + '..' + c[4] + ') was not used: ' + e.message, line);
+          W.warn('LOC_RANGE', 'Line ' + line + ' (' + typeName + ' ' + c[3] + '..' + c[4] + ') was not used: ' + e.message, line);
           continue;
         }
         if (attrs.clonebio_open) { const o = attrs.clonebio_open.join(','); if (/from/.test(o)) part.openFrom = true; if (/to/.test(o)) part.openTo = true; }
@@ -883,11 +961,11 @@
         let f = attrs.ID ? byId.get(key) : null;
         if (!f) {
           const q = {};
-          for (const a of Object.keys(attrs)) if (!GFF_OWN.has(a)) q[a] = attrs[a];
+          for (const a of Object.keys(attrs)) if (!GFF_OWN.has(a)) { const qa = QUAL_OF_TAG[a] || a; q[qa] = (q[qa] || []).concat(attrs[a]); }
           if (attrs.Name) q.label = [attrs.Name[0]];
-          const type = TYPE_OF[c[2]] || c[2];
+          const type = so.keyForTerm(typeName);
           f = { type, name: featureName(type, q), strand, locations: [], qualifiers: q, color: attrs.color ? attrs.color[0] : null, none: !!attrs.clonebio_direction, rows: [] };
-          const g = { source: c[1] !== '.' && c[1] !== 'CloneBio' ? c[1] : undefined, score: c[5] !== '.' ? c[5] : undefined, id: attrs.ID && attrs.ID[0], parent: attrs.Parent && attrs.Parent[0] };
+          const g = { source: c[1] !== '.' && c[1] !== 'CloneBio' ? gffUnesc(c[1]) : undefined, score: c[5] !== '.' ? c[5] : undefined, id: attrs.ID && attrs.ID[0], parent: attrs.Parent && (attrs.Parent.length > 1 ? attrs.Parent : attrs.Parent[0]) };
           for (const x of Object.keys(g)) if (g[x] === undefined) delete g[x];
           if (Object.keys(g).length) f.gff = g;
           features.push(f); if (attrs.ID) byId.set(key, f);
@@ -907,14 +985,35 @@
           if (f.strand < 0) idx.reverse();
         }
         const firstPhase = f.rows[idx[0]].phase;
+        const stated = idx.map(i => f.rows[i].phase);
         f.locations = idx.map(i => f.locations[i]);
+        if (f.type === 'CDS' && stated.every(p => /^[012]$/.test(p)) && !phasesAgree(stated, f.locations.map(p => p.to - p.from))) W.warn('GFF_PHASE', 'The phases of the CDS "' + (f.gff && f.gff.id || f.name) + '" do not fit the lengths of its parts.');
         if (f.type === 'CDS' && /^[012]$/.test(firstPhase) && +firstPhase > 0 && !f.qualifiers.codon_start) f.qualifiers.codon_start = [String(+firstPhase + 1)];
         f.strand = f.locations[0].strand;
         if (f.none || f.strand === 0) { f.strand = 0; f.locations.forEach(p => { p.strand = 0; }); }
         delete f.none; delete f.rows;
       }
+      // the Parent links: each must name an ID in the file, and none may lead back to itself
+      const parentsOf = f => (f.gff && f.gff.parent ? (Array.isArray(f.gff.parent) ? f.gff.parent : [f.gff.parent]) : []);
+      const graph = new Map();
+      for (const f of features) if (f.gff && f.gff.id) graph.set(f.gff.id, parentsOf(f));
+      for (const f of features) for (const p of parentsOf(f)) if (!allIds.has(p)) W.warn('GFF_PARENT', 'The ' + f.type + ' "' + (f.gff.id || f.name) + '" names the parent "' + p + '", which is not in the file.');
+      const loopSeen = new Set();
+      for (const start of graph.keys()) {
+        const seen = new Set([start]); let at = [start];
+        while (at.length) {
+          const next = [];
+          for (const x of at) for (const p of graph.get(x) || []) {
+            if (p === start) { if (!loopSeen.has(start)) { loopSeen.add(start); W.warn('GFF_PARENT_LOOP', 'The parent links of "' + start + '" lead back to itself.'); } continue; }
+            if (!seen.has(p)) { seen.add(p); next.push(p); }
+          }
+          at = next;
+        }
+      }
       doc.features = features;
       doc.features.forEach((f, i) => { f.id = i + 1; if (!f.color) f.color = colorForType(f.type); });
+      // the record's own name: the region line has it exactly; otherwise the id with its escapes decoded
+      doc.name = regionName !== null && gffSeqid(regionName) === rawName ? regionName : gffUnesc(rawName);
       if (pragmas.length) doc.meta.gffPragmas = pragmas;
       const ident = fasta.length === 1 ? { clonebio_id: commentOf('clonebio_id') || regionId, clonebio_parent: commentOf('clonebio_parent') } : {};
       for (const k of Object.keys(ident)) if (ident[k]) { doc.meta.source = doc.meta.source || { qualifiers: {} }; doc.meta.source.qualifiers[k] = [ident[k]]; }
