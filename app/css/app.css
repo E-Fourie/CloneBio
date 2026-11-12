@@ -134,6 +134,10 @@ body.dragging::after { content: 'Drop to open'; position: fixed; inset: 0; displ
 .fp-file:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .fp-file.open { color: var(--accent-strong, var(--ink)); font-weight: 600; }
 .fp-dir { padding: 8px 8px 2px; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-dirbtn { display: block; width: 100%; text-align: left; border: 0; background: none; cursor: pointer; }
+.fp-dirbtn:hover { color: var(--ink); }
+.fp-cloud { color: var(--muted); font-size: 11px; }
+.fp-more { color: var(--muted); }
 .fp-none { padding: 8px; color: var(--muted); font-size: 13px; }
 .fp-foot { padding: 6px 6px; font-size: 11px; color: var(--muted); }
 

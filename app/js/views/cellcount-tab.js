@@ -140,14 +140,14 @@
     const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
     const canvas = $('.cc-canvas'), stage = $('.cc-stage'), ctx = canvas.getContext('2d');
     const counter = makeCounter();
-    let saved = {}; try { saved = JSON.parse(localStorage.getItem('clonebio.cellcount') || '{}') || {}; } catch (_) { saved = {}; }
+    let saved = {}; try { saved = (window.CloneBio.libraryStore && window.CloneBio.libraryStore.getCellcount()) || {}; } catch (_) { saved = {}; }
     if (saved.st && saved.st.marks === false) saved.st.show = 'none';
     const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, shape: 'normal', pale: true, show: 'all' }, saved.st || {});
     const lv = { black: 0, white: 255, gamma: 1 };
     const shows = () => ({ marks: st.show !== 'none', nums: st.show === 'numbers', rej: st.show === 'all' || st.show === 'numbers' });
     const conc = Object.assign({ chamber: 'neubauer', squares: 1, ul: 0.1, dilution: 1, susp: 5 }, saved.v === 2 ? saved.conc || {} : {});
     const files = []; let cur = -1, pic = null, view = { zoom: 1, fit: true }, areaMode = false, drag = null, runId = 0, timer = 0, busy = false;
-    const persist = () => { try { localStorage.setItem('clonebio.cellcount', JSON.stringify({ v: 2, st, conc })); } catch (_) { /* the settings are only a convenience */ } };
+    const persist = () => { try { window.CloneBio.libraryStore.setCellcount({ v: 2, st, conc }); } catch (_) { /* the settings are only a convenience */ } };
 
     // ── settings ──
     const preset = () => PRESETS.find(p => p.id === st.preset) || PRESETS[0];
