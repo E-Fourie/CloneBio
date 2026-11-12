@@ -1,0 +1,72 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": true,
+      "features": [
+        {
+          "locations": [
+            [
+              849,
+              900,
+              1
+            ],
+            [
+              0,
+              120,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "gene": [
+              "wrapF"
+            ]
+          },
+          "strand": 1,
+          "type": "gene"
+        },
+        {
+          "locations": [
+            [
+              0,
+              60,
+              -1
+            ],
+            [
+              869,
+              900,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "gene": [
+              "wrapR"
+            ]
+          },
+          "strand": -1,
+          "type": "gene"
+        },
+        {
+          "locations": [
+            [
+              299,
+              420,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "plain"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        }
+      ],
+      "length": 900,
+      "molecule": "DNA",
+      "name": "synWrap",
+      "seqSha256": "6584b97ae07d85de5b3b57a8979daec18633035ddee98121646a9cedca5512a1"
+    }
+  ]
+}

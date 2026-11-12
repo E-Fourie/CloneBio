@@ -1,0 +1,22 @@
+{
+  "cuts": [],
+  "enzymes": [
+    "EcoRI",
+    "HindIII",
+    "BamHI",
+    "XbaI",
+    "SalI",
+    "PstI",
+    "KpnI",
+    "SacI",
+    "NcoI",
+    "NdeI",
+    "XhoI",
+    "NotI"
+  ],
+  "fragments": [
+    600
+  ],
+  "notes": [],
+  "unknown": []
+}

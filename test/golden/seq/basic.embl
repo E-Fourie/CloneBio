@@ -1,0 +1,22 @@
+ID   synEMBL; SV 1; linear; genomic DNA; STD; SYN; 300 BP.
+XX
+AC   SYN115;
+XX
+DE   synthetic golden-corpus EMBL record.
+XX
+FH   Key             Location/Qualifiers
+FH
+FT   source          1..300
+FT                   /organism="synthetic construct"
+FT   CDS             join(10..60,100..150)
+FT                   /gene="e1"
+FT   misc_feature    complement(200..250)
+FT                   /note="reverse feature"
+XX
+SQ   Sequence 300 BP; 70 A; 70 C; 79 G; 81 T; 0 other;
+     cttcggactt ggggggcttg attataggca ctcatcgggc ttctcctatc ttctttccgg         60
+     taactacgat agtcatcatt cgcgcagcga attagcgtac aagagaggct atgaaccgat        120
+     tgagggttgt ccgcctcatt ctgcccggac cccgtaattt tcagttttga caggagcata        180
+     tactttcggc ggcggatata ctactgtggt ttggaacaaa gagtcccggt ttaaagctac        240
+     tgaagatgac cgaaacgtgt tccgagtcga gtggccgcga tgatattacc ccgaaagtag        300
+//

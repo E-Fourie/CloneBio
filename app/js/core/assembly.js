@@ -15,10 +15,11 @@
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const enz = (typeof module === 'object' && module.exports) ? require('./enzymes.js') : root.CloneBio.enzymes;
   const dig = (typeof module === 'object' && module.exports) ? require('./digest.js') : root.CloneBio.digest;
-  const api = factory(dna, enz, dig);
+  const loc = (typeof module === 'object' && module.exports) ? require('./location.js') : root.CloneBio.location;
+  const api = factory(dna, enz, dig, loc);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.CloneBio = root.CloneBio || {}).assembly = api;
-})(typeof self !== 'undefined' ? self : this, function (dna, enz, dig) {
+})(typeof self !== 'undefined' ? self : this, function (dna, enz, dig, loc) {
   const mod = (a, n) => ((a % n) + n) % n;
   const rev = s => s.split('').reverse().join('');
   const comp = s => dna.complement(s);
@@ -200,27 +201,39 @@
   // ── turning a ring into a sequence with its features ───────
 
   // The product as a document: the pieces' top strands joined, with every feature of every source that
-  // falls inside a piece, moved to its new place (and turned round for a flipped piece).
+  // falls inside a piece, moved to its new place (and turned round for a flipped piece). A feature keeps its parts in the order
+  // it reads them; parts are never sorted by position, and only the pieces of one part that meet end to end are joined again.
   function buildDoc(product, name) {
-    const recs = new Map();         // a source feature -> where its pieces ended up
+    const recs = new Map();         // a source feature -> the pieces of it that ended up in the product
     let offset = 0;
     for (const f of product.frags) {
       let segOffset = offset;
       for (const seg of f.segments) {
         if (seg.doc) {
+          const srcLen = seg.doc.seq.length;
           for (const feat of seg.doc.features) {
-            for (const l of feat.locations) {
-              const pieces = l.from > l.to ? [[l.from, seg.doc.seq.length], [0, l.to]] : [[l.from, l.to]];
-              for (const [x, y] of pieces) {
-                const a = Math.max(x, seg.from), b = Math.min(y, seg.to);
-                if (b <= a) continue;
-                const pf = seg.reversed ? segOffset + (seg.to - b) : segOffset + (a - seg.from), pt = seg.reversed ? segOffset + (seg.to - a) : segOffset + (b - seg.from);
+            feat.locations.forEach((part, pi) => {
+              const add = (key, piece, len) => {
                 let rec = recs.get(feat);
-                if (!rec) { rec = { feat, locations: [], covered: 0, srcLen: seg.doc.seq.length }; recs.set(feat, rec); }
-                rec.locations.push({ from: pf, to: pt, strand: seg.reversed ? -l.strand : l.strand });
-                rec.covered += pt - pf;
+                if (!rec) { rec = { feat, hits: [], covered: 0, srcLen }; recs.set(feat, rec); }
+                rec.hits.push({ pi, key, piece });
+                rec.covered += len;
+              };
+              if (loc.isSite(part)) {
+                const b = part.from;
+                if (b < seg.from || b > seg.to) return;
+                const site = Object.assign({}, part, { site: true });
+                add([0, 0], seg.reversed ? loc.flipPart(site, segOffset + seg.to) : loc.shiftPart(site, segOffset - seg.from), 0);
+                return;
               }
-            }
+              loc.physicalParts([part], srcLen).forEach((ph, k) => {
+                const lo = Math.max(ph.from, seg.from), hi = Math.min(ph.to, seg.to);
+                if (hi <= lo) return;
+                const cp = loc.cutPart(ph, lo, hi, lo);
+                const piece = seg.reversed ? loc.flipPart(cp, segOffset + seg.to) : loc.shiftPart(cp, segOffset - seg.from);
+                add([k, (part.strand || 0) < 0 ? -lo : lo], piece, hi - lo);
+              });
+            });
           }
         }
         segOffset += seg.to - seg.from;
@@ -229,20 +242,28 @@
     }
     const features = [];
     for (const rec of recs.values()) {
-      // pieces that meet end to end on the same strand are one location
-      const locs = rec.locations.sort((p, q) => p.from - q.from);
-      const merged = [];
-      for (const l of locs) {
-        const last = merged[merged.length - 1];
-        if (last && last.to === l.from && last.strand === l.strand) last.to = l.to; else merged.push(Object.assign({}, l));
+      // parts in the order the feature reads them; the pieces of one part in the order of the source, then joined where they meet
+      const hits = rec.hits.map((h, i) => Object.assign({ i }, h)).sort((p, q) => p.pi - q.pi || p.key[0] - q.key[0] || p.key[1] - q.key[1] || p.i - q.i);
+      const locations = [];
+      let lastPart = -1, lastKey = -1;
+      for (const h of hits) {
+        const prev = locations[locations.length - 1], s = h.piece.strand || 0;
+        const touches = prev && lastPart === h.pi && lastKey === h.key[0] && !loc.isSite(h.piece) && !loc.isSite(prev) && (prev.strand || 0) === s &&
+          (s < 0 ? prev.from === h.piece.to : prev.to === h.piece.from);
+        if (touches) {
+          // the pieces meet: one part again, with the far end's flag
+          if (s < 0) { prev.from = h.piece.from; if (h.piece.openFrom) prev.openFrom = true; else delete prev.openFrom; } else { prev.to = h.piece.to; if (h.piece.openTo) prev.openTo = true; else delete prev.openTo; }
+        } else locations.push(Object.assign({}, h.piece));
+        lastPart = h.pi; lastKey = h.key[0];
       }
-      // a minus strand join is kept last part first
-      if (merged.length > 1 && (merged[0].strand || 0) < 0) merged.reverse();
-      const origLen = rec.feat.locations.reduce((t, l) => t + (l.from > l.to ? rec.srcLen - l.from + l.to : l.to - l.from), 0);
+      const origLen = rec.feat.locations.reduce((t, l) => t + (loc.isSite(l) ? 0 : (l.from > l.to ? rec.srcLen - l.from + l.to : l.to - l.from)), 0);
       const partial = rec.covered < origLen;
       const qualifiers = JSON.parse(JSON.stringify(rec.feat.qualifiers));
       if (partial) qualifiers.note = (qualifiers.note || []).concat(['partial: the original feature continues beyond this piece']);
-      features.push(Object.assign({}, rec.feat, { id: undefined, strand: merged[0].strand, locations: merged, qualifiers }));
+      const out = Object.assign({}, rec.feat, { id: undefined, strand: locations[0].strand, locations, qualifiers });
+      delete out.remote;
+      if (rec.feat.qOrder) out.qOrder = JSON.parse(JSON.stringify(rec.feat.qOrder));
+      features.push(out);
     }
     return { name: name || 'Assembly', molecule: 'DNA', circular: true, seq: product.seq, features, primers: [], meta: {} };
   }

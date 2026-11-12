@@ -1,0 +1,7 @@
+LOCUS       minusjoin  60 bp    DNA     linear   SYN 01-JAN-2026
+FEATURES             Location/Qualifiers
+     CDS             complement(join(1..10,21..30))
+                     /label=m
+ORIGIN
+        1 acgtacgtac gtacgtacgt acgtacgtac gtacgtacgt acgtacgtac gtacgtacgt
+//

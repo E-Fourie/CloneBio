@@ -1,0 +1,30 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              9,
+              99,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "gene": [
+              "crlf1"
+            ]
+          },
+          "strand": 1,
+          "type": "gene"
+        }
+      ],
+      "length": 240,
+      "molecule": "DNA",
+      "name": "synCRLF",
+      "seqSha256": "a15f90956228d5608f6f4834e893b748c332c7abfebfba936fcff40082345617"
+    }
+  ]
+}

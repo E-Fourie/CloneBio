@@ -10,10 +10,10 @@
 // Every method returns products as { doc, seq, notes[] } ready to open as a new sequence.
 (function (root, factory) {
   const load = n => ((typeof module === 'object' && module.exports) ? require('./' + n + '.js') : root.CloneBio[n]);
-  const api = factory(load('dna'), load('enzymes'), load('digest'), load('assembly'), load('primers'), load('pcr'));
+  const api = factory(load('dna'), load('enzymes'), load('digest'), load('assembly'), load('primers'), load('pcr'), load('thermo'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.CloneBio = root.CloneBio || {}).cloning = api;
-})(typeof self !== 'undefined' ? self : this, function (dna, enz, dig, A, pr, pcr) {
+})(typeof self !== 'undefined' ? self : this, function (dna, enz, dig, A, pr, pcr, thermo) {
   const rc = dna.reverseComplement;
   const mod = (a, n) => ((a % n) + n) % n;
 
@@ -336,7 +336,7 @@
       else if (a.mode === 'fixed' && b.mode === 'pcr') overlap = S[i].slice(S[i].length - L);
       else if (a.mode === 'pcr' && b.mode === 'fixed') overlap = S[next].slice(0, L);
       else { const k = overlapLength(S[i], S[next], 10); overlap = k ? S[i].slice(S[i].length - k) : ''; note = k ? 'these two pieces already overlap' : 'these two pieces do not overlap and are not amplified, so they cannot join'; if (!k) out.notes.push('Pieces ' + (i + 1) + ' and ' + (next + 1) + ' do not overlap and neither is amplified, so no primers can create the overlap.'); }
-      out.junctions.push({ between: [i, next], overlap, tm: overlap ? pr.tm(overlap, o.conditions) : NaN, note });
+      out.junctions.push({ between: [i, next], overlap, tm: overlap ? thermo.tmOverlap(overlap, o.conditions).tm : NaN, note });
     }
     return out;
   }

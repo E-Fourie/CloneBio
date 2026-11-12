@@ -12,6 +12,9 @@
   const dna = CB.dna, enz = CB.enzymes, A = CB.assembly, C = CB.cloning, K = CB.codon, M = CB.methylation;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => Number(n).toLocaleString('en-US');
+  // The options for designing overlap primers. The melting-temperature conditions come from Settings (through
+  // thermo.loadConditions, the one place that reads them), so cloning no longer falls back to built-in defaults.
+  function primerOptions(overlap, store) { return { overlap, conditions: CB.thermo.loadConditions(store) }; }
 
   const METHODS = [
     ['restriction', 'Restriction cloning'],
@@ -320,10 +323,10 @@
           if (digestNotes.length && pieces.some(p => !p)) { show(notes(digestNotes)); return; }
           if (pieces.some(p => !p || !(p.ring || p.to > p.from))) { show(notes(['Check the piece ranges: each needs a start before its end.'])); return; }
           if (kind === 'primers') {
-            const r = C.designOverlapPrimers(pieces, { overlap: Number(s.overlap) || 30 });
+            const r = C.designOverlapPrimers(pieces, primerOptions(Number(s.overlap) || 30, CB.libraryStore)), cnd = CB.thermo.loadConditions(CB.libraryStore);
             html += notes(derivedNotes.concat(digestNotes, r.notes));
-            html += '<h3>Primers</h3><table class="wb-table cl-table"><thead><tr><th>Piece</th><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Tail</th><th>Binds</th><th>Tm</th></tr></thead><tbody>' + r.pieces.map(p => p.fwd ? [['fwd', p.fwd], ['rev', p.rev]].map(([k, x]) => '<tr><td>' + esc(p.name) + '</td><td>' + esc(x.name) + '</td><td class="mono">' + esc(x.seq) + '</td><td class="mono cl-tail">' + esc(x.tail) + '</td><td class="mono">' + esc(x.binding) + '</td><td>' + (isFinite(x.tm) ? x.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') : '<tr><td>' + esc(p.name) + '</td><td colspan="5">' + (p.mode === 'fixed' ? 'used as it is, no primers' : 'no primers could be made') + '</td></tr>').join('') + '</tbody></table>';
-            html += '<h3>Joints</h3><table class="wb-table cl-table"><thead><tr><th>Between</th><th>Shared overlap</th><th>Tm</th></tr></thead><tbody>' + r.junctions.map(j => '<tr><td>' + (j.between[0] + 1) + ' → ' + (j.between[1] + 1) + '</td><td class="mono">' + esc(j.overlap || '') + (j.note ? ' <span class="cl-note">' + esc(j.note) + '</span>' : '') + '</td><td>' + (isFinite(j.tm) ? j.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') + '</tbody></table>';
+            html += '<h3>Primers</h3><table class="wb-table cl-table"><thead><tr><th>Piece</th><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Tail</th><th>Binds</th><th>Tm (pairing part)</th></tr></thead><tbody>' + r.pieces.map(p => p.fwd ? [['fwd', p.fwd], ['rev', p.rev]].map(([k, x]) => '<tr><td>' + esc(p.name) + '</td><td>' + esc(x.name) + '</td><td class="mono">' + esc(x.seq) + '</td><td class="mono cl-tail">' + esc(x.tail) + '</td><td class="mono">' + esc(x.binding) + '</td><td>' + (isFinite(x.tm) ? x.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') : '<tr><td>' + esc(p.name) + '</td><td colspan="5">' + (p.mode === 'fixed' ? 'used as it is, no primers' : 'no primers could be made') + '</td></tr>').join('') + '</tbody></table>' + CB.thermo.noteHtml(cnd, 'binding');
+            html += '<h3>Joints</h3><table class="wb-table cl-table"><thead><tr><th>Between</th><th>Shared overlap</th><th>Tm (shared overlap)</th></tr></thead><tbody>' + r.junctions.map(j => '<tr><td>' + (j.between[0] + 1) + ' → ' + (j.between[1] + 1) + '</td><td class="mono">' + esc(j.overlap || '') + (j.note ? ' <span class="cl-note">' + esc(j.note) + '</span>' : '') + '</td><td>' + (isFinite(j.tm) ? j.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') + '</tbody></table>' + CB.thermo.noteHtml(cnd, 'overlap');
           } else {
             const frags = pieces.map(p => { const f = A.bluntFragment(p.doc, p.from, p.to, p.name); return p.flip ? A.flip(f) : f; });
             const rings = C.overlapAssemble(frags, { minOverlap: Number(s.minOverlap) || 15 });
@@ -541,4 +544,5 @@
   }
 
   V.createCloningTab = createCloningTab;
+  V.cloningPrimerOptions = primerOptions;
 })(self);

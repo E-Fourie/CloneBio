@@ -123,7 +123,13 @@
         <li><b>Design:</b> primer pairs for the selected region, ranked, with optional 5′ tails such as restriction sites.</li>
         <li><b>Mutagenesis:</b> primers for a substitution, insertion or deletion, back to back or overlapping, and the changed sequence opened as a copy.</li>
       </ul>
-      <p>Reaction conditions (salt, primer concentration) are in <b>Settings &gt; Primers</b>.</p>` },
+      <h3>Melting temperature</h3>
+      <ul>
+        <li>Every melting temperature (Tm) comes from one nearest-neighbour calculation (SantaLucia 1998, with a salt correction that counts magnesium after the dNTPs have bound their share). A note under each table gives the model, the conditions and which part of the oligo was used; the small <b>ⓘ</b> beside it lists the assumptions, equations and numbers.</li>
+        <li>For a primer with a 5′ tail, the Tm is of the part that pairs with the template, not the tail. A primer that pairs imperfectly shows <b>up to</b> a Tm: the figure is for a perfect duplex of those bases, so the real value is lower. A sequence with letters other than A, C, G, T (such as N) gets no Tm.</li>
+        <li>Reaction conditions (salt, dNTPs, primer concentration, additives) and the preset are in <b>Settings &gt; Primers</b> and apply everywhere, including Cloning. The presets are generic approximations; follow your polymerase's own instructions.</li>
+        <li>The annealing suggestion is advice from a general rule for the chosen preset, based on the lower primer Tm. It is a starting point; optimise with a gradient. Other calculators use other models and can differ by several degrees; compare your own primers with one model.</li>
+      </ul>` },
 
     { id: 'cloning', title: 'Cloning', html: `
       <p><b>Tools &gt; Cloning Wizards</b> opens a window with the wizards. A step bar at the top and a Vector + Fragment = Product picture along the bottom show which part you are working on. Pick a method, choose sequences (anything open, or press <b>Add files…</b> or drop files in), and run it. Each product opens as a new sequence, shown with a picture of the pieces it is made of.</p>

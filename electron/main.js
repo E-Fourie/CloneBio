@@ -30,6 +30,18 @@ const OPEN_FILTERS = [
 ];
 
 let win = null;
+// Web links open in the person's browser. github.com and ncbi.nlm.nih.gov open at once; any other https address asks first.
+const links = require('./links.js');
+async function openLink(url) {
+  const kind = links.classify(url);
+  if (kind === 'refuse') return;
+  if (kind === 'ask') {
+    const host = new URL(url).hostname;
+    const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'question', noLink: true, message: 'Open a link in your web browser?', detail: host + '\n\n' + url, buttons: ['Cancel', 'Open in browser'], defaultId: 0, cancelId: 0 });
+    if (r.response !== 1) return;
+  }
+  shell.openExternal(url);
+}
 let rendererReady = false;
 const outbox = [];        // files read and waiting for the window to be ready
 const pendingPaths = [];  // paths received before the app was ready
@@ -121,7 +133,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, '..', 'app', 'index.html'));
   // Links in the app open in the user's browser; the app itself never navigates away.
   win.webContents.setWindowOpenHandler(({ url, frameName }) => {
-    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    openLink(url);
     // the app's pop-ups (primer, annotation, settings ...) are separate windows with the system's own window buttons
     if (url === 'about:blank' && /^cb-dialog-/.test(frameName)) {
       return { action: 'allow', overrideBrowserWindowOptions: { parent: win, title: 'CloneBio', minimizable: true, maximizable: true, resizable: true, autoHideMenuBar: true, backgroundColor: currentColors().bg,
@@ -134,7 +146,7 @@ function createWindow() {
   win.webContents.on('will-navigate', e => e.preventDefault());
   // the pop-up windows are as locked down as the main one
   win.webContents.on('did-create-window', child => {
-    child.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+    child.webContents.setWindowOpenHandler(({ url }) => { openLink(url); return { action: 'deny' }; });
     child.webContents.on('will-navigate', e => e.preventDefault());
   });
   // Closing with unsaved edits to existing files asks what to do; nothing is ever thrown away without a word.
@@ -329,6 +341,11 @@ const blastLib = require('./blast.js');
 let blastJob = null;
 const blastState = { last: 0 }; // shared, so NCBI's 10 second gap holds between searches too
 ipcMain.handle('blast:run', async (e, q) => {
+  if (blastJob) return { error: 'A search is already running.' };
+  // Nothing leaves the computer until the person confirms here, in a window the page cannot press for them.
+  const n = q && typeof q.seq === 'string' ? q.seq.replace(/[^A-Za-z*-]/g, '').length : 0;
+  const ok = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', noLink: true, message: 'Send this sequence to NCBI?', detail: 'The ' + n.toLocaleString('en-US') + (q && q.program === 'blastp' ? ' amino acids' : ' bases') + ' you chose will be sent over the internet to NCBI\'s public BLAST service (blast.ncbi.nlm.nih.gov), together with the program and database you selected' + (q && typeof q.email === 'string' && q.email.trim() ? ' and the contact email from Settings' : '') + '. NCBI handles them under its own terms. Do not send confidential or restricted sequences.', buttons: ['Cancel', 'Send to NCBI'], defaultId: 0, cancelId: 0 });
+  if (ok.response !== 1) return { error: 'Cancelled. Nothing was sent.' };
   if (blastJob) return { error: 'A search is already running.' };
   blastJob = { cancelled: false };
   const job = blastJob;

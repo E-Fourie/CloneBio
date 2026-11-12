@@ -1,3 +1,4 @@
+// @ts-check
 // Where primers bind, what a PCR would make, and designing primers.
 //
 // Conventions (positions as in dna.js, 0-based half-open on the top strand):
@@ -9,13 +10,16 @@
 //   matched how many bases of the primer's 3′ end pair exactly; tail the unpaired bases left at its 5′ end.
 // A primer is paired starting from its 3′ end, since that is the end the polymerase extends. Only an exact
 // run of at least `minExact` bases at the 3′ end counts as a site; mismatches further in are not searched for.
-(function (root, factory) {
+(/** @param {{ CloneBio?: any, CloneBioData?: any }} root @param {Function} factory */ function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const pr = (typeof module === 'object' && module.exports) ? require('./primers.js') : root.CloneBio.primers;
-  const api = factory(dna, pr);
+  const thermo = (typeof module === 'object' && module.exports) ? require('./thermo.js') : root.CloneBio.thermo;
+  const loc = (typeof module === 'object' && module.exports) ? require('./location.js') : root.CloneBio.location;
+  const api = factory(dna, pr, thermo, loc);
   if (typeof module === 'object' && module.exports) module.exports = api;
+  // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).pcr = api;
-})(typeof self !== 'undefined' ? self : this, function (dna, pr) {
+})(typeof self !== 'undefined' ? self : this, function (dna, pr, thermo, loc) {
   const cleanPrimer = s => String(s).toUpperCase().replace(/[^ACGTRYSWKMBDHVN]/g, '');
   const mod = (a, n) => ((a % n) + n) % n;
 
@@ -61,7 +65,8 @@
 
     function make(from, to, strand, k) {
       const annealed = p.slice(L - k);
-      return { from, to, strand, matched: k, tail: L - k, perfect: k === L, length: L, tm: /^[ACGT]+$/.test(annealed) ? pr.tm(annealed, o.conditions) : NaN };
+      const tmInfo = thermo.tm(annealed, o.conditions, { role: 'binding', from: L - k });
+      return { from, to, strand, matched: k, tail: L - k, perfect: k === L, length: L, tm: tmInfo.tm, tmInfo };
     }
   }
 
@@ -133,7 +138,9 @@
         const from = strand > 0 ? mod(f0) : mod(n - t0), to = strand > 0 ? mod(t0 - 1) + 1 : mod(n - f0 - 1) + 1, key = strand + ':' + from + ':' + to;
         if (seen.has(key)) continue; seen.add(key);
         const annealed = p.slice(tail);
-        out.push({ from, to, strand, matched: matches, tail, perfect: false, gapped: true, edits, length: L, tm: /^[ACGT]+$/.test(annealed) ? pr.tm(annealed, o.conditions) : NaN });
+        // the primer bases here are not all paired, so the Tm of a perfect duplex of them is only an upper bound
+        const tmInfo = thermo.tm(annealed, o.conditions, { role: 'binding', from: tail, upperBound: true });
+        out.push({ from, to, strand, matched: matches, tail, perfect: false, gapped: true, upperBound: true, edits, length: L, tm: tmInfo.tm, tmInfo });
       }
     }
     return out;
@@ -145,7 +152,7 @@
     const o = Object.assign({ minExact: 12, maxProduct: 20000, conditions: null }, opts || {});
     const seq = doc.seq, n = seq.length, circular = !!doc.circular;
     const all = primers.map(p => ({ name: p.name, seq: cleanPrimer(p.seq), sites: bindingSites(doc, p.seq, { minExact: o.minExact, conditions: o.conditions }) }));
-    const products = [];
+    /** @type {any[]} */ const products = [];
     for (const f of all) for (const fs of f.sites.filter(s => s.strand === 1)) {
       for (const r of all) for (const rs of r.sites.filter(s => s.strand === -1)) {
         const kf = fs.matched, kr = rs.matched;
@@ -182,15 +189,34 @@
       // the product's own two primers are added below, so the template's annotation of them is not repeated
       if (f.type === 'primer_bind' && (f.name === product.fwd.name || f.name === product.rev.name)) continue;
       const locs = [];
-      for (const l of f.locations) {
-        const a = rel(l.from), len = dna.rangeLength(l, n);
-        // a feature can start before the span and run into it, so try its start one lap back as well
-        for (const start of [a, a - n]) {
-          const s = Math.max(0, start), e = Math.min(span, start + len);
-          if (e > s) locs.push({ from: tailF + s, to: tailF + e, strand: l.strand });
+      let covered = 0, whole = 0;
+      for (const part of f.locations) {
+        if (loc.isSite(part)) {
+          const r = rel(part.from);
+          if (r <= span) locs.push(Object.assign({}, part, { from: tailF + r, to: tailF + r, site: true }));
+          continue;
+        }
+        whole += dna.rangeLength(part, n);
+        // the pieces of a part come in the order the feature reads them, each clipped to the amplified span
+        for (const ph of loc.physicalParts([part], n)) {
+          const len = ph.to - ph.from, a = rel(ph.from), hits = [];
+          // a feature can start before the span and run into it, so try its start one lap back as well
+          for (const start of [a, a - n]) {
+            const s = Math.max(0, start), e = Math.min(span, start + len);
+            if (e > s) { const lo = ph.from + (s - start); hits.push({ lo, piece: loc.cutPart(ph, lo, lo + (e - s), tailF + s) }); covered += e - s; }
+          }
+          hits.sort((p, q) => ((part.strand || 0) < 0 ? q.lo - p.lo : p.lo - q.lo));
+          for (const h of hits) locs.push(h.piece);
         }
       }
-      if (locs.length) features.push(Object.assign({}, f, { id: undefined, locations: locs, qualifiers: JSON.parse(JSON.stringify(f.qualifiers)) }));
+      if (locs.length) {
+        const qualifiers = JSON.parse(JSON.stringify(f.qualifiers));
+        if (covered < whole) qualifiers.note = (qualifiers.note || []).concat(['partial: the original feature continues beyond this piece']);
+        const g = Object.assign({}, f, { id: undefined, locations: locs, qualifiers });
+        delete g.remote;
+        if (f.qOrder) g.qOrder = JSON.parse(JSON.stringify(f.qOrder));
+        features.push(g);
+      }
     }
     const size = product.seq.length;
     const prim = (p, from, to, strand) => ({ type: 'primer_bind', name: p.name || 'primer', strand, locations: [{ from, to, strand }], qualifiers: { label: [p.name || 'primer'], note: ['primer ' + p.seq] }, color: '#7fc7e0' });
@@ -286,8 +312,8 @@
 
   // Primers to replace bases [from, to) with `replacement` (empty to delete, longer than the region to insert),
   // for a circular template. Mode 'back-to-back' makes two primers that sit side by side and point away from
-  // the change (Q5-style: amplify the whole plasmid, then ligate the ends); mode 'overlap' makes a pair that
-  // are complementary to each other and carry the change in the middle (QuikChange-style).
+  // the change (amplify the whole plasmid, then ligate the ends); mode 'overlap' makes a pair that
+  // are complementary to each other and carry the change in the middle (whole-plasmid amplification with a complementary pair).
   function designMutagenesis(doc, change, opts) {
     const o = Object.assign({ mode: 'back-to-back', targetTm: 60, minLen: 18, maxLen: 35, conditions: null }, opts || {});
     const seq = doc.seq, n = seq.length;
@@ -296,7 +322,7 @@
     if (!doc.circular) throw new Error('Mutagenesis primers are designed for a circular plasmid.');
     if (!(from >= 0 && to >= from && to <= n)) throw new Error('Choose the bases to change inside the sequence first.');
     const warnings = [];
-    const tmOf = s => pr.tm(s, o.conditions);
+    const tmOf = s => thermo.tm(s, o.conditions).tm;
     // the shortest stretch (starting at `at`, going in `dir`) whose Tm reaches the target
     const grow = (at, dir) => {
       for (let len = o.minLen; len <= o.maxLen; len++) {
@@ -309,7 +335,10 @@
     if (o.mode === 'overlap') {
       const left = grow(from, -1), right = grow(to, 1);
       const fwd = left + rep + right;
-      primers = [{ name: 'mut-fwd', seq: fwd, role: 'forward, carries the change' }, { name: 'mut-rev', seq: dna.reverseComplement(fwd), role: 'reverse, complementary to the forward primer' }];
+      // the two primers are complementary to each other, so the whole primer pairs perfectly with its partner: that is
+      // the Tm given (role 'whole primer'); each flank's own Tm is given too, since the flanks are what pair with the template
+      const flanks = { tmLeft: tmOf(left), tmRight: tmOf(right), left, right };
+      primers = [Object.assign({ name: 'mut-fwd', seq: fwd, role: 'forward, carries the change', whole: fwd }, flanks), Object.assign({ name: 'mut-rev', seq: dna.reverseComplement(fwd), role: 'reverse, complementary to the forward primer', whole: fwd }, { tmLeft: flanks.tmRight, tmRight: flanks.tmLeft, left: dna.reverseComplement(right), right: dna.reverseComplement(left) })];
       if (fwd.length > 45) warnings.push('The primers are ' + fwd.length + ' bases long; very long primers may need PAGE purification.');
     } else {
       const down = grow(to, 1);                              // anneals just after the change
@@ -320,7 +349,7 @@
       ];
       if (Math.abs(tmOf(down) - tmOf(up)) > 3) warnings.push('The two annealing regions differ by more than 3 °C.');
     }
-    const result = primers.map(p => Object.assign({}, p, { length: p.seq.length, tm: p.annealed ? tmOf(p.annealed) : NaN }));
+    const result = primers.map(p => Object.assign({}, p, { length: p.seq.length, tm: p.annealed ? tmOf(p.annealed) : tmOf(p.whole), tmPart: p.annealed ? 'pairing part' : 'whole primer (paired with the other primer)' }));
     return { primers: result, mode: o.mode, warnings, replacementLength: rep.length, delta: rep.length - (to - from) };
   }
 

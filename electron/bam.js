@@ -49,6 +49,11 @@ function* blocks(fd) {
 // flag, cigar (array of [length, op]), seq (string), qual (Buffer of Phred values) and name. Return false from onRecord to stop early.
 const MAX_RECORD = 64 * 1024 * 1024;
 function scan(path, onHeader, onRecord) {
+  // a file cut short or damaged makes a read run past its end; that is reported in plain words, never as a raw range error
+  try { scanFile(path, onHeader, onRecord); }
+  catch (e) { if (e instanceof RangeError) throw new Error('This BAM file is damaged or cut short.'); throw e; }
+}
+function scanFile(path, onHeader, onRecord) {
   const fd = fs.openSync(path, 'r');
   try {
     let data = Buffer.alloc(0), off = 0, haveHeader = false;

@@ -1,0 +1,700 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": true,
+      "features": [
+        {
+          "locations": [
+            [
+              99,
+              190,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat0"
+            ],
+            "note": [
+              "feature number 0"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              379,
+              500,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat1"
+            ],
+            "note": [
+              "feature number 1"
+            ]
+          },
+          "strand": -1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              659,
+              810,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat2"
+            ],
+            "note": [
+              "feature number 2"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              939,
+              970,
+              1
+            ],
+            [
+              999,
+              1090,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat3"
+            ],
+            "note": [
+              "feature number 3"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              1219,
+              1430,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat4"
+            ],
+            "note": [
+              "feature number 4"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              1559,
+              1650,
+              -1
+            ],
+            [
+              1499,
+              1530,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat5"
+            ],
+            "note": [
+              "feature number 5"
+            ]
+          },
+          "strand": -1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              1779,
+              1900,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat6"
+            ],
+            "note": [
+              "feature number 6"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              2059,
+              2210,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat7"
+            ],
+            "note": [
+              "feature number 7"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              2339,
+              2520,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat8"
+            ],
+            "note": [
+              "feature number 8"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              2619,
+              2830,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat9"
+            ],
+            "note": [
+              "feature number 9"
+            ]
+          },
+          "strand": -1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              2899,
+              2930,
+              1
+            ],
+            [
+              2959,
+              3050,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat10"
+            ],
+            "note": [
+              "feature number 10"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              3179,
+              3300,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat11"
+            ],
+            "note": [
+              "feature number 11"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              3459,
+              3610,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat12"
+            ],
+            "note": [
+              "feature number 12"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              3739,
+              3920,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat13"
+            ],
+            "note": [
+              "feature number 13"
+            ]
+          },
+          "strand": -1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              4019,
+              4230,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat14"
+            ],
+            "note": [
+              "feature number 14"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              4299,
+              4390,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat15"
+            ],
+            "note": [
+              "feature number 15"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              4639,
+              4730,
+              -1
+            ],
+            [
+              4579,
+              4610,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat16"
+            ],
+            "note": [
+              "feature number 16"
+            ]
+          },
+          "strand": -1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              4859,
+              4890,
+              1
+            ],
+            [
+              4919,
+              5010,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat17"
+            ],
+            "note": [
+              "feature number 17"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              5139,
+              5320,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat18"
+            ],
+            "note": [
+              "feature number 18"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              5419,
+              5630,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat19"
+            ],
+            "note": [
+              "feature number 19"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              5699,
+              5790,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat20"
+            ],
+            "note": [
+              "feature number 20"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              5979,
+              6100,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat21"
+            ],
+            "note": [
+              "feature number 21"
+            ]
+          },
+          "strand": -1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              6259,
+              6410,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat22"
+            ],
+            "note": [
+              "feature number 22"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              6539,
+              6720,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat23"
+            ],
+            "note": [
+              "feature number 23"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              6819,
+              6850,
+              1
+            ],
+            [
+              6879,
+              6970,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat24"
+            ],
+            "note": [
+              "feature number 24"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              7099,
+              7190,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat25"
+            ],
+            "note": [
+              "feature number 25"
+            ]
+          },
+          "strand": -1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              7379,
+              7500,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat26"
+            ],
+            "note": [
+              "feature number 26"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              7719,
+              7810,
+              -1
+            ],
+            [
+              7659,
+              7690,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat27"
+            ],
+            "note": [
+              "feature number 27"
+            ]
+          },
+          "strand": -1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              7939,
+              8120,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat28"
+            ],
+            "note": [
+              "feature number 28"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              8219,
+              8430,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat29"
+            ],
+            "note": [
+              "feature number 29"
+            ]
+          },
+          "strand": -1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              8499,
+              8590,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat30"
+            ],
+            "note": [
+              "feature number 30"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              8779,
+              8810,
+              1
+            ],
+            [
+              8839,
+              8930,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat31"
+            ],
+            "note": [
+              "feature number 31"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              9059,
+              9210,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat32"
+            ],
+            "note": [
+              "feature number 32"
+            ]
+          },
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              9339,
+              9520,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "feat33"
+            ],
+            "note": [
+              "feature number 33"
+            ]
+          },
+          "strand": -1,
+          "type": "misc_feature"
+        }
+      ],
+      "length": 10000,
+      "molecule": "DNA",
+      "name": "synBig",
+      "seqSha256": "4753a6b68eaf5091f80e3a760c0967b4a405265f1140b4d34c027e105eb13978"
+    }
+  ]
+}

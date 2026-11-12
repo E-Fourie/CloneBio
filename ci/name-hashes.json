@@ -1,0 +1,241 @@
+{
+  "salt": "clonebio-names-v1",
+  "algo": "sha256",
+  "note": "Salted hashes of names of other software products, tools and services. Names are never stored in the repository. Add one with scripts/name-hash.js.",
+  "entries": [
+    {
+      "hash": "034f7f8824717e02a2bb2ae563fa0b2685a6c9682c15e95a267ea9f310191455",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "0a16133508c7376f03fac9df3b5c7663d111e6ad13504c741f86393b6c8cae61",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "2ec6e4ac42f4c4f9820d1f04e6feeeffb31ef3d548e045d9ea01dae1ed1bc689",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "3aa7328e73e2327aa7132e3f26f21b7a1b764d17502b44c656752eabbcb9f79d",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "3b18eaa2a251b791ea0149ee3aecfb9cdff6f63cfa2fb353489a72e375d957f6",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "3d9722ee3cd2ce5bf4ca400d70ae2c6b0a018473106c5f3ed806408d530898fb",
+      "kind": "source",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "4534a0333699550bfad7717d11634bc4b46ecf9ed4461c8b1011b758097ec24c",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "456e662c8c781f7039ca57e551842375a47b6f56256b0531793ad10fe31c1c78",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "48160153a0d871d08b08b29c1261eff3a9963fc62b31dadea318811401017742",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "509297772f96aedd50679d69a02b8acb6f8d4887d7a5daaf303dc63f3fd9beb4",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "540666d10d53fd288bb101be61e2f43180538d0d72fd9c9a0c554a7fb7aee05f",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "55b259c814c4acfdc7bc27e42c2f7f051eecfc558b94e2a1f95842eb2ac44ca8",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "55c6a51f90a7c7ccde9ac0d9c26a31d5622f9f5f7080094190b449e7b70f3442",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "5735e836d42d1c389f8a0ddef6f2a3e0a350b74aff863e5799bcaa1d9605e868",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "672aa40b3793897892c32946f4a2fe6d9fd108624caafb4bb501efd56416cfc0",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "6c46cdb63b2f8544c5acad513d51cf53a115bdc2a32c4d8f8f54265e6180a94c",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "6ce6350362d162453ece7ce0e9d317f1e882fbcd14b41e098bbd6e42f868a708",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "6fca9c9a4a58052191d4dc58bcd4b1c5059e5ebf0eb4dd6586dd7c1fc257337a",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "846211adf2e96fe2ae23fe0aa3a7be506a0e1753579a3c4ba9672756ba17c606",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "8a65fa23828a7628bba17e201618032c27bb3945a675f6919c7bd3cfc6c5e38e",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "9bb39f53f4f1aef0a052c6b79541b8844d81482912acf1e4879bfaa71db9cdd6",
+      "kind": "service",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "9f2abd77545b2c0db403fb1a2bc16a9e3146e17183c056115ee90e9e40a84393",
+      "kind": "source",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "9f9f424e891673f2e15789206890aec001519627f20a88702c8fccc03dee62bf",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "a5f92b88ba39f8633e40037f6941b060fd16ae38763a12afa9ffd2e2ab8d4c45",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "b43a8973f7e47f48dd95b6f16abefb5cd1a9d0af2ce9af196538126823d53fc4",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "b91047b49304c55c0d31420591be7dc6ee1c02604dad9aa79d2f22c6a8c1b661",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "b9a57b4dcc0ecb0b410084ae64bb4520eb83f0dadab2a996fe6bf0714d17e830",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "be25cee3f285fba095efc2101624ac8239e7e646e22a728b29037aa44f7f67a0",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "c06714ebe927433cc35b58747d318ebab243d739213526d0db335c9bb55426fe",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "c9ce642a56e958f58cb010a5e3bf7ce98278cb7df1fbca00e520d37016399496",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "d1915badd2fee4355bc5d00ad0be3977364417c45c7593b1dab0e97691cd948a",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "d30c86be0317ceed345ed6ca79938c13f0eb596c4f016b31d1cfb26af607c164",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "d54bff5f4bd6cb7cffbad2c0b84cbff461f99747fd5d1e462959c2dd8f7ea1f9",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "dc257c75e543f08a99d715efd984cda4f7c3706151aacd213a7f6846f5d0136e",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "e0de24e36b49f8f39f74093dd1fcc34e4dd96891242b45c2b973ed0cb00d82f9",
+      "kind": "source",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "e244895c460096490273cdd5a7101d67eebc78715f039293feb23a7f0f415eac",
+      "kind": "tool",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "e7814c780435361048bdab9633c1e7d326d7960b723168ceab9dc73a9898cf0d",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "eb9c1f275f3676e6dd739df36e46ecfa6b26fce2d99750575939d822e8ce2281",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    },
+    {
+      "hash": "fb768e4350f80a8bcb5a4afea14f1e2c1daf9fcd26ef2958045419da47ed1b1b",
+      "kind": "product",
+      "added": "2026-11-12",
+      "ref": "WAVE0-F14"
+    }
+  ]
+}

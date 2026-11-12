@@ -1,3 +1,4 @@
+// @ts-check
 // Virtual restriction digests: which fragments an enzyme mix makes from a sequence, with what ends,
 // and which cut sites deserve a second look because of methylation.
 //
@@ -10,12 +11,13 @@
 //
 // A fragment's length is counted along the top strand between cuts, the way sizes are read from a gel.
 // `from` and `to` are boundaries as in dna.js; a fragment over the origin of a circular sequence has from > to.
-(function (root, factory) {
+(/** @param {{ CloneBio?: any, CloneBioData?: any }} root @param {Function} factory */ function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const enz = (typeof module === 'object' && module.exports) ? require('./enzymes.js') : root.CloneBio.enzymes;
   const meth = (typeof module === 'object' && module.exports) ? require('./methylation.js') : root.CloneBio.methylation;
   const api = factory(dna, enz, meth);
   if (typeof module === 'object' && module.exports) module.exports = api;
+  // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).digest = api;
 })(typeof self !== 'undefined' ? self : this, function (dna, enz, meth) {
   const MAX_PARTIAL_CUTS = 14;
@@ -56,7 +58,8 @@
     // dam / dcm: whose methylation to assume (a dam+ dcm+ strain by default); skipBlocked: leave blocked sites uncut
     const o = Object.assign({ partial: false, dam: true, dcm: true, skipBlocked: false }, opts || {});
     const seq = doc.seq, n = seq.length, circular = !!doc.circular;
-    const unknown = [], notes = [], perEnzyme = [], cuts = [];
+    /** @type {any[]} */ const perEnzyme = [];
+    const unknown = [], notes = [], cuts = [];
     const marks = meth.methylated(seq, circular);
     const seen = new Set();
     for (const name of names) {
@@ -116,7 +119,7 @@
       fragments.push(Object.assign(frag(first.pos, first.pos, first, first), { length: n, linearised: true }));
     } else {
       // every piece between two cuts or the molecule's own ends, except the whole uncut molecule
-      const ends = [{ pos: 0, end: true }].concat(points, [{ pos: n, end: true }]);
+      const ends = /** @type {any[]} */ ([{ pos: 0, end: true }]).concat(points, [{ pos: n, end: true }]);
       for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
         if (i === 0 && j === ends.length - 1) continue;
         const a = ends[i], b = ends[j];

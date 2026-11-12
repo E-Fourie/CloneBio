@@ -1,3 +1,4 @@
+// @ts-check
 // Which restriction enzymes are blocked by the Dam and Dcm methylation of common E. coli strains.
 //
 //   const m = CloneBio.methylation;
@@ -12,10 +13,11 @@
 // The enzyme list is from the manufacturers' published methylation-sensitivity tables (Takara Bio, Promega),
 // which agree where they overlap. It covers the enzymes they document, not every enzyme: an enzyme missing from
 // it has simply not been listed here, so the supplier's own notes remain the final word.
-(function (root, factory) {
+(/** @param {{ CloneBio?: any, CloneBioData?: any }} root @param {Function} factory */ function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const api = factory(dna);
   if (typeof module === 'object' && module.exports) module.exports = api;
+  // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).methylation = api;
 })(typeof self !== 'undefined' ? self : this, function (dna) {
   const DAM = ['AccIII', 'BclI', 'ClaI', 'FbaI', 'MboI', 'MboII', 'MflI', 'NruI', 'TaqI', 'XbaI'];

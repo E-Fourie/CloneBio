@@ -1,0 +1,13 @@
+{
+  "format": "fasta",
+  "records": [
+    {
+      "circular": false,
+      "features": [],
+      "length": 35,
+      "molecule": "protein",
+      "name": "prot",
+      "seqSha256": "81b0a81fcc9a5f099abef2dc1186a29ffcc43d71ef63bc30d2d9fef3206c59de"
+    }
+  ]
+}

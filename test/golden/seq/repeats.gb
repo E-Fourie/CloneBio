@@ -1,0 +1,11 @@
+LOCUS       synRepeat           129 bp    DNA    linear   SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synRepeat
+FEATURES             Location/Qualifiers
+     repeat_region   26..29
+                     /rpt_type=tandem
+ORIGIN
+        1 gattacaaaa aaaaaaaaaa aaaaacgcgg tgtgtgtgtg tgtgtgtgtg tgtgtgtgtt
+       61 tttttttttg gatccacgta cacgtacacg tacacgtaca cgtacacgta cacgtacacg
+      121 taccccccc
+//
