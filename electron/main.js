@@ -9,6 +9,7 @@ const { writeFileAtomic } = require('./atomic.js');
 const savefile = require('./savefile.js');
 const stateFiles = require('./statefiles.js');
 const rootsLib = require('./roots.js');
+const draftsLib = require('./drafts-host.js');
 const ids = require('../app/js/core/ids.js').create();
 
 const ALLOWED = new Set(EXT.DIALOG);
@@ -135,14 +136,9 @@ function createWindow() {
     child.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
     child.webContents.on('will-navigate', e => e.preventDefault());
   });
-  // The page asks to stay open when it has unsaved edits; let the user decide.
-  win.webContents.on('will-prevent-unload', e => {
-    const choice = dialog.showMessageBoxSync(win, {
-      type: 'warning', buttons: ['Keep editing', 'Discard changes and close'], defaultId: 0, cancelId: 0,
-      message: 'You have changes that are not saved.', detail: 'If you close now they will be lost.'
-    });
-    if (choice === 1) e.preventDefault();
-  });
+  // Closing with unsaved edits to existing files asks what to do; nothing is ever thrown away without a word.
+  win.on('close', onWindowClose);
+  win.on('focus', () => folderSvc.rescanAll(5000));
   win.on('closed', () => { win = null; rendererReady = false; });
 }
 
@@ -381,38 +377,89 @@ ipcMain.handle('bam:analyze', async (_e, q) => {
 });
 ipcMain.on('blast:cancel', () => { if (blastJob) blastJob.cancelled = true; });
 
-const SKIP_DIRS = new Set(['node_modules', '.git']);
-const MAX_LISTED = 5000;
-async function listFolder(root) {
-  const wanted = new Set(EXT.ALL), entries = [];
-  async function walk(dir, depth) {
-    let items;
-    try { items = await fs.readdir(dir, { withFileTypes: true }); } catch (_) { return; }
-    items.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    for (const it of items) {
-      if (entries.length >= MAX_LISTED || it.name.startsWith('.')) continue;
-      const full = path.join(dir, it.name);
-      if (it.isDirectory()) { if (depth < 4 && !SKIP_DIRS.has(it.name)) await walk(full, depth + 1); }
-      else if (it.isFile() && wanted.has(path.extname(it.name).slice(1).toLowerCase())) entries.push({ name: it.name, rel: path.relative(root, full), path: full });
+// ── unsaved work: drafts of new documents, recovery copies of edits to existing files, and the question at quit ──
+const draftHost = draftsLib.create({
+  userData: () => app.getPath('userData'), documents: () => app.getPath('documents'),
+  trash: p => shell.trashItem(p), stampOf: p => diskState.get(realKeySync(p)) || null
+});
+const realKeySync = p => { try { return fsSync.realpathSync(p); } catch (_) { return p; } };
+let dirtyInfo = { count: 0, names: [] }, closeConfirmed = false, quitting = false;
+ipcMain.on('app:dirty', (_e, info) => { dirtyInfo = { count: Number(info && info.count) || 0, names: Array.isArray(info && info.names) ? info.names.slice(0, 20).map(String) : [] }; });
+ipcMain.handle('drafts:write', (_e, a) => {
+  const r = draftHost.writeDraft({ path: a && a.path, name: a && a.name, text: a && a.text });
+  roots.addFile(r.path);
+  return r;
+});
+ipcMain.handle('drafts:discard', (_e, p) => draftHost.discardDraft(p));
+ipcMain.handle('drafts:folder', () => {                // the Drafts folder, granted so it can be shown beside the benches
+  const f = roots.addFolder(draftHost.draftsDir());
+  return { rootId: f.rootId, path: f.path, name: path.basename(f.path), exists: true };
+});
+ipcMain.handle('recovery:write', (_e, a) => (granted(a && a.path) ? draftHost.writeRecovery({ path: a.path, text: a.text, dirtySince: a.dirtySince }) : null));
+ipcMain.handle('recovery:clear', (_e, p) => { if (typeof p === 'string') draftHost.clearRecovery(p); return true; });
+ipcMain.handle('recovery:shelve', (_e, p) => (typeof p === 'string' ? draftHost.shelve(p) : false));
+// At start: every recovery copy is looked at. Where another program changed the file since the edits began, the person chooses.
+ipcMain.handle('recovery:scan', async () => {
+  const out = [];
+  for (const item of draftHost.scan()) {
+    if (item.status === 'conflict') {
+      const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', noLink: true, message: '"' + item.name + '" was changed by another program after you made edits that were never saved.', detail: 'You can keep your edits (saving will then ask before replacing the other version), open the file as it is now, or open both.', buttons: ['Keep my edits', 'Open the file as it is now', 'Open both'], defaultId: 0, cancelId: 0 });
+      item.choice = ['mine', 'theirs', 'both'][r.response] || 'mine';
+      if (item.choice === 'theirs') { draftHost.shelve(item.path); continue; }
     }
+    // Save then checks the disk against what the file looked like when the edits began
+    if (item.base) { const real = await realKey(item.path); diskState.set(real, { stamp: item.base, style: item.style || undefined }); }
+    delete item.style;
+    out.push(item);
   }
-  await walk(root, 0);
-  return { name: path.basename(root), path: root, entries, truncated: entries.length >= MAX_LISTED };
+  return out;
+});
+async function onWindowClose(e) {
+  if (closeConfirmed || !dirtyInfo.count || !win || win.isDestroyed()) return;
+  e.preventDefault();
+  const n = dirtyInfo.count, shown = dirtyInfo.names.slice(0, 3).map(x => '"' + x + '"').join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '');
+  const r = await dialog.showMessageBox(win, { type: 'warning', noLink: true, message: n === 1 ? 'You have changes that are not saved.' : 'You have ' + n + ' documents with changes that are not saved.', detail: shown + '\nQuit and keep your unsaved changes, and they will be here again next time. Or save them now.', buttons: ['Quit and keep my unsaved changes for next time', 'Save all', 'Cancel'], defaultId: 0, cancelId: 2 });
+  if (r.response === 2) { quitting = false; return; }
+  const wait = channel => new Promise(resolve => { const t = setTimeout(() => { ipcMain.removeListener(channel, f); resolve(null); }, 20000); const f = (_ev, v) => { clearTimeout(t); resolve(v); }; ipcMain.once(channel, f); });
+  if (r.response === 1) {
+    win.webContents.send('app:save-all');
+    const left = await wait('app:saved-all');
+    if (left) { quitting = false; return; }                          // something was not saved (cancelled or failed): stay open
+  } else {
+    win.webContents.send('app:flush-drafts');
+    await wait('app:flushed');
+  }
+  closeConfirmed = true;
+  if (quitting) app.quit(); else if (win && !win.isDestroyed()) win.close();
 }
-ipcMain.handle('folder:choose', async () => {
+// ── folders as the library: listed a page at a time, read header-only, indexed, watched ──
+const foldersLib = require('./folders.js');
+const readDeviceId = () => { try { return JSON.parse(fsSync.readFileSync(path.join(app.getPath('userData'), 'device-state.json'), 'utf8')).deviceId || ''; } catch (_) { return ''; } };
+const folderSvc = foldersLib.create({
+  roots, userData: () => app.getPath('userData'), deviceId: readDeviceId,
+  emit: (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); }
+});
+ipcMain.handle('folders:add', async () => {
   const r = await dialog.showOpenDialog({ properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths.length) return null;
-  roots.addFolder(r.filePaths[0]);       // remembered: the folder is still there after a restart
-  return listFolder(r.filePaths[0]);
+  const f = roots.addFolder(r.filePaths[0]);            // remembered: the folder is still there after a restart
+  return { rootId: f.rootId, path: f.path, name: path.basename(f.path) || f.path, exists: true };
 });
-ipcMain.handle('folder:refresh', async (_e, root) => (typeof root === 'string' && roots.folderByPath(root) ? listFolder(root) : null));
-ipcMain.handle('folder:read', async (_e, p) => {
-  let full = path.resolve(String(p));
-  // judged on the real location, so a link inside the folder that points outside it does not count, and a drive root works
-  try { full = fsSync.realpathSync(full); } catch (_) { /* a missing file is reported by readPath */ }
-  const inside = !!roots.rootOf(full);
-  if (!inside) return { name: path.basename(full), path: full, error: 'This file is not in an open folder.' };
-  return readPath(full);
+ipcMain.handle('folders:roots', () => roots.folders());
+ipcMain.handle('folders:remove', (_e, rootId) => { folderSvc.close(rootId); roots.removeFolder(String(rootId)); return true; });
+ipcMain.handle('folders:locate', async (_e, rootId) => {
+  const r = await dialog.showOpenDialog({ properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths.length) return null;
+  folderSvc.close(rootId);
+  return roots.relocate(String(rootId), r.filePaths[0]);
+});
+ipcMain.handle('folders:list', (_e, rootId, rel, cursor) => folderSvc.listDir(String(rootId), rel, cursor));
+ipcMain.handle('folders:details', (_e, rootId, rels) => folderSvc.details(String(rootId), rels));
+ipcMain.handle('folders:find', (_e, rootId, q) => folderSvc.find(String(rootId), q));
+ipcMain.handle('folders:read', async (_e, rootId, rel) => {
+  const abs = folderSvc.resolve(String(rootId), rel);
+  if (!abs) return { name: path.basename(String(rel)), path: String(rel), error: 'This file is not in an open folder.' };
+  return readPath(abs);
 });
 
 ipcMain.handle('file:open', async () => {
@@ -445,7 +492,7 @@ async function writeSequenceFile(target, text) {
   let force = false, skipBackup = false;
   for (;;) {
     const r = await savefile.saveFileSafely(target, bytes, { baseline: state.stamp || null, force, skipBackup, backupDir: backupDir(), session: saveSession });
-    if (r.status === 'ok') { diskState.set(r.path, { stamp: r.stamp, style: state.style || savefile.styleOf(bytes) }); return true; }
+    if (r.status === 'ok') { diskState.set(r.path, { stamp: r.stamp, style: state.style || savefile.styleOf(bytes) }); folderSvc.noteOwnWrite(r.path, r.stamp.sha256); draftHost.clearRecovery(r.path); return true; }
     if (r.status === 'conflict') {
       const i = await ask('"' + name + '" was changed by another program since you opened it.', 'Your version has not been saved. If you replace the file, the version now on disk is first kept as a backup.', ['Cancel', 'Save a copy…', 'Replace the file with my version']);
       if (i === 1) return 'copy'; if (i === 2) { force = true; continue; } return false;
@@ -593,11 +640,15 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     roots.load();
+    // leftovers of interrupted saves, and edits shelved more than 30 days ago
+    try { draftHost.pruneShelf(); draftHost.cleanTemps(roots.folders().map(f => f.path).concat([path.join(app.getPath('documents'), 'CloneBio', 'Drafts')])); } catch (_) { /* housekeeping only */ }
     loadSavedTheme();
     loadRecent();
     buildMenu();
     createWindow();
     deliver(pendingPaths.splice(0).concat(pathsFromArgv(process.argv)));
+    try { require('electron').powerMonitor.on('resume', () => folderSvc.rescanAll(0)); } catch (_) { /* no power events here */ }
+    app.on('before-quit', () => { quitting = true; folderSvc.closeAll(); });
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

@@ -11,7 +11,8 @@
 if (process.env.NODE_TEST_CONTEXT) return;
 const path = require('node:path');
 const assert = require('node:assert');
-const { app, BrowserWindow, dialog } = require('electron');
+const { app, BrowserWindow, dialog, shell } = require('electron');
+const fs = require('node:fs');
 
 const userData = process.env.CLONEBIO_E2E_USER_DATA, documents = process.env.CLONEBIO_E2E_DOCUMENTS;
 if (!userData) { console.error('CLONEBIO_E2E_USER_DATA is not set'); process.exit(2); }
@@ -23,6 +24,9 @@ dialog.showMessageBox = async (a, b) => { const o = b || a; dialogs.shown.push(o
 dialog.showMessageBoxSync = (a, b) => { const o = b || a; dialogs.shown.push(o); return dialogs.message(o); };
 dialog.showOpenDialog = async (a, b) => { const o = b || a; const p = dialogs.open(o); return { canceled: !p || !p.length, filePaths: p || [] }; };
 dialog.showSaveDialog = async (a, b) => { const o = b || a; const p = dialogs.save(o); return { canceled: !p, filePath: p || undefined }; };
+
+// the system trash is not touched by tests: a trashed file is simply deleted
+shell.trashItem = async p => { fs.unlinkSync(p); };
 
 const scenario = require(path.resolve(process.argv[2]));
 const phase = Number(process.argv[3] || 0);

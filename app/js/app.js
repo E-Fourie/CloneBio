@@ -211,7 +211,12 @@
     const i = tabs.findIndex(t => t.id === id);
     if (i < 0) return;
     const t = tabs[i];
-    if (t.dirty && !window.confirm('"' + t.name + '" has changes that are not saved. Close it anyway?')) return;
+    const empty = t.doc && !fileOf(t) && CB.store.drafts.isEmptyDoc(docOf(t));
+    if (t.dirty && !empty && !window.confirm('"' + t.name + '" has changes that are not saved. Close it anyway?' + (t.draft ? '\n\nA copy stays in your Drafts folder.' : ''))) return;
+    draftScheduler.cancel(t.id);
+    if (Host.recovery && t.doc && t.dirty && fileOf(t)) Host.recovery.clear(fileOf(t));        // closed on purpose: the edits are let go
+    if (Host.drafts && t.draft && empty) { Host.drafts.discard(t.draft); t.draft = null; }      // nothing was left in it
+    reloadTimers.delete(t);
     if (t.bench) t.bench.destroy();
     if (t.host) t.host.remove();
     const space = t.space;
@@ -325,37 +330,92 @@
     return row;
   }
 
-  // The open items are kept (about a second after any change) so an update, a restart or a crash does not lose them. Unsaved edits come back unsaved.
-  let sessionTimer = 0;
-  function saveSession() {
+  // ── the open tabs, and unsaved work kept as files ──
+  // The list of open tabs is kept in device-state.json (which file each one is, not what is in it). A saved file is read again from where it
+  // is at the next start. Unsaved work is never only in memory: a new document with content is a real file in the Drafts folder, and edits
+  // to an existing file are kept as a recovery copy (see electron/drafts-host.js); both come back at the next start.
+  const fileOf = t => t.savePath || t.path || null;
+  const docOf = t => (t.bench && t.bench.getDoc ? t.bench.getDoc() : t.doc);
+  const STUB_KINDS = ['gel', 'gelimage', 'alignment', 'cloning', 'cellcount'];
+  let tabsTimer = 0;
+  function tabRecords() {
+    const records = [], kept = [];
+    for (const t of tabs) {
+      let rec = null;
+      if (t.doc && !t.callDoc) {
+        const file = fileOf(t), d = docOf(t);
+        if (file) rec = { kind: 'doc', path: file };
+        else if (t.draft) rec = { kind: 'doc', draft: t.draft };
+        else if (!t.dirty && CB.store.drafts.isEmptyDoc(d)) rec = { kind: 'doc', blank: true, molecule: d.molecule, name: t.name };      // a new, empty sequence
+      } else if (t.gelimage && (t.pending || (t.bench && t.bench.hasImage()))) rec = null;             // a picture is too big to keep here
+      else { const k = STUB_KINDS.find(x => t[x]); if (k) rec = { kind: k, name: t.name }; }
+      if (!rec) continue;
+      rec.space = t.space; if (t.pinned && !rec.path) rec.pinned = true;
+      records.push(rec); kept.push(t);
+    }
+    return { records, kept };
+  }
+  function saveTabs() {
+    const { records, kept } = tabRecords();
+    device.tabs = records; device.activeTab = kept.indexOf(activeTab()); device.tabsSaved = true;
+    device.activeSpace = activeSpace;
+    CB.libraryStore.touchDevice();
+  }
+  const scheduleTabs = () => { clearTimeout(tabsTimer); tabsTimer = setTimeout(saveTabs, 500); };
+
+  const draftScheduler = CB.store.drafts.createScheduler({}, id => { const t = tabs.find(x => x.id === id); if (t) writeUnsaved(t); });
+  let draftWarned = false;
+  async function writeUnsaved(t) {
+    if (!t.doc || !t.dirty || !Host.drafts || !Host.recovery || t.callDoc) return;
+    const cur = docOf(t), file = fileOf(t);
     try {
-      const items = [], kept = [];
-      for (const t of tabs) {
-        if (t.doc && !t.callDoc) { items.push({ k: 'doc', name: t.name, path: t.path || null, space: t.space, dirty: !!t.dirty, doc: t.bench && t.bench.getDoc ? t.bench.getDoc() : t.doc }); kept.push(t); }
-        else if (t.gelimage && (t.pending || (t.bench && t.bench.hasImage()))) continue;      // a picture is too big to keep here
-        else if (t.cellcount) { items.push({ k: 'cellcount', name: t.name, space: t.space }); kept.push(t); }        // the pictures are too big to keep, so it comes back empty
-        else if (t.gel || t.gelimage || t.alignment || t.cloning) { items.push({ k: t.gel ? 'gel' : t.gelimage ? 'gelimage' : t.alignment ? 'alignment' : 'cloning', name: t.name, space: t.space }); kept.push(t); }
+      if (file) await Host.recovery.write({ path: file, text: CB.formats.writeGenBank(cur), dirtySince: t.dirtySince });
+      else if (!CB.store.drafts.isEmptyDoc(cur)) {
+        if (!t.draftId) t.draftId = ids.next();
+        const res = await Host.drafts.write({ path: t.draft || null, name: cur.name, text: CB.formats.writeGenBank(CB.store.drafts.stampNew(cur, t.draftId, new Date().toISOString())) });
+        const first = !t.draft;
+        t.draft = res.path;
+        if (first) { scheduleTabs(); offerDraftsFolder(); }
       }
-      const act = activeTab(), S = CB.session;
-      // when the open documents are too big to keep, leave out the ones whose files already hold them, then the smallest-first rest, and say so
-      let packed = S.pack(items, { extra: { activeSpace } });
-      let data = S.serialise(items, packed, act ? kept.indexOf(act) : -1, { activeSpace });
-      try { localStorage.setItem(SESSION_KEY, data); }
-      catch (_) {
-        // the store refused (it can be smaller than expected): try again with half the room
-        packed = S.pack(items, { cap: S.DEFAULT_CAP / 2, extra: { activeSpace } });
-        data = S.serialise(items, packed, act ? kept.indexOf(act) : -1, { activeSpace });
-        localStorage.setItem(SESSION_KEY, data);
-      }
-      warnSession(S.warning(packed.dropped));
-    } catch (_) {
-      warnSession('CloneBio could not keep your open documents for the next start. Save anything that matters to a file.');
+      draftWarned = false;
+    } catch (e) {
+      if (!draftWarned) { draftWarned = true; say('CloneBio could not keep a copy of "' + t.name + '" for the next start. Save it to a file so nothing is lost.'); }
     }
   }
-  // said once for each different message, so a document that stays too big does not repeat it at every change
-  let lastSessionWarning = '';
-  function warnSession(text) { if (!text) { lastSessionWarning = ''; return; } if (text !== lastSessionWarning) { lastSessionWarning = text; say(text); } }
-  const scheduleSession = () => { clearTimeout(sessionTimer); sessionTimer = setTimeout(saveSession, 900); };
+  // the first time a draft exists, its folder is shown beside the bench so the person sees it
+  async function offerDraftsFolder() {
+    if (device.window.draftsOffered || !Host.drafts || !Host.folderModel) return;
+    device.window.draftsOffered = true; CB.libraryStore.touchDevice();
+    try {
+      const r = await Host.drafts.folder();
+      const sp = spaceOf(activeSpace);
+      if (r && !spaces.some(z => (z.folders || []).some(x => x.rootId === r.rootId))) { setFolders(sp, folderRoots(sp).concat([r])); saveDevice(); currentFolder = null; render(); }
+    } catch (_) { /* the draft is still a file; it just is not listed */ }
+  }
+  // what the desktop needs to know for the question at quit: how many existing files have edits that are not saved
+  let lastDirty = '';
+  function reportDirty() {
+    const list = tabs.filter(t => t.doc && t.dirty && fileOf(t));
+    const key = JSON.stringify([list.length, list.map(t => t.name)]);
+    if (key !== lastDirty) { lastDirty = key; Host.setDirty({ count: list.length, names: list.map(t => t.name) }); }
+  }
+  function touchUnsaved() {
+    for (const t of tabs) { if (t.doc && t.dirty) { if (!t.dirtySince) t.dirtySince = new Date().toISOString(); draftScheduler.touch(t.id, (docOf(t).seq || '').length); } else if (t.dirtySince) t.dirtySince = null; }
+    reportDirty();
+  }
+  async function flushUnsavedNow() {
+    draftScheduler.flushAll();
+    await Promise.all(tabs.filter(t => t.doc && t.dirty).map(writeUnsaved));
+    saveTabs();
+    await CB.libraryStore.flush();
+  }
+  async function saveAll() {
+    for (const t of tabs.filter(x => x.doc && x.dirty && fileOf(x))) { activeId = t.id; render(); await saveActive(false); }
+    return tabs.filter(t => t.doc && t.dirty && fileOf(t)).length;
+  }
+  Host.onFlushDrafts(async () => { try { await flushUnsavedNow(); } finally { Host.reportFlushed(); } });
+  Host.onSaveAll(async () => { let left = 1; try { left = await saveAll(); } finally { Host.reportSavedAll(left); } });
+
   // A saved file that was open at the last quit is read again from where it is, not from a stored copy, so a change made by another
   // program in the meantime is what the tab shows. A copy kept with unsaved edits stays as it was. If the file is gone, the stored copy
   // is the only one left, so the tab comes back marked unsaved.
@@ -370,7 +430,55 @@
       return r.docs[0];
     } catch (_) { return null; }
   }
-  async function restoreSession() {
+  const stubName = k => ({ gel: 'Simulate Gel', gelimage: 'Gel image', alignment: 'Alignment', cloning: 'Cloning wizards', cellcount: 'Cell Counter' }[k] || k);
+  const baseName = p => String(p).split(/[\\/]/).pop();
+  const validSpace = id => (spaces.some(z => z.id === id) ? id : spaces[0].id);
+  // a tab from a recovery copy: the edits, unsaved, on the file they belong to
+  function tabFromRecovery(rc) {
+    const r = CB.formats.parse('x.gb', new TextEncoder().encode(rc.text));
+    const doc = r.docs[0];
+    nameFromFile(doc, baseName(rc.path), 1);
+    return { name: doc.name, path: rc.path, doc, dirty: true, startDirty: true, restoredEdits: true };
+  }
+  async function restoreTabs() {
+    const recs = Host.recovery ? await Host.recovery.scan().catch(() => []) : [];
+    const byPath = new Map(recs.map(r => [r.path, r])), used = new Set(), made = [];
+    let revived = 0;
+    for (const r of device.tabs) {
+      let t = null;
+      try {
+        if (r.kind === 'doc' && r.path) {
+          const rc = byPath.get(r.path);
+          if (rc) {
+            used.add(rc.path); t = tabFromRecovery(rc); revived++;
+            if (rc.choice === 'both') { const disk = await docFromDisk(r.path, baseName(r.path)); if (disk) { const o = { name: disk.name + ' (on disk)', path: null, doc: disk }; push(o, 0); o.space = validSpace(r.space); made.push({ rec: null, tab: o }); } }
+          } else {
+            const doc = await docFromDisk(r.path, baseName(r.path));
+            if (doc) t = { name: doc.name, path: r.path, doc }; else lostFiles.push(baseName(r.path));
+          }
+        } else if (r.kind === 'doc' && r.draft) {
+          const doc = await docFromDisk(r.draft, baseName(r.draft));
+          if (doc) { t = { name: doc.name, path: null, doc, draft: r.draft, dirty: true, startDirty: true }; revived++; } else lostFiles.push(baseName(r.draft));
+        } else if (r.kind === 'doc' && r.blank) {
+          const protein = r.molecule === 'protein', nm = r.name || (protein ? 'Untitled protein' : 'Untitled');
+          t = { name: nm, path: null, doc: CB.formats.makeDoc({ name: nm.replace(/\s+/g, '_'), molecule: protein ? 'protein' : 'DNA', seq: '', circular: false }) };
+        } else if (STUB_KINDS.includes(r.kind)) t = { name: r.name || stubName(r.kind), path: null, [r.kind]: true };
+      } catch (_) { t = null; }
+      if (!t) continue;
+      push(t, 0);
+      t.space = validSpace(r.space); if (r.pinned) t.pinned = true;
+      made.push({ rec: r, tab: t });
+    }
+    // edits that were kept for files no tab was open on (a crash before the tab list was written)
+    for (const rc of recs) if (!used.has(rc.path)) { const t = tabFromRecovery(rc); push(t, 0); t.space = activeSpace; revived++; made.push({ rec: null, tab: t }); }
+    const want = device.activeTab >= 0 ? device.tabs[device.activeTab] : null;
+    const a = want ? (made.find(m => m.rec === want) || {}).tab : null;
+    if (a) { activeId = a.id; activeSpace = a.space; } else activeId = null;
+    if (revived) restoredNote = revived === 1 ? 'Your unsaved work from last time is back.' : revived + ' documents with unsaved work from last time are back.';
+  }
+  let restoredNote = '';
+  // the old version kept its open tabs in the browser's own storage; until the one-time rescue takes over, that is still read when no list of tabs has been kept yet
+  async function restoreLegacySession() {
     let st = null;
     try { st = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (_) { st = null; }
     if (!st || !Array.isArray(st.items)) return;
@@ -391,15 +499,20 @@
     if (a) { activeId = a.id; activeSpace = a.space; } else { activeId = null; if (spaces.some(z => z.id === st.activeSpace)) activeSpace = st.activeSpace; }
   }
   const lostFiles = [];
-  // a folder bench is listed again at each start; a folder that has gone keeps its bench, with the folder remembered
+  // a folder bench is listed again at each start; a folder that has gone keeps its bench, with the folder remembered and a way to find it again
   async function restoreFolders() {
-    if (!Host.reopenFolder) return;
-    await Promise.all(spaces.filter(z => z.folders && z.folders.length).map(async z => {
-      try { const f = await Host.reopenFolder(z.folders[0].path); if (f) z.folder = f; else z.folderMissing = true; } catch (_) { z.folderMissing = true; }
-    }));
+    if (!Host.reopenFolders || !Host.folderModel) return;
+    for (const z of spaces) {
+      if (!z.folders || !z.folders.length) continue;
+      try {
+        const roots = await Host.reopenFolders(z.folders);
+        z.folder = Host.folderModel(roots);
+        z.folders = roots.map(r => ({ rootId: r.rootId, path: r.path }));
+      } catch (_) { /* the bench opens without its folder */ }
+    }
   }
   function renderTabs() {
-    scheduleSession();
+    scheduleTabs(); touchUnsaved();
     const sp = spaceOf(activeSpace);
     $('sidebar').style.setProperty('--space-c', sp.color);
     syncFolderPane();
@@ -706,6 +819,7 @@
     CB.contextMenu.show([
       { label: 'Rename bench', onClick: () => { if (sp.id !== activeSpace) switchSpace(sp.id); renameSpace(sp.id); } },
       { label: 'Change colour', onClick: () => pickSpaceColour(sp, x, y) },
+      { label: 'Add a folder…', onClick: () => addFolderToBench(sp) },
       { separator: true },
       { label: 'Delete bench', disabled: spaces.length < 2, onClick: () => deleteSpace(sp) }
     ], x, y);
@@ -726,42 +840,85 @@
   const sidebarOpen = () => !$('app').classList.contains('sb-closed');
 
   // ── folder pane ──
+  // A bench can show one or more folders of the person's own files. What is in them is listed by the main process, a page at a time, and
+  // changes made by other programs arrive as events.
   let currentFolder = null;
   const folderAside = $('folder-pane');
+  const entryIsTab = (e, t) => (e.path ? t.path === e.path || t.savePath === e.path : t.name === e.name.replace(/\.[A-Za-z0-9]+$/, '') || t.name === e.name);
+  const readEntry = (model, e) => model.read(e.rootId, e.rel);
+  function folderRoots(sp) { return (sp && sp.folder ? sp.folder.roots : []); }
+  const absPath = (rootId, rel) => { for (const z of spaces) for (const r of folderRoots(z)) if (r.rootId === rootId) return r.path + (rel ? (Host.platform === 'win32' ? '\\' : '/') + rel.split('/').join(Host.platform === 'win32' ? '\\' : '/') : ''); return null; };
+  function setFolders(sp, roots) {
+    sp.folders = roots.map(r => ({ rootId: r.rootId, path: r.path }));
+    sp.folder = roots.length && Host.folderModel ? Host.folderModel(roots) : (sp.folder && roots.length ? sp.folder : null);
+    if (sp.folder && !Host.folderModel) sp.folder.roots = roots.map(r => Object.assign({ missing: false }, r));
+  }
   const folderUi = CB.folderPane(folderAside, {
-    isOpen: (e, f) => tabs.some(t => (e.path ? t.path === e.path : t.name === e.name.replace(/\.[A-Za-z0-9]+$/, '') || t.name === e.name)),
-    onClose: () => { const sp = spaces.find(z => z.folder && z.folder === currentFolder); currentFolder = null; folderAside.hidden = true; if (sp) { if (spaces.length > 1) deleteSpace(sp); else { delete sp.folder; sp.folders = []; saveDevice(); render(); } } },
-    onOpen: async (e, f) => {
-      const file = await f.read(e);
+    isOpen: (e, f) => tabs.some(t => entryIsTab(e, t)),
+    onClose: () => {
+      const sp = spaces.find(z => z.folder && z.folder === currentFolder);
+      currentFolder = null; folderAside.hidden = true;
+      if (!sp) return;
+      const model = sp.folder, gone = folderRoots(sp).slice();
+      if (spaces.length > 1) deleteSpace(sp); else { delete sp.folder; sp.folders = []; saveDevice(); render(); }
+      // a folder no other bench shows stops being watched and is no longer granted
+      for (const r of gone) if (model && !spaces.some(z => (z.folders || []).some(x => x.rootId === r.rootId))) Promise.resolve(model.remove(r.rootId)).catch(() => {});
+    },
+    onOpen: async (e, model) => {
+      const file = await readEntry(model, e);
       addFiles([file]);
       folderUi.refreshMarks();
     },
+    onLocate: async r => {
+      const sp = spaceOf(activeSpace);
+      const found = sp.folder && await sp.folder.locate(r.rootId);
+      if (found) { setFolders(sp, folderRoots(sp).map(x => (x.rootId === r.rootId ? found : x))); saveDevice(); currentFolder = null; render(); }
+    },
+    onRemoveRoot: async r => {
+      const sp = spaceOf(activeSpace), model = sp.folder, rest = folderRoots(sp).filter(x => x.rootId !== r.rootId);
+      if (model) await model.remove(r.rootId);
+      currentFolder = null;
+      if (rest.length) setFolders(sp, rest); else { delete sp.folder; sp.folders = []; }
+      saveDevice(); render();
+    },
     // right-click a file: open it, or open it and put it on the gel straight away (no need to have it open first)
-    onContext: (e, f, x, y) => CB.contextMenu.show([
-      { label: 'Open', onClick: async () => { const file = await f.read(e); addFiles([file]); folderUi.refreshMarks(); } },
+    onContext: (e, model, x, y) => CB.contextMenu.show([
+      { label: 'Open', onClick: async () => { const file = await readEntry(model, e); addFiles([file]); folderUi.refreshMarks(); } },
       { label: 'Open and add to gel', onClick: async () => {
-        const file = await f.read(e);
+        const file = await readEntry(model, e);
         await addFiles([file]);
         folderUi.refreshMarks();
-        const t = tabs.find(z => z.doc && (e.path ? z.path === e.path : z.name === e.name.replace(/\.[A-Za-z0-9]+$/, '') || z.name === e.name));
+        const t = tabs.find(z => z.doc && entryIsTab(e, z));
         if (t) sendToGel(t, { enzymes: [], partial: false, docName: t.name }); else if (activeTab() && activeTab().bench) activeTab().bench.say('Only DNA sequences can go on the gel.');
       } }
     ], x, y)
   });
   async function openFolder() {
-    const f = await Host.openFolder();
-    if (!f) return;
-    // a folder gets a bench of its own, which goes when the folder is closed
-    const existing = spaces.find(z => z.folders && z.folders.some(x => x.path === f.path));
+    const picked = await Host.openFolder();
+    if (!picked) return;
+    const f = picked.root;
+    // a folder already on a bench is shown again, not added twice
+    const existing = spaces.find(z => (z.folders || []).some(x => x.rootId === f.rootId || x.path === f.path));
     if (existing) { if (existing.id !== activeSpace) switchSpace(existing.id); else render(); return; }
     spaceOf(activeSpace).last = activeId;
     const id = ids.next();
-    spaces.push({ id, name: f.name || 'Folder', color: BENCH_COLOURS[(spaces.length * 3 + 7) % 16], folders: [{ path: f.path }], folder: f });
+    const sp = { id, name: f.name || 'Folder', color: BENCH_COLOURS[(spaces.length * 3 + 7) % 16], folders: [{ rootId: f.rootId, path: f.path }], folder: picked.model };
+    spaces.push(sp);
     saveDevice();
     activeSpace = id; activeId = null;
     render();
   }
-  // the folder pane shows the folder of the bench you are on
+  // a second folder on the bench you are on
+  async function addFolderToBench(sp) {
+    const picked = await Host.openFolder();
+    if (!picked) return;
+    if (spaces.some(z => (z.folders || []).some(x => x.rootId === picked.root.rootId))) return;
+    const roots = folderRoots(sp).concat([Object.assign({ missing: false, exists: true }, picked.root)]);
+    setFolders(sp, roots);
+    if (!sp.folder) sp.folder = picked.model;
+    saveDevice(); currentFolder = null; render();
+  }
+  // the folder pane shows the folders of the bench you are on
   function syncFolderPane() {
     const sp = spaceOf(activeSpace);
     // a folder's files and the 'Find a file' box sit right under the bench's name
@@ -770,8 +927,54 @@
       if (head && folderAside.previousElementSibling !== head) head.after(folderAside);
       if (currentFolder !== sp.folder) { currentFolder = sp.folder; folderAside.hidden = false; folderUi.show(sp.folder); }
       folderAside.hidden = false; folderAside.classList.add('in-bench');
-    } else { if (currentFolder) currentFolder = null; folderAside.hidden = true; folderAside.classList.remove('in-bench'); }
+    } else { if (currentFolder) { currentFolder = null; folderUi.show(null); } folderAside.hidden = true; folderAside.classList.remove('in-bench'); }
   }
+
+  // ── files changed by other programs ──
+  // Moved or renamed files are followed by the tabs and pins that hold them. A clean tab whose file changed is read again after the file
+  // has been quiet for half a second; a tab with unsaved edits is never touched: the person is asked, and Save checks the disk again anyway.
+  const reloadTimers = new Map();
+  function replaceDoc(t, doc) {
+    if (t.bench) t.bench.destroy();
+    if (t.host) t.host.remove();
+    t.bench = null; t.host = null; t.doc = doc; t.startDirty = false; t.dirty = false;
+    render();
+  }
+  async function reloadClean(t) {
+    const doc = await docFromDisk(t.path, t.name);
+    if (!doc || !tabs.includes(t) || t.dirty) return;
+    const mine = t.bench && t.bench.getDoc ? t.bench.getDoc() : t.doc;
+    if (JSON.stringify(mine.seq) === JSON.stringify(doc.seq) && JSON.stringify(mine.features) === JSON.stringify(doc.features) && mine.circular === doc.circular) return;
+    replaceDoc(t, doc);
+    say('Updated "' + t.name + '": it was changed by another program.');
+  }
+  function askAboutChange(t) {
+    const bar = $('update-bar');
+    $('update-text').textContent = '"' + t.name + '" changed on disk, and you have unsaved edits.';
+    $('update-get').hidden = false; $('update-get').textContent = 'Take theirs'; $('update-later').textContent = 'Keep mine';
+    const done = () => { bar.hidden = true; $('update-get').textContent = 'Update now'; $('update-later').textContent = 'Later'; };
+    $('update-get').onclick = async () => { done(); if (Host.recovery) await Host.recovery.shelve(t.path); const doc = await docFromDisk(t.path, t.name); if (doc) replaceDoc(t, doc); };
+    $('update-later').onclick = done;                                        // Keep mine: Save will ask before replacing their version
+    bar.hidden = false;
+  }
+  function onFolderChanged(msg) {
+    const abs = rel => absPath(msg.rootId, rel);
+    let moved = false;
+    for (const r of msg.renamed || []) {
+      const from = abs(r.from), to = abs(r.to);
+      for (const t of tabs) { if (t.path === from) { t.path = to; moved = true; } if (t.savePath === from) t.savePath = to; }
+      if (pins.has(from)) { pins.delete(from); pins.add(to); moved = true; }
+    }
+    const touched = new Set((msg.changed || []).filter(c => c.kind === 'file').map(c => abs(c.rel)));
+    for (const t of tabs) {
+      if (!t.doc || !t.path) continue;
+      if (!(msg.rescan ? absPath(msg.rootId, '') && t.path.startsWith(absPath(msg.rootId, '')) : touched.has(t.path))) continue;
+      clearTimeout(reloadTimers.get(t));
+      reloadTimers.set(t, setTimeout(() => { reloadTimers.delete(t); if (t.dirty) askAboutChange(t); else reloadClean(t); }, 500));
+    }
+    if (moved) { saveDevice(); render(); }
+  }
+  if (Host.folderModel && window.cloneBioHost) window.cloneBioHost.onFolderChanged(onFolderChanged);
 
   // ── gel tab ──
   // the tools list only the sequences open on their own bench
@@ -973,7 +1176,12 @@
     const stem = res.name && res.name.replace(/\.[A-Za-z0-9]+$/, '');
     if (stem && stem !== t.name) t.name = stem;
     t.saveFormat = res.format || first;          // Save keeps using the format chosen last for this sequence
+    const before = fileOf(t);
     t.savePath = res.path || null;
+    // the draft of a new document, or the recovery copy of another file, is no longer needed: the content is in the saved file
+    if (t.draft && Host.drafts && res.path !== t.draft) { const d = t.draft; t.draft = null; Host.drafts.discard(d); }
+    if (before && res.path && res.path !== before && Host.recovery) Host.recovery.clear(before);
+    scheduleTabs();
     if (t.bench) { t.bench.markSaved(); t.bench.say('Saved ' + res.name); }
   }
 
@@ -1208,14 +1416,15 @@
 
   // Closing the window with unsaved edits asks first (the desktop shell shows the question).
   // Unsaved edits are kept in the session, so closing or updating never throws them away and no question is needed.
-  window.addEventListener('beforeunload', () => { saveSession(); saveDevice(); CB.libraryStore.flushSync(); });
+  window.addEventListener('beforeunload', () => { draftScheduler.flushAll(); saveTabs(); saveDevice(); CB.libraryStore.flushSync(); });
 
   Host.onFilesOpened(addFiles);
   Host.onMenu(onMenu);
   await restoreFolders();
-  await restoreSession();
+  if (device.tabsSaved || !Host.isDesktop) await restoreTabs(); else await restoreLegacySession();
   render();
   for (const n of bootNotes) say(n);
+  if (restoredNote) say(restoredNote);
   if (lostFiles.length) say((lostFiles.length === 1 ? '"' + lostFiles[0] + '" was not found where you left it' : lostFiles.length + ' files were not found where you left them') + ', so it is open as an unsaved copy.');
   Host.ready();   // last: files waiting from a double-click are delivered now
 })();

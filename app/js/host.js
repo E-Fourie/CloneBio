@@ -50,26 +50,54 @@
     return Promise.resolve({ name: a.download, path: null });
   }
 
-  // A folder of sequence files: { name, path?, entries: [{ name, rel }], truncated, read(entry) -> file, refresh() }.
-  const WANTED = /\.(gbk|gb|gp|gbff|genbank|fa|fas|fasta|fna|faa|prot|protein|embl|ddbj|gff3|gff|dna|ab1)$/i;
-  function nativeFolder(r) {
-    if (!r) return null;
-    return { name: r.name, path: r.path, entries: r.entries, truncated: r.truncated, read: e => native.readFromFolder(e.path), refresh: async () => nativeFolder(await native.refreshFolder(r.path)) };
+  // A folder bench's files: { roots: [{ rootId, name, path, missing }], sep, list(rootId, rel, cursor), details(rootId, rels), find(rootId, query),
+  // read(rootId, rel), locate(rootId), remove(rootId), onChanged(cb), onIndexed(cb) }. On the desktop everything is asked of the main
+  // process, a page at a time; in a plain browser (development only) a chosen folder is held in memory.
+  const SEP = native && native.platform === 'win32' ? '\\' : '/';
+  function nativeModel(roots) {
+    return {
+      roots: roots.map(r => ({ rootId: r.rootId, name: r.name, path: r.path, exists: r.exists !== false && !r.missing, missing: r.exists === false || !!r.missing })), sep: SEP,
+      list: (id, rel, cursor) => native.foldersList(id, rel, cursor), details: (id, rels) => native.foldersDetails(id, rels), find: (id, q) => native.foldersFind(id, q),
+      read: (id, rel) => native.foldersRead(id, rel), locate: id => native.foldersLocate(id), remove: id => native.foldersRemove(id),
+      onChanged: cb => native.onFolderChanged(cb), onIndexed: cb => native.onFolderIndexed(cb)
+    };
   }
-  function pickFolder() {
+  const WANTED = /\.(gbk|gb|gp|gbff|genbank|fa|fas|fasta|fna|faa|prot|protein|embl|ddbj|gff3|gff|dna|ab1)$/i;
+  function webModel(name, files) {
+    const rels = files.map(f => ({ rel: f.webkitRelativePath.split('/').slice(1).join('/'), file: f })).filter(x => x.rel && !/(^|\/)\./.test(x.rel) && WANTED.test(x.rel));
+    const byRel = new Map(rels.map(x => [x.rel, x.file]));
+    return {
+      roots: [{ rootId: 'web', name, path: name, missing: false }], sep: '/',
+      list: async (_id, rel) => {
+        const dirs = new Set(), out = [], pre = rel ? rel + '/' : '';
+        for (const x of rels) { if (!x.rel.startsWith(pre)) continue; const rest = x.rel.slice(pre.length), i = rest.indexOf('/'); if (i < 0) out.push({ name: rest, rel: x.rel, kind: 'file' }); else dirs.add(rest.slice(0, i)); }
+        const col = new Intl.Collator(undefined, { numeric: true });
+        return { entries: [...dirs].sort(col.compare).map(d => ({ name: d, rel: pre + d, kind: 'dir' })).concat(out.sort((a, b) => col.compare(a.name, b.name))), next: null };
+      },
+      details: async () => [], find: async (_id, q) => ({ matches: rels.filter(x => x.rel.toLowerCase().includes(String(q).toLowerCase())).map(x => ({ rel: x.rel, name: x.rel.split('/').pop() })), indexing: false }),
+      read: async (_id, rel) => { const f = byRel.get(rel); return { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }; },
+      locate: async () => null, remove: async () => true, onChanged: () => () => {}, onIndexed: () => () => {}
+    };
+  }
+  async function pickFolder() {
+    if (native && native.foldersAdd) { const r = await native.foldersAdd(); return r ? { root: r, model: nativeModel([r]) } : null; }
     return new Promise(resolve => {
       const input = document.createElement('input');
       input.type = 'file'; input.webkitdirectory = true;
       input.onchange = () => {
-        const files = [...input.files].filter(f => WANTED.test(f.name) && !/(^|\/)\./.test(f.webkitRelativePath));
         if (!input.files.length) { resolve(null); return; }
         const top = (input.files[0].webkitRelativePath || '').split('/')[0] || 'Folder';
-        const entries = files.map(f => ({ name: f.name, rel: f.webkitRelativePath.split('/').slice(1).join('/'), file: f })).sort((a, b) => a.rel.localeCompare(b.rel, undefined, { numeric: true }));
-        resolve({ name: top, entries, truncated: false, read: async e => ({ name: e.name, bytes: new Uint8Array(await e.file.arrayBuffer()) }), refresh: async () => null });
+        resolve({ root: { rootId: 'web', name: top, path: top }, model: webModel(top, [...input.files]) });
       };
       input.oncancel = () => resolve(null);
       input.click();
     });
+  }
+  // folders remembered from the last run: the roots the main process still has, matched by identifier, then by path
+  async function reopenFolders(wanted) {
+    if (!native || !native.foldersRoots) return [];
+    const have = await native.foldersRoots();
+    return wanted.map(w => have.find(r => r.rootId === w.rootId) || have.find(r => r.path === w.path) || { rootId: w.rootId, path: w.path, name: w.path.split(/[\\/]/).pop() || w.path, exists: false, ungranted: true });
   }
 
   // The app's own small files (device-state.json, settings.json). In a plain browser they live in memory only (development use).
@@ -80,17 +108,25 @@
 
   window.CloneBioHost = {
     stateFiles,
+    // unsaved work kept as files (desktop only; in a plain browser nothing is kept)
+    drafts: native && native.draftsWrite ? { write: a => native.draftsWrite(a), discard: p => native.draftsDiscard(p), folder: () => native.draftsFolder() } : null,
+    recovery: native && native.recoveryWrite ? { write: a => native.recoveryWrite(a), clear: p => native.recoveryClear(p), shelve: p => native.recoveryShelve(p), scan: () => native.recoveryScan() } : null,
+    setDirty: native && native.setDirty ? info => native.setDirty(info) : () => {},
+    onSaveAll: native && native.onSaveAll ? cb => native.onSaveAll(cb) : () => {},
+    onFlushDrafts: native && native.onFlushDrafts ? cb => native.onFlushDrafts(cb) : () => {},
+    reportSavedAll: native && native.reportSavedAll ? n => native.reportSavedAll(n) : () => {},
+    reportFlushed: native && native.reportFlushed ? () => native.reportFlushed() : () => {},
     // a file open at the last quit, read again from where it is: { name, path, bytes } or { error }
     reopenFile: native && native.reopenFile ? p => native.reopenFile(p) : null,
-    // a folder that was open at the last quit, listed again (null when it is gone)
-    reopenFolder: native && native.refreshFolder ? async p => nativeFolder(await native.refreshFolder(p)) : null,
+    // the folders remembered from the last run (see reopenFolders); the model for a set of roots
+    reopenFolders, folderModel: native && native.foldersList ? nativeModel : null,
     checkForUpdates: native && native.checkForUpdates ? () => native.checkForUpdates() : null,
     installUpdate: native && native.installUpdate ? () => native.installUpdate() : null,
     openUpdatePage: native && native.openUpdatePage ? url => native.openUpdatePage(url) : () => {},
     // online BLAST (desktop only)
     blast: native && native.blastRun ? { run: q => native.blastRun(q), cancel: () => native.blastCancel(), onProgress: cb => native.onBlastProgress(cb) } : null,
     bam: native && native.bamChoose ? { choose: () => native.bamChoose(), analyze: q => native.bamAnalyze(q) } : null,
-    openFolder: native ? async () => nativeFolder(await native.chooseFolder()) : pickFolder,
+    openFolder: pickFolder,
     isDesktop: !!native,
     platform: native ? native.platform : 'web',
     openFiles: native ? () => native.openFiles() : pickFiles,
