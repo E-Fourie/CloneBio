@@ -40,9 +40,13 @@ for (const name of names) {
   for (let i = 0; i < scenario.phases.length; i++) {
     const useOld = oldRoot && scenario.oldPhases && scenario.oldPhases.includes(i);
     process.stdout.write('[' + name + ' phase ' + i + (useOld ? ' (old version)' : '') + '] ');
-    const r = spawnSync(electron, [path.join(__dirname, 'driver.js'), file, String(i)], { env: useOld ? Object.assign({}, env, { CLONEBIO_E2E_APP_ROOT: oldRoot }) : env, encoding: 'utf8', timeout: 120000 });
+    // a scenario can add environment variables for each phase: scenario.env({ base, phase }) -> { NAME: value }
+    const phaseEnv = Object.assign({}, env, scenario.env ? scenario.env({ base, phase: i }) : {});
+    const r = spawnSync(electron, [path.join(__dirname, 'driver.js'), file, String(i)], { env: useOld ? Object.assign({}, phaseEnv, { CLONEBIO_E2E_APP_ROOT: oldRoot }) : phaseEnv, encoding: 'utf8', timeout: 120000 });
     const out = (r.stdout || '') + (r.stderr || '');
-    const line = out.split('\n').filter(l => /^E2E (PASS|FAIL)/.test(l) || /^Page errors|^    at /.test(l) || /Error/.test(l)).slice(0, 12).join('\n');
+    const rows = out.split('\n'), fail = rows.findIndex(l => /^E2E FAIL/.test(l));
+    // on a failure the whole message is shown (an assertion's difference follows its first line); otherwise only the result
+    const line = fail >= 0 ? rows.slice(fail, fail + 30).join('\n') : rows.filter(l => /^E2E (PASS|FAIL)/.test(l) || /^Page errors/.test(l)).slice(0, 12).join('\n');
     process.stdout.write((line || out.slice(-600)) + '\n');
     if (r.status !== 0) { failed++; break; }
   }

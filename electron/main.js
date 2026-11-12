@@ -14,7 +14,14 @@ const legacyImport = require('./legacy-import.js');
 const idpatch = require('../app/js/core/idpatch.js');
 const identityLib = require('./identity-host.js');
 const sidecarLib = require('./sidecar-host.js');
+const portableLib = require('./portable.js');
+const pathRules = require('../app/js/core/pathrules.js');
 const ids = require('../app/js/core/ids.js').create({ now: () => Date.now(), random: n => new Uint8Array(require('node:crypto').randomBytes(n)) });
+
+// A portable exe with a CloneBio.portable file beside it keeps its data on the same drive. This has to happen before the app is ready and before
+// the single-instance lock is taken, because both follow the data folder.
+const portableState = portableLib.apply(app, process.env);
+const portableMap = portableLib.mapper(portableState);
 
 const ALLOWED = new Set(EXT.DIALOG);
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -56,9 +63,9 @@ const MAX_RECENT = 10;
 let recent = [];
 const recentFile = () => path.join(app.getPath('userData'), 'recent.json');
 function loadRecent() {
-  try { const r = JSON.parse(fsSync.readFileSync(recentFile(), 'utf8')); if (Array.isArray(r)) recent = r.filter(x => typeof x === 'string' && ALLOWED.has(extOf(x))).slice(0, MAX_RECENT); } catch (_) { recent = []; }
+  try { const r = JSON.parse(fsSync.readFileSync(recentFile(), 'utf8')); if (Array.isArray(r)) recent = r.map(portableMap.mapIn).filter(x => typeof x === 'string' && ALLOWED.has(extOf(x))).slice(0, MAX_RECENT); } catch (_) { recent = []; }
 }
-function saveRecent() { try { writeFileAtomic(recentFile(), JSON.stringify(recent)); } catch (_) { /* the list is a convenience: carry on without it */ } }
+function saveRecent() { try { writeFileAtomic(recentFile(), JSON.stringify(recent.map(portableMap.mapOut))); } catch (_) { /* the list is a convenience: carry on without it */ } }
 function addRecent(p) {
   if (!ALLOWED.has(extOf(p))) return;
   recent = [p].concat(recent.filter(x => x !== p)).slice(0, MAX_RECENT);
@@ -69,8 +76,8 @@ function addRecent(p) {
 function clearRecent() { recent = []; saveRecent(); try { app.clearRecentDocuments(); } catch (_) { /* ignore */ } buildMenu(); }
 
 // the app's own small files (device-state.json, settings.json) and the folders and files the person has granted (roots.json)
-const stateAccess = stateFiles.create(() => app.getPath('userData'));
-const roots = rootsLib.create({ file: () => path.join(app.getPath('userData'), 'roots.json'), mintId: () => ids.next() });
+const stateAccess = stateFiles.create(() => app.getPath('userData'), { mapOut: portableMap.mapOut, mapIn: portableMap.mapIn });
+const roots = rootsLib.create({ file: () => path.join(app.getPath('userData'), 'roots.json'), mintId: () => ids.next(), mapOut: portableMap.mapOut, mapIn: portableMap.mapIn });
 const diskState = new Map();                 // real path -> { stamp, style } of files read or saved in this run
 const saveSession = { known: new Map() };    // versions already safe in this run (backed up or written by us)
 const backupDir = () => path.join(app.getPath('userData'), 'backups');
@@ -517,7 +524,7 @@ const askBox = async (message, detail, buttons) => (await dialog.showMessageBox(
 // ── the hidden .clonebio folder: notes, attachments and run records, made only when the person asks for one ──
 const sendToPage = (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); };
 const onRecordsChanged = rootPath => { const f = roots.folderByPath(rootPath); if (f) sendToPage('sidecar:changed', { rootId: f.rootId }); };
-const sidecarHost = sidecarLib.create({ roots, now: () => Date.now(), mintId: () => ids.next(), platform: process.platform, onRecords: onRecordsChanged });
+const sidecarHost = sidecarLib.create({ roots, now: () => Date.now(), mintId: () => ids.next(), platform: process.platform, onRecords: onRecordsChanged, longPath: p => pathRules.longPath(p, process.platform) });
 const sidecarDirs = () => roots.folders().map(f => path.join(f.path, '.clonebio')).filter(d => { try { return fsSync.statSync(d).isDirectory(); } catch (_) { return false; } });
 const identityHost = identityLib.create({
   folders: folderSvc, ask: askBox,
@@ -610,7 +617,7 @@ ipcMain.handle('sidecar:save-copy', async (_e, q) => {
   const loc = sidecarHost.locate(file);
   if (!loc || !loc.exists) return { error: 'That attachment is not available.' };
   let got; try { got = sidecarHost.readAttachment(loc.dir, q.attachment); } catch (e) { return { error: e.message }; }
-  const r = await dialog.showSaveDialog(win && !win.isDestroyed() ? win : undefined, { defaultPath: got.record.fileName });
+  const r = await dialog.showSaveDialog(win && !win.isDestroyed() ? win : undefined, { defaultPath: pathRules.safeFileName(got.record.fileName, process.platform) });
   if (r.canceled || !r.filePath) return { cancelled: true };
   await fs.writeFile(r.filePath, got.bytes);
   return { ok: true, name: path.basename(r.filePath) };
@@ -845,6 +852,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     roots.load();
+    if (portableState.problem) dialog.showMessageBox({ type: 'warning', noLink: true, message: 'The portable data folder cannot be used.', detail: portableState.problem, buttons: ['OK'] });
     // leftovers of interrupted saves, and edits shelved more than 30 days ago
     try { draftHost.pruneShelf(); draftHost.cleanTemps(roots.folders().map(f => f.path).concat([path.join(app.getPath('documents'), 'CloneBio', 'Drafts')])); } catch (_) { /* housekeeping only */ }
     loadSavedTheme();

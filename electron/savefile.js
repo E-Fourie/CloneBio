@@ -15,6 +15,7 @@ const fsSync = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
+const rules = require('../app/js/core/pathrules.js');
 
 const MiB = 1024 * 1024;
 const LARGE = 32 * MiB;                 // above this the size and time are trusted before reading the whole file
@@ -52,12 +53,13 @@ function applyStyle(text, style) {
 const fileKey = real => sha256(Buffer.from(real, 'utf8')).slice(0, 16);
 const stamp14 = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 
-async function makeBackup(real, bytes, hash, backupDir, now) {
+async function makeBackup(real, bytes, hash, backupDir, now, platform) {
+  const L = p => rules.longPath(p, platform || process.platform);
   const dir = path.join(backupDir, fileKey(real));
-  await fs.mkdir(dir, { recursive: true });
+  await fs.mkdir(L(dir), { recursive: true });
   const ext = path.extname(real);
   const name = stamp14(now()) + '-' + hash.slice(0, 8) + ext;
-  await fs.writeFile(path.join(dir, name), bytes, { flag: 'wx' }).catch(e => { if (e.code !== 'EEXIST') throw e; });
+  await fs.writeFile(L(path.join(dir, name)), bytes, { flag: 'wx' }).catch(e => { if (e.code !== 'EEXIST') throw e; });
   await pruneBackups(backupDir, dir, now());
   return path.join(dir, name);
 }
@@ -96,6 +98,9 @@ function copyAttributes(from, to) {
 async function saveFileSafely(target, data, opts) {
   const o = Object.assign({ baseline: null, force: false, skipBackup: false, backupDir: null, session: { known: new Map() }, now: () => new Date(), afterCheck: null, retryDelays: RETRY_DELAYS }, opts || {});
   const bytes = Buffer.isBuffer(data) ? data : Buffer.from(String(data), 'utf8');
+  // a path that Windows cannot write is said plainly, before anything is tried
+  const longEnough = rules.checkLength(target, o.platform || process.platform);
+  if (!longEnough.ok) return { status: 'error', message: longEnough.message, code: 'ENAMETOOLONG' };
   let real = target, st = null;
   try { real = await fs.realpath(target); st = await fs.stat(real); } catch (e) { if (e.code !== 'ENOENT') return { status: 'error', message: e.message, code: e.code }; real = target; st = null; }
   if (st && !st.isFile()) return { status: 'error', message: 'This is not a file.' };
@@ -131,7 +136,7 @@ async function saveFileSafely(target, data, opts) {
     try {
       if (diskBytes === null) { diskBytes = await fs.readFile(real); diskHash = sha256(diskBytes); }
       const known = o.session.known.get(real) || new Set();
-      if (!known.has(diskHash)) { backup = await makeBackup(real, diskBytes, diskHash, o.backupDir, o.now); known.add(diskHash); o.session.known.set(real, known); }
+      if (!known.has(diskHash)) { backup = await makeBackup(real, diskBytes, diskHash, o.backupDir, o.now, o.platform); known.add(diskHash); o.session.known.set(real, known); }
     } catch (e) { return { status: 'backup-failed', path: real, message: e.message }; }
   }
 

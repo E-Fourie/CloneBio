@@ -53,7 +53,7 @@ module.exports = {
       const seqText = fs.readFileSync(seq, 'utf8');
       const id = (/clonebio_id="([^"]+)"/.exec(seqText) || [])[1];
       assert.ok(id, 'the file was saved with an identifier');
-      assert.deepStrictEqual(fs.readdirSync(side).sort(), ['.gitignore', 'README.txt', 'objects', 'records', 'sidecar.json', 'tmp']);
+      assert.deepStrictEqual(fs.readdirSync(side).filter(n => n !== 'cache').sort(), ['.gitignore', 'README.txt', 'objects', 'records', 'sidecar.json', 'tmp']);          // (cache/ is the folder index, which moves in once the folder exists)
       const attFiles = fs.readdirSync(path.join(side, 'records', 'attachment'));
       assert.strictEqual(attFiles.length, 1);
       const att = JSON.parse(fs.readFileSync(path.join(side, 'records', 'attachment', attFiles[0]), 'utf8'));
@@ -75,7 +75,7 @@ module.exports = {
       const out = path.join(base, 'gel-copy.png');
       dialogs.save = () => out;
       await run("document.querySelector('.wb-side [data-att]').click()");
-      for (let i = 0; i < 40 && !fs.existsSync(out); i++) await sleep(150);
+      for (let i = 0; i < 40 && !(fs.existsSync(out) && fs.statSync(out).size === fs.statSync(gel).size); i++) await sleep(150);
       assert.deepStrictEqual(fs.readFileSync(out), fs.readFileSync(gel));
 
       // a plain FASTA file has no identifier: what is attached is tied to its contents, with a warning, and the file is not changed

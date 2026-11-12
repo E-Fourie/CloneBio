@@ -17,9 +17,12 @@ function insideOf(rootReal, fullReal) {
 }
 const real = p => { try { return fs.realpathSync(p); } catch (_) { return p; } };
 
-// opts: { file, mintId() }
+// opts: { file, mintId(), mapOut(path) -> text, mapIn(text) -> path }
+//   mapOut and mapIn are for the portable exe: a path on the exe's drive is stored as `rel:<path from the exe's folder>` and made whole again here,
+//   so a folder on a USB stick is still found when the drive letter changes. In memory every path is whole.
 function create(opts) {
   const o = opts;
+  const mapOut = o.mapOut || (p => p), mapIn = o.mapIn || (p => p);
   const fileName = () => (typeof o.file === 'function' ? o.file() : o.file);
   let folders = [], files = [];
   const folderReal = new Map();     // rootId -> real path, refreshed when the folder is looked at
@@ -29,14 +32,14 @@ function create(opts) {
     try {
       const j = JSON.parse(fs.readFileSync(fileName(), 'utf8'));
       if (j && j.kind === 'roots' && j.schema === 1) {
-        folders = (Array.isArray(j.folders) ? j.folders : []).filter(f => f && typeof f.path === 'string' && typeof f.rootId === 'string');
-        files = (Array.isArray(j.files) ? j.files : []).filter(f => typeof f === 'string').slice(-MAX_FILES);
+        folders = (Array.isArray(j.folders) ? j.folders : []).filter(f => f && typeof f.path === 'string' && typeof f.rootId === 'string').map(f => Object.assign({}, f, { path: mapIn(f.path) }));
+        files = (Array.isArray(j.files) ? j.files : []).filter(f => typeof f === 'string').map(mapIn).slice(-MAX_FILES);
       }
     } catch (_) { /* none yet */ }
     return api;
   }
   function persist() {
-    try { fs.mkdirSync(path.dirname(fileName()), { recursive: true }); writeFileAtomic(fileName(), JSON.stringify({ kind: 'roots', schema: 1, folders, files }, null, 2) + '\n'); } catch (_) { /* grants then last for this run only */ }
+    try { fs.mkdirSync(path.dirname(fileName()), { recursive: true }); writeFileAtomic(fileName(), JSON.stringify({ kind: 'roots', schema: 1, folders: folders.map(f => Object.assign({}, f, { path: mapOut(f.path) })), files: files.map(mapOut) }, null, 2) + '\n'); } catch (_) { /* grants then last for this run only */ }
   }
 
   const api = {
