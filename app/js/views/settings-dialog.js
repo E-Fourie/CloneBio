@@ -49,7 +49,7 @@
       general() {
         const theme = api.theme.get();
         return '<section><h3>Appearance</h3><div class="st-row">' + [['system', 'Follow my computer'], ['light', 'Light'], ['dark', 'Dark']].map(([v, label]) => '<label class="st-radio"><input type="radio" name="st-theme" value="' + v + '"' + (theme === v ? ' checked' : '') + '> ' + label + '</label>').join('') + '</div></section>' +
-          '<section><h3>Updates</h3>' + check('checkUpdates', 'Look for a newer CloneBio when it starts (about once a day)', 'Asks GitHub for the latest release. Nothing about you or your files is sent, only an ordinary web request. You download and install updates yourself. Desktop app only.') + '<button type="button" data-act="check-updates">Check now</button></section>';
+          '<section><h3>Updates</h3>' + check('checkUpdates', 'Look for a newer CloneBio when it starts (about once a day)', 'Asks GitHub for the latest release. Nothing about you or your files is sent, only an ordinary web request. On the Mac and in the installed Windows app, Update now downloads and installs it (the app checks the download before installing); the portable Windows file offers a download instead. Desktop app only.') + '<button type="button" data-act="check-updates">Check now</button></section>';
       },
       enzymes() {
         const off = new Set(hidden());
