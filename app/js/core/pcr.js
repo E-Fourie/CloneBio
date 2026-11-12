@@ -14,11 +14,12 @@
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const pr = (typeof module === 'object' && module.exports) ? require('./primers.js') : root.CloneBio.primers;
   const thermo = (typeof module === 'object' && module.exports) ? require('./thermo.js') : root.CloneBio.thermo;
-  const api = factory(dna, pr, thermo);
+  const loc = (typeof module === 'object' && module.exports) ? require('./location.js') : root.CloneBio.location;
+  const api = factory(dna, pr, thermo, loc);
   if (typeof module === 'object' && module.exports) module.exports = api;
   // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).pcr = api;
-})(typeof self !== 'undefined' ? self : this, function (dna, pr, thermo) {
+})(typeof self !== 'undefined' ? self : this, function (dna, pr, thermo, loc) {
   const cleanPrimer = s => String(s).toUpperCase().replace(/[^ACGTRYSWKMBDHVN]/g, '');
   const mod = (a, n) => ((a % n) + n) % n;
 
@@ -188,15 +189,34 @@
       // the product's own two primers are added below, so the template's annotation of them is not repeated
       if (f.type === 'primer_bind' && (f.name === product.fwd.name || f.name === product.rev.name)) continue;
       const locs = [];
-      for (const l of f.locations) {
-        const a = rel(l.from), len = dna.rangeLength(l, n);
-        // a feature can start before the span and run into it, so try its start one lap back as well
-        for (const start of [a, a - n]) {
-          const s = Math.max(0, start), e = Math.min(span, start + len);
-          if (e > s) locs.push({ from: tailF + s, to: tailF + e, strand: l.strand });
+      let covered = 0, whole = 0;
+      for (const part of f.locations) {
+        if (loc.isSite(part)) {
+          const r = rel(part.from);
+          if (r <= span) locs.push(Object.assign({}, part, { from: tailF + r, to: tailF + r, site: true }));
+          continue;
+        }
+        whole += dna.rangeLength(part, n);
+        // the pieces of a part come in the order the feature reads them, each clipped to the amplified span
+        for (const ph of loc.physicalParts([part], n)) {
+          const len = ph.to - ph.from, a = rel(ph.from), hits = [];
+          // a feature can start before the span and run into it, so try its start one lap back as well
+          for (const start of [a, a - n]) {
+            const s = Math.max(0, start), e = Math.min(span, start + len);
+            if (e > s) { const lo = ph.from + (s - start); hits.push({ lo, piece: loc.cutPart(ph, lo, lo + (e - s), tailF + s) }); covered += e - s; }
+          }
+          hits.sort((p, q) => ((part.strand || 0) < 0 ? q.lo - p.lo : p.lo - q.lo));
+          for (const h of hits) locs.push(h.piece);
         }
       }
-      if (locs.length) features.push(Object.assign({}, f, { id: undefined, locations: locs, qualifiers: JSON.parse(JSON.stringify(f.qualifiers)) }));
+      if (locs.length) {
+        const qualifiers = JSON.parse(JSON.stringify(f.qualifiers));
+        if (covered < whole) qualifiers.note = (qualifiers.note || []).concat(['partial: the original feature continues beyond this piece']);
+        const g = Object.assign({}, f, { id: undefined, locations: locs, qualifiers });
+        delete g.remote;
+        if (f.qOrder) g.qOrder = JSON.parse(JSON.stringify(f.qOrder));
+        features.push(g);
+      }
     }
     const size = product.seq.length;
     const prim = (p, from, to, strand) => ({ type: 'primer_bind', name: p.name || 'primer', strand, locations: [{ from, to, strand }], qualifiers: { label: [p.name || 'primer'], note: ['primer ' + p.seq] }, color: '#7fc7e0' });

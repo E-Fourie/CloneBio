@@ -9,7 +9,7 @@ const COMMON = ['EcoRI', 'HindIII', 'BamHI', 'XbaI', 'SalI', 'PstI', 'KpnI', 'Sa
 module.exports = {
   'gb-small-circular': { kind: 'genbank', properties: ['circular', 'single-record', 'feature-table', 'MCS'], roundtrip: 'gbk', digests: [{ id: 'EcoRI-HindIII', names: ['EcoRI', 'HindIII'] }] },
   'gb-large-features': { kind: 'genbank', properties: ['circular', '35-features', 'join', 'complement', 'complement-join'], roundtrip: 'gbk' },
-  'gb-linear-joins': { kind: 'genbank', properties: ['linear', 'join', 'complement-join', 'mixed-strand-join', 'partial-ends', 'between-bases'], roundtrip: 'gbk', pendingFix: ['partial markers < and > are not kept in the parsed location', 'a site between bases (100^101) is read as the range 100..101', 'a join with parts on different strands takes the strand of its first part as the feature strand'] },
+  'gb-linear-joins': { kind: 'genbank', properties: ['linear', 'join', 'complement-join', 'mixed-strand-join', 'partial-ends', 'between-bases'], roundtrip: 'gbk', pendingFix: ['a join with parts on different strands takes the strand of its first part as the feature strand'] },
   'gb-origin-span': { kind: 'genbank', properties: ['circular', 'spans-origin', 'join', 'complement-join'], roundtrip: 'gbk' },
   'gb-iupac': { kind: 'genbank', properties: ['linear', 'iupac-codes', 'long-N-run'], roundtrip: 'gbk' },
   'gb-lowercase-mixed': { kind: 'genbank', properties: ['linear', 'lowercase-origin', 'mixed-case-line'], roundtrip: 'gbk' },

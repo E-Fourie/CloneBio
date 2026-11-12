@@ -23,11 +23,29 @@
 
   // Turns pasted or file text into a clean DNA string. Spaces, digits and line breaks are dropped.
   // Letters that are not IUPAC codes become N and are counted, so callers can warn instead of hiding it.
-  function cleanDna(text) {
-    let invalid = 0;
-    const letters = String(text == null ? '' : text).replace(/[^A-Za-z]/g, '').toUpperCase();
-    const seq = letters.replace(/[^ACGTRYSWKMBDHVN]/g, () => { invalid++; return 'N'; });
-    return { seq, invalid };
+  // With no options this keeps its old behaviour (letters only, U is not a code so becomes N). With options, for file input:
+  //   gaps: 'n' turns - and . into N (positions stay), 'drop' removes them; both are counted in `gaps`;
+  //   rna: true reads U as T, and reports `rna` (U seen, no T) or `mixedUT` (both seen).
+  function cleanDna(text, opts) {
+    const s = String(text == null ? '' : text);
+    if (!opts) {
+      let invalid = 0;
+      const letters = s.replace(/[^A-Za-z]/g, '').toUpperCase();
+      const seq = letters.replace(/[^ACGTRYSWKMBDHVN]/g, () => { invalid++; return 'N'; });
+      return { seq, invalid };
+    }
+    const out = [];
+    let invalid = 0, gaps = 0, sawT = false, sawU = false;
+    for (let i = 0; i < s.length; i++) {
+      let ch = s[i];
+      if (ch === '-' || ch === '.') { gaps++; if (opts.gaps === 'n') out.push('N'); continue; }
+      if (!/[A-Za-z]/.test(ch)) continue;
+      ch = ch.toUpperCase();
+      if (opts.rna && ch === 'U') { sawU = true; ch = 'T'; } else if (ch === 'T') sawT = true;
+      if (!'ACGTRYSWKMBDHVN'.includes(ch)) { invalid++; ch = 'N'; }
+      out.push(ch);
+    }
+    return { seq: out.join(''), invalid, gaps, rna: sawU && !sawT, mixedUT: sawU && sawT };
   }
 
   function cleanProtein(text) {

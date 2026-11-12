@@ -145,7 +145,8 @@ test('GenBank round trip keeps sequence, topology, features, strands and qualifi
 test('FASTA read and write', () => {
   const docs = fmt.parseFasta('>a first\nATGC\nAT\n>p\nMKTAYI\n');
   assert.deepStrictEqual(docs.map(d => [d.name, d.molecule, d.seq]), [['a', 'DNA', 'ATGCAT'], ['p', 'protein', 'MKTAYI']]);
-  assert.strictEqual(fmt.writeFasta(docs[0]), '>a\nATGCAT\n');
+  assert.strictEqual(fmt.writeFasta(docs[0]), '>a first\nATGCAT\n');   // the header text survives a re-save (spec 02, 6.5)
+  assert.strictEqual(fmt.writeFasta(Object.assign({}, docs[0], { meta: {} })), '>a\nATGCAT\n');
 });
 
 // Builds a .dna file in memory, for tests only: CloneBio never writes this format.
