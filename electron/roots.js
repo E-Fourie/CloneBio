@@ -51,6 +51,12 @@ function create(opts) {
       return f;
     },
     removeFolder(rootId) { folders = folders.filter(f => f.rootId !== rootId); persist(); },
+    relocate(rootId, p) {
+      const f = folders.find(x => x.rootId === rootId);
+      if (!f) return null;
+      f.path = path.resolve(p); persist();
+      return { rootId: f.rootId, path: f.path, name: path.basename(f.path) || f.path, exists: true };
+    },
     folder: rootId => folders.find(f => f.rootId === rootId) || null,
     folderByPath: p => { const r = real(path.resolve(String(p))); return folders.find(f => real(f.path) === r) || null; },
     addFile(p) {
