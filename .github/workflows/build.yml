@@ -53,12 +53,17 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
       - name: Checksums
         run: cd artifacts && shasum -a 256 *.dmg *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
+      # The software bill of materials (CycloneDX 1.6) is made here from the lock file and the licence inventory and goes in with the
+      # installers as a release asset, not as a build artifact, so it takes none of the 1-day storage.
+      - name: SBOM
+        run: node scripts/gen-sbom.js --out "artifacts/CloneBio-${GITHUB_REF_NAME#v}.cdx.json"
       # build attestations are only available on public repositories
       - uses: actions/attest-build-provenance@v2
         if: ${{ !github.event.repository.private }}
