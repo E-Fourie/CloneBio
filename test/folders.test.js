@@ -133,7 +133,7 @@ test('a placeholder file (a size but no space on disk) is listed by name and nev
 });
 
 test('a burst of 500 new files is one report after the quiet time', async () => {
-  const t = setup();
+  const t = setup({ debounce: 200, maxWait: 2000 });
   try {
     await t.svc.listDir(t.rootId, '', null); await t.svc.indexReady(t.rootId);
     fs.mkdirSync(path.join(t.root, 'burst'));
@@ -148,7 +148,7 @@ test('a burst of 500 new files is one report after the quiet time', async () => 
 });
 
 test('files moved or renamed are reported as renames, by identifier then by fingerprint; copies are not guessed', async () => {
-  const t = setup();
+  const t = setup({ debounce: 200, maxWait: 2000 });
   try {
     fs.mkdirSync(path.join(t.root, 'a')); fs.mkdirSync(path.join(t.root, 'b'));
     fs.writeFileSync(path.join(t.root, 'a', 'withid.gb'), gb('withid', 'ACGTAC', '0192f4a8-3c1e-7a52-b8d4-5e0c1f2a9b73'));

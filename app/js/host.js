@@ -100,6 +100,14 @@
     return wanted.map(w => have.find(r => r.rootId === w.rootId) || have.find(r => r.path === w.path) || { rootId: w.rootId, path: w.path, name: w.path.split(/[\\/]/).pop() || w.path, exists: false, ungranted: true });
   }
 
+  // What the old versions kept in the browser's own storage. This is the only place that reads it, and only for the one-time rescue.
+  function readOldKeys() {
+    const keys = {};
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^clonebio\./.test(k)) keys[k] = localStorage.getItem(k); } } catch (_) { /* no storage: nothing to rescue */ }
+    return keys;
+  }
+  function readOldSession() { try { return JSON.parse(localStorage.getItem('clonebio.session') || 'null'); } catch (_) { return null; } }
+
   // The app's own small files (device-state.json, settings.json). In a plain browser they live in memory only (development use).
   const memoryFiles = new Map();
   const stateFiles = native && native.stateRead
@@ -108,6 +116,8 @@
 
   window.CloneBioHost = {
     stateFiles,
+    // the one-time rescue of the old browser-storage session (desktop only)
+    legacy: native && native.legacyImport ? { import: () => native.legacyImport(readOldKeys()), session: readOldSession } : null,
     // unsaved work kept as files (desktop only; in a plain browser nothing is kept)
     drafts: native && native.draftsWrite ? { write: a => native.draftsWrite(a), discard: p => native.draftsDiscard(p), folder: () => native.draftsFolder() } : null,
     recovery: native && native.recoveryWrite ? { write: a => native.recoveryWrite(a), clear: p => native.recoveryClear(p), shelve: p => native.recoveryShelve(p), scan: () => native.recoveryScan() } : null,

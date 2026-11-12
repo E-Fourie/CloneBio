@@ -32,7 +32,8 @@ const scenario = require(path.resolve(process.argv[2]));
 const phase = Number(process.argv[3] || 0);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-require('../../electron/main.js');
+const appRoot = process.env.CLONEBIO_E2E_APP_ROOT || path.join(__dirname, '..', '..');
+const mainModule = require(path.join(appRoot, 'electron', 'main.js'));
 
 app.whenReady().then(async () => {
   const win = () => BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && w.webContents.getURL().includes('index.html'));
@@ -46,7 +47,7 @@ app.whenReady().then(async () => {
   // the app is ready when it has drawn its first tab list
   await waitFor("!!document.querySelector('#tabbar') && document.readyState === 'complete' && !!document.querySelector('#sb-space-name') && document.querySelector('#sb-space-name').textContent.length > 0");
   let failed = null;
-  try { await scenario.phases[phase]({ win: w, run, sleep, waitFor, dialogs, assert, errors, dirs: { userData, documents }, electron: require('electron'), main: require('../../electron/main.js') }); }
+  try { await scenario.phases[phase]({ win: w, run, sleep, waitFor, dialogs, assert, errors, dirs: { userData, documents }, electron: require('electron'), main: mainModule }); }
   catch (e) { failed = e; }
   if (failed) { console.error('E2E FAIL phase ' + phase + ': ' + (failed.stack || failed)); if (errors.length) console.error('Page errors:\n' + errors.join('\n')); }
   else console.log('E2E PASS phase ' + phase + (errors.length ? ' (page errors: ' + errors.join(' | ') + ')' : ''));

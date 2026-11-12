@@ -6,6 +6,15 @@
   // On the desktop the top bar doubles as the window's title bar; the CSS needs to know which system it is.
   if (Host.isDesktop) document.documentElement.classList.add('platform-' + Host.platform);
 
+  // ── the one-time rescue ───────────────────────────────────
+  // The old version kept the open documents (including unsaved ones) only in the browser's own storage. Before anything else, whatever is
+  // there is handed to the desktop, which writes every unsaved or path-less document as a file in Documents/CloneBio/Recovered and
+  // checks it. The old keys are left as they are. After this, nothing here reads or writes the browser's storage.
+  let rescue = null;
+  if (Host.legacy) {
+    try { rescue = await Host.legacy.import(); } catch (e) { rescue = { state: 'failed', error: 'The old documents could not be copied: ' + (e && e.message ? e.message : e) }; }
+  }
+
   // ── what this computer remembers ──────────────────────────
   // Benches, folders, pins, layout and settings are kept in the app-data folder (device-state.json, settings.json); the browser's own
   // storage is no longer written. The files are read once, here, before anything is drawn.
@@ -16,17 +25,6 @@
   const device = loaded.device;
   let hostInfo = {};
   try { hostInfo = (await Host.info()) || {}; } catch (_) { /* the version and theme are niceties */ }
-  // First start after the upgrade (a transition step): what the old version kept in the browser's own storage is adopted once.
-  if (loaded.freshDevice || loaded.freshSettings) {
-    try {
-      const keys = {};
-      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^clonebio\./.test(k)) keys[k] = localStorage.getItem(k); }
-      const parsed = CB.store.legacykeys.parse(keys);
-      const built = CB.store.legacykeys.buildState(parsed, { mintId: () => ids.next() }, { keepIds: true });
-      if (loaded.freshDevice && parsed.present) Object.assign(device, { spaces: built.device.spaces, activeSpace: built.device.activeSpace, pins: built.device.pins, window: built.device.window });
-      if (loaded.freshSettings && parsed.present) Object.assign(loaded.settings, { settings: built.settings.settings, pcrConditions: built.settings.pcrConditions, cellcount: built.settings.cellcount, ui: built.settings.ui });
-    } catch (_) { /* nothing to adopt */ }
-  }
   CB.libraryStore.init({ store: stateStore, device, settings: loaded.settings, sync: (n, t) => Host.stateFiles.flush(n, t) });
   if (loaded.freshDevice) CB.libraryStore.touchDevice();
   if (loaded.freshSettings) CB.libraryStore.touchSettings();
@@ -34,7 +32,6 @@
   // ── theme ────────────────────────────────────────────────
   // System follows the computer's light or dark setting; Light and Dark override it. The choice is
   // remembered (theme.json, kept by the desktop shell), and the shell is told too so its own menus and dialogs match.
-  const THEME_KEY = 'clonebio.theme';
   function applyTheme(mode) {
     if (mode === 'light' || mode === 'dark') document.documentElement.dataset.theme = mode;
     else delete document.documentElement.dataset.theme;
@@ -49,8 +46,7 @@
   }
   (function initTheme() {
     themeMode = hostInfo.theme || 'system';
-    // first start after the upgrade: the choice made in the old version is only in the browser's storage
-    if (hostInfo.themeSaved === false) { try { themeMode = localStorage.getItem(THEME_KEY) || themeMode; } catch (_) { /* default */ } }
+
     if (!['system', 'light', 'dark'].includes(themeMode)) themeMode = 'system';
     applyTheme(themeMode);
   })();
@@ -89,7 +85,6 @@
     'hsl(0 0% 100%)', 'hsl(0 0% 86%)', 'hsl(0 0% 66%)', 'hsl(215 12% 52%)', 'hsl(30 12% 44%)', 'hsl(0 0% 32%)', 'hsl(215 14% 20%)', 'hsl(0 0% 6%)'];
   // The benches, their folders and the pins come from device-state.json; a first start after the upgrade adopts what the old version
   // kept in the browser's storage (the full one-time rescue of unsaved work comes first, before this runs).
-  const SESSION_KEY = 'clonebio.session';      // the open tabs: still kept here until unsaved work is kept as files
   let spaces = device.spaces;
   let activeSpace = device.spaces.some(z => z.id === device.activeSpace) ? device.activeSpace : spaces[0].id;
   const pins = new Set(device.pins.map(p => p.path).filter(x => typeof x === 'string'));
@@ -477,10 +472,9 @@
     if (revived) restoredNote = revived === 1 ? 'Your unsaved work from last time is back.' : revived + ' documents with unsaved work from last time are back.';
   }
   let restoredNote = '';
-  // the old version kept its open tabs in the browser's own storage; until the one-time rescue takes over, that is still read when no list of tabs has been kept yet
+  // If the one-time rescue could not finish (it changed nothing), the old session is still read as before, so nothing is hidden from the person.
   async function restoreLegacySession() {
-    let st = null;
-    try { st = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (_) { st = null; }
+    const st = Host.legacy && Host.legacy.session ? Host.legacy.session() : null;
     if (!st || !Array.isArray(st.items)) return;
     for (const it of st.items) {
       let t;
@@ -1421,10 +1415,15 @@
   Host.onFilesOpened(addFiles);
   Host.onMenu(onMenu);
   await restoreFolders();
-  if (device.tabsSaved || !Host.isDesktop) await restoreTabs(); else await restoreLegacySession();
+  if (rescue && rescue.state !== 'done') await restoreLegacySession(); else await restoreTabs();
   render();
   for (const n of bootNotes) say(n);
   if (restoredNote) say(restoredNote);
+  if (rescue && rescue.state !== 'done') say((rescue.error || 'The old session could not be copied.') + ' Your old documents were not changed, and are open as before.');
+  else if (rescue && rescue.report && rescue.report.recovered && rescue.report.recovered.length && !rescue.already) {
+    const n = rescue.report.recovered.length;
+    say((n === 1 ? 'One document' : n + ' documents') + ' from the previous version of CloneBio that had never been saved to a file ' + (n === 1 ? 'was' : 'were') + ' saved in your Documents folder, in CloneBio/Recovered (shown in the Recovered bench).');
+  }
   if (lostFiles.length) say((lostFiles.length === 1 ? '"' + lostFiles[0] + '" was not found where you left it' : lostFiles.length + ' files were not found where you left them') + ', so it is open as an unsaved copy.');
   Host.ready();   // last: files waiting from a double-click are delivered now
 })();

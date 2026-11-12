@@ -10,6 +10,7 @@ const savefile = require('./savefile.js');
 const stateFiles = require('./statefiles.js');
 const rootsLib = require('./roots.js');
 const draftsLib = require('./drafts-host.js');
+const legacyImport = require('./legacy-import.js');
 const ids = require('../app/js/core/ids.js').create();
 
 const ALLOWED = new Set(EXT.DIALOG);
@@ -432,6 +433,18 @@ async function onWindowClose(e) {
   closeConfirmed = true;
   if (quitting) app.quit(); else if (win && !win.isDestroyed()) win.close();
 }
+// The one-time rescue of the old browser-storage session (see legacy-import.js). The page hands over its old keys before it does anything else.
+ipcMain.handle('legacy:import', (_e, snapshot) => {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return { state: 'aborted', error: 'Nothing was given.' };
+  let total = 0;
+  for (const v of Object.values(snapshot)) total += typeof v === 'string' ? v.length : 0;
+  if (total > 64 * 1024 * 1024) return { state: 'aborted', error: 'The old data is too big to copy.' };
+  try {
+    const r = legacyImport.run({ snapshot, userData: app.getPath('userData'), documents: app.getPath('documents'), appVersion: app.getVersion(), now: () => Date.now(), mintId: () => ids.next(), roots, platform: process.platform, themeFile: themeFile() });
+    if (r.state === 'done') loadSavedTheme();
+    return r;
+  } catch (err) { return { state: 'failed', error: 'The old documents could not be rescued: ' + (err && err.message ? err.message : err) + ' Nothing of yours was changed.' }; }
+});
 // ── folders as the library: listed a page at a time, read header-only, indexed, watched ──
 const foldersLib = require('./folders.js');
 const readDeviceId = () => { try { return JSON.parse(fsSync.readFileSync(path.join(app.getPath('userData'), 'device-state.json'), 'utf8')).deviceId || ''; } catch (_) { return ''; } };
