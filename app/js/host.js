@@ -125,6 +125,8 @@
     identity: native && native.identityCheck ? { check: q => native.identityCheck(q), resolve: q => native.identityResolve(q) } : null,
     // notes, attachments and run records kept in the hidden .clonebio folder beside the files (desktop only)
     sidecar: native && native.sidecarList ? { list: q => native.sidecarList(q), attach: q => native.sidecarAttach(q), note: q => native.sidecarNote(q), run: q => native.sidecarRun(q), saveCopy: q => native.sidecarSaveCopy(q), saved: q => native.sidecarSaved(q), report: q => native.sidecarReport(q), onChanged: cb => native.onSidecarChanged(cb) } : null,
+    // versions (desktop only): automatic snapshots kept in app data, and named versions kept in the hidden .clonebio folder
+    versions: native && native.versionsSnapshot ? { snapshot: q => native.versionsSnapshot(q), autoList: q => native.versionsAutoList(q), autoRead: q => native.versionsAutoRead(q), namedList: q => native.versionsNamedList(q), namedSave: q => native.versionsNamedSave(q), namedRead: q => native.versionsNamedRead(q) } : null,
     setDirty: native && native.setDirty ? info => native.setDirty(info) : () => {},
     onSaveAll: native && native.onSaveAll ? cb => native.onSaveAll(cb) : () => {},
     onFlushDrafts: native && native.onFlushDrafts ? cb => native.onFlushDrafts(cb) : () => {},

@@ -23,6 +23,13 @@
     const isDna = doc.molecule === 'DNA';
     let n = doc.seq.length;
     const history = edit.createHistory(doc, null);
+    // Every edit is recorded in the operation log (core/oplog.js). Before one that removes a lot, the sequence as it is now is kept as an
+    // automatic snapshot (store/versions.js decides which edits; the desktop keeps the copy in its app-data folder).
+    const verApi = options && options.versions;
+    function commitOp(next, sel, before, label) {
+      if (verApi && verApi.auto) { const v = root.CloneBio.store.versions.isDestructive(doc, next); if (v.destructive) verApi.auto(doc, v.reasons.join(', '), label); }
+      history.commit(next, sel, before, label);
+    }
     // What was done to this sequence in earlier sessions, read from the file; this session's steps are added on top when it is saved
     const persisted = ((startDoc.meta && startDoc.meta.history) || []).slice();
     const historyRecord = () => {
@@ -397,7 +404,7 @@
       let r = null;
       try { r = await sideApi.list(); } catch (_) { r = null; }
       if (mine !== sideSeq) return;
-      const rows = (r && r.items) || [], list = sideEl('list');
+      const rows = ((r && r.items) || []).filter(x => x.kind !== 'version'), list = sideEl('list');
       const kind = x => (x.kind === 'attachment' ? 'File' : x.kind === 'note' ? 'Note' : 'Run');
       const when = x => esc(String(x.created || '').replace('T', ' ').replace(/\.\d+Z$/, 'Z'));
       const body = x => x.kind === 'attachment' ? esc(x.label || x.fileName) + ' <span class="wb-bar-note">' + esc(x.fileName) + ' · ' + fmtNum(Math.round((x.size || 0) / 1024)) + ' KB</span> <button type="button" class="wb-btn" data-att="' + esc(x.id) + '">Save a copy…</button>'
@@ -415,9 +422,92 @@
       });
       side.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-side="text"]')) { e.preventDefault(); side.querySelector('[data-side="note"]').click(); } });
     }
+    // ── versions: named versions and automatic snapshots, and a comparison of any two ──
+    const verEl = el('div', 'wb-side');
+    const verChecked = new Set();
+    let verRows = [], verSeq = 0;
+    if (verApi) {
+      verEl.innerHTML = '<div class="wb-bar"><strong>Versions</strong><input type="text" class="wb-search" data-ver="name" placeholder="Name this version…" aria-label="A name for this version"><button type="button" class="wb-btn" data-ver="save">Save version</button><button type="button" class="wb-btn" data-ver="compare">Compare</button></div>' +
+        '<div class="wb-table-wrap" data-ver="list"></div><div class="wb-table-wrap" data-ver="diff"></div>';
+      histPane.appendChild(verEl);
+    }
+    const verQ = k => verEl.querySelector('[data-ver="' + k + '"]');
+    const whenText = iso => esc(String(iso || '').replace('T', ' ').replace(/\.\d+Z$/, 'Z'));
+    async function renderVersions() {
+      if (!verApi || histPane.hidden) return;
+      const mine = ++verSeq;
+      let r = null;
+      try { r = await verApi.list(); } catch (_) { r = null; }
+      if (mine !== verSeq || !r) return;
+      verRows = (r.named || []).map(x => ({ kind: 'named', ref: x.id, title: x.name, note: x.note, created: x.created, length: x.length, features: x.features }))
+        .concat((r.auto || []).map(x => ({ kind: 'auto', ref: x.id, title: 'Before an edit that ' + (x.reason || 'changed a lot'), note: x.label ? 'Edit: ' + x.label : '', created: x.created, length: x.length, features: x.features })))
+        .sort((p, q) => String(q.created).localeCompare(String(p.created)));
+      for (const k of [...verChecked]) if (!verRows.some(x => x.kind + ':' + x.ref === k)) verChecked.delete(k);
+      verQ('list').innerHTML = verRows.length ? '<table class="wb-table"><thead><tr><th></th><th>Version</th><th>Kind</th><th>Saved</th><th>Length</th><th>Annotations</th><th></th></tr></thead><tbody>' + verRows.map(x => {
+        const key = x.kind + ':' + x.ref;
+        return '<tr><td><input type="checkbox" data-vk="' + esc(key) + '" aria-label="Choose to compare"' + (verChecked.has(key) ? ' checked' : '') + '></td><td>' + esc(x.title) + (x.note ? ' <span class="wb-bar-note">' + esc(x.note) + '</span>' : '') + '</td><td>' + (x.kind === 'named' ? 'Named' : 'Automatic') + '</td><td>' + whenText(x.created) + '</td><td>' + fmtNum(x.length || 0) + '</td><td>' + fmtNum(x.features || 0) + '</td><td><button type="button" class="wb-btn" data-vr="' + esc(key) + '">Restore</button></td></tr>';
+      }).join('') + '</tbody></table><p class="wb-bar-note">Tick one version to compare it with the sequence as it is now, or two to compare them. Restoring is a step in the history and can be undone. Automatic snapshots are kept on this computer, before an edit that removes a lot.</p>'
+        : '<p class="wb-bar-note">' + (r.noFile ? 'Automatic snapshots appear here before an edit that removes a lot. Save this sequence to a file to keep named versions with it.' : 'No versions yet. Name one above, or an automatic snapshot will appear here before an edit that removes a lot.') + '</p>';
+    }
+    // a version read back as a document
+    async function versionDoc(key) {
+      const row = verRows.find(x => x.kind + ':' + x.ref === key);
+      if (!row) return null;
+      const d = await verApi.read(row.kind, row.ref);
+      return d ? { row, doc: d } : null;
+    }
+    const diffTable = (head, rows) => '<table class="wb-table"><thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+    function showDiff(titleA, a, titleB, b) {
+      const d = root.CloneBio.docdiff.diff(a, b, { maxText: 40 });
+      const featText = f => (f ? esc((f.name || '(no name)') + ' · ' + f.type + ' · ' + f.locations.map(l => fmtNum(l.from + 1) + '..' + fmtNum(l.to)).join(', ')) : '');
+      const KIND = { added: 'Added', removed: 'Removed', moved: 'Moved', changed: 'Changed' };
+      const rows = d.features.filter(f => f.kind !== 'unchanged').map(f => [KIND[f.kind], featText(f.a), featText(f.b), esc(f.kind === 'moved' ? (f.by > 0 ? 'by +' : 'by ') + fmtNum(f.by) : f.changes.join(', '))]);
+      const cut = (t, len) => esc(t) + (len > t.length ? '… (' + fmtNum(len) + ')' : '');
+      const edits = d.sequence.edits.slice(0, 30).map(e => [fmtNum(e.at + 1), e.delLength ? cut(e.del, e.delLength) : '', e.insLength ? cut(e.ins, e.insLength) : '']);
+      verQ('diff').innerHTML = '<div class="wb-bar"><strong>' + esc(titleA) + ' → ' + esc(titleB) + '</strong></div>' + d.lines.map(l => '<p class="wb-bar-note">' + esc(l) + '</p>').join('') +
+        (rows.length ? diffTable(['Annotation', 'Before', 'After', 'What changed'], rows) : '') +
+        (edits.length ? diffTable(['At base', 'Taken out', 'Put in'], edits) + (d.sequence.edits.length > 30 ? '<p class="wb-bar-note">…and ' + fmtNum(d.sequence.edits.length - 30) + ' more changes.</p>' : '') : '') +
+        (d.primers.length ? diffTable(['Primer', 'Before', 'After'], d.primers.map(p => [esc((p.a || p.b).name || ''), p.a ? esc(p.a.seq || '') : '', p.b ? esc(p.b.seq || '') : ''])) : '');
+    }
+    async function compareChosen() {
+      const keys = [...verChecked];
+      if (!keys.length || keys.length > 2) { notify('Tick one version to compare it with now, or two versions to compare them.'); return; }
+      const got = [];
+      for (const k of keys) { const v = await versionDoc(k); if (!v) { notify('That version could not be read.'); return; } got.push(v); }
+      got.sort((p, q) => String(p.row.created).localeCompare(String(q.row.created)));
+      if (got.length === 1) showDiff(got[0].row.title, got[0].doc, 'now', doc);
+      else showDiff(got[0].row.title, got[0].doc, got[1].row.title, got[1].doc);
+    }
+    async function restoreVersion(key) {
+      const v = await versionDoc(key);
+      if (!v) { notify('That version could not be read.'); return; }
+      // what is here now is kept as a snapshot first, then the version goes in as one step of the history
+      if (verApi.auto) verApi.auto(doc, 'was replaced by restoring "' + v.row.title + '"', 'Restored a version');
+      const d = v.doc;
+      const next = Object.assign({}, doc, { seq: d.seq, features: d.features, primers: d.primers || [], circular: d.circular, name: d.name || doc.name });
+      history.commit(next, null, state.selection, 'Restored version "' + v.row.title + '"');
+      installDoc(next, null);
+      notify('Restored "' + v.row.title + '". Undo brings back what was here.', true);
+    }
+    if (verApi) {
+      verEl.addEventListener('click', async e => {
+        const b = e.target.closest('[data-ver],[data-vr]');
+        if (!b) return;
+        if (b.dataset.vr) { await restoreVersion(b.dataset.vr); return; }
+        if (b.dataset.ver === 'compare') { await compareChosen(); return; }
+        if (b.dataset.ver === 'save') {
+          const box = verQ('name'), name = box.value.trim();
+          if (!name) { notify('Give this version a name first.'); return; }
+          if (await verApi.save(name, doc)) { box.value = ''; renderVersions(); }
+        }
+      });
+      verEl.addEventListener('change', e => { const c = e.target.closest('[data-vk]'); if (c) { if (c.checked) verChecked.add(c.dataset.vk); else verChecked.delete(c.dataset.vk); } });
+      verEl.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-ver="name"]')) { e.preventDefault(); verQ('save').click(); } });
+    }
     function renderHistory() {
       if (histPane.hidden) return;
       renderSide();
+      renderVersions();
       const rows = history.list().slice().reverse(), pad = k => String(k).padStart(2, '0');
       histList.innerHTML = '<table class="wb-table"><thead><tr><th>#</th><th>Change</th><th>Time</th><th>Length</th><th>Annotations</th></tr></thead><tbody>' + rows.map(r => {
         const d = new Date(r.at);
@@ -670,7 +760,7 @@
       try { next = resultOf(plan); } catch (e) { notify(e.message); return; }
       const c = caretAfter(plan), sel = { from: c, to: c };
       const removed = removedOf(plan).length, added = plan.text.length, u = doc.molecule === 'protein' ? ' aa' : ' bp';
-      history.commit(next, sel, state.selection, removed && added ? 'Replaced ' + removed + ' with ' + added + u : added ? 'Inserted ' + added + u : 'Deleted ' + removed + u);
+      commitOp(next, sel, state.selection, removed && added ? 'Replaced ' + removed + ' with ' + added + u : added ? 'Inserted ' + added + u : 'Deleted ' + removed + u);
       installDoc(next, sel);
     }
 
@@ -801,7 +891,7 @@
     function toggleTopology() {
       if (doc.circular && doc.features.some(f => f.locations.some(l => l.from > l.to))) { notify('Some features run over the origin, so this cannot be made linear yet.'); return; }
       const next = Object.assign({}, doc, { circular: !doc.circular });
-      history.commit(next, state.selection, state.selection, next.circular ? 'Made circular' : 'Made linear');
+      commitOp(next, state.selection, state.selection, next.circular ? 'Made circular' : 'Made linear');
       installDoc(next, state.selection);
     }
 
@@ -972,7 +1062,7 @@
       let maxId = features.reduce((m, f) => Math.max(m, f.id || 0), 0);
       const withIds = features.map(f => (f.id ? f : Object.assign({}, f, { id: ++maxId, color: f.color || root.CloneBio.formats.colorForType(f.type) })));
       const next = Object.assign({}, doc, { features: withIds });
-      history.commit(next, state.selection, state.selection, label || 'Changed annotations');
+      commitOp(next, state.selection, state.selection, label || 'Changed annotations');
       installDoc(next, state.selection, { annotationOnly: true });
     }
     const proteinPane = V.createProteinPane(paneEls.protein, { getDoc: () => doc, openDoc: d => { if (options && options.onOpenDoc) options.onOpenDoc(d); } });
@@ -1143,7 +1233,7 @@
         name = String(name || '').trim();
         if (!name || name === doc.name) return;
         const next = Object.assign({}, doc, { name });
-        history.commit(next, state.selection, state.selection, 'Renamed to ' + name);
+        commitOp(next, state.selection, state.selection, 'Renamed to ' + name);
         installDoc(next, state.selection, { annotationOnly: true });
       },
       // "New annotation…": the selected stretch (or the whole sequence when nothing is selected) is given a name, a type and a direction
