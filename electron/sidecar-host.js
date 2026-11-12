@@ -2,7 +2,7 @@
 //
 //   <folder the person chose>/.clonebio/
 //     README.txt  sidecar.json  .gitignore
-//     records/attachment|note|run|anchor/<uuid>.json      one small file per item
+//     records/attachment|note|run|anchor|version/<uuid>.json      one small file per item
 //     objects/<aa>/<sha256>                                the bytes of each attachment, stored once
 //     cache/  tmp/                                         can always be deleted
 //
@@ -121,7 +121,7 @@ function create(o) {
       for (const n of names) { try { out.objects.count++; out.objects.bytes += fs.statSync(L(path.join(odir, a, n))).size; } catch (_) { /* gone */ } }
     }
     for (const { record } of out.records) {
-      if (record.kind !== 'attachment' || record.newer) continue;
+      if ((record.kind !== 'attachment' && record.kind !== 'version') || record.newer) continue;
       const f = path.join(dir, SC.objectRel(record.sha256));
       if (!fs.existsSync(L(f))) { out.missingObjects.push(record.sha256); continue; }
       if (verify) {
@@ -192,6 +192,30 @@ function create(o) {
     if (hashBytes(bytes) !== r.record.sha256) throw new Error('The stored copy of "' + r.record.fileName + '" does not match its hash, so it was not used.');
     return { record: r.record, bytes };
   }
+  // A named version: the whole document as text (GenBank, written by the page) stored by its hash in objects/, and a small record that names it.
+  // Made only when the person asks for it. The same text saved twice under two names is stored once.
+  function addVersion(dir, owner, v) {
+    if (!writable(dir)) { const e = new Error('This folder was made by a newer CloneBio, so it is read but not changed.'); e.reason = 'newer'; throw e; }
+    const name = String(v.name == null ? '' : v.name).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, SC.LIMITS.label);
+    if (!name) throw new Error('A version needs a name.');
+    const bytes = Buffer.from(String(v.text), 'utf8');
+    if (!bytes.length) throw new Error('There is nothing to keep as a version.');
+    if (bytes.length > SC.LIMITS.attachment) throw new Error('That sequence is too big to keep as a version.');
+    const sha256 = hashBytes(bytes);
+    const dest = path.join(dir, SC.objectRel(sha256));
+    fs.mkdirSync(L(path.dirname(dest)), { recursive: true });
+    if (!fs.existsSync(L(dest))) writeFileAtomic(L(dest), bytes);
+    const note = v.note ? String(v.note).slice(0, SC.LIMITS.note) : undefined;
+    return putRecord(dir, SC.newVersion({ id: o.mintId(), owner, name, note, format: 'genbank', size: bytes.length, sha256, length: Number(v.length) || 0, features: Number(v.features) || 0, created: nowIso() }));
+  }
+  // the text of a named version, only if it still matches its hash
+  function readVersion(dir, id) {
+    const r = SC.readRecord(fs.readFileSync(L(path.join(dir, SC.recordRel('version', id))), 'utf8'), 'version');
+    if (!r.record || r.newer) throw new Error('That version cannot be read.');
+    const bytes = fs.readFileSync(L(path.join(dir, SC.objectRel(r.record.sha256))));
+    if (hashBytes(bytes) !== r.record.sha256) throw new Error('The stored copy of "' + r.record.name + '" does not match its hash, so it was not used.');
+    return { record: r.record, text: bytes.toString('utf8') };
+  }
   function addRun(dir, run) {
     return putRecord(dir, SC.newRun({ id: o.mintId(), tool: run.tool, inputs: run.inputs, params: run.params, result: run.result, attachments: run.attachments, created: nowIso() }));
   }
@@ -259,7 +283,7 @@ function create(o) {
   }
   function unwatchAll() { for (const { w, batcher } of watchers.values()) { try { w.close(); } catch (_) { /* gone */ } batcher.cancel(); } watchers.clear(); }
 
-  return { locate, ensure, readInfo, hashFile, hashBytes, ownerFor, list, forOwner, addNote, addAttachment, readAttachment, addRun, touchAnchor, anchorOf, copyRecords, hasRecords, report, removeOrphans, watch, unwatchAll, putRecord };
+  return { locate, ensure, readInfo, hashFile, hashBytes, ownerFor, list, forOwner, addNote, addAttachment, readAttachment, addVersion, readVersion, addRun, touchAnchor, anchorOf, copyRecords, hasRecords, report, removeOrphans, watch, unwatchAll, putRecord };
 }
 
 module.exports = { create };

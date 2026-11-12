@@ -18,7 +18,7 @@
   else ((root.CloneBio = root.CloneBio || {}).store = (root.CloneBio.store || {})).sidecar = api;
 })(typeof self !== 'undefined' ? self : this, function (ids, rules) {
   const SCHEMA = 1;
-  const KINDS = ['attachment', 'note', 'run', 'anchor'];
+  const KINDS = ['attachment', 'note', 'run', 'anchor', 'version'];
   const TOOLS = ['gel', 'alignment', 'cloning', 'pcr', 'digest'];
   const LIMITS = { record: 1024 * 1024, note: 1024 * 1024, attachment: 256 * 1024 * 1024, label: 200 };
   const HEX64 = /^[0-9a-f]{64}$/;
@@ -137,6 +137,15 @@
       if (!isObj(r.params) || !isObj(r.result)) p.push('bad parameters or result');
       if (!Array.isArray(r.attachments) || !r.attachments.every(isId)) p.push('bad attachments');
       if (!isIso(r.created)) p.push('no time');
+    } else if (r.kind === 'version') {
+      // a named version of a sequence: its text is stored as an object by hash, like an attachment
+      p.push(...ownerProblems(r.owner));
+      if (!isLabel(r.name) || !r.name.trim()) p.push('a bad name');
+      if (r.note !== undefined && (typeof r.note !== 'string' || r.note.length > LIMITS.note)) p.push('a bad note');
+      if (typeof r.format !== 'string') p.push('no format');
+      if (!Number.isInteger(r.size) || r.size < 0 || r.size > LIMITS.attachment) p.push('a bad size');
+      if (typeof r.sha256 !== 'string' || !HEX64.test(r.sha256)) p.push('a bad content hash');
+      if (!isIso(r.created)) p.push('no time');
     } else if (r.kind === 'anchor') {
       if (typeof r.lastRelPath !== 'string' || !rules.checkRel(r.lastRelPath) || r.lastRelPath === '') p.push('a bad last path');
       if (typeof r.lastSha256 !== 'string' || !HEX64.test(r.lastSha256)) p.push('a bad hash');
@@ -161,6 +170,7 @@
   const base = (kind, id) => ({ kind, schema: SCHEMA, id });
   const newAttachment = f => Object.assign(base('attachment', f.id), { owner: f.owner, label: f.label, fileName: f.fileName, mime: f.mime, size: f.size, sha256: f.sha256, created: f.created });
   const newNote = f => Object.assign(base('note', f.id), { owner: f.owner, label: f.label, text: f.text, created: f.created, modified: f.modified || f.created });
+  const newVersion = f => Object.assign(base('version', f.id), { owner: f.owner, name: f.name, note: f.note || undefined, format: f.format || 'genbank', size: f.size, sha256: f.sha256, length: f.length, features: f.features, created: f.created });
   const newRun = f => Object.assign(base('run', f.id), { tool: f.tool, inputs: f.inputs || [], params: f.params || {}, result: f.result || {}, attachments: f.attachments || [], created: f.created });
   const newAnchor = f => Object.assign(base('anchor', f.id), { lastRelPath: f.lastRelPath, lastSha256: f.lastSha256, label: f.label, firstSeen: f.firstSeen });
 
@@ -181,11 +191,12 @@
     'This is CloneBio\'s hidden folder for the files beside it.',
     '',
     'Your sequence files are in the folder above, exactly as you made them. This folder holds the things a sequence file cannot hold:',
-    'gel photographs and other attachments, notes, and records of runs. It was made the first time you attached something or wrote a note.',
+    'gel photographs and other attachments, notes, named versions of a sequence, and records of runs. It was made the first time you attached something,\n'  +
+    'wrote a note or saved a named version.',
     '',
     'What is safe to delete',
     '  cache/ and tmp/   always. They only make CloneBio faster, and are made again when needed.',
-    '  records/ and objects/   these are your notes, your attachments and your run records. Deleting them loses those and nothing else;',
+    '  records/ and objects/   these are your notes, attachments, named versions and run records. Deleting them loses those and nothing else;',
     '                          your sequence files are never changed by it. CloneBio can list what is in here (File > Sidecar Report).',
     '',
     'Moving or copying',
@@ -203,7 +214,7 @@
   // ── the report ──
   // facts: { records: [{ record, file }], strays: [name], problems: [{ file, text }], objects: { count, bytes }, missingObjects: [sha], isLive(owner) -> bool }
   function buildReport(f) {
-    const counts = { attachment: 0, note: 0, run: 0, anchor: 0 };
+    const counts = { attachment: 0, note: 0, run: 0, anchor: 0, version: 0 };
     const orphans = [];
     for (const { record, file } of f.records) {
       if (record.newer) continue;
@@ -216,6 +227,7 @@
     lines.push(n(counts.attachment, 'attachment', 'attachments') + ' (' + (f.objects ? f.objects.count : 0) + ' stored ' + ((f.objects ? f.objects.count : 0) === 1 ? 'file' : 'files') + ', ' + bytesText(f.objects ? f.objects.bytes : 0) + ')');
     lines.push(n(counts.note, 'note', 'notes'));
     lines.push(n(counts.run, 'run record', 'run records'));
+    if (counts.version) lines.push(n(counts.version, 'named version', 'named versions'));
     if (counts.anchor) lines.push(n(counts.anchor, 'place marker', 'place markers') + ' (where a sequence with notes was last seen)');
     if (orphans.length) lines.push(n(orphans.length, 'item whose sequence is gone', 'items whose sequence is gone') + ' (kept; removing them is a separate step)');
     if (f.strays && f.strays.length) lines.push(n(f.strays.length, 'file that is not a record', 'files that are not records') + ' (kept and never read): ' + f.strays.slice(0, 3).join(', ') + (f.strays.length > 3 ? '…' : ''));
@@ -227,5 +239,5 @@
   }
   function bytesText(b) { return b < 1024 ? b + ' bytes' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
 
-  return { SCHEMA, KINDS, TOOLS, LIMITS, canonical, parseStrict, validate, readRecord, newAttachment, newNote, newRun, newAnchor, ownerMatches, isRecordName, recordRel, objectRel, README_TEXT, GITIGNORE_TEXT, sidecarInfo, buildReport, bytesText };
+  return { SCHEMA, KINDS, TOOLS, LIMITS, canonical, parseStrict, validate, readRecord, newAttachment, newNote, newVersion, newRun, newAnchor, ownerMatches, isRecordName, recordRel, objectRel, README_TEXT, GITIGNORE_TEXT, sidecarInfo, buildReport, bytesText };
 });

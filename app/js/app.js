@@ -1124,7 +1124,7 @@
         try { t.bench = CB.views.createGelTab(t.host, { getSequences: () => sequencesForGel(t.space), openFile: openFilesBehind, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png') }); }
         catch (e) { t.host.textContent = 'CloneBio could not start the gel.'; }
       } else if (t.doc) {
-        try { t.bench = CB.views.createWorkbench(t.host, t.doc, { startDirty: !!t.startDirty, sidecar: sidecarApi(t), onOpenDoc: openDocTab, onCloneFromSites: spec => openCloning(null, spec), importFiles: () => Host.openFiles(), onOpenAlignment: () => { activeId = t.id; openAlignment(); }, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), onSendSizesToGel: sendSizesToGel, onSendToGel: setup => sendToGel(t, setup), onChange: info => { t.dirty = info.dirty; if (info.name) t.name = info.name; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = false; } }); }
+        try { t.bench = CB.views.createWorkbench(t.host, t.doc, { startDirty: !!t.startDirty, sidecar: sidecarApi(t), versions: versionsApi(t), onOpenDoc: openDocTab, onCloneFromSites: spec => openCloning(null, spec), importFiles: () => Host.openFiles(), onOpenAlignment: () => { activeId = t.id; openAlignment(); }, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), onSendSizesToGel: sendSizesToGel, onSendToGel: setup => sendToGel(t, setup), onChange: info => { t.dirty = info.dirty; if (info.name) t.name = info.name; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = false; } }); }
         catch (e) { console.error(e); t.host.textContent = ''; t.host.appendChild(el('p', { className: 'error', textContent: 'CloneBio could not display this sequence.' })); }
       } else {
         t.host.appendChild(el('h2', { textContent: t.name }));
@@ -1263,17 +1263,18 @@
   async function sidecarAct(t, kind, extra) {
     const file = fileOf(t);
     if (!file) { say('Save this sequence to a file first, then you can add notes and files to it.'); return false; }
-    let r = await Host.sidecar[kind](Object.assign({ path: file, id: t.seqId }, extra));
+    const call = q => (kind === 'version' ? Host.versions.namedSave(q) : Host.sidecar[kind](q));
+    let r = await call(Object.assign({ path: file, id: t.seqId }, extra));
     if (r && r.needsId) {
       activeId = t.id; render(); await saveActive(false);
       if (!t.seqId) return false;
-      r = await Host.sidecar[kind](Object.assign({ path: fileOf(t), id: t.seqId }, extra));
+      r = await call(Object.assign({ path: fileOf(t), id: t.seqId }, extra));
     }
     if (!r) return false;
     if (r.addedRoot) { const sp = spaceOf(activeSpace); if (!spaces.some(z => (z.folders || []).some(x => x.rootId === r.addedRoot.rootId))) { setFolders(sp, folderRoots(sp).concat([r.addedRoot])); saveDevice(); currentFolder = null; render(); } }
     if (r.error) { say(r.error); return false; }
     if (r.cancelled) return false;
-    say((kind === 'note' ? 'Note added.' : kind === 'run' ? 'The run was recorded.' : 'Attached ' + (r.record && r.record.fileName || 'the file') + '.') + (r.warning ? ' ' + r.warning : ''));
+    say((kind === 'version' ? 'Saved the version "' + (r.record && r.record.name || '') + '".' : kind === 'note' ? 'Note added.' : kind === 'run' ? 'The run was recorded.' : 'Attached ' + (r.record && r.record.fileName || 'the file') + '.') + (r.warning ? ' ' + r.warning : ''));
     return true;
   }
   function sidecarApi(t) {
@@ -1284,6 +1285,30 @@
       note: text => sidecarAct(t, 'note', { text }),
       attach: () => sidecarAct(t, 'attach', {}),
       saveCopy: async id => { const r = await Host.sidecar.saveCopy({ path: fileOf(t), attachment: id }); if (r && r.error) say(r.error); else if (r && r.ok) say('Saved ' + r.name + '.'); }
+    };
+  }
+  // ── versions: named ones kept in the hidden .clonebio folder when the person asks, automatic snapshots (before an edit that removes a lot) kept in app data ──
+  const tabSession = Math.random().toString(36).slice(2, 8);
+  function versionsApi(t) {
+    if (!Host.versions) return null;
+    const where = () => (fileOf(t) ? { path: fileOf(t) } : { tabKey: 's' + tabSession + '-' + t.id });
+    const textOf = d => CB.formats.writeAs(d.molecule === 'protein' ? 'gp' : 'gbk', d);
+    const docFrom = text => { const r = CB.formats.parse((t.name || 'version') + '.gb', new TextEncoder().encode(text)); return r.docs[0] || null; };
+    return {
+      auto: (d, reason, label) => {
+        try { Host.versions.snapshot(Object.assign(where(), { text: textOf(d), reason, label, length: (d.seq || '').length, features: (d.features || []).length })).catch(() => {}); } catch (_) { /* a snapshot that cannot be written never stops an edit */ }
+      },
+      list: async () => {
+        const file = fileOf(t);
+        const [auto, named] = await Promise.all([Host.versions.autoList(where()), file && t.seqId ? Host.versions.namedList({ path: file, id: t.seqId }) : Promise.resolve({ items: [] })]);
+        return { auto: (auto && auto.items) || [], named: (named && named.items) || [], noFile: !file };
+      },
+      save: (name, d) => sidecarAct(t, 'version', { name, text: textOf(d), length: (d.seq || '').length, features: (d.features || []).length }),
+      read: async (kind, ref) => {
+        const r = kind === 'named' ? await Host.versions.namedRead({ path: fileOf(t), version: ref }) : await Host.versions.autoRead(Object.assign(where(), { id: ref }));
+        if (!r || r.error) { say(r && r.error ? r.error : 'That version could not be read.'); return null; }
+        try { return docFrom(r.text); } catch (e) { say('That version could not be read: ' + e.message); return null; }
+      }
     };
   }
   // File > Record Digest as a Run: the enzymes chosen in the Digest tab, and the fragments they make, kept with the sequence

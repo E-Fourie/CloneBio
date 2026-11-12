@@ -14,6 +14,7 @@ const legacyImport = require('./legacy-import.js');
 const idpatch = require('../app/js/core/idpatch.js');
 const identityLib = require('./identity-host.js');
 const sidecarLib = require('./sidecar-host.js');
+const versionsLib = require('./versions-host.js');
 const portableLib = require('./portable.js');
 const pathRules = require('../app/js/core/pathrules.js');
 const ids = require('../app/js/core/ids.js').create({ now: () => Date.now(), random: n => new Uint8Array(require('node:crypto').randomBytes(n)) });
@@ -622,6 +623,45 @@ ipcMain.handle('sidecar:save-copy', async (_e, q) => {
   await fs.writeFile(r.filePath, got.bytes);
   return { ok: true, name: path.basename(r.filePath) };
 });
+// ── versions: automatic snapshots (app data) before an edit that removes a lot, and named versions (the hidden .clonebio folder, asked for) ──
+const versionsHost = versionsLib.create({ userData: () => app.getPath('userData'), now: () => Date.now(), platform: process.platform, realpath: realKeySync });
+const stripVersion = r => ({ id: r.id, name: r.name, note: r.note, created: r.created, length: r.length, features: r.features, size: r.size });
+const versionKey = q => ({ path: q && typeof q.path === 'string' && q.path ? q.path : undefined, tabKey: q && typeof q.tabKey === 'string' ? q.tabKey : undefined });
+ipcMain.handle('versions:snapshot', (_e, q) => {
+  try { return Object.assign({ ok: true }, versionsHost.snapshot(Object.assign(versionKey(q), { text: q && q.text, reason: q && q.reason, label: q && q.label, length: q && q.length, features: q && q.features }))); }
+  catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('versions:auto-list', (_e, q) => ({ items: versionsHost.list(versionKey(q)) }));
+ipcMain.handle('versions:auto-read', (_e, q) => { try { return versionsHost.read(Object.assign(versionKey(q), { id: q && q.id })); } catch (e) { return { error: e.message }; } });
+ipcMain.handle('versions:named-list', async (_e, q) => {
+  const file = q && typeof q.path === 'string' ? q.path : null;
+  if (!file || !granted(file) || !q.id || !CARRIES.test(file)) return { items: [] };
+  const loc = sidecarHost.locate(file);
+  if (!loc || !loc.exists) return { items: [] };
+  const r = sidecarHost.forOwner(loc.dir, { id: String(q.id).toLowerCase() });
+  return { items: r.items.filter(x => x.kind === 'version').map(stripVersion) };
+});
+ipcMain.handle('versions:named-save', async (_e, q) => {
+  if (!q || typeof q.name !== 'string' || !q.name.trim()) return { error: 'A version needs a name.' };
+  if (typeof q.text !== 'string' || !q.text) return { error: 'There is nothing to keep as a version.' };
+  const file = typeof q.path === 'string' ? q.path : null;
+  if (file && !CARRIES.test(file)) return { error: 'Named versions are kept for GenBank and EMBL files, which carry an identifier. Save this sequence as GenBank first.' };
+  const p = await sidecarFor(q);
+  if (!p.loc) return p;
+  if (!p.own.who.id) return { error: 'Named versions need a sequence with an identifier. Save this one as GenBank first.' };
+  try {
+    const rec = sidecarHost.addVersion(p.loc.dir, p.own.owner, { name: q.name, note: q.note, text: q.text, length: q.length, features: q.features });
+    sidecarHost.touchAnchor(p.loc.dir, p.own.who, { lastRelPath: p.rel, lastSha256: p.sha256 });
+    return { ok: true, record: stripVersion(rec), addedRoot: p.addedRoot };
+  } catch (e) { return { error: e.message, addedRoot: p.addedRoot }; }
+});
+ipcMain.handle('versions:named-read', async (_e, q) => {
+  const file = q && typeof q.path === 'string' ? q.path : null;
+  if (!file || !granted(file) || typeof q.version !== 'string' || !/^[0-9a-f-]{36}$/.test(q.version)) return { error: 'That version is not available.' };
+  const loc = sidecarHost.locate(file);
+  if (!loc || !loc.exists) return { error: 'That version is not available.' };
+  try { const r = sidecarHost.readVersion(loc.dir, q.version); return { text: r.text, record: stripVersion(r.record) }; } catch (e) { return { error: e.message }; }
+});
 // the file was saved: the marker for where it is is brought up to date (only for a sequence that has notes), and a copy may take the original's items
 ipcMain.handle('sidecar:saved', async (_e, q) => {
   const file = q && typeof q.path === 'string' ? q.path : null, id = q && typeof q.id === 'string' ? q.id.toLowerCase() : null;
@@ -855,6 +895,7 @@ if (!app.requestSingleInstanceLock()) {
     if (portableState.problem) dialog.showMessageBox({ type: 'warning', noLink: true, message: 'The portable data folder cannot be used.', detail: portableState.problem, buttons: ['OK'] });
     // leftovers of interrupted saves, and edits shelved more than 30 days ago
     try { draftHost.pruneShelf(); draftHost.cleanTemps(roots.folders().map(f => f.path).concat([path.join(app.getPath('documents'), 'CloneBio', 'Drafts')])); } catch (_) { /* housekeeping only */ }
+    try { versionsHost.sweep(); } catch (_) { /* snapshots of never-saved sequences that were left a long time are removed; a failure changes nothing */ }
     loadSavedTheme();
     loadRecent();
     buildMenu();
