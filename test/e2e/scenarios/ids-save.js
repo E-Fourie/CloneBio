@@ -76,7 +76,7 @@ module.exports = {
 
       // another program copies has-id.gb: both are marked, and nothing is changed
       fs.copyFileSync(hasId, path.join(lab, 'has-id copy.gb'));
-      await waitFor("document.querySelectorAll('.fp-dup').length === 2", 10000);
+      await waitFor("document.querySelectorAll('.fp-dup:not(.fp-conflict)').length === 2", 10000);
       assert.strictEqual(sha(hasId), hh);
       await clickFile(ctx, 'has-id copy.gb');
       await waitFor("document.querySelectorAll('#tabbar .sb-item').length === 4");
@@ -90,7 +90,7 @@ module.exports = {
       assert.match(ct, /Copied from has-id copy\.gb|Copied from/);
       assert.notStrictEqual(/clonebio_id="([^"]+)"/.exec(ct)[1], OLD, 'the copy has an identifier of its own');
       assert.strictEqual(sha(hasId), hh, 'the original was never changed');
-      await waitFor("document.querySelectorAll('.fp-dup').length === 0", 10000);
+      await waitFor("document.querySelectorAll('.fp-dup:not(.fp-conflict)').length === 0", 10000);
 
       // a rename made by another program is followed by the open tab, with the pin
       await run("(() => { const row = [...document.querySelectorAll('#tabbar .sb-item')].find(r => r.title.endsWith('plain.gb')); row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 30, clientY: 30 })); })()");

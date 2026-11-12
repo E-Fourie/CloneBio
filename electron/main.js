@@ -763,7 +763,7 @@ ipcMain.handle('files:check', async (_e, paths) => {
   }
   return out;
 });
-const conflictsHost = conflictsLib.create({ allows: granted, trash: p => shell.trashItem(p), save: (t, b, o) => savefile.saveFileSafely(t, b, o), backupDir, session: saveSession });
+const conflictsHost = conflictsLib.create({ allows: p => granted(p), trash: p => shell.trashItem(p), save: (t, b, o) => savefile.saveFileSafely(t, b, o), backupDir, session: saveSession });
 const fmtWhen = ms => new Date(ms).toLocaleString();
 const fmtSize = n => (n < 1024 ? n + ' bytes' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
 // The choose view: both files described side by side, and the person's choice. Nothing is replaced or trashed without it.

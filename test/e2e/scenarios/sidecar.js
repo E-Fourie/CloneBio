@@ -74,7 +74,7 @@ module.exports = {
       // a copy of the attachment can be saved out, and is the same bytes
       const out = path.join(base, 'gel-copy.png');
       dialogs.save = () => out;
-      await run("document.querySelector('.wb-side [data-att]').click()");
+      await run("document.querySelector('.wb-side [data-att]:not([data-act])').click()");
       for (let i = 0; i < 40 && !(fs.existsSync(out) && fs.statSync(out).size === fs.statSync(gel).size); i++) await sleep(150);
       assert.deepStrictEqual(fs.readFileSync(out), fs.readFileSync(gel));
 
