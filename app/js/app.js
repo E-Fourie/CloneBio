@@ -1124,7 +1124,7 @@
         try { t.bench = CB.views.createGelTab(t.host, { getSequences: () => sequencesForGel(t.space), openFile: openFilesBehind, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png') }); }
         catch (e) { t.host.textContent = 'CloneBio could not start the gel.'; }
       } else if (t.doc) {
-        try { t.bench = CB.views.createWorkbench(t.host, t.doc, { startDirty: !!t.startDirty, onOpenDoc: openDocTab, onCloneFromSites: spec => openCloning(null, spec), importFiles: () => Host.openFiles(), onOpenAlignment: () => { activeId = t.id; openAlignment(); }, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), onSendSizesToGel: sendSizesToGel, onSendToGel: setup => sendToGel(t, setup), onChange: info => { t.dirty = info.dirty; if (info.name) t.name = info.name; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = false; } }); }
+        try { t.bench = CB.views.createWorkbench(t.host, t.doc, { startDirty: !!t.startDirty, sidecar: sidecarApi(t), onOpenDoc: openDocTab, onCloneFromSites: spec => openCloning(null, spec), importFiles: () => Host.openFiles(), onOpenAlignment: () => { activeId = t.id; openAlignment(); }, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), onSendSizesToGel: sendSizesToGel, onSendToGel: setup => sendToGel(t, setup), onChange: info => { t.dirty = info.dirty; if (info.name) t.name = info.name; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = false; } }); }
         catch (e) { console.error(e); t.host.textContent = ''; t.host.appendChild(el('p', { className: 'error', textContent: 'CloneBio could not display this sequence.' })); }
       } else {
         t.host.appendChild(el('h2', { textContent: t.name }));
@@ -1206,11 +1206,11 @@
     const live = t.bench ? t.bench.getDoc() : t.doc;
     const target = t.savePath || (t.path && WRITABLE.test(t.path) ? t.path : null);
     const known = CB.docid.read(live), haveId = known.id || t.seqId || null;
-    let decision = null;
+    let decision = null, copyFrom = null;
     if (haveId && target && Host.identity && !askWhere && t.idChecked !== haveId) {
       const r = await Host.identity.check({ path: target, id: haveId }).catch(() => ({ decision: 'keep' }));
       if (r.decision === 'cancel') return;
-      if (r.decision === 'new') decision = 'new'; else t.idChecked = haveId;           // asked and kept: not asked again for this identifier
+      if (r.decision === 'new') { decision = 'new'; if (r.copyAttachments) copyFrom = haveId; } else t.idChecked = haveId;           // asked and kept: not asked again for this identifier
     }
     // Save As writes a second file from a file that stays where it is, so the new file is a copy; a draft or a new document just moves on
     if (!decision && askWhere && haveId && t.path && !t.draft) decision = 'new';
@@ -1239,6 +1239,8 @@
     if (CB.docid.carriedBy(res.format)) {
       t.seqId = plan.id; t.parentId = plan.parent || t.parentId || null; t.idChecked = plan.id;
       if (res.path && pins.has(res.path)) { pinIds.set(res.path, t.seqId); saveDevice(); }
+      // where the sequence now is is noted for its notes and attachments (only if it has some), and a copy may take its original's
+      if (res.path && Host.sidecar) Host.sidecar.saved({ path: res.path, id: t.seqId, copyFrom }).catch(() => {});
     }
     // the tab takes the name of the file it was saved as
     const stem = res.name && res.name.replace(/\.[A-Za-z0-9]+$/, '');
@@ -1254,6 +1256,45 @@
     scheduleTabs();
     if (t.bench) { t.bench.markSaved(); t.bench.say('Saved ' + res.name + keptNote); }
   }
+
+  // ── notes, attachments and run records, kept in the hidden .clonebio folder beside the file ──
+  // They are made only by something the person asks for here. A file with no identifier is saved first (the person is asked), because the
+  // identifier is what ties them to the sequence.
+  async function sidecarAct(t, kind, extra) {
+    const file = fileOf(t);
+    if (!file) { say('Save this sequence to a file first, then you can add notes and files to it.'); return false; }
+    let r = await Host.sidecar[kind](Object.assign({ path: file, id: t.seqId }, extra));
+    if (r && r.needsId) {
+      activeId = t.id; render(); await saveActive(false);
+      if (!t.seqId) return false;
+      r = await Host.sidecar[kind](Object.assign({ path: fileOf(t), id: t.seqId }, extra));
+    }
+    if (!r) return false;
+    if (r.addedRoot) { const sp = spaceOf(activeSpace); if (!spaces.some(z => (z.folders || []).some(x => x.rootId === r.addedRoot.rootId))) { setFolders(sp, folderRoots(sp).concat([r.addedRoot])); saveDevice(); currentFolder = null; render(); } }
+    if (r.error) { say(r.error); return false; }
+    if (r.cancelled) return false;
+    say((kind === 'note' ? 'Note added.' : kind === 'run' ? 'The run was recorded.' : 'Attached ' + (r.record && r.record.fileName || 'the file') + '.') + (r.warning ? ' ' + r.warning : ''));
+    return true;
+  }
+  function sidecarApi(t) {
+    if (!Host.sidecar) return null;
+    return {
+      info: () => ({ id: t.seqId || null, parent: t.parentId || null }),
+      list: () => (fileOf(t) ? Host.sidecar.list({ path: fileOf(t), id: t.seqId }) : Promise.resolve({ items: [], has: false, noFile: true })),
+      note: text => sidecarAct(t, 'note', { text }),
+      attach: () => sidecarAct(t, 'attach', {}),
+      saveCopy: async id => { const r = await Host.sidecar.saveCopy({ path: fileOf(t), attachment: id }); if (r && r.error) say(r.error); else if (r && r.ok) say('Saved ' + r.name + '.'); }
+    };
+  }
+  // File > Record Digest as a Run: the enzymes chosen in the Digest tab, and the fragments they make, kept with the sequence
+  function recordDigest(t) {
+    if (!t || !t.bench || !t.doc || !t.bench.getDigestSetup || docOf(t).molecule !== 'DNA') { say('Open a DNA sequence and choose enzymes in its Digest tab first.'); return; }
+    const setup = t.bench.getDigestSetup();
+    if (!setup.enzymes.length) { say('Choose some enzymes in the Digest tab first.'); return; }
+    const r = CB.digest.digest(docOf(t), setup.enzymes, { partial: setup.partial });
+    sidecarAct(t, 'run', { tool: 'digest', params: { enzymes: setup.enzymes, partial: !!setup.partial }, result: { fragments: r.fragments.map(f => f.length), cuts: r.cuts.length } });
+  }
+  if (Host.sidecar) Host.sidecar.onChanged(() => { const t = activeTab(); if (t && t.bench && t.bench.refreshSide) t.bench.refreshSide(); });
 
   // The + button and File > New Sequence make an empty nucleic acid sequence; File > New Protein Sequence makes an empty protein.
   function newSequence(protein) {
@@ -1339,6 +1380,10 @@
     else if (id === 'save') saveActive(false);
     else if (id === 'save-as') saveActive(true);
     else if (id === 'export-fasta') exportFasta();
+    else if (id === 'attach-file') { if (t && t.doc && Host.sidecar) sidecarAct(t, 'attach', {}); else say('Open a sequence first.'); }
+    else if (id === 'add-note') { if (t && t.bench && t.doc && Host.sidecar) { if (fileOf(t)) t.bench.focusNote(); else say('Save this sequence to a file first, then you can add notes and files to it.'); } else say('Open a sequence first.'); }
+    else if (id === 'record-run') recordDigest(t);
+    else if (id === 'sidecar-report') { if (Host.sidecar) Host.sidecar.report({ path: t && t.doc ? fileOf(t) : null }); }
     else if (MENU_TO_BENCH[id]) { const t = activeTab(); if (t && t.bench && t.doc) MENU_TO_BENCH[id](t.bench); }
     else if (id === 'shortcuts') showShortcuts();
     else if (id === 'help') CB.views.openHelp();

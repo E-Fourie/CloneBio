@@ -378,9 +378,46 @@
     const histPane = paneEls.history;
     const histBar = el('div', 'wb-bar'), histList = el('div', 'wb-table-wrap');
     histBar.appendChild(el('span', 'wb-bar-note', 'Everything done to this sequence. Click a row from this session to go back to that point; the whole record is saved in GenBank and EMBL files and read back when they are opened again.'));
+    // Notes and attachments live in the hidden .clonebio folder beside the file; the page asks the desktop for them (options.sidecar)
+    const sideApi = options && options.sidecar, side = el('div', 'wb-side');
     histPane.append(histBar, histList);
+    if (sideApi) {
+      side.innerHTML = '<div class="wb-bar"><span class="wb-bar-note" data-side="ident"></span></div>' +
+        '<div class="wb-bar"><strong>Notes and attachments</strong><button type="button" class="wb-btn" data-side="attach">Attach a file…</button></div>' +
+        '<div class="wb-bar"><input type="text" class="wb-search" data-side="text" placeholder="Write a note about this sequence…" aria-label="A note about this sequence"><button type="button" class="wb-btn" data-side="note">Add note</button></div>' +
+        '<div class="wb-table-wrap" data-side="list"></div>';
+      histPane.appendChild(side);
+    }
+    const sideEl = k => side.querySelector('[data-side="' + k + '"]');
+    let sideSeq = 0;
+    async function renderSide() {
+      if (!sideApi || histPane.hidden) return;
+      const mine = ++sideSeq, info = sideApi.info();
+      sideEl('ident').textContent = info.id ? 'Identifier ' + info.id + (info.parent ? ' · copied from ' + info.parent : '') : 'No identifier yet. One is added the first time you save.';
+      let r = null;
+      try { r = await sideApi.list(); } catch (_) { r = null; }
+      if (mine !== sideSeq) return;
+      const rows = (r && r.items) || [], list = sideEl('list');
+      const kind = x => (x.kind === 'attachment' ? 'File' : x.kind === 'note' ? 'Note' : 'Run');
+      const when = x => esc(String(x.created || '').replace('T', ' ').replace(/\.\d+Z$/, 'Z'));
+      const body = x => x.kind === 'attachment' ? esc(x.label || x.fileName) + ' <span class="wb-bar-note">' + esc(x.fileName) + ' · ' + fmtNum(Math.round((x.size || 0) / 1024)) + ' KB</span> <button type="button" class="wb-btn" data-att="' + esc(x.id) + '">Save a copy…</button>'
+        : x.kind === 'note' ? esc(String(x.text || '').slice(0, 600)) : esc(x.tool || 'run') + ' <span class="wb-bar-note">recorded</span>';
+      list.innerHTML = rows.length ? '<table class="wb-table"><thead><tr><th></th><th>What</th><th>Added</th></tr></thead><tbody>' + rows.map(x => '<tr><td>' + kind(x) + '</td><td>' + body(x) + '</td><td>' + when(x) + '</td></tr>').join('') + '</tbody></table>'
+        : '<p class="wb-bar-note">' + (r && r.noFile ? 'Save this sequence to a file to keep notes and files with it.' : 'Nothing attached yet. Notes and files are kept in a hidden folder beside this file.') + '</p>';
+    }
+    if (sideApi) {
+      side.addEventListener('click', async e => {
+        const b = e.target.closest('[data-side],[data-att]');
+        if (!b) return;
+        if (b.dataset.att) { await sideApi.saveCopy(b.dataset.att); return; }
+        if (b.dataset.side === 'attach') { await sideApi.attach(); renderSide(); }
+        else if (b.dataset.side === 'note') { const box = sideEl('text'), text = box.value.trim(); if (!text) return; if (await sideApi.note(text)) box.value = ''; renderSide(); }
+      });
+      side.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-side="text"]')) { e.preventDefault(); side.querySelector('[data-side="note"]').click(); } });
+    }
     function renderHistory() {
       if (histPane.hidden) return;
+      renderSide();
       const rows = history.list().slice().reverse(), pad = k => String(k).padStart(2, '0');
       histList.innerHTML = '<table class="wb-table"><thead><tr><th>#</th><th>Change</th><th>Time</th><th>Length</th><th>Annotations</th></tr></thead><tbody>' + rows.map(r => {
         const d = new Date(r.at);
@@ -1088,6 +1125,9 @@
 
     const api = {
       getDoc: () => doc,
+      // the notes of this sequence are shown again (another machine added one, or one was just added)
+      refreshSide: () => renderSide(),
+      focusNote() { showTab('history'); setTimeout(() => { const box = sideEl('text'); if (box) box.focus(); }, 0); },
       // from the menus
       showTab(id) { if (paneEls[id]) showTab(id); },
       detectFeatures() { if (!featureDetect) return; showTab('features'); featureDetect.run(); },

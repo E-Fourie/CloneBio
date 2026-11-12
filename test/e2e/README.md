@@ -18,6 +18,7 @@ temporary folders is touched. `CLONEBIO_E2E_KEEP=1` keeps the folders for a look
 | `folder-live` | paged listing, files added or renamed by another program shown without a refresh, clean tab reloaded, nothing created in the folder |
 | `drafts-recovery` | a new document becomes a draft file, edits to an existing file become a recovery copy, the quit question, restore at start, Save removes both, a changed file asks |
 | `ids-save` | opening changes no byte; the first Save adds one identifier line (Windows line ends kept); a second Save and a Save of a file that has one write nothing; FASTA stays plain; a copy is marked, asked about and given its own identifier with `clonebio_parent`; a renamed open file is followed with its pin; a file moved to another folder while the app is closed is found again by its identifier |
+| `sidecar` | viewing and the report with nothing there make no hidden folder; attaching asks to add an identifier, saves, and makes the folder; notes and attachments show in the History tab; a plain FASTA file is tied to its contents and left untouched; a note added by another machine appears; deleting the folder loses only the notes | 
 | `upgrade` | the previous release (git revision 3e68c55) is run first and leaves its session in the browser's storage; this version then rescues it into `Documents/CloneBio/Recovered`, keeps the old keys, and a second start changes nothing |
 
 Not covered here (needs a real Windows machine): the portable exe, locked files, long paths, OneDrive placeholders.
