@@ -45,4 +45,5 @@ jobs:
         run: npm run test:perf || (echo "::warning::perf failed once, retrying" && npm run test:perf)
       - name: Trend line (nightly only)
         if: github.event_name == 'schedule' && always()
-        run: node -e "console.log('trend: see the job summary for the calibration units of this run')"
+        run: |
+          echo "Trend - see the job summary for the calibration units of this run"

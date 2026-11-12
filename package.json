@@ -9,6 +9,7 @@
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
+    "pretest": "node scripts/gen-license.js",
     "test": "node --test",
     "e2e": "node test/e2e/run.js",
     "icons": "node scripts/make-icons.js",

@@ -25,15 +25,17 @@ test('only the fixed names can be read or written, and each write is whole', asy
 });
 
 test('a kill at any instant during a write leaves the old or the new complete file', async () => {
-  const dir = tmp();
+  const dir = tmp(), scriptDir = tmp();
   try {
     const file = path.join(dir, 'device-state.json');
     const OLD = JSON.stringify({ v: 'old', pad: 'x'.repeat(200000) }), NEW = JSON.stringify({ v: 'new', pad: 'y'.repeat(200000) });
     fs.writeFileSync(file, OLD);
-    const script = `const {writeFileAtomic}=require(${JSON.stringify(path.join(__dirname, '..', 'electron', 'atomic.js'))});
-      const NEW=${JSON.stringify(NEW)}; process.stdout.write('go\\n'); for(;;) writeFileAtomic(${JSON.stringify(file)}, NEW);`;
+    // the script is a file, not a command-line argument: Linux refuses a single argument larger than 128 KiB
+    const scriptFile = path.join(scriptDir, 'writer.js');
+    fs.writeFileSync(scriptFile, `const {writeFileAtomic}=require(${JSON.stringify(path.join(__dirname, '..', 'electron', 'atomic.js'))});
+      const NEW=${JSON.stringify(NEW)}; process.stdout.write('go\\n'); for(;;) writeFileAtomic(${JSON.stringify(file)}, NEW);`);
     for (let i = 0; i < 12; i++) {
-      const child = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'inherit'] });
+      const child = spawn(process.execPath, [scriptFile], { stdio: ['ignore', 'pipe', 'inherit'] });
       await new Promise(r => child.stdout.once('data', r));
       await new Promise(r => setTimeout(r, 5 + i * 7));
       child.kill('SIGKILL');
@@ -43,7 +45,7 @@ test('a kill at any instant during a write leaves the old or the new complete fi
       JSON.parse(now);
     }
     for (const n of fs.readdirSync(dir)) assert.ok(n === 'device-state.json' || n.endsWith('.tmp'), n);     // at most a temporary file is left behind
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(scriptDir, { recursive: true, force: true }); }
 });
 
 test('granted folders and files last after a restart; other paths are refused, links out of a folder do not count', () => {

@@ -37,3 +37,12 @@ test('every npm script the workflows call exists, and the packaged-app smoke tes
   for (const f of ['check.yml', 'perf.yml', 'nightly.yml']) for (const m of read(f).matchAll(/npm run ([\w:-]+)/g)) assert.ok(pkg.scripts[m[1]], f + ' calls missing script ' + m[1]);
   assert.match(read('build.yml'), /if: hashFiles\('test\/e2e\/smoke\.js'\) != ''/);
 });
+
+// A workflow file that is not valid YAML is rejected by GitHub on every push, with no useful message: parse them all here.
+test('every workflow file is valid YAML', t => {
+  let yaml; try { yaml = require('js-yaml'); } catch (_) { return t.skip('js-yaml is not installed'); }
+  const dir = path.join(__dirname, '..', '..', '.github', 'workflows');
+  for (const f of fs.readdirSync(dir).filter(n => /\.ya?ml$/.test(n))) {
+    assert.doesNotThrow(() => yaml.load(fs.readFileSync(path.join(dir, f), 'utf8')), f + ' is not valid YAML');
+  }
+});
