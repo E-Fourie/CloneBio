@@ -35,7 +35,5 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run check:names
-      # Hook for the licence inventory audit (built separately): runs when the script exists, so this file needs no change when it lands.
-      - name: Licence audit
-        run: |
-          if grep -q '"check:licences"' package.json; then npm run check:licences; else echo "no licence audit script yet"; fi
+      # The licence inventory audit (licences/inventory.json): every data file, matrix and vendored library has a reviewed entry.
+      - run: npm run licence-audit

@@ -20,8 +20,6 @@
       "label": "reference calculator named as value-check source",
       "paths": [
         "NOTICE.md",
-        "app/js/core/primers.js",
-        "app/js/views/primers-pane.js",
         "test/fixtures/*.json",
         "test/primers.test.js"
       ],
@@ -76,6 +74,7 @@
       "hash": "9bb39f53f4f1aef0a052c6b79541b8844d81482912acf1e4879bfaa71db9cdd6",
       "label": "sequence-search service (feature name)",
       "paths": [
+        "PRIVACY.md",
         "README.md",
         "app/css/views.css",
         "app/index.html",
@@ -90,9 +89,11 @@
         "docs/specs/wave0/03-tests-architecture-and-guardrails.md",
         "docs/specs/wave0/05-update-security-licences-and-governance.md",
         "electron/blast.js",
+        "electron/links.js",
         "electron/main.js",
         "electron/preload.js",
-        "test/blast.test.js"
+        "test/blast.test.js",
+        "test/links.test.js"
       ],
       "kind": "factual-service",
       "reviewed": "2026-11-12"
@@ -103,11 +104,13 @@
       "paths": [
         "NOTICE.md",
         "README.md",
+        "THIRD-PARTY-NOTICES.txt",
         "app/js/core/enzymes.js",
         "app/js/data/enzymes.js",
         "app/js/views/settings-dialog.js",
         "docs/specs/wave0/03-tests-architecture-and-guardrails.md",
         "docs/specs/wave0/05-update-security-licences-and-governance.md",
+        "licences/inventory.json",
         "scripts/gen-enzymes.js",
         "test/worked/w02-compatible-ends.test.js",
         "test/worked/w03-methylation.test.js"
@@ -120,8 +123,10 @@
       "label": "protein database cited as data source",
       "paths": [
         "NOTICE.md",
+        "THIRD-PARTY-NOTICES.txt",
         "app/js/data/protein-features.js",
         "docs/specs/wave0/05-update-security-licences-and-governance.md",
+        "licences/inventory.json",
         "scripts/gen-proteins.js"
       ],
       "kind": "factual-source",

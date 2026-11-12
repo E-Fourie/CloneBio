@@ -34,6 +34,6 @@ test('uploaded artefacts have short retention and the nightly one is only failin
 });
 
 test('every npm script the workflows call exists, and the packaged-app smoke test is a skipped hook until its script exists', () => {
-  for (const f of ['check.yml', 'perf.yml', 'nightly.yml']) for (const m of read(f).matchAll(/npm run ([\w:-]+)/g)) assert.ok(pkg.scripts[m[1]] || m[1] === 'check:licences', f + ' calls missing script ' + m[1]);
+  for (const f of ['check.yml', 'perf.yml', 'nightly.yml']) for (const m of read(f).matchAll(/npm run ([\w:-]+)/g)) assert.ok(pkg.scripts[m[1]], f + ' calls missing script ' + m[1]);
   assert.match(read('build.yml'), /if: hashFiles\('test\/e2e\/smoke\.js'\) != ''/);
 });
