@@ -10,6 +10,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
+    "e2e": "node test/e2e/run.js",
     "icons": "node scripts/make-icons.js",
     "licence-audit": "node scripts/licence-audit.js",
     "notices": "node scripts/gen-notices.js",

@@ -124,8 +124,17 @@
     }
     result.docs.forEach((doc, i) => {
       nameFromFile(doc, f.name, result.docs.length);
+      noteFromReading(f.name, doc);
       push({ name: doc.name || f.name, path: result.docs.length === 1 ? f.path : null, doc }, i);
     });
+  }
+  // What the reader had to change or could not keep is said once, in plain words, after the files open.
+  let readingNotes = [];
+  function noteFromReading(fileName, doc) {
+    const m = doc.meta || {};
+    const w = m.warnings || [];
+    if (w.length) readingNotes.push('"' + fileName + '": ' + (m.warningCount || w.length) + (((m.warningCount || w.length) === 1) ? ' thing' : ' things') + ' in this file could not be kept exactly. ' + String(w[0].message || '').replace(/\s+$/, ''));
+    else if (m.guess === 'low') readingNotes.push('"' + fileName + '" was read as ' + (doc.molecule === 'protein' ? 'a protein' : 'DNA') + ', which is a guess because it is very short.');
   }
 
   function push(t, i) {
@@ -137,9 +146,10 @@
   }
 
   function addFiles(files) {
-    refused = [];
+    refused = []; readingNotes = [];
     for (const f of files) addFile(f);
     render();
+    if (readingNotes.length && !refused.length) say(readingNotes.slice(0, 2).join(' ') + (readingNotes.length > 2 ? ' (and ' + (readingNotes.length - 2) + ' more files with notes)' : ''));
     if (refused.length) say((refused.length === 1 ? '"' + refused[0] + '" is not a file CloneBio can open.' : refused.length + ' files are not ones CloneBio can open: ' + refused.slice(0, 3).map(n => '"' + n + '"').join(', ') + (refused.length > 3 ? '…' : '') + '.'));
   }
 
@@ -1153,7 +1163,8 @@
     // The text of every format that suits this sequence is made, and the file type picks the one written.
     const current = t.bench ? t.bench.getDoc() : t.doc;
     const texts = {};
-    for (const f of CB.formats.saveFormatsFor(current)) { try { texts[f.id] = CB.formats.writeAs(f.id, current); } catch (_) { /* a format that cannot hold this sequence is not offered */ } }
+    const writeWarnings = [];
+    for (const f of CB.formats.saveFormatsFor(current)) { try { texts[f.id] = CB.formats.writeAs(f.id, current, { warnings: writeWarnings }); } catch (_) { /* a format that cannot hold this sequence is not offered */ } }
     const protein = current.molecule === 'protein', first = protein ? 'gp' : 'gbk';
     const target = t.savePath || (t.path && WRITABLE.test(t.path) ? t.path : null);
     let res;
@@ -1170,13 +1181,15 @@
     const stem = res.name && res.name.replace(/\.[A-Za-z0-9]+$/, '');
     if (stem && stem !== t.name) t.name = stem;
     t.saveFormat = res.format || first;          // Save keeps using the format chosen last for this sequence
+    const kept = writeWarnings.filter(w => w && w.message);
+    const keptNote = kept.length ? '. ' + kept.length + (kept.length === 1 ? ' thing' : ' things') + ' could not be written exactly: ' + kept[0].message : '';
     const before = fileOf(t);
     t.savePath = res.path || null;
     // the draft of a new document, or the recovery copy of another file, is no longer needed: the content is in the saved file
     if (t.draft && Host.drafts && res.path !== t.draft) { const d = t.draft; t.draft = null; Host.drafts.discard(d); }
     if (before && res.path && res.path !== before && Host.recovery) Host.recovery.clear(before);
     scheduleTabs();
-    if (t.bench) { t.bench.markSaved(); t.bench.say('Saved ' + res.name); }
+    if (t.bench) { t.bench.markSaved(); t.bench.say('Saved ' + res.name + keptNote); }
   }
 
   // The + button and File > New Sequence make an empty nucleic acid sequence; File > New Protein Sequence makes an empty protein.
