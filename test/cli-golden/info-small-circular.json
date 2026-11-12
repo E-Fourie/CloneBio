@@ -1,0 +1,1 @@
+{"ok":true,"command":"info","result":{"format":"genbank","records":1,"items":[{"name":"synPUC","molecule":"DNA","topology":"circular","length":2657,"gc":0.5164,"features":4,"featureTypes":{"CDS":1,"gene":1,"misc_feature":1,"rep_origin":1},"definition":"synthetic 2.7 kb circular vector with a multiple cloning site.","accession":"synPUC","version":null}]},"warnings":[]}

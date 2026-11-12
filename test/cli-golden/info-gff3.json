@@ -1,0 +1,1 @@
+{"ok":true,"command":"info","result":{"format":"gff3","records":1,"items":[{"name":"ctg1","molecule":"DNA","topology":"linear","length":400,"gc":0.505,"features":4,"featureTypes":{"CDS":1,"gene":2,"mRNA":1},"definition":"ctg1","accession":null,"version":null}]},"warnings":[]}

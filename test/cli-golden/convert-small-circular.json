@@ -1,0 +1,1 @@
+{"ok":true,"command":"convert","result":{"input":"small-circular.gb","inputFormat":"genbank","output":"out.gff3","outputFormat":"gff3","record":"synPUC","bytes":3206,"features":4},"warnings":[]}

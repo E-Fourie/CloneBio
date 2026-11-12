@@ -7,6 +7,9 @@
   "license": "Apache-2.0",
   "private": true,
   "main": "electron/main.js",
+  "bin": {
+    "clonebio": "bin/clonebio.js"
+  },
   "scripts": {
     "start": "electron .",
     "pretest": "node scripts/gen-license.js",
@@ -24,6 +27,7 @@
     "predist:mac": "node scripts/gen-license.js",
     "predist:win": "node scripts/gen-license.js",
     "test:perf": "node scripts/run-perf.js",
+    "cli": "node bin/clonebio.js",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "check:names": "node scripts/scan-names.js",
     "nightly:property": "node scripts/run-nightly.js property",
