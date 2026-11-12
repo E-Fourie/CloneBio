@@ -1,0 +1,36 @@
+LOCUS       synJoin            1200 bp    DNA    linear   SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synJoin
+FEATURES             Location/Qualifiers
+     mRNA            join(101..250,401..560,801..1000)
+                     /gene="J1"
+     CDS             complement(join(101..250,401..560,801..1000))
+                     /gene="J2"
+     exon            join(complement(11..40),60..90)
+                     /note="mixed strands inside one join"
+     misc_feature    <1..>50
+                     /note="partial at both ends"
+     misc_feature    100^101
+                     /note="a site between two bases"
+ORIGIN
+        1 ctatcacaga aaagcacgtg tgggcaatat ccatgacatg tgcacaaact tcccccaccg
+       61 cctgcgaaca gccgcctgta gtacagctct tttacttgtg ccttagtaat tgagtggcta
+      121 ggccaacatg ctcggggagt ggtgatgagt agaaaaacac tttaatcccc atcctactag
+      181 attgtactgt aacttcaaca ccttcgaatc cccagcgatt aattgtcgtc gtaaagagcc
+      241 gctgcccacg tctatttgag caacaattct tcgcactaga cgttccaata cgctaagcag
+      301 gaccagtttg cacggagacc tcgccagtcc ttgcgcatcc cgccagccgc caaagaggtt
+      361 atcgtaaatt actcagctgt atatctcgag cactgtaaaa tccctatctg gtgagctttg
+      421 taagtcgacc gcaatatacg gtacagatcg cccgaaacta acgcgggata gtcttcgtgc
+      481 gtcacaaggc aaataactct tggtaattag gtcgagtgag ctgagatccc aactccgcct
+      541 tgtagtgccg aaagaaataa ttatagtttt ttgctaattg caaatgttac actataaacc
+      601 aaggtaacga gcacgagaaa gagttattag acggtgagtg tttggccgcg gagtctgggt
+      661 cggcgacaaa aactccataa gatgaatctc actctttaag gaagcgaata accgcatccc
+      721 ccgtgtccga cacttgagtc ccgaaacggc tgcgggaaga atttgtctgc caaaccacca
+      781 ctattccatt tcaacttata attcagttcg gagttggcca cattattaag taaccgcgac
+      841 gaatcatcga gctccccagg attcagtccg ggcggtaaga tcccgagtga cagcaaagca
+      901 aacactaagt tgtctacata agagttggga gcatacacct acagaatcgt tgcttctccg
+      961 ttctctattc ggtggtgagc tgcaaggcgg cattaagacg ccagggaata ggagtccctc
+     1021 acctgccccg gcggtggatg cggtttatgg aatatatcaa ctaagtatgg taaacacacc
+     1081 gttatctaag ggatcatggg gatcgcatcg gcgcagctac ccgtcagact agaacttacg
+     1141 gcattcgaat ctacgtacaa ggacatacgg agccccgcta ccgcaacact gggggtttac
+//

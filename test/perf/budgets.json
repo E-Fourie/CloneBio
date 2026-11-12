@@ -1,0 +1,16 @@
+{
+  "$comment": "Performance budgets (Wave 0 spec 03, section 6). Units: cu = calibration units (one run of the fixed calibration workload on the same machine; about 73 ms on the machine these were measured on, Node 20, Apple silicon), MB = heap megabytes. warn: annotated, never fails. fail: fails the perf job; set loosely (4x to 10x the measured value) because the job is there to catch an accident such as a quadratic loop. The fail level of an entry may only go down (checked against the base branch when CB_BASE_BUDGETS is set). 'target' is where Wave 1 optimisation should bring a known hotspot.",
+  "calibration": { "workload": "lcg30M+sort1M", "samples": 3, "stat": "median", "measuredMs": 73 },
+  "budgets": [
+    { "id": "parse-genbank-10mb", "unit": "cu", "measured": 3.3, "warn": 10, "fail": 40, "runs": 3 },
+    { "id": "write-genbank-10mb", "unit": "cu", "measured": 1.8, "warn": 8, "fail": 30, "runs": 3 },
+    { "id": "lanes-1000-features", "unit": "cu", "measured": 0.02, "warn": 1, "fail": 5, "runs": 5 },
+    { "id": "digest-100kb-all-enz", "unit": "cu", "measured": 21, "warn": 60, "fail": 120, "runs": 3, "target": 5 },
+    { "id": "align-12kb-banded", "unit": "cu", "measured": 0.7, "warn": 8, "fail": 40, "runs": 3 },
+    { "id": "align-read-vs-12kb", "unit": "cu", "measured": 5.7, "warn": 22, "fail": 72, "runs": 3 },
+    { "id": "align-1kb-exact", "unit": "cu", "measured": 0.3, "warn": 5, "fail": 25, "runs": 5 },
+    { "id": "progressive-4x1500", "unit": "cu", "measured": 27, "warn": 80, "fail": 160, "runs": 3, "target": 10 },
+    { "id": "cellcount-2400x1800", "unit": "cu", "measured": 2.5, "warn": 10, "fail": 40, "runs": 3 },
+    { "id": "heap-parse-10mb-mb", "unit": "MB", "measured": 10.7, "warn": 100, "fail": 400, "runs": 1 }
+  ]
+}

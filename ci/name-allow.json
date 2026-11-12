@@ -1,0 +1,147 @@
+{
+  "note": "Reviewed factual uses of listed names (spec 03, 13.3). One hash per entry, exact paths (a single * is allowed inside a name, never **). An entry that matches nothing fails the guard. Owner approval required for any change.",
+  "entries": [
+    {
+      "hash": "b9a57b4dcc0ecb0b410084ae64bb4520eb83f0dadab2a996fe6bf0714d17e830",
+      "label": "reference library named as value-check source",
+      "paths": [
+        "NOTICE.md",
+        "app/js/core/protein.js",
+        "app/js/data/protein-constants.js",
+        "test/align.test.js",
+        "test/fixtures/*.json",
+        "test/protein.test.js"
+      ],
+      "kind": "factual-test-source",
+      "reviewed": "2026-11-12"
+    },
+    {
+      "hash": "b91047b49304c55c0d31420591be7dc6ee1c02604dad9aa79d2f22c6a8c1b661",
+      "label": "reference calculator named as value-check source",
+      "paths": [
+        "NOTICE.md",
+        "test/fixtures/*.json",
+        "test/primers.test.js"
+      ],
+      "kind": "factual-test-source",
+      "reviewed": "2026-11-12"
+    },
+    {
+      "hash": "c06714ebe927433cc35b58747d318ebab243d739213526d0db335c9bb55426fe",
+      "label": "reference suite named as source",
+      "paths": [
+        "app/js/core/align.js",
+        "scripts/gen-enzymes.js"
+      ],
+      "kind": "factual-source",
+      "reviewed": "2026-11-12"
+    },
+    {
+      "hash": "0a16133508c7376f03fac9df3b5c7663d111e6ad13504c741f86393b6c8cae61",
+      "label": "bioinformatics server named in a citation",
+      "paths": [
+        "NOTICE.md",
+        "app/js/core/protein.js",
+        "app/js/views/protein-pane.js",
+        "test/worked/w11-peptide-mass.test.js"
+      ],
+      "kind": "factual-source",
+      "reviewed": "2026-11-12"
+    },
+    {
+      "hash": "55c6a51f90a7c7ccde9ac0d9c26a31d5622f9f5f7080094190b449e7b70f3442",
+      "label": "reference calculator named as source of a formula",
+      "paths": [
+        "NOTICE.md",
+        "app/js/core/protein.js",
+        "app/js/data/protein-constants.js",
+        "app/js/views/protein-pane.js",
+        "test/protein.test.js"
+      ],
+      "kind": "factual-source",
+      "reviewed": "2026-11-12"
+    },
+    {
+      "hash": "6fca9c9a4a58052191d4dc58bcd4b1c5059e5ebf0eb4dd6586dd7c1fc257337a",
+      "label": "alignment method named in a comment",
+      "paths": [
+        "app/js/core/align.js"
+      ],
+      "kind": "factual-source",
+      "reviewed": "2026-11-12"
+    },
+    {
+      "hash": "9bb39f53f4f1aef0a052c6b79541b8844d81482912acf1e4879bfaa71db9cdd6",
+      "label": "sequence-search service (feature name)",
+      "paths": [
+        "PRIVACY.md",
+        "README.md",
+        "app/css/views.css",
+        "app/index.html",
+        "app/js/app.js",
+        "app/js/data/help.js",
+        "app/js/defaults.js",
+        "app/js/host.js",
+        "app/js/views/blast-pane.js",
+        "app/js/views/settings-dialog.js",
+        "app/js/views/workbench.js",
+        "docs/specs/wave0/01-storage-and-ids.md",
+        "docs/specs/wave0/03-tests-architecture-and-guardrails.md",
+        "docs/specs/wave0/05-update-security-licences-and-governance.md",
+        "electron/blast.js",
+        "electron/links.js",
+        "electron/main.js",
+        "electron/preload.js",
+        "test/blast.test.js",
+        "test/links.test.js"
+      ],
+      "kind": "factual-service",
+      "reviewed": "2026-11-12"
+    },
+    {
+      "hash": "e0de24e36b49f8f39f74093dd1fcc34e4dd96891242b45c2b973ed0cb00d82f9",
+      "label": "enzyme database cited as data source",
+      "paths": [
+        "NOTICE.md",
+        "README.md",
+        "THIRD-PARTY-NOTICES.txt",
+        "app/js/core/enzymes.js",
+        "app/js/data/enzymes.js",
+        "app/js/views/settings-dialog.js",
+        "docs/specs/wave0/03-tests-architecture-and-guardrails.md",
+        "docs/specs/wave0/05-update-security-licences-and-governance.md",
+        "licences/inventory.json",
+        "scripts/gen-enzymes.js",
+        "test/worked/w02-compatible-ends.test.js",
+        "test/worked/w03-methylation.test.js"
+      ],
+      "kind": "factual-source",
+      "reviewed": "2026-11-12"
+    },
+    {
+      "hash": "9f2abd77545b2c0db403fb1a2bc16a9e3146e17183c056115ee90e9e40a84393",
+      "label": "protein database cited as data source",
+      "paths": [
+        "NOTICE.md",
+        "THIRD-PARTY-NOTICES.txt",
+        "app/js/data/protein-features.js",
+        "docs/specs/wave0/05-update-security-licences-and-governance.md",
+        "licences/inventory.json",
+        "scripts/gen-proteins.js"
+      ],
+      "kind": "factual-source",
+      "reviewed": "2026-11-12"
+    },
+    {
+      "hash": "3d9722ee3cd2ce5bf4ca400d70ae2c6b0a018473106c5f3ed806408d530898fb",
+      "label": "protein database section named in the search feature",
+      "paths": [
+        "app/js/defaults.js",
+        "app/js/views/blast-pane.js",
+        "electron/blast.js"
+      ],
+      "kind": "factual-service",
+      "reviewed": "2026-11-12"
+    }
+  ]
+}

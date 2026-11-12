@@ -1,0 +1,12 @@
+LOCUS       synCRLF             240 bp    DNA    linear   SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synCRLF
+FEATURES             Location/Qualifiers
+     gene            10..99
+                     /gene="crlf1"
+ORIGIN
+        1 tcggtcatac agtgacagac ctaggaactt gttctattag acagtgcatt cagtagttga
+       61 aggagctgtg agtgcatgaa ctctattcta ccataggatt agttgtaggt tctgctatcg
+      121 acagtgattg agggcccgaa agtagaataa ataattttta catttgtcgg agtaacttgg
+      181 attcagcagg cgaaggcccc gacacgacgg gggttgtact cacttcagct cgcaagcccg
+//

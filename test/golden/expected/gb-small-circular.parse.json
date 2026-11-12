@@ -1,0 +1,87 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": true,
+      "features": [
+        {
+          "locations": [
+            [
+              1100,
+              1157,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "MCS"
+            ],
+            "note": [
+              "multiple cloning site"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              149,
+              1000,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "gene": [
+              "synR"
+            ]
+          },
+          "strand": -1,
+          "type": "gene"
+        },
+        {
+          "locations": [
+            [
+              149,
+              1000,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "codon_start": [
+              "1"
+            ],
+            "gene": [
+              "synR"
+            ],
+            "product": [
+              "synthetic resistance"
+            ]
+          },
+          "strand": -1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              1556,
+              2057,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "ori"
+            ]
+          },
+          "strand": 1,
+          "type": "rep_origin"
+        }
+      ],
+      "length": 2657,
+      "molecule": "DNA",
+      "name": "synPUC",
+      "seqSha256": "eaeb00a607db3b0fa41892df21d2e69aa3deb48fed65e86b5cf3639d45c5cc23"
+    }
+  ]
+}

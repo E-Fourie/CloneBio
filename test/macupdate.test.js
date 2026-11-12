@@ -1,4 +1,5 @@
 const test = require('node:test');
+const { after } = test;
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -32,8 +33,11 @@ test('the update check takes the newest release (betas included) and finds the .
 
 // The real thing, on a Mac: a fake old app is replaced by the app inside a disk image, once the checksum matches.
 const mac = process.platform === 'darwin';
+const roots = [];                                                   // every temporary folder a test made, removed when the file is done
+after(() => { for (const r of roots) fs.rmSync(r, { recursive: true, force: true }); });
 function fixture(version) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-upd-test-'));
+  roots.push(root);
   const mk = (dir, v) => { fs.mkdirSync(path.join(dir, 'CloneBio.app', 'Contents', 'MacOS'), { recursive: true }); fs.writeFileSync(path.join(dir, 'CloneBio.app', 'Contents', 'VERSION'), v); fs.writeFileSync(path.join(dir, 'CloneBio.app', 'Contents', 'MacOS', 'CloneBio'), '#!/bin/sh\n'); };
   mk(path.join(root, 'apps'), 'old'); mk(path.join(root, 'src'), version);
   const dmg = path.join(root, 'CloneBio-9.0.0-mac-universal.dmg');
@@ -47,7 +51,8 @@ const run = async (fx, sumsText, ok = true) => {
   const p = U.install(info, { exe: fx.exe, pid: deadPid(), tmp: fx.root, noopen: true, quit: () => { quit = true; }, download: async (u, f) => fs.copyFileSync(fx.dmg, f), fetchText: async () => sumsText });
   return { p, get quit() { return quit; } };
 };
-const waitFor = async (fn, ms = 40000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (fn()) return true; } catch (_) { /* mid-swap */ } await new Promise(r => setTimeout(r, 300)); } return false; };
+// The swap is done by a detached shell script, so the test has to wait for it. It counts polls instead of reading a clock (the ceiling is generous: 600 polls).
+const waitFor = async (fn, polls = 600) => { for (let i = 0; i < polls; i++) { try { if (fn()) return true; } catch (_) { /* mid-swap */ } await new Promise(r => setTimeout(r, 100)); } return false; };
 
 test('a matching download replaces the installed app', { skip: !mac }, async () => {
   const fx = fixture('new');

@@ -16,5 +16,5 @@
     <path d="M372 168 L398 190 L372 212"/>
   </g>
   <text x="330" y="330" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#6b868b">The first time you open it: right-click CloneBio, then choose Open.</text>
-  <text x="330" y="350" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#6b868b">Free for academic and personal use. See the licence in the app.</text>
+  <text x="330" y="350" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#6b868b">Free software under the Apache License 2.0. See the licence in the app.</text>
 </svg>

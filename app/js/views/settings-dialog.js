@@ -68,9 +68,19 @@
       gels() { return '<section>' + defaultsHtml('Simulate Gel') + '</section>'; },
       gelimages() { return '<section>' + defaultsHtml('Gel images') + '</section>'; },
       primers() {
-        const c = store.getConditions();
-        return '<section><h3>Reaction conditions</h3><p class="st-help">Used for melting temperatures and primer checks.</p><div class="st-grid">' +
-          [['mono', 'Na⁺ / K⁺ (mM)'], ['mg', 'Mg²⁺ (mM)'], ['dntp', 'dNTPs total (mM)'], ['conc', 'Primer (nM)']].map(([k, label]) => '<label>' + label + '<input type="number" step="any" min="0" data-cond="' + k + '" value="' + c[k] + '"></label>').join('') + '</div></section>';
+        const th = CB.thermo, c = th.loadConditions(store), p = th.PRESETS[c.preset] || th.PRESETS.custom;
+        const ruleText = { standard: 'a few degrees below the lower primer Tm', proofreading: 'near or a little above the lower primer Tm, capped below the extension temperature', none: 'no advice' }[p.annealRule];
+        const opt = (v, label, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + esc(label) + '</option>';
+        const strandLabels = { ct4: 'Each primer C, C/4 form (default)', primerExcess: 'Primer in excess of template', equimolar: 'Equimolar strands (2 × primer)' };
+        return '<section><h3>Reaction conditions</h3><p class="st-help">Used for melting temperatures and primer checks, everywhere in the program.</p>' +
+          '<div class="st-grid st-one" style="grid-template-columns:minmax(0,1fr);margin:10px 0"><label>Preset<select data-condsel="preset">' + Object.values(th.PRESETS).map(x => opt(x.id, x.label + (x.approximation ? ' (approximation)' : ''), c.preset)).join('') + '</select></label></div>' +
+          '<p class="st-help st-presetnote">' + esc(p.note || '') + '</p><div class="st-grid">' +
+          [['mono_mM', 'Na⁺ / K⁺ (mM)'], ['mg_mM', 'Mg²⁺ (mM)'], ['dntp_mM', 'dNTPs total (mM)'], ['primer_nM', 'Each primer (nM)']].map(([k, label]) => '<label>' + label + '<input type="number" step="any" min="0" data-cond="' + k + '" value="' + c[k] + '"></label>').join('') + '</div>' +
+          '<div class="st-grid st-one" style="grid-template-columns:minmax(0,1fr);margin:10px 0"><label>Strand concentration<select data-condsel="strandModel">' + th.STRAND_MODELS.map(v => opt(v, strandLabels[v], c.strandModel)).join('') + '</select></label></div>' +
+          (th.EXPERIMENTAL.owczarzy ? '<div class="st-grid st-one" style="grid-template-columns:minmax(0,1fr);margin:10px 0"><label>Salt correction<select data-condsel="saltModel">' + opt('sl98-vonahsen', 'SantaLucia 1998 with von Ahsen 2001 (default)', c.saltModel) + opt('owczarzy', 'Owczarzy 2004/2008 (unverified, experimental)', c.saltModel) + '</select></label></div>' : '') +
+          '<h4>Additives (advisory)</h4><p class="st-help">An additive lowers the real melting temperature. The shift is stated in the note under each Tm, as advice, and is never added to it.</p><div class="st-grid">' +
+          [['dmso_pct', 'DMSO (%)'], ['formamide_pct', 'Formamide (%)']].map(([k, label]) => '<label>' + label + '<input type="number" step="any" min="0" data-condadd="' + k + '" value="' + c.additives[k] + '"></label>').join('') + '</div>' +
+          '<p class="st-help st-annealrule">Annealing advice for this preset: ' + ruleText + '. It is a starting point, not a prediction.</p></section>';
       },
       cloning() { return '<section>' + defaultsHtml('Cloning') + '</section>'; },
       codons() { return '<section>' + defaultsHtml('Codons and proteins') + '</section>'; },
@@ -127,12 +137,19 @@
         else { const p = L.parse(t.value), note = row.querySelector('.st-note'); l.text = t.value; l.enzymes = p.names; note.textContent = p.names.length + ' enzyme' + (p.names.length === 1 ? '' : 's') + (p.unknown.length ? '. Not recognised: ' + p.unknown.join(', ') : ''); note.classList.toggle('st-bad', !!p.unknown.length); }
         later(() => saveLists(lists));
       } else if (t.dataset.set) { const k = t.dataset.set, v = t.value.trim(); later(() => store.setSetting(k, v)); }
-      else if (t.dataset.cond) { const c = store.getConditions(); c[t.dataset.cond] = Number(t.value); store.setConditions(c); }
+      else if (t.dataset.cond || t.dataset.condadd) {
+        // one place writes the conditions: thermo.saveConditions; editing a number makes the preset 'custom'
+        const patch = t.dataset.cond ? { [t.dataset.cond]: Number(t.value) } : { additives: { [t.dataset.condadd]: Number(t.value) } };
+        const next = CB.thermo.applyChange(CB.thermo.loadConditions(store), patch);
+        CB.thermo.saveConditions(store, next);
+        const sel = body.querySelector('[data-condsel=preset]'); if (sel) sel.value = next.preset;
+      }
     };
     const onChange = e => {
       const t = e.target;
       flush();
       if (t.name === 'st-theme') api.theme.set(t.value);
+      else if (t.dataset.condsel) { CB.thermo.saveConditions(store, CB.thermo.applyChange(CB.thermo.loadConditions(store), { [t.dataset.condsel]: t.value })); render(); }
       else if (t.dataset.def) {
         const key = t.dataset.def, d = D.list().find(x => x.key === key);
         if (d && d.kind === 'number') {

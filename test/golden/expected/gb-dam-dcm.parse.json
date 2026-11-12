@@ -1,0 +1,30 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              80,
+              90,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "dam_bcl"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        }
+      ],
+      "length": 198,
+      "molecule": "DNA",
+      "name": "synMeth",
+      "seqSha256": "7a9f41597111f532e231f631ca494350dbc42565843b0d925f27fd537296fbab"
+    }
+  ]
+}

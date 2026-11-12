@@ -1,0 +1,75 @@
+{
+  "format": "gff3",
+  "records": [
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              20,
+              200,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "g1"
+            ]
+          },
+          "strand": 1,
+          "type": "gene"
+        },
+        {
+          "locations": [
+            [
+              20,
+              200,
+              1
+            ]
+          ],
+          "qualifiers": {},
+          "strand": 1,
+          "type": "mRNA"
+        },
+        {
+          "locations": [
+            [
+              20,
+              80,
+              1
+            ],
+            [
+              120,
+              200,
+              1
+            ]
+          ],
+          "qualifiers": {},
+          "strand": 1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              250,
+              350,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "g2"
+            ]
+          },
+          "strand": -1,
+          "type": "gene"
+        }
+      ],
+      "length": 400,
+      "molecule": "DNA",
+      "name": "ctg1",
+      "seqSha256": "dd5ed552ad36d72d46e217103f2db5e99de2b44369f66ad578e461d373ab2e90"
+    }
+  ]
+}

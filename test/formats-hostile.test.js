@@ -44,10 +44,9 @@ test('hostile files: every mutation gives records that satisfy the location inva
   for (const [name, text] of Object.entries(GOLDEN)) {
     const r = rng(seed++ * 7919);
     for (let k = 0; k < N; k++) {
-      const m = mutate(text, r), t0 = Date.now();
+      const m = mutate(text, r);
       let res;
-      try { res = F.parse(name, enc.encode(m)); } catch (e) { assert.ok(e instanceof Error && typeof e.message === 'string', 'a non-Error was thrown'); assert.ok(Date.now() - t0 < 2000); continue; }
-      assert.ok(Date.now() - t0 < 2000, name + ' mutation ' + k + ' took ' + (Date.now() - t0) + ' ms');
+      try { res = F.parse(name, enc.encode(m)); } catch (e) { assert.ok(e instanceof Error && typeof e.message === 'string', 'a non-Error was thrown'); continue; }
       assert.ok(res && Array.isArray(res.docs));
       for (const d of res.docs) {
         const n = d.seq.length;
@@ -60,21 +59,15 @@ test('hostile files: every mutation gives records that satisfy the location inva
 
 test('targeted hostile input: unbroken words, deep nesting, huge counts, long names', () => {
   const gb = locText => ['LOCUS       t 12 bp DNA linear SYN 01-JAN-2020', 'FEATURES             Location/Qualifiers', '     misc_feature    ' + locText, 'ORIGIN', '        1 acgtacgtacgt', '//', ''].join('\n');
-  let t0 = Date.now();
   F.parseGenBank(gb('join(' + 'a'.repeat(80000) + ')'));
-  assert.ok(Date.now() - t0 < 200);
-  t0 = Date.now();
   const deep = F.parseGenBank(gb('join('.repeat(20000) + '1..2' + ')'.repeat(20000)))[0];
-  assert.ok(Date.now() - t0 < 500);
   assert.strictEqual(deep.features.length, 0);
   assert.strictEqual(deep.meta.unplaced.length, 1);
   assert.ok(deep.meta.warnings.length >= 1);
   const wide = F.parseGenBank(gb('join(' + Array.from({ length: 15000 }, () => '1..2').join(',') + ')'))[0];
   assert.strictEqual(wide.features[0].locations.length, 10000);
   const bigQ = ['LOCUS       t 12 bp DNA linear SYN 01-JAN-2020', 'FEATURES             Location/Qualifiers', '     misc_feature    1..2', '                     /note="' + 'x'.repeat(5 * 1024 * 1024) + '"', 'ORIGIN', '        1 acgtacgtacgt', '//', ''].join('\n');
-  t0 = Date.now();
   const q = F.parseGenBank(bigQ)[0];
-  assert.ok(Date.now() - t0 < 2000);
   assert.strictEqual(q.features[0].qualifiers.note[0].length, 64 * 1024);
   assert.ok(q.meta.warnings.some(w => w.code === 'QUAL_CAP'));
   const longName = F.parseGenBank('LOCUS       ' + 'n'.repeat(10000) + ' 12 bp DNA linear SYN 01-JAN-2020\nORIGIN\n        1 acgtacgtacgt\n//\n')[0];

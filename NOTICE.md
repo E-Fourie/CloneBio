@@ -1,6 +1,6 @@
 # Notices and credits
 
-CloneBio, Copyright 2026 Elliott Fourie, is licensed under the Apache License 2.0 (see `LICENSE`). Please also read `RESPONSIBILITIES.md`.
+CloneBio, Copyright 2026 Elliott Fourie, is licensed under the Apache License 2.0 (see `LICENSE`). Please also read `RESPONSIBILITIES.md`. The Apache License 2.0 does not grant any right to use the name or logo of CloneBio (its section 6): a modified copy should not present itself as CloneBio.
 
 
 ## Data
@@ -12,11 +12,14 @@ CloneBio, Copyright 2026 Elliott Fourie, is licensed under the Apache License 2.
 
 ## Software components
 
+This table names the main tools and runtime parts only. The complete list of everything that ships in the installers (all 16 npm packages inside the app, Electron with Chromium and Node.js, the two vendored libraries and every built-in data set), with versions, licences and licence texts, is in `THIRD-PARTY-NOTICES.txt`, which is generated from `licences/inventory.json` and shipped with the app.
+
 | Component | Licence |
 |---|---|
 | Electron | MIT |
 | electron-builder | MIT |
-| electron-updater | MIT |
+| electron-updater (and the 15 small packages it needs) | MIT, ISC, BlueOak-1.0.0 and Python-2.0, per package: see `THIRD-PARTY-NOTICES.txt` |
+| Chromium and Node.js (built into Electron) | their own licences, listed in Electron's licence files |
 | @resvg/resvg-js (build-time icon rendering only) | MPL-2.0 |
 
 The top-bar icons are simple line drawings made for CloneBio (`app/js/icons.js`); no outside icon set is used.
@@ -33,7 +36,7 @@ The Gel Image Editor (`app/js/views/gel-image-tab.js`, `app/js/core/gel-image.js
 
 | Library | Used for | Licence |
 |---|---|---|
-| UTIF.js (https://github.com/photopea/UTIF.js, (c) 2017 Photopea) | reading TIFF files | MIT. It includes a JPEG decoder (for JPEG-compressed TIFFs) that appears to be derived from the one in Mozilla's pdf.js (Apache License 2.0, https://github.com/mozilla/pdf.js) |
+| UTIF.js (https://github.com/photopea/UTIF.js, (c) 2017 Photopea) | reading TIFF files | MIT. It includes a JPEG decoder (for JPEG-compressed TIFFs) that appears to be derived from the one in Mozilla's pdf.js (Apache License 2.0, https://github.com/mozilla/pdf.js); the Apache License 2.0 text is reproduced in `app/js/vendor/LICENSES.txt` |
 | pako inflate (https://github.com/nodeca/pako, (c) 2014-2017 Vitaly Puzrin, Andrei Tuputcyn) | zlib decompression of TIFF data | MIT, with the zlib licence ((c) 1995-2013 Jean-loup Gailly and Mark Adler) for the ported zlib core |
 
 The small tool icons are line drawings in the common 24-pixel stroke style; where a shape coincides with Feather (MIT, (c) 2013-2017 Cole Bemis) or Lucide (ISC, (c) Lucide Contributors) their licences apply (texts in `app/js/vendor/LICENSES.txt`). The Gel Image Editor makes no network requests: images are read and written on your own computer.

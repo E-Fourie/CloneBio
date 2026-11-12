@@ -1,0 +1,119 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              100,
+              250,
+              1
+            ],
+            [
+              400,
+              560,
+              1
+            ],
+            [
+              800,
+              1000,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "gene": [
+              "J1"
+            ]
+          },
+          "strand": 1,
+          "type": "mRNA"
+        },
+        {
+          "locations": [
+            [
+              800,
+              1000,
+              -1
+            ],
+            [
+              400,
+              560,
+              -1
+            ],
+            [
+              100,
+              250,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "gene": [
+              "J2"
+            ]
+          },
+          "strand": -1,
+          "type": "CDS"
+        },
+        {
+          "locations": [
+            [
+              10,
+              40,
+              -1
+            ],
+            [
+              59,
+              90,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "note": [
+              "mixed strands inside one join"
+            ]
+          },
+          "strand": -1,
+          "type": "exon"
+        },
+        {
+          "locations": [
+            [
+              0,
+              50,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "note": [
+              "partial at both ends"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        },
+        {
+          "locations": [
+            [
+              100,
+              100,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "note": [
+              "a site between two bases"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        }
+      ],
+      "length": 1200,
+      "molecule": "DNA",
+      "name": "synJoin",
+      "seqSha256": "2e9eae4f23d49f38cdef4854f40ad0c1e1931babbe61c6602452945036aaec54"
+    }
+  ]
+}

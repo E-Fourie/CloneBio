@@ -111,7 +111,7 @@
         prevText = text; prevValuePart = value.replace(/^"/, '');
       } else if (key) {
         // translations are one long word, a cut line has no space in it; everything else was wrapped at a space
-        const glue = GLUE_KEYS.has(key) || (prevText.length >= FORCED_CUT && !/ /.test(prevValuePart.replace(/^\s+/, '')));
+        const glue = GLUE_KEYS.has(key) || (prevText.length >= FORCED_CUT && (line[0] === ' ' || !/ /.test(prevValuePart.replace(/^\s+/, ''))));
         value += (glue ? '' : ' ') + line;
         if (quotes(line)) open = !open;
         prevText = line; prevValuePart = line;

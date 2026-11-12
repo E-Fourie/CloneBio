@@ -1,0 +1,30 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              0,
+              15,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "label": [
+              "every_code"
+            ]
+          },
+          "strand": 1,
+          "type": "misc_feature"
+        }
+      ],
+      "length": 78,
+      "molecule": "DNA",
+      "name": "synIUPAC",
+      "seqSha256": "5e90768bf6726785039d0a9b8d1126f51525a781eafcafc252f1b7aafdc025b0"
+    }
+  ]
+}

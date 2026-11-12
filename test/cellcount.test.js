@@ -76,13 +76,12 @@ test('live and dead cells are counted in the green and red channels', () => {
   assert.strictEqual(res.cells.filter(c => c.kind === 'live').length, 15);
 });
 
-test('a large picture is counted quickly, and positions are in its own pixels', () => {
+test('a large picture is counted, and positions are in its own pixels (the speed is a budget in test/perf)', () => {
   const W = 2400, H = 1800, cs = centres(300, W, H, 40, 25, 14);
   const img = picture(W, H, (x, y) => { let v = 20; for (const [cx, cy] of cs) if (Math.abs(x - cx) < 12 && Math.abs(y - cy) < 12 && Math.hypot(x - cx, y - cy) < 11) v = 200; return [v, v, v]; });
-  const t0 = Date.now(), res = C.analyse(img, { mode: 'fluor-gray', minArea: 60 }), ms = Date.now() - t0;
+  const res = C.analyse(img, { mode: 'fluor-gray', minArea: 60 });
   assert.strictEqual(res.count, 300); assert.ok(res.scale >= 2);
   assert.ok(res.cells.every(c => cs.some(([x, y]) => Math.hypot(c.x - x, c.y - y) < 4)), 'positions are in full-size pixels');
-  assert.ok(ms < 4000, 'took ' + ms + ' ms');
 });
 
 test('a picture with no cells has a count of zero, and a plain one does not crash', () => {

@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "fuzz-abif-truncated",
+      "file": "abif/fuzz-abif-truncated-header-cut.ab1",
+      "sha256": "98982cd2f4aba05aaa90e847703d8e75e7b476115bacdc313ebb7b68a9ce0385",
+      "area": "abif"
+    },
+    {
+      "id": "4a14b39",
+      "file": "bam/4a14b39-damaged-read-size.bam",
+      "sha256": "08e75b28601cf21688a0a330e365d7ee62c2cfa273b1f970cdecd0efe2084d91",
+      "area": "bam"
+    },
+    {
+      "id": "fuzz-bam-truncated",
+      "file": "bam/fuzz-bam-truncated-header-cut.bam",
+      "sha256": "060c39956d12fc3e95e006bbbc2f8e275597dd5b17cb8a05e8b55f903cfc284c",
+      "area": "bam"
+    },
+    {
+      "id": "4a14b39",
+      "file": "formats/4a14b39-minus-strand-join.gb",
+      "sha256": "e80827ab51ea7ccdf67ecf42765c60b324af1526005b00272f469afefc80bd35",
+      "area": "formats"
+    },
+    {
+      "id": "4a14b39",
+      "file": "formats/4a14b39-origin-overhang.gb",
+      "sha256": "2c2318d865d0fa12678404fb278c2fbda8d1b388a67ad4d3c76bd0e2369e8774",
+      "area": "formats"
+    },
+    {
+      "id": "f48e178",
+      "file": "formats/f48e178-ambiguous-dna.fa",
+      "sha256": "5114b8e9d11aa27bc25b3691470502acc0ad4ac367eeab2c5ec9da20621bc547",
+      "area": "formats"
+    },
+    {
+      "id": "f48e178",
+      "file": "formats/f48e178-short-protein.fa",
+      "sha256": "308d3ae54a805154737c93cc8455d5ec3edcc80276db8df4f0515ae194f800d7",
+      "area": "formats"
+    },
+    {
+      "id": "4a14b39",
+      "file": "updates/4a14b39-prerelease-order.json",
+      "sha256": "25b782de2d60c3f4719a7ddbe0bf9c87789ebbd9c1900edff4121813dcecd473",
+      "area": "updates"
+    }
+  ]
+}

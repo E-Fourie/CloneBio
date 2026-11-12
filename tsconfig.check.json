@@ -1,0 +1,20 @@
+{
+  "$comment": "Type check only (Wave 0 spec 03, section 5). Nothing is emitted and nothing here is shipped. checkJs is off: a file opts in with // @ts-check on its first line, and types/typed-files.json is the ratchet that keeps opted-in files opted in.",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "strict": false,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "incremental": true,
+    "tsBuildInfoFile": ".cache/tsc.buildinfo"
+  },
+  "include": ["app/js/core/**/*.js", "app/js/data/**/*.js", "electron/**/*.js", "types/**/*.d.ts"],
+  "exclude": ["app/js/vendor/**", "node_modules"]
+}

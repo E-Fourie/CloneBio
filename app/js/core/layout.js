@@ -1,8 +1,10 @@
+// @ts-check
 // Layout helpers shared by the views. Pure functions with no DOM, so they can be tested.
-(function (root, factory) {
+(/** @param {{ CloneBio?: any, CloneBioData?: any }} root @param {Function} factory */ function (root, factory) {
   const coords = (typeof module === 'object' && module.exports) ? require('./coords.js') : root.CloneBio.coords;
   const api = factory(coords);
   if (typeof module === 'object' && module.exports) module.exports = api;
+  // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).layout = api;
 })(typeof self !== 'undefined' ? self : this, function (coords) {
   // Splits a range into plain intervals; one that runs over the origin gives two.

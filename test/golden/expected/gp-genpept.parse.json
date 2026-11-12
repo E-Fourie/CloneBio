@@ -1,0 +1,46 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              0,
+              70,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "product": [
+              "synthetic protein"
+            ]
+          },
+          "strand": 1,
+          "type": "Protein"
+        },
+        {
+          "locations": [
+            [
+              9,
+              30,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "region_name": [
+              "synthetic region"
+            ]
+          },
+          "strand": 1,
+          "type": "Region"
+        }
+      ],
+      "length": 70,
+      "molecule": "protein",
+      "name": "synProt",
+      "seqSha256": "e7012af7a5959f9d2a17f6a16e2a812ca18069b25942007193ac66c63f48a6e2"
+    }
+  ]
+}

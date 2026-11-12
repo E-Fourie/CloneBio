@@ -1,0 +1,44 @@
+{
+  "$comment": "Layer map and import rules for CloneBio (Wave 0 spec 03, section 4). Read by test/arch/imports.test.js. A file belongs to the first layer whose globs match it. 'allow' is the temporary debt list: every entry has a reason and an 'until' step, and the test fails when an entry is no longer needed.",
+  "layers": {
+    "data": { "globs": ["app/js/data/**"] },
+    "core": { "globs": ["app/js/core/**"] },
+    "store": { "globs": ["app/js/library-store.js", "app/js/store/**"] },
+    "host-renderer": { "globs": ["app/js/host.js", "app/js/workers/**"] },
+    "ui": { "globs": ["app/js/views/**", "app/js/*.js"] },
+    "host-main": { "globs": ["electron/**", "scripts/**"] }
+  },
+  "may": {
+    "data": [],
+    "core": ["data"],
+    "store": ["core", "data"],
+    "ui": ["core", "data", "store", "host-renderer"],
+    "host-renderer": [],
+    "host-main": ["core", "data", "store"]
+  },
+  "ambient": {
+    "core": ["document", "window", "localStorage", "sessionStorage", "fetch", "XMLHttpRequest", "navigator", "Worker", "importScripts", "postMessage", "self.onmessage", "self.postMessage", "Date.now", "performance", "Math.random", "setTimeout", "setInterval", "process", "require:*"],
+    "data": ["document", "window", "localStorage", "sessionStorage", "fetch", "XMLHttpRequest", "navigator", "Worker", "importScripts", "postMessage", "Date.now", "performance", "Math.random", "setTimeout", "setInterval", "process", "require:*"],
+    "store": ["document", "window", "localStorage", "sessionStorage", "fetch", "Date.now", "Math.random", "process", "require:*"],
+    "ui": ["localStorage", "sessionStorage", ".localStorage", ".sessionStorage", ".cloneBioHost", "require"]
+  },
+  "platformGlobals": ["TextDecoder", "TextEncoder", "Uint8Array", "Float32Array", "structuredClone", "console"],
+  "unlisted": [],
+  "allow": [
+    { "file": "app/js/core/edit.js", "ident": "Date.now", "why": "V1: history states are stamped with the ambient clock; a clock is to be injected", "until": "stage 1" },
+    { "file": "app/js/core/cellcount-worker.js", "ident": "importScripts", "why": "V2: worker glue lives in core; it moves to app/js/workers/", "until": "stage 2" },
+    { "file": "app/js/core/cellcount-worker.js", "ident": "self.onmessage", "why": "V2: worker glue lives in core", "until": "stage 2" },
+    { "file": "app/js/core/cellcount-worker.js", "ident": "self.postMessage", "why": "V2: worker glue lives in core", "until": "stage 2" },
+    { "file": "app/js/core/cellcount-worker.js", "rule": "R4", "what": "not-umd", "why": "V2: worker script, not a module", "until": "stage 2" },
+    { "file": "app/js/data/license.js", "ident": "window", "why": "V3: generated file assigns a window global", "until": "stage 1" },
+    { "file": "app/js/data/license.js", "rule": "R4", "what": "not-umd", "why": "V3: generated file is not UMD", "until": "stage 1" },
+    { "file": "app/js/data/enzyme-sets.js", "ident": "window", "why": "V4: assigns a window global", "until": "stage 1" },
+    { "file": "app/js/data/enzyme-sets.js", "rule": "R4", "what": "not-umd", "why": "V4: not UMD, cannot load in Node", "until": "stage 1" },
+    { "file": "app/js/app.js", "ident": "localStorage", "why": "V5: theme, spaces and session are kept in browser storage (being replaced by files, spec 01)", "until": "stage 3" },
+    { "file": "app/js/views/cellcount-tab.js", "ident": "localStorage", "why": "V6: counter settings in browser storage", "until": "stage 3" },
+    { "file": "app/js/views/workbench.js", "ident": "localStorage", "why": "V7: private wrapper over browser storage", "until": "stage 3" },
+    { "file": "app/js/views/alignment-tab.js", "ident": ".cloneBioHost", "why": "V8: reads the raw bridge instead of host.js", "until": "stage 4" },
+    { "file": "app/js/dialog-windows.js", "ident": ".cloneBioHost", "why": "V9: reads the raw bridge instead of host.js", "until": "stage 4" },
+    { "file": "app/js/library-store.js", "ident": "localStorage", "why": "V11: the store still sits on browser storage; it moves to an injected file interface", "until": "stage 3" }
+  ]
+}

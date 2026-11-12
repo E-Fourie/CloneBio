@@ -1,0 +1,12 @@
+LOCUS       synMeth             198 bp    DNA    linear   SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synMeth
+FEATURES             Location/Qualifiers
+     misc_feature    81..90
+                     /label=dam_bcl
+ORIGIN
+        1 tccggcttac caaggccatg ttacatagga ttccttaggg gctagtagtg tacgaccgac
+       61 tacaaattat ctgggtgcca aatgatcaat taatacagcc gaggtcatgg ttggtggctc
+      121 gcctacgatg gcctggacac cacctgcgca acgtctgtgc gcgatgagca ctaactctct
+      181 ccatagtacc tctattca
+//

@@ -1,0 +1,11 @@
+LOCUS       synCase             180 bp    DNA    linear   SYN 01-JAN-2026
+DEFINITION  synthetic golden-corpus record.
+ACCESSION   synCase
+FEATURES             Location/Qualifiers
+     misc_feature    1..30
+                     /label=case
+ORIGIN
+        1 agatagttaa gtacagcgtg agcaacctga cctgccgaac ggtagcgcca gggggcgccg
+       61 CGCacaagca cactccaatg atgcctatag accccctccg gtcgttggac attttttttc
+      121 gaaacgatgt ggcaggggac agatcaattt accactaccc acctgtagtg accccacttg
+//

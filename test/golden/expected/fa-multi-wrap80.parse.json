@@ -1,0 +1,29 @@
+{
+  "format": "fasta",
+  "records": [
+    {
+      "circular": false,
+      "features": [],
+      "length": 200,
+      "molecule": "DNA",
+      "name": "first",
+      "seqSha256": "584913c3eccf944a9160e52b6bf80e719f69776356fb458b6e528fc194230bf3"
+    },
+    {
+      "circular": false,
+      "features": [],
+      "length": 130,
+      "molecule": "DNA",
+      "name": "second",
+      "seqSha256": "108a65abd55c05a26f8efbde52916b0fa2476af3f577c04d92ab12678dbe639d"
+    },
+    {
+      "circular": false,
+      "features": [],
+      "length": 77,
+      "molecule": "DNA",
+      "name": "third",
+      "seqSha256": "c087355fc81c3b72b219e09ab9ece5f5a90481feefbc146b6696274f5e015b10"
+    }
+  ]
+}

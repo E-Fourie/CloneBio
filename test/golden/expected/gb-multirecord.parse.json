@@ -1,0 +1,63 @@
+{
+  "format": "genbank",
+  "records": [
+    {
+      "circular": true,
+      "features": [
+        {
+          "locations": [
+            [
+              9,
+              99,
+              1
+            ]
+          ],
+          "qualifiers": {
+            "gene": [
+              "a"
+            ]
+          },
+          "strand": 1,
+          "type": "gene"
+        }
+      ],
+      "length": 300,
+      "molecule": "DNA",
+      "name": "synMultiA",
+      "seqSha256": "11ad48d187660c2904fbedff2f0308c36f1bf021ce8a271870ee1f006a4d719c"
+    },
+    {
+      "circular": false,
+      "features": [
+        {
+          "locations": [
+            [
+              19,
+              80,
+              -1
+            ]
+          ],
+          "qualifiers": {
+            "gene": [
+              "b"
+            ]
+          },
+          "strand": -1,
+          "type": "gene"
+        }
+      ],
+      "length": 200,
+      "molecule": "DNA",
+      "name": "synMultiB",
+      "seqSha256": "7e677c8bc3d2cec8f42c84fad7f877f8ec5648232b1d452aac184a94a66b4682"
+    },
+    {
+      "circular": true,
+      "features": [],
+      "length": 150,
+      "molecule": "DNA",
+      "name": "synMultiC",
+      "seqSha256": "f8dbd7d978bed44dce7aab92a9b8089b75a844c54625e6c22fe58cc2deafb84e"
+    }
+  ]
+}

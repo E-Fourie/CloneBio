@@ -2,7 +2,7 @@
 
 Free desktop software for sequence work at the bench: plasmid maps, sequence editing, restriction digests and gels, primers and PCR, cloning wizards, alignments, Sanger traces and BAM reads. It runs on Mac and Windows, needs nothing else installed, and sends nothing anywhere unless you press a button for it. The user guide is built into the app (Help > User Guide, or F1).
 
-> **Licence.** CloneBio is free software under the [Apache License 2.0](LICENSE). Anyone may use, change and share it, and you own your files and everything you make with it. It is provided as is, with no warranty: you are responsible for checking every result. It is for research and teaching, not for diagnosis or safety decisions. Please read [RESPONSIBILITIES.md](RESPONSIBILITIES.md), which the app also shows next to the licence.
+> **Licence.** CloneBio is free software under the [Apache License 2.0](LICENSE). Anyone may use, change and share it, and you own your files and everything you make with it. It is provided as is, with no warranty: you are responsible for checking every result. It is for research and teaching, not for diagnosis or safety decisions. Please read [RESPONSIBILITIES.md](RESPONSIBILITIES.md), which the app also shows next to the licence. The licences of the software and data inside CloneBio are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and [NOTICE.md](NOTICE.md). The licence does not grant the name or logo of CloneBio: a modified copy should not present itself as CloneBio.
 
 ## Install
 
@@ -14,7 +14,9 @@ Download the installer for your computer from the [Releases page](../../releases
 
 **Check your download (optional).** Each release has a `SHA256SUMS.txt`. Compare it with your file: on Mac run `shasum -a 256 CloneBio-*.dmg` in Terminal, on Windows run `Get-FileHash CloneBio-*-setup.exe` in PowerShell. The two values must match. Releases also carry a GitHub build attestation (`gh attestation verify <file> --repo E-Fourie/CloneBio`).
 
-**Updates.** CloneBio checks for a newer release about once a day (switch off in Settings). On an installed Windows copy, **Update now** downloads and installs it. On Mac (and the portable Windows file) **Download** fetches the new installer and you install it as before, because silent updates need a paid Apple signature.
+**Managed or locked-down computers.** CloneBio is not signed, and a computer set up to run only signed software will block it. If that is your situation, ask your IT office to allow it.
+
+**Updates.** CloneBio checks for a newer release about once a day (switch off in Settings). On a Mac and on an installed Windows copy, **Update now** downloads the new version from the release and installs it, after checking it against the release's checksum information (this detects a damaged download; it does not prove who published it, see [PRIVACY.md](PRIVACY.md)). On the portable Windows file the button opens the release page and you download the new file yourself.
 
 CloneBio offers itself as the program for `.gbk`, `.gb`, `.embl`, `.ddbj`, `.gff3`, `.fa`, `.fasta`, `.dna` and `.ab1` files. If another program already owns a type, your computer may ask which to use the first time: choose CloneBio and tick "Always". It never changes these settings by itself.
 
@@ -33,7 +35,7 @@ CloneBio offers itself as the program for `.gbk`, `.gb`, `.embl`, `.ddbj`, `.gff
 
 ## Privacy
 
-No accounts and no usage data. The only network uses are the update check (about once a day, switchable off in Settings) and a BLAST search you start yourself.
+No accounts and no usage data. The only network uses are the update check (about once a day, switchable off in Settings), installing an update when you click for it, and a BLAST search you start yourself and confirm. Links outside github.com and ncbi.nlm.nih.gov ask before they open. Everything CloneBio stores on your computer, and how updates are checked, is in [PRIVACY.md](PRIVACY.md).
 
 ## Citing
 
