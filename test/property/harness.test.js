@@ -5,7 +5,8 @@ const L = require('../lib/property.js');
 const P = require('../lib/prng.js');
 
 test('the default seeds are 1 to 5 and the same case gets the same input every time', () => {
-  assert.deepStrictEqual(L.seedList(), [1, 2, 3, 4, 5]);
+  const saved = {}; for (const k of ['CB_SEED', 'CB_SEEDS', 'CB_NIGHTLY']) { saved[k] = process.env[k]; delete process.env[k]; }
+  try { assert.deepStrictEqual(L.seedList(), [1, 2, 3, 4, 5]); } finally { for (const k of Object.keys(saved)) if (saved[k] !== undefined) process.env[k] = saved[k]; }
   const gen = r => P.dnaString(r, 20);
   const a = gen(P.mulberry32(7)), b = gen(P.mulberry32(7));
   assert.strictEqual(a, b);

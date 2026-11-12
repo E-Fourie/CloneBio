@@ -10,7 +10,7 @@ const REVIEWED = {
   'savefile.test.js': 'builds file modified-times and an injected clock for the backup names; asserts nothing about elapsed time',
   'arch/no-clock.test.js': 'this file',
   'arch/imports.test.js': 'the scanner self-test mentions Date.now as text to be detected',
-  'lib/prng.js': 'no clock; listed only so the word below is explained',
+  'lib/fuzz.js': 'a hang is a time event: the fuzz harness measures per-input time ceilings, never behaviour',
 };
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 
