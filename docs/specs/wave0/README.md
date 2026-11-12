@@ -2,6 +2,20 @@
 
 Wave 0 makes CloneBio safe to rely on for real work: unsaved work can no longer vanish, your own files are the library and are saved safely, files read and write faithfully, numbers show their assumptions, and tests prove it. Nothing here adds a new tool, and the look of the interface stays as it is.
 
+## Build status (12 November 2026)
+
+Built, merged and tested on a Mac (unit tests, a real-file round trip over the owner's plasmid folder, and a real-app end-to-end suite run with `npm run e2e`):
+
+| Spec | Built | Not built or pending |
+|---|---|---|
+| 01 storage | Steps 1 to 9: session safety, safe saving, device state, folders at scale, drafts and recovery, migration, IDs in files, sidecar folder, portable mode | Step 10 (cleanup release that deletes the old browser keys). Everything Windows-specific is unverified on a real Windows machine, including the portable exe |
+| 02 formats | Steps 1 to 9 | The Wave 0 warnings now show as notes when a file opens or saves; no dialog asks DNA or protein for very short input (it is said in a note) |
+| 03 tests and guardrails | Layer map, budgets, type checking, golden corpus, worked examples, property tests, fuzzing, regression corpus, name guard, CI workflows | Packaged-app smoke tests, the differential-tool job, the store-layer code moves (violations stay on the reviewed allow-list) |
+| 04 Tm model | Steps 1 to 7 | Step 8 (default model change) waits for the owner's decision. The alternative salt model stays switched off until its coefficients are checked against the papers |
+| 05 governance | Licence inventory and audit, SBOM, generated notices, privacy statement, link and BLAST confirmations, installer image text | The optional signed update manifest (owner undecided), a security contact address, the About-window privacy text |
+
+Known findings still marked as to-do in the tests: the Tm model is not strictly monotonic when a G or C is added at the 3′ end of some 20 to 39 base primers; the vertebrate mitochondrial genetic code, the Wallace rule and BAM bin calculation are not implemented. The update-swap test is timing-sensitive and can flake when the machine is busy.
+
 ## Decisions these specifications rely on
 
 - **Licence:** Apache License 2.0, with a notices page (`RESPONSIBILITIES.md`) shown in the app next to the licence. Applied to the whole git history. The aim is risk and legal reduction. Contributions are covered by the licence's own section 5.
