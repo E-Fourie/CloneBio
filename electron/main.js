@@ -15,6 +15,9 @@ const idpatch = require('../app/js/core/idpatch.js');
 const identityLib = require('./identity-host.js');
 const sidecarLib = require('./sidecar-host.js');
 const portableLib = require('./portable.js');
+const crashLib = require('./crashhost.js');
+const conflictsLib = require('./conflicts-host.js');
+const diskstamp = require('../app/js/store/diskstamp.js');
 const pathRules = require('../app/js/core/pathrules.js');
 const ids = require('../app/js/core/ids.js').create({ now: () => Date.now(), random: n => new Uint8Array(require('node:crypto').randomBytes(n)) });
 
@@ -22,6 +25,17 @@ const ids = require('../app/js/core/ids.js').create({ now: () => Date.now(), ran
 // the single-instance lock is taken, because both follow the data folder.
 const portableState = portableLib.apply(app, process.env);
 const portableMap = portableLib.mapper(portableState);
+
+// Crash reports: a readable text file in the app's own folder, written on this computer and never sent anywhere (see crashhost.js).
+const crashHost = crashLib.create({
+  dir: path.join(app.getPath('userData'), 'CrashReports'), now: () => Date.now(),
+  app: { name: app.getName(), version: app.getVersion(), packaged: app.isPackaged, portable: !!portableState.portable },
+  versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
+  platform: { os: process.platform, arch: process.arch, release: require('node:os').release() },
+  scrub: { appRoot: path.join(__dirname, '..'), home: app.getPath('home') },
+  notify: r => { try { if (app.isReady()) dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', noLink: true, message: 'CloneBio ran into a problem.', detail: 'A report was written on this computer. It holds no sequences and has not been sent anywhere. You can find it under Help, Crash Reports.', buttons: ['OK'] }); crashHost.markSeen(r.name); } catch (_) { /* never a second failure */ } }
+});
+crashHost.install(process, app);
 
 const ALLOWED = new Set(EXT.DIALOG);
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -211,6 +225,7 @@ function buildMenu() {
         item('Add Note to Sequence…', 'add-note'),
         item('Record Digest as a Run', 'record-run'),
         item('Sidecar Report…', 'sidecar-report'),
+        item('Resolve Sync Conflict…', 'resolve-conflict'),
         { type: 'separator' },
         item('Close Tab', 'close-tab', 'CmdOrCtrl+W'),
         ...(mac ? [] : [{ type: 'separator' }, item('Settings…', 'settings', 'Ctrl+,'), { type: 'separator' }, { role: 'quit' }])
@@ -301,6 +316,7 @@ function buildMenu() {
         item('Keyboard Shortcuts', 'shortcuts', 'CmdOrCtrl+/'),
         item('Check for Updates…', 'check-updates'),
         item('License', 'license'),
+        { label: 'Crash Reports…', click: () => showCrashReports() },
         ...(mac ? [] : [{ type: 'separator' }, item('About CloneBio', 'about')])
       ]
     }
@@ -658,6 +674,111 @@ ipcMain.handle('sidecar:report', async (_e, q) => {
   return { ok: true };
 });
 
+// ── attachments: open (only kinds that are safe to hand to the system's viewer) and remove (always asked, always to the trash) ──
+const openTmpDir = () => path.join(app.getPath('userData'), 'open-tmp');
+ipcMain.handle('sidecar:open', async (_e, q) => {
+  const file = q && typeof q.path === 'string' ? q.path : null;
+  if (!file || !granted(file) || typeof q.attachment !== 'string' || !/^[0-9a-f-]{36}$/.test(q.attachment)) return { error: 'That attachment is not available.' };
+  const loc = sidecarHost.locate(file);
+  if (!loc || !loc.exists) return { error: 'That attachment is not available.' };
+  let got; try { got = sidecarHost.readAttachment(loc.dir, q.attachment); } catch (e) { return { error: e.message }; }
+  if (!sidecarHost.isViewable(got.record.fileName)) return { error: 'CloneBio only opens pictures, PDF files and text from here. Use Save a copy for "' + got.record.fileName + '".' };
+  const dir = openTmpDir();
+  try {
+    fsSync.mkdirSync(dir, { recursive: true });
+    const out = path.join(dir, got.record.sha256.slice(0, 8) + '-' + pathRules.safeFileName(got.record.fileName, process.platform));
+    writeFileAtomic(out, got.bytes);
+    const err = await shell.openPath(out);
+    return err ? { error: 'The file could not be opened: ' + err } : { ok: true };
+  } catch (e) { return { error: 'The file could not be opened: ' + e.message }; }
+});
+function pruneOpenTmp() {
+  try { for (const n of fsSync.readdirSync(openTmpDir())) { const p = path.join(openTmpDir(), n); if (Date.now() - fsSync.statSync(p).mtimeMs > 86400000) fsSync.rmSync(p, { force: true }); } } catch (_) { /* nothing to prune */ }
+}
+ipcMain.handle('sidecar:remove', async (_e, q) => {
+  const file = q && typeof q.path === 'string' ? q.path : null;
+  if (!file || !granted(file) || typeof q.attachment !== 'string' || !/^[0-9a-f-]{36}$/.test(q.attachment)) return { error: 'That attachment is not available.' };
+  const loc = sidecarHost.locate(file);
+  if (!loc || !loc.exists) return { error: 'That attachment is not available.' };
+  let name = 'this file'; try { name = sidecarHost.readAttachment(loc.dir, q.attachment).record.fileName; } catch (_) { /* a damaged attachment can still be removed */ }
+  if ((await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', noLink: true, message: 'Remove "' + name + '" from this sequence?', detail: 'It is moved to the trash. The sequence file is not changed, and your original file elsewhere is not touched.', buttons: ['Cancel', 'Move to the trash'], defaultId: 0, cancelId: 0 })).response !== 1) return { cancelled: true };
+  try { const r = await sidecarHost.removeAttachment(loc.dir, q.attachment, p => shell.trashItem(p)); return { ok: true, name: r.fileName }; }
+  catch (e) { return { error: e.message }; }
+});
+
+// ── folders under sync tools and shared drives: files changed behind our back, and the extra copies a sync tool leaves ──
+// The page asks again when its window comes back to the front: file-system events can be missed (a network share, a computer that slept).
+ipcMain.handle('files:check', async (_e, paths) => {
+  const out = [];
+  for (const p of (Array.isArray(paths) ? paths : []).slice(0, 200)) {
+    if (!granted(p)) continue;
+    const real = await realKey(p), have = diskState.get(real);
+    if (!have || !have.stamp) continue;
+    let now = null;
+    try { const st = await fs.stat(real); if (st.isFile()) now = { size: st.size, mtimeMs: st.mtimeMs }; } catch (_) { /* gone */ }
+    if (now && diskstamp.needsHash(have.stamp, now) && now.size <= MAX_FILE_BYTES) { try { now.sha256 = savefile.sha256(await fs.readFile(real)); } catch (_) { now = null; } }
+    const v = diskstamp.verdict(have.stamp, now);
+    if (v === 'touched') diskState.set(real, Object.assign({}, have, { stamp: Object.assign({}, have.stamp, { size: now.size, mtimeMs: now.mtimeMs }) }));
+    if (v === 'changed' || v === 'missing') out.push({ path: p, state: v, sha256: (now && now.sha256) || null });
+  }
+  return out;
+});
+const conflictsHost = conflictsLib.create({ allows: granted, trash: p => shell.trashItem(p), save: (t, b, o) => savefile.saveFileSafely(t, b, o), backupDir, session: saveSession });
+const fmtWhen = ms => new Date(ms).toLocaleString();
+const fmtSize = n => (n < 1024 ? n + ' bytes' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+// The choose view: both files described side by side, and the person's choice. Nothing is replaced or trashed without it.
+ipcMain.handle('conflicts:resolve', async (_e, q) => {
+  const parent = win && !win.isDestroyed() ? win : undefined;
+  const file = q && typeof q.path === 'string' && granted(q.path) ? q.path : null;
+  let pair = null, more = 0;
+  if (file) {
+    const s = conflictsHost.siblings(file);
+    if (s.original) pair = { original: s.original.path, copy: file };
+    else if (s.copies.length) { pair = { original: file, copy: s.copies[0].path }; more = s.copies.length - 1; }
+  }
+  if (!pair) {
+    const all = [];
+    for (const r of roots.folders()) {
+      try {
+        folderSvc.open(r.rootId); await folderSvc.indexReady(r.rootId);
+        for (const c of folderSvc.conflicts(r.rootId)) { const abs = folderSvc.resolve(r.rootId, c.rel), orig = c.original && folderSvc.resolve(r.rootId, c.original); if (abs && orig) all.push({ original: orig, copy: abs }); }
+      } catch (_) { /* a folder that cannot be read */ }
+    }
+    pair = all[0] || null; more = Math.max(0, all.length - 1);
+  }
+  if (!pair) { await dialog.showMessageBox(parent, { type: 'info', noLink: true, message: 'No sync conflict copies were found.', detail: file ? 'There is no file beside "' + path.basename(file) + '" that looks like a copy left by a sync tool.' : 'None of your folders holds a file that looks like a copy left by a sync tool.', buttons: ['OK'] }); return { none: true }; }
+  const d = conflictsHost.describe(pair.original, pair.copy);
+  if (!d.a || !d.b) { await dialog.showMessageBox(parent, { type: 'warning', noLink: true, message: 'One of the two files is no longer there.', buttons: ['OK'] }); return { gone: true }; }
+  const detail = ['Original: ' + d.a.name + ' (' + fmtSize(d.a.size) + ', changed ' + fmtWhen(d.a.mtimeMs) + ')', 'Copy: ' + d.b.name + ' (' + fmtSize(d.b.size) + ', changed ' + fmtWhen(d.b.mtimeMs) + ')', ''].concat(d.lines, ['', 'Nothing is changed until you choose. Whatever is replaced or removed goes to a backup or the trash first.', more ? '(' + more + ' more ' + (more === 1 ? 'copy' : 'copies') + ' to look at after this one.)' : '']).join('\n').trim();
+  const i = (await dialog.showMessageBox(parent, { type: 'question', noLink: true, message: '"' + path.basename(pair.original) + '" has a sync conflict copy.', detail, buttons: ['Cancel', 'Open both', 'Keep the original, trash the copy', 'Use the copy, back up the original'], defaultId: 0, cancelId: 0 })).response;
+  try {
+    if (i === 1) { await deliver([pair.original, pair.copy]); return { opened: true }; }
+    if (i === 2) { await conflictsHost.keepOriginal(pair.copy); return { ok: true, chose: 'original', more }; }
+    if (i === 3) {
+      const r = await conflictsHost.useCopy(pair.original, pair.copy);
+      const real = await realKey(r.replaced); diskState.set(real, { stamp: r.stamp, style: (diskState.get(real) || {}).style });
+      folderSvc.noteOwnWrite(real, r.stamp.sha256);
+      return { ok: true, chose: 'copy', replaced: r.replaced, more };
+    }
+  } catch (e) { await dialog.showMessageBox(parent, { type: 'warning', noLink: true, message: 'Nothing was changed.', detail: e.message, buttons: ['OK'] }); return { error: e.message }; }
+  return { cancelled: true };
+});
+
+// ── crash reports ──
+async function showCrashReports() {
+  const parent = win && !win.isDestroyed() ? win : undefined;
+  const list = crashHost.list();
+  if (!list.length) { await dialog.showMessageBox(parent, { type: 'info', noLink: true, message: 'There are no crash reports.', detail: 'If CloneBio ever runs into a problem, it writes a short readable report in its own folder on this computer. Nothing is ever sent anywhere. Reports would be kept in:\n' + crashHost.folder(), buttons: ['OK'] }); return; }
+  const r = (await dialog.showMessageBox(parent, { type: 'info', noLink: true, message: list.length === 1 ? 'There is 1 crash report.' : 'There are ' + list.length + ' crash reports.', detail: 'They are plain text files written on this computer. They hold no sequences and have not been sent anywhere. If you want help, you can attach one to a message yourself; read it first.', buttons: ['OK', 'Show the newest in its folder'], defaultId: 0, cancelId: 0 })).response;
+  if (r === 1) shell.showItemInFolder(list[0].file);
+  crashHost.markSeen(list[0].name);
+}
+// a problem in the window's own code (a script error): the page hands over the message and the place, never any document
+ipcMain.on('crash:page-error', (_e, q) => {
+  if (!q || typeof q !== 'object') return;
+  crashHost.record({ kind: 'page-error', message: String(q.message || '').slice(0, 600), stack: String(q.stack || '').slice(0, 6000), detail: String(q.where || '').slice(0, 300) });
+});
+
 ipcMain.handle('file:open', async () => {
   const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: OPEN_FILTERS });
   if (r.canceled) return [];
@@ -857,8 +978,14 @@ if (!app.requestSingleInstanceLock()) {
     try { draftHost.pruneShelf(); draftHost.cleanTemps(roots.folders().map(f => f.path).concat([path.join(app.getPath('documents'), 'CloneBio', 'Drafts')])); } catch (_) { /* housekeeping only */ }
     loadSavedTheme();
     loadRecent();
+    pruneOpenTmp();
     buildMenu();
     createWindow();
+    // a report from a run that ended badly is mentioned once, and only mentioned
+    try {
+      const u = crashHost.unseen();
+      if (u) { crashHost.markSeen(u.name); setTimeout(() => dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'info', noLink: true, message: 'CloneBio ran into a problem last time.', detail: 'A short report was written on this computer. It holds no sequences and has not been sent anywhere. You can read it, or attach it to a message if you want help.', buttons: ['OK', 'Show the report'], defaultId: 0, cancelId: 0 }).then(r => { if (r.response === 1) shell.showItemInFolder(u.file); }), 1500); }
+    } catch (_) { /* never a second failure */ }
     deliver(pendingPaths.splice(0).concat(pathsFromArgv(process.argv)));
     try { require('electron').powerMonitor.on('resume', () => folderSvc.rescanAll(0)); } catch (_) { /* no power events here */ }
     app.on('before-quit', () => { quitting = true; folderSvc.closeAll(); sidecarHost.unwatchAll(); });

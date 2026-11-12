@@ -1020,6 +1020,29 @@
     if (moved) { saveDevice(); render(); }
   }
   if (Host.folderModel) Host.onFolderChanged(onFolderChanged);
+  // A change event can be missed (a network share, a computer that slept), so when the window comes back every open file is checked
+  // against what was read. A file that changed is handled just as a watcher event would; one asked about once is not asked about again.
+  let checking = false;
+  async function checkOpenFiles() {
+    if (!Host.checkChanged || checking) return;
+    const open = tabs.filter(t => t.doc && t.path);
+    if (!open.length) return;
+    checking = true;
+    try {
+      const res = await Host.checkChanged(open.map(t => t.path));
+      for (const r of res || []) {
+        for (const t of open.filter(x => x.path === r.path)) {
+          const mark = r.state + ':' + (r.sha256 || '');
+          if (t.diskMark === mark) continue;
+          t.diskMark = mark;
+          if (r.state === 'missing') say('"' + t.name + '" is no longer where it was on disk. Save it to keep your copy.');
+          else if (t.dirty) askAboutChange(t);
+          else reloadClean(t);
+        }
+      }
+    } catch (_) { /* the check is a convenience: Save checks again */ } finally { checking = false; }
+  }
+  window.addEventListener('focus', () => { setTimeout(checkOpenFiles, 400); });
 
   // ── gel tab ──
   // the tools list only the sequences open on their own bench
@@ -1283,6 +1306,8 @@
       list: () => (fileOf(t) ? Host.sidecar.list({ path: fileOf(t), id: t.seqId }) : Promise.resolve({ items: [], has: false, noFile: true })),
       note: text => sidecarAct(t, 'note', { text }),
       attach: () => sidecarAct(t, 'attach', {}),
+      open: async id => { const r = await Host.sidecar.open({ path: fileOf(t), attachment: id }); if (r && r.error) say(r.error); },
+      remove: async id => { const r = await Host.sidecar.remove({ path: fileOf(t), attachment: id }); if (r && r.error) say(r.error); else if (r && r.ok) say('Removed ' + r.name + '. It is in the trash.'); },
       saveCopy: async id => { const r = await Host.sidecar.saveCopy({ path: fileOf(t), attachment: id }); if (r && r.error) say(r.error); else if (r && r.ok) say('Saved ' + r.name + '.'); }
     };
   }
@@ -1383,6 +1408,7 @@
     else if (id === 'attach-file') { if (t && t.doc && Host.sidecar) sidecarAct(t, 'attach', {}); else say('Open a sequence first.'); }
     else if (id === 'add-note') { if (t && t.bench && t.doc && Host.sidecar) { if (fileOf(t)) t.bench.focusNote(); else say('Save this sequence to a file first, then you can add notes and files to it.'); } else say('Open a sequence first.'); }
     else if (id === 'record-run') recordDigest(t);
+    else if (id === 'resolve-conflict') { if (Host.resolveConflict) Host.resolveConflict({ path: t && t.doc ? fileOf(t) : null }); else say('Sync conflicts are checked in the desktop app.'); }
     else if (id === 'sidecar-report') { if (Host.sidecar) Host.sidecar.report({ path: t && t.doc ? fileOf(t) : null }); }
     else if (MENU_TO_BENCH[id]) { const t = activeTab(); if (t && t.bench && t.doc) MENU_TO_BENCH[id](t.bench); }
     else if (id === 'shortcuts') showShortcuts();

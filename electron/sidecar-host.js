@@ -192,6 +192,24 @@ function create(o) {
     if (hashBytes(bytes) !== r.record.sha256) throw new Error('The stored copy of "' + r.record.fileName + '" does not match its hash, so it was not used.');
     return { record: r.record, bytes };
   }
+  // Taking one attachment away is always the person's own act (the page asks first). The record goes to the trash, not into thin air, and
+  // the stored bytes go with it only when no other attachment record uses the same bytes. The sequence file is never touched.
+  async function removeAttachment(dir, id, trash) {
+    if (!writable(dir)) { const e = new Error('This folder was made by a newer CloneBio, so it is read but not changed.'); e.reason = 'newer'; throw e; }
+    const recFile = path.join(dir, SC.recordRel('attachment', id));
+    const r = SC.readRecord(fs.readFileSync(L(recFile), 'utf8'), 'attachment');
+    if (!r.record || r.newer) throw new Error('That attachment record cannot be read.');
+    const sha256 = r.record.sha256;
+    const gone = p => (trash ? trash(p) : Promise.resolve(fs.unlinkSync(L(p))));
+    await gone(recFile);
+    const stillUsed = list(dir).records.some(x => !x.record.newer && x.record.kind === 'attachment' && x.record.sha256 === sha256);
+    let bytesRemoved = false;
+    if (!stillUsed) { const obj = path.join(dir, SC.objectRel(sha256)); if (fs.existsSync(L(obj))) { try { await gone(obj); bytesRemoved = true; } catch (_) { /* the bytes stay; the report lists them */ } } }
+    return { removed: true, bytesRemoved, fileName: r.record.fileName };
+  }
+  // kinds of file that are safe to hand to the system's own viewer: pictures, PDF and plain text. Anything else is only ever saved as a copy.
+  const VIEWABLE = new Set(['png', 'jpg', 'jpeg', 'tif', 'tiff', 'gif', 'bmp', 'webp', 'pdf', 'txt', 'csv']);
+  const isViewable = fileName => VIEWABLE.has(((/\.([A-Za-z0-9]+)$/.exec(String(fileName)) || [])[1] || '').toLowerCase());
   function addRun(dir, run) {
     return putRecord(dir, SC.newRun({ id: o.mintId(), tool: run.tool, inputs: run.inputs, params: run.params, result: run.result, attachments: run.attachments, created: nowIso() }));
   }
@@ -259,7 +277,7 @@ function create(o) {
   }
   function unwatchAll() { for (const { w, batcher } of watchers.values()) { try { w.close(); } catch (_) { /* gone */ } batcher.cancel(); } watchers.clear(); }
 
-  return { locate, ensure, readInfo, hashFile, hashBytes, ownerFor, list, forOwner, addNote, addAttachment, readAttachment, addRun, touchAnchor, anchorOf, copyRecords, hasRecords, report, removeOrphans, watch, unwatchAll, putRecord };
+  return { locate, ensure, readInfo, hashFile, hashBytes, ownerFor, list, forOwner, addNote, addAttachment, readAttachment, removeAttachment, isViewable, addRun, touchAnchor, anchorOf, copyRecords, hasRecords, report, removeOrphans, watch, unwatchAll, putRecord };
 }
 
 module.exports = { create };

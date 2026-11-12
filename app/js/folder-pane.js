@@ -13,6 +13,7 @@
     const dirs = new Map();               // 'rootId\0rel' -> { entries, next, open, loading }
     const info = new Map();               // 'rootId\0rel' -> details read from the file's start
     const dupRels = new Map();            // rootId -> Set of rel: files that carry the same identifier as another file (nothing in them is changed)
+    const CONFLICT_TITLE = 'Looks like a copy left by a sync tool. Neither file is changed; File, Resolve Sync Conflict lets you compare and choose.';
     const DUP_TITLE = 'Same identifier as another file (a copy). Neither file is changed; saving the copy gives it an identifier of its own.';
     const isDup = (rootId, rel) => { const s = dupRels.get(rootId), d = info.get(K(rootId, rel)); return !!((s && s.has(rel)) || (d && d.dup && !s)); };
     aside.innerHTML = '<div class="fp-head"><strong class="fp-name"></strong><button type="button" class="fp-btn" data-fp="refresh" title="Look for new files" aria-label="Refresh the folder">↻</button><button type="button" class="fp-btn" data-fp="close" title="Close the folder" aria-label="Close the folder">×</button></div>' +
@@ -48,7 +49,7 @@
       for (const b of list.querySelectorAll('.fp-file[data-key]')) {
         const [rid, rel] = b.dataset.key.split('\u241f');
         b.title = label({ rootId: rid, rel }) + (isDup(rid, rel) ? ' · same identifier as another file' : '');
-        const badge = b.querySelector('.fp-dup'), want = isDup(rid, rel);
+        const badge = b.querySelector('.fp-dup:not(.fp-conflict)'), want = isDup(rid, rel);
         if (want && !badge) { const sp = document.createElement('span'); sp.className = 'fp-dup'; sp.title = DUP_TITLE; sp.textContent = ' \u2248'; b.appendChild(sp); }
         else if (!want && badge) badge.remove();
       }
@@ -57,7 +58,7 @@
     const rowFile = (rootId, e, depth, i) => {
       const en = entryOf(rootId, e);
       const open = options.isOpen && options.isOpen(en, model);
-      return '<button type="button" class="fp-file' + (open ? ' open' : '') + (depth ? ' nested' : '') + '" role="option" data-key="' + esc(K(rootId, e.rel)) + '" data-i="' + i + '" style="' + (depth > 1 ? 'padding-left:' + (8 + depth * 10) + 'px' : '') + '" title="' + esc(label(en)) + '">' + esc(e.name) + (e.cloudOnly ? ' <span class="fp-cloud" title="Stored online only: it is read when you open it">☁</span>' : '') + (isDup(rootId, e.rel) ? '<span class="fp-dup" title="' + esc(DUP_TITLE) + '"> \u2248</span>' : '') + '</button>';
+      return '<button type="button" class="fp-file' + (open ? ' open' : '') + (depth ? ' nested' : '') + '" role="option" data-key="' + esc(K(rootId, e.rel)) + '" data-i="' + i + '" style="' + (depth > 1 ? 'padding-left:' + (8 + depth * 10) + 'px' : '') + '" title="' + esc(label(en)) + '">' + esc(e.name) + (e.cloudOnly ? ' <span class="fp-cloud" title="Stored online only: it is read when you open it">☁</span>' : '') + (isDup(rootId, e.rel) ? '<span class="fp-dup" title="' + esc(DUP_TITLE) + '"> \u2248</span>' : '') + (e.conflict ? '<span class="fp-dup fp-conflict" title="' + esc(CONFLICT_TITLE) + '"> \u21c4</span>' : '') + '</button>';
     };
     function tree(rootId, rel, depth, out, counter) {
       const d = dirs.get(K(rootId, rel));
