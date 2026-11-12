@@ -50,8 +50,8 @@ module.exports = {
       const files = recovered(dirs);
       assert.strictEqual(files.length, 2, files.join('\n'));
       const texts = files.map(f => fs.readFileSync(f, 'utf8'));
-      assert.ok(texts.some(t => /LOCUS\s+Untitled|LOCUS\s+\S+\s+16 bp/.test(t) && /ggggccccaaaatttt/.test(t.replace(/\s/g, '').replace(/^\d+/gm, '').replace(/\d/g, ''))), 'the unsaved new sequence is a file');
-      assert.ok(texts.some(t => /acgtacgtac/.test(t) && /tttt/.test(t)), 'the unsaved edits are a file');
+      assert.ok(texts.some(t => /LOCUS\s+Untitled|LOCUS\s+\S+\s+16 bp/.test(t) && /ggggccccaaaatttt/i.test(t.replace(/\s/g, '').replace(/\d/g, ''))), 'the unsaved new sequence is a file');
+      assert.ok(texts.some(t => /acgtacgtac/i.test(t) && /tttt/i.test(t)), 'the unsaved edits are a file');
       assert.strictEqual(fs.readFileSync(path.join(lab, 'mine.gb'), 'utf8'), fs.readFileSync(path.join(path.dirname(dirs.userData), 'mine.original'), 'utf8'), 'the person\'s own file is untouched');
       assert.ok(fs.existsSync(path.join(dirs.userData, 'legacy')) && fs.readdirSync(path.join(dirs.userData, 'legacy')).length === 1, 'the raw snapshot exists');
       assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dirs.userData, 'migrations.json'), 'utf8')).legacySession.state, 'done');

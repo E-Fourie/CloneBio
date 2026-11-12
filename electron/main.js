@@ -11,7 +11,7 @@ const stateFiles = require('./statefiles.js');
 const rootsLib = require('./roots.js');
 const draftsLib = require('./drafts-host.js');
 const legacyImport = require('./legacy-import.js');
-const ids = require('../app/js/core/ids.js').create();
+const ids = require('../app/js/core/ids.js').create({ now: () => Date.now(), random: n => new Uint8Array(require('node:crypto').randomBytes(n)) });
 
 const ALLOWED = new Set(EXT.DIALOG);
 const MAX_FILE_BYTES = 200 * 1024 * 1024;

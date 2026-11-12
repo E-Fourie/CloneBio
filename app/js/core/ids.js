@@ -1,7 +1,7 @@
 // Identifiers: time-ordered UUIDs (version 7, RFC 9562 section 5.7), written as lowercase text.
 // This is the one place that makes identifiers. The clock and the random source can be given, so tests are exact.
 //
-//   const gen = CloneBio.ids.create({ now, random });   // now() -> milliseconds, random(n) -> n random bytes
+//   const gen = CloneBio.ids.create({ now, random });   // now() -> milliseconds, random(n) -> n secure random bytes (both are required)
 //   gen.next()   -> 'xxxxxxxx-xxxx-7xxx-[89ab]xxx-xxxxxxxxxxxx'; strictly increasing as text, even if the clock repeats or goes back
 //   CloneBio.ids.isValid(text), CloneBio.ids.normalise(text)
 (function (root, factory) {
@@ -12,17 +12,12 @@
   const VALID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   const ANY = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-  function defaultRandom(n) {
-    const c = (typeof globalThis !== 'undefined' && globalThis.crypto) || null;
-    if (c && c.getRandomValues) return c.getRandomValues(new Uint8Array(n));
-    if (typeof require === 'function') return new Uint8Array(require('node:crypto').randomBytes(n));
-    throw new Error('No secure random source is available.');     // Math.random is never used for identifiers
-  }
   const hex = (n, width) => n.toString(16).padStart(width, '0');
 
   function create(opts) {
-    const now = (opts && opts.now) || (() => Date.now());
-    const random = (opts && opts.random) || defaultRandom;
+    // the clock and a secure random source are given by the caller (never Math.random): the browser passes crypto.getRandomValues, the desktop crypto.randomBytes
+    if (!opts || typeof opts.now !== 'function' || typeof opts.random !== 'function') throw new Error('ids.create needs { now, random }.');
+    const now = opts.now, random = opts.random;
     let lastMs = -1, counter = 0;
     const seed = () => { const r = random(2); return ((r[0] << 8) | r[1]) & 0x7ff; };    // 11 random bits: the top bit stays clear, so there is room to count
     function next() {

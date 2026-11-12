@@ -11,7 +11,8 @@
   else ((root.CloneBio = root.CloneBio || {}).store = (root.CloneBio.store || {})).batcher = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   function createBatcher(opts, onFlush) {
-    const o = Object.assign({ delay: 300, maxWait: 2000, overflow: 2000, setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms), clearTimeout: id => globalThis.clearTimeout(id), now: () => Date.now() }, opts || {});
+    const o = Object.assign({ delay: 300, maxWait: 2000, overflow: 2000, setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms), clearTimeout: id => globalThis.clearTimeout(id) }, opts || {});
+    if (typeof o.now !== 'function') throw new Error('createBatcher needs a clock: { now }.');
     let items = new Set(), events = 0, first = 0, timer = null;
     function run() {
       o.clearTimeout(timer); timer = null;

@@ -18,7 +18,8 @@
   // opts: { ids: { next() }, now() -> ms, onProblem(text) }
   function create(files, opts) {
     const o = opts || {};
-    const now = o.now || (() => Date.now());
+    if (typeof o.now !== 'function' || !o.ids) throw new Error('The state store needs { ids, now }.');
+    const now = o.now;
     const ctx = { mintId: () => o.ids.next() };
     const problem = t => { if (o.onProblem) o.onProblem(t); };
     let device = null, settings = null, deviceRO = false, settingsRO = false, lastRotate = -Infinity;

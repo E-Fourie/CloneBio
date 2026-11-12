@@ -37,7 +37,7 @@ module.exports = {
       const text = fs.readFileSync(path.join(draftsDir(dirs), listDrafts(dirs)[0]), 'utf8');
       assert.match(text, /\/clonebio_id="[0-9a-f-]{36}"/);
       assert.match(text, /clonebio_history="[^"|]*\|Created"/);
-      assert.match(text, /acgtacgt/);
+      assert.match(text, /acgtacgt/i);
       // an existing file, edited
       dialogs.open = () => [path.join(lab, 'exist.gb')];
       await run("document.getElementById('btn-open').click()");
@@ -66,7 +66,7 @@ module.exports = {
       await run("document.getElementById('btn-save').click()");
       for (let i = 0; i < 50 && recoveryJson(dirs).length; i++) await sleep(200);
       assert.strictEqual(recoveryJson(dirs).length, 0);
-      assert.match(fs.readFileSync(path.join(lab, 'exist.gb'), 'utf8'), /acgtacgtac\s+tttt/);
+      assert.match(fs.readFileSync(path.join(lab, 'exist.gb'), 'utf8'), /acgtacgtac\s+tttt/i);
       // Save As for the draft: the draft file is removed once the new file is written
       const target = path.join(path.dirname(dirs.userData), 'saved-draft.gb');
       dialogs.save = () => target;

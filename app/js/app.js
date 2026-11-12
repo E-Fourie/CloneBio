@@ -18,7 +18,7 @@
   // ── what this computer remembers ──────────────────────────
   // Benches, folders, pins, layout and settings are kept in the app-data folder (device-state.json, settings.json); the browser's own
   // storage is no longer written. The files are read once, here, before anything is drawn.
-  const ids = CB.ids.create();
+  const ids = CB.ids.create({ now: () => Date.now(), random: n => crypto.getRandomValues(new Uint8Array(n)) });
   const bootNotes = [];
   const stateStore = CB.store.statestore.create(Host.stateFiles, { ids, now: () => Date.now(), onProblem: t => bootNotes.push(t) });
   const loaded = await stateStore.load();
@@ -358,7 +358,7 @@
   }
   const scheduleTabs = () => { clearTimeout(tabsTimer); tabsTimer = setTimeout(saveTabs, 500); };
 
-  const draftScheduler = CB.store.drafts.createScheduler({}, id => { const t = tabs.find(x => x.id === id); if (t) writeUnsaved(t); });
+  const draftScheduler = CB.store.drafts.createScheduler({ now: () => Date.now() }, id => { const t = tabs.find(x => x.id === id); if (t) writeUnsaved(t); });
   let draftWarned = false;
   async function writeUnsaved(t) {
     if (!t.doc || !t.dirty || !Host.drafts || !Host.recovery || t.callDoc) return;
@@ -968,7 +968,7 @@
     }
     if (moved) { saveDevice(); render(); }
   }
-  if (Host.folderModel && window.cloneBioHost) window.cloneBioHost.onFolderChanged(onFolderChanged);
+  if (Host.folderModel) Host.onFolderChanged(onFolderChanged);
 
   // ── gel tab ──
   // the tools list only the sequences open on their own bench

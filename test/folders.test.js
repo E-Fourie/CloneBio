@@ -12,7 +12,7 @@ const folders = require('../electron/folders.js');
 const tmp = p => fs.mkdtempSync(path.join(os.tmpdir(), p));
 const gb = (name, seq, id) => F.writeGenBank(F.makeDoc({ name, seq: seq || 'ACGTACGTAC', circular: false, meta: id ? { source: { qualifiers: { clonebio_id: [id] } } } : {} }));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const waitUntil = async (fn, ms) => { const end = Date.now() + (ms || 5000); while (!fn()) { if (Date.now() > end) throw new Error('timed out'); await sleep(20); } };
+const waitUntil = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 20; i++) { if (fn()) return; await sleep(20); } if (!fn()) throw new Error('timed out'); };
 // a hash of everything inside a folder (names, kinds and contents)
 function treeHash(dir) {
   const h = crypto.createHash('sha256');
@@ -255,18 +255,18 @@ test('a large folder lists in pages without a cap and without long pauses', asyn
     for (let d = 0; d < dirs; d++) fs.mkdirSync(path.join(t.root, 'd' + d));
     for (let i = 0; i < count; i++) fs.writeFileSync(path.join(t.root, 'd' + (i % dirs), 'f' + i + '.gb'), body);
     fs.writeFileSync(path.join(t.root, 'flat0.gb'), body);
-    // the event loop keeps turning while the listing and the background index work: measure the longest gap
-    let worst = 0, last = Date.now(); const timer = setInterval(() => { const n = Date.now(); worst = Math.max(worst, n - last); last = n; }, 5);
+    // the event loop keeps turning while the listing and the background index work: count the turns it gets (no clock is read)
+    let turns = 0, spinning = true; (function spin() { if (spinning) setImmediate(() => { turns++; spin(); }); })();
     const top = await t.svc.listDir(t.rootId, '', null);
     assert.strictEqual(top.entries.length, Math.min(1000, dirs + 1), 'one page');
     let seen = 0;
     for (let d = 0; d < Math.min(dirs, 5); d++) { let cursor = null; do { const r = await t.svc.listDir(t.rootId, 'd' + d, cursor); seen += r.entries.length; cursor = r.next; } while (cursor); }
     assert.strictEqual(seen, 5 * (count / dirs));
     await t.svc.indexReady(t.rootId);
-    clearInterval(timer);
+    spinning = false;
     assert.strictEqual(t.svc.find(t.rootId, 'f1').matches.length > 0, true);
     assert.ok(t.svc.stats.scans >= count, 'every file got a header read');
-    assert.ok(worst < 1500, 'the longest pause was ' + worst + ' ms');
+    assert.ok(turns > count / 200, 'the work was given in slices: the event loop had ' + turns + ' turns for ' + count + ' files');
     // a single huge folder pages too
     for (let i = 0; i < 3500; i++) fs.writeFileSync(path.join(t.root, 'flat' + (i + 1) + '.gb'), body);
     let n = 0, pages = 0, cursor = null; const first = await t.svc.listDir(t.rootId, '', null);

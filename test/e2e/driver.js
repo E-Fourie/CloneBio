@@ -37,13 +37,12 @@ const mainModule = require(path.join(appRoot, 'electron', 'main.js'));
 
 app.whenReady().then(async () => {
   const win = () => BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && w.webContents.getURL().includes('index.html'));
-  const t0 = Date.now();
-  while (!win() && Date.now() - t0 < 15000) await sleep(100);
+  for (let i = 0; i < 150 && !win(); i++) await sleep(100);
   const w = win();
   const errors = [];
   w.webContents.on('console-message', (_e, level, message) => { if (level >= 3) errors.push(message); });
   const run = js => w.webContents.executeJavaScript(js, true);
-  const waitFor = async (js, ms) => { const end = Date.now() + (ms || 8000); for (;;) { const v = await run(js).catch(() => null); if (v) return v; if (Date.now() > end) throw new Error('Timed out waiting for: ' + js); await sleep(100); } };
+  const waitFor = async (js, ms) => { for (let i = 0; i < (ms || 8000) / 100; i++) { const v = await run(js).catch(() => null); if (v) return v; await sleep(100); } throw new Error('Timed out waiting for: ' + js); };
   // the app is ready when it has drawn its first tab list
   await waitFor("!!document.querySelector('#tabbar') && document.readyState === 'complete' && !!document.querySelector('#sb-space-name') && document.querySelector('#sb-space-name').textContent.length > 0");
   let failed = null;

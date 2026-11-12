@@ -9,7 +9,7 @@ const D = require('../app/js/store/drafts.js');
 const H = require('../app/js/core/fileheader.js');
 const draftsHost = require('../electron/drafts-host.js');
 const savefile = require('../electron/savefile.js');
-const ids = require('../app/js/core/ids.js');
+const ids = { create: require('./helpers/idgen.js') };
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cb-drafts-'));
@@ -175,7 +175,7 @@ test('leftover temporary files from an interrupted save are removed after ten mi
     const dir = path.join(t.base, 'lab'); fs.mkdirSync(dir);
     const old = path.join(dir, '.~clonebio-ab12cd34.tmp'), fresh = path.join(dir, '.~clonebio-00ff00ff.tmp'), mine = path.join(dir, 'keep.gb'), lookalike = path.join(dir, '.~clonebio-notmine.tmp');
     for (const f of [old, fresh, mine, lookalike]) fs.writeFileSync(f, 'x');
-    const past = new Date(Date.now() - 11 * 60000);
+    const past = new Date(fs.statSync(old).mtimeMs - 11 * 60000);
     fs.utimesSync(old, past, past); fs.utimesSync(lookalike, past, past);
     assert.strictEqual(t.h.cleanTemps([dir, path.join(t.base, 'missing')]), 1);
     assert.ok(!fs.existsSync(old) && fs.existsSync(fresh) && fs.existsSync(mine) && fs.existsSync(lookalike));

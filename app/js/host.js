@@ -128,6 +128,7 @@
     reportFlushed: native && native.reportFlushed ? () => native.reportFlushed() : () => {},
     // a file open at the last quit, read again from where it is: { name, path, bytes } or { error }
     reopenFile: native && native.reopenFile ? p => native.reopenFile(p) : null,
+    onFolderChanged: native && native.onFolderChanged ? cb => native.onFolderChanged(cb) : () => () => {},
     // the folders remembered from the last run (see reopenFolders); the model for a set of roots
     reopenFolders, folderModel: native && native.foldersList ? nativeModel : null,
     checkForUpdates: native && native.checkForUpdates ? () => native.checkForUpdates() : null,

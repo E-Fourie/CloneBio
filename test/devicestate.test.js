@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const DS = require('../app/js/store/devicestate.js');
 const SS = require('../app/js/store/statestore.js');
 const LK = require('../app/js/store/legacy-keys.js');
-const ids = require('../app/js/core/ids.js');
+const ids = { create: require('./helpers/idgen.js'), isValid: require('../app/js/core/ids.js').isValid };
 const mem = require('./helpers/memfiles.js');
 
 const problems = [];

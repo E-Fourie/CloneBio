@@ -43,7 +43,8 @@
 
   // opts: { now(), setTimeout, clearTimeout, delay: 2000, gap: 10000, bigAfter: 20e6, bigGap: 60000 }
   function createScheduler(opts, write) {
-    const o = Object.assign({ now: () => Date.now(), setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms), clearTimeout: id => globalThis.clearTimeout(id), delay: 2000, gap: 10000, bigAfter: 20e6, bigGap: 60000 }, opts || {});
+    const o = Object.assign({ setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms), clearTimeout: id => globalThis.clearTimeout(id), delay: 2000, gap: 10000, bigAfter: 20e6, bigGap: 60000 }, opts || {});
+    if (typeof o.now !== 'function') throw new Error('createScheduler needs a clock: { now }.');
     const jobs = new Map();                                                 // key -> { timer, last, size }
     function touch(key, size) {
       const j = jobs.get(key) || { timer: null, last: -Infinity, size: 0 };
