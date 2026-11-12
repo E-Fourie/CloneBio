@@ -798,9 +798,15 @@
     const meta = doc.meta || {};
     const n = doc.seq.length, id = (doc.name || 'Untitled').replace(/\s+/g, '_').replace(/[^\w.:^*$@!+?\-|]/g, '_');
     if (warn && ((meta.references && meta.references.length) || (meta.extra && meta.extra.blocks && meta.extra.blocks.length) || meta.comment || meta.keywords)) warn('HDR_DROPPED', 'GFF3 holds no header blocks (references, keywords, comments); they were not written.');
-    const out = ['##gff-version 3', '##sequence-region ' + id + ' ' + coords.toGff({ from: 0, to: n }).start + ' ' + n];
+    // the identifier travels as a plain comment line (every reader ignores it) and as an attribute of the region line
+    const gq = (meta.source && meta.source.qualifiers) || {}, gffIdent = k => { const v = gq[k] && gq[k][0]; return typeof v === 'string' && /^[0-9a-fA-F-]{36}$/.test(v) ? v : null; };
+    const gffId = gffIdent('clonebio_id'), gffParent = gffIdent('clonebio_parent');
+    const out = ['##gff-version 3'];
+    if (gffId) out.push('# clonebio_id=' + gffId);
+    if (gffParent) out.push('# clonebio_parent=' + gffParent);
+    out.push('##sequence-region ' + id + ' ' + coords.toGff({ from: 0, to: n }).start + ' ' + n);
     for (const pr of meta.gffPragmas || []) out.push(pr);
-    out.push([id, 'CloneBio', 'region', 1, n, '.', '+', '.', 'ID=' + gffEsc(id) + '_region;Name=' + gffEsc(doc.name || id) + (doc.circular ? ';Is_circular=true' : '')].join('\t'));
+    out.push([id, 'CloneBio', 'region', 1, n, '.', '+', '.', 'ID=' + gffEsc(id) + '_region;Name=' + gffEsc(doc.name || id) + (doc.circular ? ';Is_circular=true' : '') + (gffId ? ';clonebio_id=' + gffId : '')].join('\t'));
     doc.features.forEach((f, i) => {
       const q = Object.assign({}, f.qualifiers);
       delete q.ApEinfo_fwdcolor; delete q.ApEinfo_revcolor; delete q.label;
@@ -843,15 +849,18 @@
     const head = iFa < 0 ? lines : lines.slice(0, iFa);
     const pragmas = head.filter(l => l.startsWith('##') && !/^##(gff-version|sequence-region|FASTA)\b/.test(l));
     const rows = head.map((l, i) => ({ c: l.split('\t'), line: i + 1 })).filter(r => r.c[0] && !r.c[0].startsWith('#') && r.c.length >= 8);
+    // the identifier: a comment line near the top, or the attribute of the region line (a file with several sequences names none)
+    const commentOf = key => { for (const l of head) { const m = new RegExp('^#[ \\t]*' + key + '=(\\S+)').exec(l); if (m) return m[1]; } return null; };
     return fasta.map(doc => {
       const W = makeWarn();
       for (const w of (doc.meta.warnings || [])) W.warn(w.code, w.message);
       const n = doc.seq.length;
+      let regionId = null;
       const byId = new Map(), features = [];
       for (const { c, line } of rows.filter(r => r.c[0] === doc.name)) {
         const attrs = {};
         for (const kv of (c[8] || '').split(';')) { const e = kv.indexOf('='); if (e > 0) attrs[kv.slice(0, e)] = kv.slice(e + 1).split(',').map(gffUnesc); }
-        if (c[2] === 'region' && attrs.ID && /_region$/.test(attrs.ID[0]) && +c[3] === 1 && +c[4] === n) { if (attrs.Is_circular) doc.circular = /true/i.test(attrs.Is_circular[0]); continue; }
+        if (c[2] === 'region' && attrs.ID && /_region$/.test(attrs.ID[0]) && +c[3] === 1 && +c[4] === n) { if (attrs.Is_circular) doc.circular = /true/i.test(attrs.Is_circular[0]); if (attrs.clonebio_id) regionId = attrs.clonebio_id[0]; continue; }
         const strand = c[6] === '-' ? -1 : c[6] === '+' ? 1 : 0;
         let part;
         try {
@@ -907,6 +916,8 @@
       doc.features = features;
       doc.features.forEach((f, i) => { f.id = i + 1; if (!f.color) f.color = colorForType(f.type); });
       if (pragmas.length) doc.meta.gffPragmas = pragmas;
+      const ident = fasta.length === 1 ? { clonebio_id: commentOf('clonebio_id') || regionId, clonebio_parent: commentOf('clonebio_parent') } : {};
+      for (const k of Object.keys(ident)) if (ident[k]) { doc.meta.source = doc.meta.source || { qualifiers: {} }; doc.meta.source.qualifiers[k] = [ident[k]]; }
       attachWarnings(doc.meta, W);
       return doc;
     });

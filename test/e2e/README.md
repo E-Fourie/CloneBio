@@ -17,6 +17,16 @@ temporary folders is touched. `CLONEBIO_E2E_KEEP=1` keeps the folders for a look
 | `state-restart` | folder benches and settings come back after a restart; a restored tab is read from its file again |
 | `folder-live` | paged listing, files added or renamed by another program shown without a refresh, clean tab reloaded, nothing created in the folder |
 | `drafts-recovery` | a new document becomes a draft file, edits to an existing file become a recovery copy, the quit question, restore at start, Save removes both, a changed file asks |
+| `ids-save` | opening changes no byte; the first Save adds one identifier line (Windows line ends kept); a second Save and a Save of a file that has one write nothing; FASTA stays plain; a copy is marked, asked about and given its own identifier with `clonebio_parent`; a renamed open file is followed with its pin; a file moved to another folder while the app is closed is found again by its identifier |
+| `sidecar` | viewing and the report with nothing there make no hidden folder; attaching asks to add an identifier, saves, and makes the folder; notes and attachments show in the History tab; a plain FASTA file is tied to its contents and left untouched; a note added by another machine appears; deleting the folder loses only the notes | 
+| `portable` | with a `CloneBio.portable` marker (and `PORTABLE_EXECUTABLE_DIR`, which the Windows portable exe sets) everything is kept beside the exe, with paths relative to it; nothing else is made next to the exe; the stick renamed (the stand-in for a new drive letter) is found again, folder and tab |
 | `upgrade` | the previous release (git revision 3e68c55) is run first and leaves its session in the browser's storage; this version then rescues it into `Documents/CloneBio/Recovered`, keeps the old keys, and a second start changes nothing |
 
-Not covered here (needs a real Windows machine): the portable exe, locked files, long paths, OneDrive placeholders.
+A scenario can add environment variables for each phase with `env({ base, phase })` (the portable scenario uses it).
+
+Not covered here (needs a real Windows machine, and listed as unverified until then): the portable exe itself (that the marker is found, that
+setting the data paths before ready really redirects the browser profile and the single-instance lock, what is left in `%TEMP%` and
+`%APPDATA%`, a read-only or long exe folder, a real drive-letter change); the hidden attribute on `.clonebio` (`attrib +h`); the `\\?\` long-path
+form for the app's own writes and whether the installer's manifest allows long paths; reserved names and trailing dots on a real NTFS volume;
+locked files; antivirus and OneDrive behaviour; alternate data streams kept by the save. The rules themselves are tested for both systems in
+`test/portable.test.js` with the platform as a parameter.

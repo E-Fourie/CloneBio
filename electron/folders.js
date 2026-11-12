@@ -11,6 +11,9 @@
 //   svc.close(rootId) / svc.closeAll()     stop watching; the index is saved
 //   svc.rescanAll(minAgeMs)                a full look at every open folder (the window came back, the computer woke up)
 //   svc.noteOwnWrite(path, sha256)         the app just wrote this file: its own change is not reported back
+//   svc.entriesWithId(id)                  -> [{ rootId, rel, abs, ft }]   every indexed file that carries this identifier, in every open folder
+//   svc.duplicates(rootId)                 -> [rel]   the files of this folder that share an identifier with another file (nothing is changed)
+//   svc.resolveId({ seqId, path })         -> Promise<{ path, via } | null>   where a sequence is now: by identifier first, then by path
 // Changes are sent as emit('folder:changed', { rootId, added, removed, changed, renamed, rescan }).
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
@@ -23,6 +26,7 @@ const header = require('../app/js/core/fileheader.js');
 const rules = require('../app/js/core/pathrules.js');
 const indexcache = require('../app/js/store/indexcache.js');
 const folderdiff = require('../app/js/store/folderdiff.js');
+const identity = require('../app/js/store/identity.js');
 const { createBatcher } = require('../app/js/store/batcher.js');
 
 const WANTED = new Set(EXT.ALL);
@@ -136,7 +140,17 @@ function create(opts) {
   }
 
   // read the start of a file and keep what it says
-  async function scanFile(state, ent) {
+  // the same file asked for twice at once (the first walk and a watcher event) is read once
+  function scanFile(state, ent) {
+    if (indexcache.isCurrent(state.index.get(ent.rel), ent)) return Promise.resolve(state.index.get(ent.rel));
+    state.inflight = state.inflight || new Map();
+    const key = ent.rel + '|' + ent.size + '|' + ent.mtimeMs;
+    if (state.inflight.has(key)) return state.inflight.get(key);
+    const p = scanFileNow(state, ent).finally(() => state.inflight.delete(key));
+    state.inflight.set(key, p);
+    return p;
+  }
+  async function scanFileNow(state, ent) {
     const abs = path.join(state.path, ent.rel);
     const have = state.index.get(ent.rel);
     if (indexcache.isCurrent(have, ent)) return have;
@@ -160,6 +174,8 @@ function create(opts) {
       }
       const fp = sha(Buffer.concat([head.subarray(0, FP_BYTES), Buffer.from(':' + ent.size)])).slice(0, 32);
       const e = { rel: ent.rel, size: ent.size, mtimeMs: ent.mtimeMs, fp, format: h.format, name: h.name || path.basename(ent.rel).replace(/\.[A-Za-z0-9]+$/, ''), len: h.length, mol: h.molecule, circ: h.topology === 'circular', id: h.id || undefined, parent: h.parent || undefined, def: h.definition ? h.definition.slice(0, 300) : undefined };
+      // when this folder's index first saw the file with this identifier (0: at the first look); it is how the original of two copies is told
+      if (e.id) e.ft = have && have.id === e.id && have.ft !== undefined ? have.ft : (state.indexed ? o.now() : 0);
       state.index.set(ent.rel, e); state.dirty = true;
       return e;
     } catch (_) {
@@ -178,6 +194,64 @@ function create(opts) {
     states.set(rootId, st);
     return st;
   }
+
+  // ── identifiers: files that carry the same one ──
+  const sameId = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+  function entriesWithId(id) {
+    const out = [];
+    if (!id) return out;
+    for (const r of o.roots.folders()) {
+      const state = getState(r.rootId);
+      if (!state) continue;
+      for (const e of state.index.values()) if (e.id && sameId(e.id, id)) out.push({ rootId: state.rootId, rel: e.rel, abs: path.join(state.path, e.rel), real: realOf(path.join(state.path, e.rel)), ft: e.ft || 0 });
+    }
+    // one file reached by two folders (a folder inside another one, a link) is one file
+    const seen = new Set();
+    return out.filter(x => { if (seen.has(x.real)) return false; seen.add(x.real); return true; });
+  }
+  const realOf = p => { try { return fsSync.realpathSync(p); } catch (_) { return p; } };
+  function isDuplicate(state, e) { return entriesWithId(e.id).length > 1; }
+  function duplicates(rootId) {
+    const state = getState(rootId);
+    if (!state) return [];
+    const byId = new Map();
+    for (const e of state.index.values()) if (e.id) { const k = String(e.id).toLowerCase(); byId.set(k, (byId.get(k) || 0) + 1); }
+    const out = [];
+    const cache = new Map();
+    for (const e of state.index.values()) {
+      if (!e.id) continue;
+      const k = String(e.id).toLowerCase();
+      let many = byId.get(k) > 1;
+      if (!many) { if (!cache.has(k)) cache.set(k, entriesWithId(k).length > 1); many = cache.get(k); }
+      if (many) out.push(e.rel);
+    }
+    return out;
+  }
+  // where a sequence is now, for a tab or a pin that remembers { seqId, path }: the identifier first (so a move is followed), then the path
+  async function resolveId(q) {
+    const seqId = q && typeof q.seqId === 'string' ? q.seqId : null, p = q && typeof q.path === 'string' ? q.path : null;
+    const exists = file => { try { return fsSync.statSync(file).isFile(); } catch (_) { return false; } };
+    const pick = list => {
+      if (list.length === 1) return list[0];
+      if (!list.length) return null;
+      const here = p && list.find(x => x.real === realOf(p));
+      if (here) return here;
+      const r = identity.resolveDuplicates(list.map(x => ({ key: x.rootId + ':' + x.rel, ft: x.ft, x })), null);
+      return r.status === 'resolved' && r.original ? r.original.x : null;
+    };
+    if (seqId) {
+      const live = () => entriesWithId(seqId).filter(x => exists(x.abs));              // an index from the last run may name files that are gone
+      let hit = pick(live());
+      if (!hit && !(p && exists(p))) {                       // not in what is indexed yet and the file is not where it was: look through the folders
+        for (const r of o.roots.folders()) { try { open(r.rootId); await Promise.race([indexReady(r.rootId), new Promise(res => T.setTimeout(res, 8000))]); } catch (_) { /* a folder that cannot be read */ } }
+        hit = pick(live());
+      }
+      if (hit) return { path: hit.abs, via: 'id' };
+    }
+    if (p && exists(p)) return { path: p, via: 'path' };
+    return null;
+  }
+  const indexReady = async rootId => { const s = getState(rootId); if (s) await s.indexing; };
 
   // ── listing ──
   async function listDir(rootId, relDir, cursor) {
@@ -221,7 +295,7 @@ function create(opts) {
       if (!st.isFile()) return;
       const cloudOnly = st.size > 0 && st.blocks === 0 && (!winPlaceholder || st.size >= 4096);
       const e = await scanFile(state, { rel, name: path.basename(rel), size: st.size, mtimeMs: st.mtimeMs, cloudOnly });
-      out.push({ rel, format: e.format, name: e.name, len: e.len, mol: e.mol, circ: e.circ, id: e.id, def: e.def, cloudOnly: !!e.cloudOnly });
+      out.push({ rel, format: e.format, name: e.name, len: e.len, mol: e.mol, circ: e.circ, id: e.id, parent: e.parent, def: e.def, cloudOnly: !!e.cloudOnly, dup: !!(e.id && isDuplicate(state, e)) });
     });
     saveIndex(state);
     return out;
@@ -305,6 +379,9 @@ function create(opts) {
     const addedFiles = added.filter(e => e.kind === 'file').map(e => Object.assign({}, state.index.get(e.rel) || {}, e));
     const removedFiles = removed.filter(e => e.kind === 'file').map(e => Object.assign({}, oldEntries.get(e.rel) || {}, e));
     const m = folderdiff.matchRenames(removedFiles, addedFiles);
+    // a renamed file keeps its place in the order the folder first saw copies in
+    for (const r of m.renamed) { const to = state.index.get(r.to.rel); if (to && to.id && r.from.ft !== undefined) { to.ft = r.from.ft; state.dirty = true; } }
+    crossMoves(state, m);
     for (const rel of removedFiles.map(e => e.rel)) state.index.delete(rel);
     for (const e of removed) if (e.kind === 'dir') for (const k of [...state.index.keys()]) if (k.startsWith(e.rel + '/')) state.index.delete(k);
     if (removed.length) state.dirty = true;
@@ -322,12 +399,37 @@ function create(opts) {
     const strip = e => ({ rel: e.rel, kind: e.kind });
     return { added: m.added.map(strip).concat(added.filter(e => e.kind === 'dir').map(strip)), removed: m.removed.map(strip).concat(removed.filter(e => e.kind === 'dir').map(strip)), changed: realChanged.map(strip), renamed: m.renamed.map(x => ({ from: x.from.rel, to: x.to.rel })) };
   }
+  // a file that left one folder and appeared in another (within a few seconds) is one file that was moved: matched by identifier, else by fingerprint
+  const pending = { removed: [], added: [] };
+  const MOVE_WINDOW = 10000;
+  function crossMoves(state, m) {
+    const t = o.now();
+    pending.removed = pending.removed.filter(x => t - x.at < MOVE_WINDOW); pending.added = pending.added.filter(x => t - x.at < MOVE_WINDOW);
+    for (const e of m.removed) if (e.id || e.fp) pending.removed.push({ at: t, root: state.rootId, e });
+    for (const e of m.added) if (e.id || e.fp) pending.added.push({ at: t, root: state.rootId, e });
+    if (!pending.removed.length || !pending.added.length) return;
+    const tag = x => Object.assign({}, x.e, { _x: x });
+    const r = folderdiff.matchRenames(pending.removed.map(tag), pending.added.map(tag));
+    for (const pair of r.renamed) {
+      const from = pair.from._x, to = pair.to._x;
+      if (from.root === to.root) continue;
+      pending.removed = pending.removed.filter(x => x !== from); pending.added = pending.added.filter(x => x !== to);
+      const dest = states.get(to.root);
+      const idx = dest && dest.index.get(to.e.rel);
+      if (idx && idx.id && from.e.ft !== undefined) { idx.ft = from.e.ft; dest.dirty = true; }
+      o.emit('folder:changed', { rootId: to.root, added: [], removed: [], changed: [], renamed: [{ from: from.e.rel, to: to.e.rel, fromRootId: from.root }], rescan: false, dups: duplicates(to.root) });
+    }
+  }
   const nothing = c => !c.added.length && !c.removed.length && !c.changed.length && !c.renamed.length;
 
   function emitChange(state, c, rescan) {
-    if (nothing(c) && !rescan) return;
+    // the marks for files that share an identifier are news even when the changes themselves were the app's own writes
+    const dups = duplicates(state.rootId), dupKey = dups.slice().sort().join('\n');
+    const dupsChanged = dupKey !== (state.lastDups || '');
+    state.lastDups = dupKey;
+    if (nothing(c) && !rescan && !dupsChanged) return;
     const big = c.added.length + c.removed.length + c.changed.length + c.renamed.length > MAX_CHANGE_LIST;
-    o.emit('folder:changed', big ? { rootId: state.rootId, added: [], removed: [], changed: [], renamed: [], rescan: true } : Object.assign({ rootId: state.rootId, rescan: !!rescan }, c));
+    o.emit('folder:changed', big ? { rootId: state.rootId, added: [], removed: [], changed: [], renamed: [], rescan: true, dups } : Object.assign({ rootId: state.rootId, rescan: !!rescan, dups }, c));
   }
 
   async function fullRescan(state, report) {
@@ -423,7 +525,7 @@ function create(opts) {
     }
   }
 
-  return { open, close, closeAll, listDir, details, find, resolve, rescanAll, flush, noteOwnWrite, indexReady: async rootId => { const s = getState(rootId); if (s) await s.indexing; }, rootState: id => states.get(id), stats, PAGE };
+  return { open, close, closeAll, listDir, details, find, resolve, rescanAll, flush, noteOwnWrite, indexReady, entriesWithId, duplicates, resolveId, rootState: id => states.get(id), stats, PAGE };
 }
 
 module.exports = { create, pool };

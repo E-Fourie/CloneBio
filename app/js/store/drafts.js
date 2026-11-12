@@ -2,15 +2,15 @@
 //
 //   draftName(name, date, rand4, platform)   the file name of a draft of a new document: Name-20261111-0932-a1b2.gb
 //   isEmptyDoc(doc)                          a document with nothing in it: it is never written as a draft
-//   stampNew(doc, id, nowIso)                a copy of the document with an identifier and a "Created" history line, for a file the app makes
+//   stampNew(doc, id, nowIso, parent)        a copy of the document with an identifier and a "Created" history line, for a file the app makes
 //   planRecovery(facts)                      what to do at start with a recovery draft: 'complete' | 'restore' | 'conflict' | 'restore-missing'
 //   createScheduler(opts, write)             when to write: 2 seconds after the last change, at most every 10 seconds (60 for very large documents)
 (function (root, factory) {
-  const rules = (typeof module === 'object' && module.exports) ? require('../core/pathrules.js') : root.CloneBio.pathrules;
-  const api = factory(rules);
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('../core/pathrules.js') : root.CloneBio.pathrules, node ? require('../core/docid.js') : root.CloneBio.docid);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else ((root.CloneBio = root.CloneBio || {}).store = (root.CloneBio.store || {})).drafts = api;
-})(typeof self !== 'undefined' ? self : this, function (rules) {
+})(typeof self !== 'undefined' ? self : this, function (rules, docid) {
   const pad = (n, w) => String(n).padStart(w || 2, '0');
 
   function draftName(name, date, rand4, platform) {
@@ -21,16 +21,14 @@
 
   const isEmptyDoc = doc => !doc || (!(doc.seq && doc.seq.length) && !(doc.features && doc.features.length) && !(doc.primers && doc.primers.length));
 
-  // The identifier goes where the file format keeps it: /clonebio_id on the source feature (the writers keep source qualifiers as given).
-  function stampNew(doc, id, nowIso) {
-    const meta = Object.assign({}, doc.meta);
-    const src = meta.source ? Object.assign({}, meta.source) : {};
-    src.qualifiers = Object.assign({}, src.qualifiers, id ? { clonebio_id: [id] } : {});
-    meta.source = src;
+  // A file the app makes gets its identifier here (core/docid.js puts it where the file format keeps it); `parent` is the sequence it was copied from.
+  function stampNew(doc, id, nowIso, parent) {
+    const stamped = docid.stamp(doc, { id, parent });
+    const meta = Object.assign({}, stamped.meta);
     const history = (meta.history || []).slice();
     if (!history.length) history.push({ at: nowIso, label: 'Created' });
     meta.history = history;
-    return Object.assign({}, doc, { meta });
+    return Object.assign({}, stamped, { meta });
   }
 
   // facts: { diskHash|null, baseHash, draftHash, draftStyledHash }  (hashes of the file now, the file when the edits began, the draft)

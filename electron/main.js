@@ -11,7 +11,17 @@ const stateFiles = require('./statefiles.js');
 const rootsLib = require('./roots.js');
 const draftsLib = require('./drafts-host.js');
 const legacyImport = require('./legacy-import.js');
+const idpatch = require('../app/js/core/idpatch.js');
+const identityLib = require('./identity-host.js');
+const sidecarLib = require('./sidecar-host.js');
+const portableLib = require('./portable.js');
+const pathRules = require('../app/js/core/pathrules.js');
 const ids = require('../app/js/core/ids.js').create({ now: () => Date.now(), random: n => new Uint8Array(require('node:crypto').randomBytes(n)) });
+
+// A portable exe with a CloneBio.portable file beside it keeps its data on the same drive. This has to happen before the app is ready and before
+// the single-instance lock is taken, because both follow the data folder.
+const portableState = portableLib.apply(app, process.env);
+const portableMap = portableLib.mapper(portableState);
 
 const ALLOWED = new Set(EXT.DIALOG);
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
@@ -53,9 +63,9 @@ const MAX_RECENT = 10;
 let recent = [];
 const recentFile = () => path.join(app.getPath('userData'), 'recent.json');
 function loadRecent() {
-  try { const r = JSON.parse(fsSync.readFileSync(recentFile(), 'utf8')); if (Array.isArray(r)) recent = r.filter(x => typeof x === 'string' && ALLOWED.has(extOf(x))).slice(0, MAX_RECENT); } catch (_) { recent = []; }
+  try { const r = JSON.parse(fsSync.readFileSync(recentFile(), 'utf8')); if (Array.isArray(r)) recent = r.map(portableMap.mapIn).filter(x => typeof x === 'string' && ALLOWED.has(extOf(x))).slice(0, MAX_RECENT); } catch (_) { recent = []; }
 }
-function saveRecent() { try { writeFileAtomic(recentFile(), JSON.stringify(recent)); } catch (_) { /* the list is a convenience: carry on without it */ } }
+function saveRecent() { try { writeFileAtomic(recentFile(), JSON.stringify(recent.map(portableMap.mapOut))); } catch (_) { /* the list is a convenience: carry on without it */ } }
 function addRecent(p) {
   if (!ALLOWED.has(extOf(p))) return;
   recent = [p].concat(recent.filter(x => x !== p)).slice(0, MAX_RECENT);
@@ -66,8 +76,8 @@ function addRecent(p) {
 function clearRecent() { recent = []; saveRecent(); try { app.clearRecentDocuments(); } catch (_) { /* ignore */ } buildMenu(); }
 
 // the app's own small files (device-state.json, settings.json) and the folders and files the person has granted (roots.json)
-const stateAccess = stateFiles.create(() => app.getPath('userData'));
-const roots = rootsLib.create({ file: () => path.join(app.getPath('userData'), 'roots.json'), mintId: () => ids.next() });
+const stateAccess = stateFiles.create(() => app.getPath('userData'), { mapOut: portableMap.mapOut, mapIn: portableMap.mapIn });
+const roots = rootsLib.create({ file: () => path.join(app.getPath('userData'), 'roots.json'), mintId: () => ids.next(), mapOut: portableMap.mapOut, mapIn: portableMap.mapIn });
 const diskState = new Map();                 // real path -> { stamp, style } of files read or saved in this run
 const saveSession = { known: new Map() };    // versions already safe in this run (backed up or written by us)
 const backupDir = () => path.join(app.getPath('userData'), 'backups');
@@ -196,6 +206,11 @@ function buildMenu() {
         item('Save As…', 'save-as', 'CmdOrCtrl+Shift+S'),
         item('Export as FASTA…', 'export-fasta'),
         item('Save Map as PNG…', 'save-map-png'),
+        { type: 'separator' },
+        item('Attach File to Sequence…', 'attach-file'),
+        item('Add Note to Sequence…', 'add-note'),
+        item('Record Digest as a Run', 'record-run'),
+        item('Sidecar Report…', 'sidecar-report'),
         { type: 'separator' },
         item('Close Tab', 'close-tab', 'CmdOrCtrl+W'),
         ...(mac ? [] : [{ type: 'separator' }, item('Settings…', 'settings', 'Ctrl+,'), { type: 'separator' }, { role: 'quit' }])
@@ -467,8 +482,20 @@ const foldersLib = require('./folders.js');
 const readDeviceId = () => { try { return JSON.parse(fsSync.readFileSync(path.join(app.getPath('userData'), 'device-state.json'), 'utf8')).deviceId || ''; } catch (_) { return ''; } };
 const folderSvc = foldersLib.create({
   roots, userData: () => app.getPath('userData'), deviceId: readDeviceId,
-  emit: (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); }
+  emit: (channel, payload) => {
+    if (channel === 'folder:changed') carryDiskState(payload);
+    if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+  }
 });
+// A file that was moved or renamed is still the file the app read: what it knows about the file (the stamp from the open, its line ends)
+// follows it, so Save still checks for changes made by other programs.
+function carryDiskState(msg) {
+  const keyFor = (rootId, rel) => { const r = roots.folder(rootId); return r ? path.join(realKeySync(r.path), ...String(rel).split('/')) : null; };
+  for (const m of (msg && msg.renamed) || []) {
+    const from = keyFor(m.fromRootId || msg.rootId, m.from), to = keyFor(msg.rootId, m.to);
+    if (from && to && diskState.has(from) && !diskState.has(to)) { diskState.set(to, diskState.get(from)); diskState.delete(from); }
+  }
+}
 ipcMain.handle('folders:add', async () => {
   const r = await dialog.showOpenDialog({ properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths.length) return null;
@@ -490,6 +517,145 @@ ipcMain.handle('folders:read', async (_e, rootId, rel) => {
   const abs = folderSvc.resolve(String(rootId), rel);
   if (!abs) return { name: path.basename(String(rel)), path: String(rel), error: 'This file is not in an open folder.' };
   return readPath(abs);
+});
+
+// ── identifiers: copies of a file with the same one, and finding a moved file again ──
+const askBox = async (message, detail, buttons) => (await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'question', noLink: true, message, detail, buttons, defaultId: Math.min(1, buttons.length - 1), cancelId: 0 })).response;
+// ── the hidden .clonebio folder: notes, attachments and run records, made only when the person asks for one ──
+const sendToPage = (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); };
+const onRecordsChanged = rootPath => { const f = roots.folderByPath(rootPath); if (f) sendToPage('sidecar:changed', { rootId: f.rootId }); };
+const sidecarHost = sidecarLib.create({ roots, now: () => Date.now(), mintId: () => ids.next(), platform: process.platform, onRecords: onRecordsChanged, longPath: p => pathRules.longPath(p, process.platform) });
+const sidecarDirs = () => roots.folders().map(f => path.join(f.path, '.clonebio')).filter(d => { try { return fsSync.statSync(d).isDirectory(); } catch (_) { return false; } });
+const identityHost = identityLib.create({
+  folders: folderSvc, ask: askBox,
+  anchorOf: id => { for (const f of roots.folders()) { const a = sidecarHost.anchorOf(path.join(f.path, '.clonebio'), id); if (a) return { rootId: f.rootId, rel: a.lastRelPath }; } return null; },
+  hasRecords: id => sidecarDirs().some(d => sidecarHost.hasRecords(d, id))
+});
+ipcMain.handle('identity:check', (_e, q) => identityHost.check(q));
+ipcMain.handle('identity:resolve', (_e, q) => folderSvc.resolveId(q));
+
+// what the page may ask about notes and attachments: always about one granted file, never a path inside the folder
+const CARRIES = /\.(gb|gbk|gbff|genbank|gp|embl|ddbj|gff3|gff)$/i;
+const strip = r => ({ id: r.id, kind: r.kind, label: r.label, text: r.text, fileName: r.fileName, size: r.size, tool: r.tool, created: r.created });
+async function sidecarFor(q) {
+  const file = q && typeof q.path === 'string' ? q.path : null;
+  if (!file || !granted(file)) return { error: 'Save this sequence to a file first.' };
+  let loc = sidecarHost.locate(file), addedRoot;
+  const name = path.basename(file);
+  if (!loc) {
+    // a file outside every folder the person has added cannot have attachments; the folder that holds it can be added
+    if ((await askBox('"' + name + '" is not in a folder CloneBio shows.', 'Notes and attachments are kept in a hidden folder beside your files. Add the folder that holds this file?', ['Cancel', 'Add the folder'])) !== 1) return { cancelled: true };
+    const f = roots.addFolder(path.dirname(path.resolve(file)));
+    loc = sidecarHost.locate(file);
+    if (!loc) return { error: 'That folder could not be added.' };
+    addedRoot = { rootId: f.rootId, path: f.path, name: path.basename(f.path) || f.path, exists: true };
+  }
+  const weak = !CARRIES.test(file);
+  let id = q.id ? String(q.id).toLowerCase() : null;
+  if (!weak && !id) {
+    if ((await askBox('To attach this, CloneBio needs to add an identifier to the file.', 'A small line is added to "' + name + '" so notes and attachments stay with this sequence, even if the file is moved or renamed. Save now?', ['Cancel', 'Save now'])) !== 1) return { cancelled: true };
+    return { needsId: true, addedRoot };
+  }
+  let bytes; try { bytes = await fs.readFile(file); } catch (_) { return { error: 'The file could not be read.' }; }
+  const sha256 = sidecarHost.hashBytes(bytes);
+  if (weak) id = null;
+  try { sidecarHost.ensure(loc); }
+  catch (e) { await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', noLink: true, message: 'Notes and attachments cannot be kept here.', detail: e.message + ' The file has not been changed. You can save a copy somewhere else.', buttons: ['OK'] }); return { error: e.message }; }
+  const own = sidecarHost.ownerFor(loc, file, id, sha256);
+  return { loc, own, sha256, weak, addedRoot, name, rel: path.relative(loc.rootPath, realKeySync(path.resolve(file))).split(path.sep).join('/') };
+}
+const WEAK_NOTE = 'This file has no identifier, so what you attach is tied to its contents: it follows the file if it is moved, but not if it is edited. Save as GenBank to keep it for good.';
+ipcMain.handle('sidecar:list', async (_e, q) => {
+  const file = q && typeof q.path === 'string' ? q.path : null;
+  if (!file || !granted(file)) return { items: [], has: false };
+  const loc = sidecarHost.locate(file);
+  if (!loc || !loc.exists) return { items: [], has: false, inFolder: !!loc };
+  sidecarHost.watch(loc.rootPath, onRecordsChanged);
+  let who;
+  if (CARRIES.test(file)) who = { id: q.id ? String(q.id).toLowerCase() : null };
+  else { try { who = { id: null, sha256: sidecarHost.hashBytes(await fs.readFile(file)) }; } catch (_) { return { items: [], has: true }; } }
+  if (CARRIES.test(file) && !who.id) return { items: [], has: true, inFolder: true };
+  const r = sidecarHost.forOwner(loc.dir, who);
+  return { has: true, inFolder: true, items: r.items.map(strip), problems: r.problems.length };
+});
+ipcMain.handle('sidecar:attach', async (_e, q) => {
+  const p = await sidecarFor(q);
+  if (!p.loc) return p;
+  const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { title: 'Attach a file to ' + p.name, properties: ['openFile'] });
+  if (r.canceled || !r.filePaths.length) return { cancelled: true, addedRoot: p.addedRoot };
+  try {
+    const rec = await sidecarHost.addAttachment(p.loc.dir, p.own.owner, r.filePaths[0], '');
+    if (p.own.who.id) sidecarHost.touchAnchor(p.loc.dir, p.own.who, { lastRelPath: p.rel, lastSha256: p.sha256 });
+    return { ok: true, record: strip(rec), addedRoot: p.addedRoot, warning: p.weak ? WEAK_NOTE : undefined };
+  } catch (e) { return { error: e.message, addedRoot: p.addedRoot }; }
+});
+ipcMain.handle('sidecar:note', async (_e, q) => {
+  if (!q || typeof q.text !== 'string' || !q.text.trim()) return { error: 'A note needs some text.' };
+  const p = await sidecarFor(q);
+  if (!p.loc) return p;
+  try {
+    const rec = sidecarHost.addNote(p.loc.dir, p.own.owner, '', q.text);
+    if (p.own.who.id) sidecarHost.touchAnchor(p.loc.dir, p.own.who, { lastRelPath: p.rel, lastSha256: p.sha256 });
+    return { ok: true, record: strip(rec), addedRoot: p.addedRoot, warning: p.weak ? WEAK_NOTE : undefined };
+  } catch (e) { return { error: e.message, addedRoot: p.addedRoot }; }
+});
+ipcMain.handle('sidecar:run', async (_e, q) => {
+  if (!q || typeof q.tool !== 'string') return { error: 'Nothing to record.' };
+  const p = await sidecarFor(q);
+  if (!p.loc) return p;
+  if (!p.own.who.id) return { error: 'Runs are recorded for sequences that carry an identifier. Save this one as GenBank first.' };
+  try {
+    const json = v => JSON.parse(JSON.stringify(v == null ? {} : v));
+    const rec = sidecarHost.addRun(p.loc.dir, { tool: q.tool, inputs: [{ id: p.own.who.id, sha256: p.sha256 }], params: json(q.params), result: json(q.result), attachments: [] });
+    sidecarHost.touchAnchor(p.loc.dir, p.own.who, { lastRelPath: p.rel, lastSha256: p.sha256 });
+    return { ok: true, record: strip(rec), addedRoot: p.addedRoot };
+  } catch (e) { return { error: e.message, addedRoot: p.addedRoot }; }
+});
+ipcMain.handle('sidecar:save-copy', async (_e, q) => {
+  const file = q && typeof q.path === 'string' ? q.path : null;
+  if (!file || !granted(file) || typeof q.attachment !== 'string' || !/^[0-9a-f-]{36}$/.test(q.attachment)) return { error: 'That attachment is not available.' };
+  const loc = sidecarHost.locate(file);
+  if (!loc || !loc.exists) return { error: 'That attachment is not available.' };
+  let got; try { got = sidecarHost.readAttachment(loc.dir, q.attachment); } catch (e) { return { error: e.message }; }
+  const r = await dialog.showSaveDialog(win && !win.isDestroyed() ? win : undefined, { defaultPath: pathRules.safeFileName(got.record.fileName, process.platform) });
+  if (r.canceled || !r.filePath) return { cancelled: true };
+  await fs.writeFile(r.filePath, got.bytes);
+  return { ok: true, name: path.basename(r.filePath) };
+});
+// the file was saved: the marker for where it is is brought up to date (only for a sequence that has notes), and a copy may take the original's items
+ipcMain.handle('sidecar:saved', async (_e, q) => {
+  const file = q && typeof q.path === 'string' ? q.path : null, id = q && typeof q.id === 'string' ? q.id.toLowerCase() : null;
+  if (!file || !id || !granted(file)) return false;
+  const loc = sidecarHost.locate(file);
+  if (!loc || !loc.exists) return false;
+  try {
+    if (q.copyFrom && typeof q.copyFrom === 'string') sidecarHost.copyRecords(loc.dir, q.copyFrom.toLowerCase(), id);
+    const bytes = await fs.readFile(file);
+    sidecarHost.touchAnchor(loc.dir, { id }, { lastRelPath: path.relative(loc.rootPath, realKeySync(path.resolve(file))).split(path.sep).join('/'), lastSha256: sidecarHost.hashBytes(bytes) });
+    return true;
+  } catch (_) { return false; }
+});
+// the "Sidecar report": what is in the hidden folder, what is left over, and (as a separate step) removing items whose sequence is gone
+ipcMain.handle('sidecar:report', async (_e, q) => {
+  const file = q && typeof q.path === 'string' ? q.path : null;
+  let loc = file && granted(file) ? sidecarHost.locate(file) : null;
+  if (!loc || !loc.exists) { const d = sidecarDirs()[0]; loc = d ? { dir: d, rootPath: path.dirname(d), exists: true } : null; }
+  const parent = win && !win.isDestroyed() ? win : undefined;
+  if (!loc) { await dialog.showMessageBox(parent, { type: 'info', noLink: true, message: 'There is no hidden folder yet.', detail: 'CloneBio makes a hidden .clonebio folder beside your sequences the first time you attach a file or add a note. Looking at a folder never makes one.', buttons: ['OK'] }); return { none: true }; }
+  for (const r of roots.folders()) { folderSvc.open(r.rootId); await folderSvc.indexReady(r.rootId); }       // every sequence is looked up in a full, current index
+  const isLive = owner => {
+    if (owner.id) return folderSvc.entriesWithId(owner.id).length > 0;
+    try { return sidecarHost.hashBytes(fsSync.readFileSync(path.join(loc.rootPath, ...String(owner.path).split('/')))) === owner.sha256; } catch (_) { return false; }
+  };
+  const rep = sidecarHost.report(loc, isLive);
+  const buttons = ['OK', 'Show the folder'].concat(rep.orphans.length ? ['Remove items whose sequence is gone…'] : []);
+  const i = (await dialog.showMessageBox(parent, { type: 'info', noLink: true, message: 'What is in the hidden folder for "' + (path.basename(loc.rootPath) || loc.rootPath) + '"', detail: rep.lines.join('\n') + '\n\nNothing here is changed by looking. Your sequence files are never part of it.', buttons, defaultId: 0, cancelId: 0 })).response;
+  if (i === 1) shell.showItemInFolder(loc.dir);
+  if (i === 2) {
+    const ok = await dialog.showMessageBox(parent, { type: 'warning', noLink: true, message: 'Remove ' + rep.orphans.length + (rep.orphans.length === 1 ? ' item' : ' items') + ' whose sequence is gone?', detail: rep.orphans.slice(0, 8).map(o => o.file + ': ' + o.why).join('\n') + (rep.orphans.length > 8 ? '\n… and ' + (rep.orphans.length - 8) + ' more' : '') + '\n\nThey are moved to the trash first.', buttons: ['Cancel', 'Move to the trash'], defaultId: 0, cancelId: 0 });
+    if (ok.response === 1) { const n = await sidecarHost.removeOrphans(loc.dir, rep.orphans, p => shell.trashItem(p)); return { removed: n }; }
+  }
+  return { ok: true };
 });
 
 ipcMain.handle('file:open', async () => {
@@ -514,9 +680,9 @@ const SAVE_TYPES = [
 const granted = p => typeof p === 'string' && roots.allows(p);
 // Writes one sequence file safely and asks the person what to do when it cannot be done in the usual way.
 // Returns true when the file was written, 'copy' when the person asked to save a copy instead, false otherwise.
-async function writeSequenceFile(target, text) {
+async function writeSequenceFile(target, text, rawBytes) {
   const real = await realKey(target), state = diskState.get(real) || {};
-  const bytes = savefile.applyStyle(text, state.style);
+  const bytes = rawBytes || savefile.applyStyle(text, state.style);       // rawBytes: the file as it was with only its identifier lines added
   const name = path.basename(target);
   const ask = async (message, detail, buttons) => (await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true })).response;
   let force = false, skipBackup = false;
@@ -542,7 +708,20 @@ async function writeSequenceFile(target, text) {
   }
 }
 
-ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, format, path: target, askWhere, loses }) => {
+// The file on disk with an identifier put in, when the file is exactly as it was read (same bytes as the stamp from the open).
+// -> { bytes } | { same: true } | null (not possible: the whole file is written by the ordinary writer instead)
+async function patchFromDisk(target, want) {
+  const state = diskState.get(await realKey(target));
+  if (!state || !state.stamp || !want || typeof want.id !== 'string') return null;
+  let buf; try { buf = await fs.readFile(target); } catch (_) { return null; }
+  if (savefile.sha256(buf) !== state.stamp.sha256) return null;              // changed since it was read: the normal save reports that
+  const clean = { id: want.id, parent: typeof want.parent === 'string' ? want.parent : undefined, history: (Array.isArray(want.history) ? want.history : []).slice(0, 5).filter(h => h && typeof h.at === 'string' && typeof h.label === 'string').map(h => ({ at: h.at.slice(0, 40), label: h.label.slice(0, 300) })) };
+  let out; try { out = idpatch.patchRecordText(new Uint8Array(buf.buffer, buf.byteOffset, buf.length), clean); } catch (_) { return null; }
+  if (!out) return null;
+  const outBuf = Buffer.from(out.buffer, out.byteOffset, out.length);
+  return Buffer.compare(outBuf, buf) === 0 ? { same: true } : { bytes: outBuf };
+}
+ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, format, path: target, askWhere, loses, idPatch }) => {
   const byFormat = {};
   if (texts && typeof texts === 'object') for (const t of SAVE_TYPES) if (typeof texts[t.id] === 'string') byFormat[t.id] = texts[t.id];
   if (typeof text === 'string' && !byFormat.gbk && !texts) byFormat.gbk = text;
@@ -562,7 +741,10 @@ ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, form
         if (i === 1) { again = true; preferred = types.find(t => t.id === 'gbk') || types.find(t => t.id === 'gp') || preferred; }
       }
       if (!again) {
-        const done = await writeSequenceFile(target, byFormat[own.id]);
+        // a file that is otherwise unchanged gets only its identifier lines added; the rest of its bytes stay exactly as they were
+        const patched = idPatch ? await patchFromDisk(target, idPatch) : null;
+        if (patched && patched.same) return { name: path.basename(target), path: target, format: own.id };       // already carries it: nothing to write
+        const done = await writeSequenceFile(target, byFormat[own.id], patched && patched.bytes);
         if (done === true) return { name: path.basename(target), path: target, format: own.id };
         if (done !== 'copy') return null;
       }
@@ -670,6 +852,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     roots.load();
+    if (portableState.problem) dialog.showMessageBox({ type: 'warning', noLink: true, message: 'The portable data folder cannot be used.', detail: portableState.problem, buttons: ['OK'] });
     // leftovers of interrupted saves, and edits shelved more than 30 days ago
     try { draftHost.pruneShelf(); draftHost.cleanTemps(roots.folders().map(f => f.path).concat([path.join(app.getPath('documents'), 'CloneBio', 'Drafts')])); } catch (_) { /* housekeeping only */ }
     loadSavedTheme();
@@ -678,7 +861,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     deliver(pendingPaths.splice(0).concat(pathsFromArgv(process.argv)));
     try { require('electron').powerMonitor.on('resume', () => folderSvc.rescanAll(0)); } catch (_) { /* no power events here */ }
-    app.on('before-quit', () => { quitting = true; folderSvc.closeAll(); });
+    app.on('before-quit', () => { quitting = true; folderSvc.closeAll(); sidecarHost.unwatchAll(); });
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
