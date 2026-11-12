@@ -19,7 +19,9 @@ CloneBio keeps these in its own application folder (on macOS `~/Library/Applicat
 - your settings (for example the theme, enzyme lists, PCR conditions, the cell-counter settings, and the optional contact email for BLAST), your spaces and pinned items;
 - a list of the last ten files you opened (their file paths) and the theme choice, each in a small file;
 - the tabs you had open, so they can be restored the next time you start. This includes the sequences in those tabs, up to a size limit, but not gel pictures or cell-counter pictures;
-- copies of your own files made just before CloneBio first overwrote them (a `backups` folder, up to 10 copies per file for up to 90 days, at most 1 GB in all, files over 64 MB are not copied).
+- copies of your own files made just before CloneBio first overwrote them (a `backups` folder, up to 10 copies per file for up to 90 days, at most 1 GB in all, files over 64 MB are not copied);
+- crash reports (a `CrashReports` folder): if CloneBio hits an unexpected error it writes a short plain-text file there with the time, the program and system versions and the error message and stack. Sequence letters and file paths are removed from the text before it is written, and the file holds no document. CloneBio never sends it anywhere; Help, "Crash Reports..." shows it in its folder, and you can attach it to a message yourself if you want help. At most 20 are kept;
+- attachments you open from a sequence's side panel are first copied to a temporary `open-tmp` folder so your viewer can read them, and are removed after a day.
 
 CloneBio also adds opened files to your operating system's "recent documents" list. To remove all of this, quit CloneBio and delete its application folder. Nothing in it is sent anywhere by CloneBio.
 

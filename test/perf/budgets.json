@@ -11,6 +11,7 @@
     { "id": "align-1kb-exact", "unit": "cu", "measured": 0.3, "warn": 5, "fail": 25, "runs": 5 },
     { "id": "progressive-4x1500", "unit": "cu", "measured": 27, "warn": 80, "fail": 160, "runs": 3, "target": 10 },
     { "id": "cellcount-2400x1800", "unit": "cu", "measured": 2.5, "warn": 10, "fail": 40, "runs": 3 },
+    { "id": "conflict-names-5000", "unit": "cu", "measured": 0.07, "warn": 1, "fail": 5, "runs": 5 },
     { "id": "heap-parse-10mb-mb", "unit": "MB", "measured": 10.7, "warn": 100, "fail": 400, "runs": 1 }
   ]
 }

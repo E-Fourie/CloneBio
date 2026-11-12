@@ -407,7 +407,7 @@
       const rows = ((r && r.items) || []).filter(x => x.kind !== 'version'), list = sideEl('list');
       const kind = x => (x.kind === 'attachment' ? 'File' : x.kind === 'note' ? 'Note' : 'Run');
       const when = x => esc(String(x.created || '').replace('T', ' ').replace(/\.\d+Z$/, 'Z'));
-      const body = x => x.kind === 'attachment' ? esc(x.label || x.fileName) + ' <span class="wb-bar-note">' + esc(x.fileName) + ' · ' + fmtNum(Math.round((x.size || 0) / 1024)) + ' KB</span> <button type="button" class="wb-btn" data-att="' + esc(x.id) + '">Save a copy…</button>'
+      const body = x => x.kind === 'attachment' ? esc(x.label || x.fileName) + ' <span class="wb-bar-note">' + esc(x.fileName) + ' · ' + fmtNum(Math.round((x.size || 0) / 1024)) + ' KB</span> ' + (/\.(png|jpe?g|tiff?|gif|bmp|webp|pdf|txt|csv)$/i.test(x.fileName || '') && sideApi.open ? '<button type="button" class="wb-btn" data-att="' + esc(x.id) + '" data-act="open">Open</button> ' : '') + '<button type="button" class="wb-btn" data-att="' + esc(x.id) + '">Save a copy…</button>' + (sideApi.remove ? ' <button type="button" class="wb-btn" data-att="' + esc(x.id) + '" data-act="remove">Remove…</button>' : '')
         : x.kind === 'note' ? esc(String(x.text || '').slice(0, 600)) : esc(x.tool || 'run') + ' <span class="wb-bar-note">recorded</span>';
       list.innerHTML = rows.length ? '<table class="wb-table"><thead><tr><th></th><th>What</th><th>Added</th></tr></thead><tbody>' + rows.map(x => '<tr><td>' + kind(x) + '</td><td>' + body(x) + '</td><td>' + when(x) + '</td></tr>').join('') + '</tbody></table>'
         : '<p class="wb-bar-note">' + (r && r.noFile ? 'Save this sequence to a file to keep notes and files with it.' : 'Nothing attached yet. Notes and files are kept in a hidden folder beside this file.') + '</p>';
@@ -416,7 +416,12 @@
       side.addEventListener('click', async e => {
         const b = e.target.closest('[data-side],[data-att]');
         if (!b) return;
-        if (b.dataset.att) { await sideApi.saveCopy(b.dataset.att); return; }
+        if (b.dataset.att) {
+          if (b.dataset.act === 'open') await sideApi.open(b.dataset.att);
+          else if (b.dataset.act === 'remove') { await sideApi.remove(b.dataset.att); renderSide(); }
+          else await sideApi.saveCopy(b.dataset.att);
+          return;
+        }
         if (b.dataset.side === 'attach') { await sideApi.attach(); renderSide(); }
         else if (b.dataset.side === 'note') { const box = sideEl('text'), text = box.value.trim(); if (!text) return; if (await sideApi.note(text)) box.value = ''; renderSide(); }
       });

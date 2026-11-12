@@ -12,6 +12,7 @@
 //   svc.rescanAll(minAgeMs)                a full look at every open folder (the window came back, the computer woke up)
 //   svc.noteOwnWrite(path, sha256)         the app just wrote this file: its own change is not reported back
 //   svc.entriesWithId(id)                  -> [{ rootId, rel, abs, ft }]   every indexed file that carries this identifier, in every open folder
+//   svc.conflicts(rootId)                  -> [{ rel, original, kind, strong }]   files that look like sync-conflict copies (names only; nothing is changed)
 //   svc.duplicates(rootId)                 -> [rel]   the files of this folder that share an identifier with another file (nothing is changed)
 //   svc.resolveId({ seqId, path })         -> Promise<{ path, via } | null>   where a sequence is now: by identifier first, then by path
 // Changes are sent as emit('folder:changed', { rootId, added, removed, changed, renamed, rescan }).
@@ -26,6 +27,7 @@ const header = require('../app/js/core/fileheader.js');
 const rules = require('../app/js/core/pathrules.js');
 const indexcache = require('../app/js/store/indexcache.js');
 const folderdiff = require('../app/js/store/folderdiff.js');
+const conflictnames = require('../app/js/store/conflictnames.js');
 const identity = require('../app/js/store/identity.js');
 const { createBatcher } = require('../app/js/store/batcher.js');
 
@@ -276,6 +278,9 @@ function create(opts) {
     }
     const slice = listing.dirents.slice(offset, offset + PAGE);
     const entries = await statAll(state, listing.dir, slice);
+    // files that look like the extra copy a sync tool leaves when two machines changed a file at once are marked (by name, from the whole folder)
+    if (!listing.conflicts) listing.conflicts = conflictnames.findConflicts(listing.dirents.filter(d => !d.isDirectory()).map(d => d.name));
+    if (listing.conflicts.size) for (const e of entries) { const c = e.kind === 'file' && listing.conflicts.get(e.name); if (c) e.conflict = { kind: c.kind, original: c.original }; }
     const nextOffset = offset + PAGE;
     if (!cursor) snapshotInBackground(state, listing);
     return { entries, next: nextOffset < listing.dirents.length ? listing.id + ':' + nextOffset : null, total: listing.dirents.length, soft: listing.dirents.length > SOFT_LIMIT };
@@ -284,6 +289,17 @@ function create(opts) {
     if (state.snaps.has(listing.dir) || state.dirSnap.has(listing.dir)) return;
     const p = statAll(state, listing.dir, listing.dirents).then(all => { if (!state.closed && !state.dirSnap.has(listing.dir)) state.dirSnap.set(listing.dir, new Map(all.map(e => [e.name, e]))); }).catch(() => {}).finally(() => state.snaps.delete(listing.dir));
     state.snaps.set(listing.dir, p);
+  }
+
+  // every file of the folder that looks like a sync-conflict copy, from what is indexed (so a large folder is not walked again)
+  function conflicts(rootId) {
+    const state = getState(rootId);
+    if (!state) return [];
+    const byDir = new Map();
+    for (const rel of state.index.keys()) { const d = parentOf(rel); if (!byDir.has(d)) byDir.set(d, []); byDir.get(d).push(rel.slice(d ? d.length + 1 : 0)); }
+    const out = [];
+    for (const [dir, names] of byDir) for (const [name, c] of conflictnames.findConflicts(names)) out.push({ rel: joinRel(dir, name), original: c.original ? joinRel(dir, c.original) : null, kind: c.kind, strong: c.strong });
+    return out.sort((a, b) => collator.compare(a.rel, b.rel));
   }
 
   async function details(rootId, rels) {
@@ -525,7 +541,7 @@ function create(opts) {
     }
   }
 
-  return { open, close, closeAll, listDir, details, find, resolve, rescanAll, flush, noteOwnWrite, indexReady, entriesWithId, duplicates, resolveId, rootState: id => states.get(id), stats, PAGE };
+  return { open, close, closeAll, listDir, details, find, resolve, rescanAll, flush, noteOwnWrite, indexReady, entriesWithId, duplicates, conflicts, resolveId, rootState: id => states.get(id), stats, PAGE };
 }
 
 module.exports = { create, pool };

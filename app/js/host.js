@@ -3,6 +3,14 @@
 (function () {
   const native = window.cloneBioHost;
 
+  // A script error in this window is handed to the main program, which writes a small local report (never sent anywhere; see PRIVACY.md).
+  // Only the message, the stack and the place go, never a document.
+  if (native && native.reportPageError) {
+    const send = (message, stack, where) => { try { native.reportPageError({ message: String(message || ''), stack: String(stack || ''), where: String(where || '') }); } catch (_) { /* reporting must never fail the page */ } };
+    window.addEventListener('error', e => send(e.message, e.error && e.error.stack, (e.filename ? String(e.filename).split('/').pop() : '') + ':' + e.lineno + ':' + e.colno));
+    window.addEventListener('unhandledrejection', e => { const r = e.reason; send(r && r.message ? r.message : String(r), r && r.stack, 'promise'); });
+  }
+
   function pickFiles() {
     return new Promise(resolve => {
       const input = document.createElement('input');
@@ -124,9 +132,12 @@
     // identifiers (desktop only): is another file a copy of this one, and where is a sequence now
     identity: native && native.identityCheck ? { check: q => native.identityCheck(q), resolve: q => native.identityResolve(q) } : null,
     // notes, attachments and run records kept in the hidden .clonebio folder beside the files (desktop only)
-    sidecar: native && native.sidecarList ? { list: q => native.sidecarList(q), attach: q => native.sidecarAttach(q), note: q => native.sidecarNote(q), run: q => native.sidecarRun(q), saveCopy: q => native.sidecarSaveCopy(q), saved: q => native.sidecarSaved(q), report: q => native.sidecarReport(q), onChanged: cb => native.onSidecarChanged(cb) } : null,
+    sidecar: native && native.sidecarList ? { list: q => native.sidecarList(q), attach: q => native.sidecarAttach(q), note: q => native.sidecarNote(q), run: q => native.sidecarRun(q), saveCopy: q => native.sidecarSaveCopy(q), open: q => native.sidecarOpen(q), remove: q => native.sidecarRemove(q), saved: q => native.sidecarSaved(q), report: q => native.sidecarReport(q), onChanged: cb => native.onSidecarChanged(cb) } : null,
     // versions (desktop only): automatic snapshots kept in app data, and named versions kept in the hidden .clonebio folder
     versions: native && native.versionsSnapshot ? { snapshot: q => native.versionsSnapshot(q), autoList: q => native.versionsAutoList(q), autoRead: q => native.versionsAutoRead(q), namedList: q => native.versionsNamedList(q), namedSave: q => native.versionsNamedSave(q), namedRead: q => native.versionsNamedRead(q) } : null,
+    // files changed by other programs and the extra copies sync tools leave (desktop only)
+    checkChanged: native && native.filesCheck ? paths => native.filesCheck(paths) : null,
+    resolveConflict: native && native.conflictsResolve ? q => native.conflictsResolve(q) : null,
     setDirty: native && native.setDirty ? info => native.setDirty(info) : () => {},
     onSaveAll: native && native.onSaveAll ? cb => native.onSaveAll(cb) : () => {},
     onFlushDrafts: native && native.onFlushDrafts ? cb => native.onFlushDrafts(cb) : () => {},

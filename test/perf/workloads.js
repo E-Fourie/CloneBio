@@ -73,4 +73,10 @@ W['cellcount-2400x1800'] = {
   check: res => res.count === 300,
 };
 
+W['conflict-names-5000'] = {
+  setup: () => { const names = []; for (let i = 0; i < 5000; i++) names.push('seq' + i + '.gb'); names.push('seq7 (conflicted copy).gb', 'seq9-DESKTOP-QQQ1.gb', 'seq12 (1).gb'); return names; },
+  run: names => require('../../app/js/store/conflictnames.js').findConflicts(names).size,
+  check: n => n === 3,
+};
+
 module.exports = W;
