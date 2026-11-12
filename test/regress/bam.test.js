@@ -10,6 +10,6 @@ test('regress 4a14b39: a damaged read size is an error with a plain message, not
   assert.throws(() => B.analyze(file('bam/4a14b39-damaged-read-size.bam'), {}), /damaged|impossible/i);
 });
 
-test('regress fuzz-bam-truncated: a cut-off BAM header gives a plain Error, not a raw RangeError', { todo: 'not fixed yet: electron/bam.js reads the header without checking lengths' }, () => {
+test('regress fuzz-bam-truncated: a cut-off BAM header gives a plain Error, not a raw RangeError', () => {
   try { B.header(file('bam/fuzz-bam-truncated-header-cut.bam')); } catch (e) { assert.ok(!(e instanceof RangeError), 'raw ' + e.name + ': ' + e.message); return; }
 });

@@ -27,11 +27,11 @@ const TARGETS = [
   { target: 'formats-fasta', seeds: byExt('.fa').concat(byExt('.faa')) },
   { target: 'formats-embl', seeds: byExt('.embl') },
   { target: 'formats-gff3', seeds: byExt('.gff3') },
-  { target: 'abif', seeds: [abifSeed()], known: 'finding: a truncated or damaged trace file throws a raw RangeError ("Offset is outside the bounds of the DataView") instead of a plain message; regression input test/regress/abif/' },
+  { target: 'abif', seeds: [abifSeed()] },
   { target: 'location', seeds: ['join(complement(1..5),10..20)', 'complement(join(1..5,10..20))', '<1..>100', '100^101', 'order(1..3,7..9)'].map(s => Buffer.from(s)) },
   { target: 'enzyme-list', seeds: ['EcoRI, BamHI HindIII\nXbaI', 'EcoRI;BsaI'].map(s => Buffer.from(s)) },
   { target: 'gel-sizes', seeds: ['100, 200, 1000', '1.5kb 3kb 500'].map(s => Buffer.from(s)) },
-  { target: 'bam-header', seeds: [bam([{ name: 'plasmid', length: 400 }], reads), bam([{ name: 'a', length: 10 }, { name: 'b', length: 20 }], [])], known: 'finding: a damaged BAM header throws a raw RangeError from Buffer reads instead of a plain message; regression input test/regress/bam/' },
+  { target: 'bam-header', seeds: [bam([{ name: 'plasmid', length: 400 }], reads), bam([{ name: 'a', length: 10 }, { name: 'b', length: 20 }], [])] },
 ];
 
 for (const t of TARGETS) {

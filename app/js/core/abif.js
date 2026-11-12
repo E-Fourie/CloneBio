@@ -20,7 +20,13 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const TYPE = { BYTE: 1, CHAR: 2, USHORT: 3, SHORT: 4, LONG: 5, FLOAT: 7, DOUBLE: 8, PSTRING: 18, CSTRING: 19, DIR: 1023 };
 
+  // A file cut short or damaged makes a read run past its end; that is reported in plain words, never as a raw range error.
   function parse(bytes) {
+    try { return parseBytes(bytes); }
+    catch (e) { if (e instanceof RangeError) throw new Error('This trace file is damaged or cut short.'); throw e; }
+  }
+
+  function parseBytes(bytes) {
     if (!(bytes instanceof Uint8Array)) throw new Error('This is not a trace file.');
     // some files have text in front of the ABIF marker
     let start = 0;
