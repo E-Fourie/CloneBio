@@ -130,8 +130,10 @@
     const features = [], unplaced = [];
     const sources = [];
     let cur = null;
+    let overCap = false;
     const finish = () => {
       if (!cur) return;
+      if (features.length + unplaced.length >= CAPS.features) { if (!overCap && c.warn) c.warn('QUAL_CAP', 'A record with more than ' + CAPS.features + ' features was cut.'); overCap = true; cur = null; return; }
       const text = cur.loc.join('');
       const r = loc.parseInsdc(text, { n: c.n, circular: c.circular });
       for (const w of r.warnings) if (c.warn) c.warn(w.code, w.message + ' (' + cur.type + ' ' + text.slice(0, 60) + ')');
@@ -239,7 +241,18 @@
   const stripBom = s => (s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s);
   const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   const cleanName = s => String(s || 'Untitled').replace(/\s+/g, '_').slice(0, 255);
-  const joinText = parts => parts.map(x => x.trim()).filter(Boolean).join(' ');
+  // Wrapped header lines are joined with a space, except after a line cut at the full width that holds one unbroken word.
+  const joinText = (parts, width) => {
+    const w = width || 67;
+    let out = '', prev = '';
+    for (const raw of parts) {
+      const s = raw.trim();
+      if (!s) continue;
+      out += (out && !(prev.length >= w && !/ /.test(prev)) ? ' ' : '') + s;
+      prev = s;
+    }
+    return out;
+  };
 
   // LOCUS <name> <length> bp|aa [<molecule type>] [linear|circular] [<division>] [<date>], read by tokens.
   function parseLocusLine(line, warn) {
@@ -321,7 +334,7 @@
   function parseGenBank(text) {
     const docs = [];
     for (const block of stripBom(String(text)).replace(/\r\n?/g, '\n').split(/^\/\/[ \t]*$/m)) {
-      const lines = block.split('\n');
+      const lines = block.split('\n').map(l => (l.length > CAPS.line ? l.slice(0, CAPS.line) : l));
       const iLocus = lines.findIndex(l => /^LOCUS\s/.test(l));
       if (iLocus < 0) continue;
       const W = makeWarn();
@@ -704,22 +717,22 @@
   function parseEmbl(text) {
     const docs = [];
     for (const block of stripBom(String(text)).replace(/\r\n?/g, '\n').split(/^\/\/[ \t]*$/m)) {
-      const lines = block.split('\n');
+      const lines = block.split('\n').map(l => (l.length > CAPS.line ? l.slice(0, CAPS.line) : l));
       const idLine = lines.find(l => /^ID {3}\S/.test(l));
       if (!idLine) continue;
       const W = makeWarn();
       const id = parseEmblId(idLine.slice(5));
       const meta = {};
       const text = tag => lines.filter(l => l.startsWith(tag + ' ') || l === tag).map(l => l.slice(5));
-      const de = joinText(text('DE'));
+      const de = joinText(text('DE'), 75);
       if (de && de !== '.') meta.definition = de;
       const ac = joinText(text('AC')).replace(/;\s*$/, '');
       if (ac && ac !== 'unknown') meta.accession = ac;
       if (id.sv && meta.accession) meta.version = meta.accession.split(/[;\s]/)[0] + '.' + id.sv;
-      const kw = joinText(text('KW'));
+      const kw = joinText(text('KW'), 75);
       if (kw) meta.keywords = kw;
-      const os = joinText(text('OS'));
-      if (os) meta.organism = { name: os, lineage: joinText(text('OC')) };
+      const os = joinText(text('OS'), 75);
+      if (os) meta.organism = { name: os, lineage: joinText(text('OC'), 75) };
       const dr = text('DR').map(x => x.trim()).filter(Boolean);
       if (dr.length) meta.dblink = dr.map(x => { const m = /^([^;]+);\s*(.*?)\.?$/.exec(x); return m ? m[1] + ': ' + m[2] : x; });
       const cc = lines.filter(l => /^CC( |$)/.test(l)).map(l => l.slice(5)).join('\n').trim();
@@ -855,7 +868,7 @@
           W.warn('LOC_RANGE', 'Line ' + line + ' (' + c[2] + ' ' + c[3] + '..' + c[4] + ') was not used: ' + e.message, line);
           continue;
         }
-        if (attrs.clonebio_open) { const o = attrs.clonebio_open[0]; if (/from/.test(o)) part.openFrom = true; if (/to/.test(o)) part.openTo = true; }
+        if (attrs.clonebio_open) { const o = attrs.clonebio_open.join(','); if (/from/.test(o)) part.openFrom = true; if (/to/.test(o)) part.openTo = true; }
         const k = attrs.clonebio_part ? Number(attrs.clonebio_part[0]) : null;
         const key = (attrs.ID && attrs.ID[0]) + '|' + c[2];
         let f = attrs.ID ? byId.get(key) : null;
@@ -888,7 +901,7 @@
         f.locations = idx.map(i => f.locations[i]);
         if (f.type === 'CDS' && /^[012]$/.test(firstPhase) && +firstPhase > 0 && !f.qualifiers.codon_start) f.qualifiers.codon_start = [String(+firstPhase + 1)];
         f.strand = f.locations[0].strand;
-        if (f.none) { f.strand = 0; f.locations.forEach(p => { p.strand = 0; }); }
+        if (f.none || f.strand === 0) { f.strand = 0; f.locations.forEach(p => { p.strand = 0; }); }
         delete f.none; delete f.rows;
       }
       doc.features = features;
