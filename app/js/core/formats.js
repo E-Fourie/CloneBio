@@ -31,10 +31,11 @@
   const sourceWithHistory = meta => {
     const h = (meta.history || []).slice(-HISTORY_MAX);
     if (!meta.source && !h.length) return null;
-    const qualifiers = Object.assign({}, meta.source ? meta.source.qualifiers : {});
+    const qualifiers = {};
+    if (meta.source) for (const k of Object.keys(meta.source.qualifiers)) qualifiers[k] = meta.source.qualifiers[k].slice();
     delete qualifiers[HISTORY_KEY];
     if (h.length) qualifiers[HISTORY_KEY] = h.map(x => x.at + '|' + String(x.label).replace(/[\r\n]+/g, ' '));
-    return { qualifiers };
+    return { qualifiers, qOrder: meta.source ? meta.source.qOrder : null };
   };
   // GenBank and EMBL feature keys are one word of up to 15 characters; any other type is written as misc_feature.
   const featureKey = f => (/^[A-Za-z0-9_'*-]{1,15}$/.test(f.type) ? f.type : 'misc_feature');
@@ -62,29 +63,63 @@
     return r.parts.length ? r.parts : null;
   }
 
-  function parseQualifiers(lines) {
-    const q = {};
-    let key = null, value = '';
+  // The INSDC qualifier names: letters, digits, underscore, apostrophe and hyphen.
+  const QUAL_KEY = /^[A-Za-z0-9_'-]+$/;
+  const QUAL_START = /^\/([A-Za-z0-9_'-]+)(=|$)/;
+  // Qualifiers whose wrapped lines are joined with nothing (they hold no spaces).
+  const GLUE_KEYS = new Set(['translation', 'transl_except', 'anticodon', 'db_xref', 'protein_id']);
+  // Keys the feature table defines as literal text or controlled vocabulary: written without quotes.
+  const LITERAL_KEYS = new Set(['anticodon', 'citation', 'codon_start', 'compare', 'direction', 'estimated_length', 'mod_base', 'number', 'rpt_type', 'rpt_unit_range', 'tag_peptide', 'transl_except', 'transl_table']);
+  const FORCED_CUT = 58;          // a line of this many characters after the 21 columns of indent reaches column 79: it was cut, not wrapped
+  const CAPS = { value: 64 * 1024, translation: 1024 * 1024, perFeature: 1000, features: 200000, line: 1024 * 1024, block: 256 * 1024 };
+
+  // Lines of a feature's qualifiers (as they stand in the file, with their indent) → { q: { key: [values] }, order: [[key, index, flags]] }.
+  // flags: 1 = written without quotes (or as a bare flag), 2 = written as an empty quoted value. A line starts a new qualifier only
+  // when no quote is open and it looks like /name or /name=; a quote is open while an odd number of " has been read in the value.
+  function parseQualifiers(lines, ctx) {
+    const warn = ctx && ctx.warn;
+    const q = {}, order = [];
+    let key = null, value = '', isFlag = false, open = false, prevText = '', prevValuePart = '', count = 0, capped = false;
+    const cap = k => (k === 'translation' ? CAPS.translation : CAPS.value);
     const flush = () => {
       if (!key) return;
-      let v = value;
-      if (/^".*"$/s.test(v)) v = v.slice(1, -1).replace(/""/g, '"');
+      let v = value, flags = 0;
+      if (isFlag) { v = ''; flags = 1; }
+      else if (v[0] === '"') {
+        v = (v.length >= 2 && v.endsWith('"') && !open) ? v.slice(1, -1) : v.slice(1);
+        v = v.replace(/""/g, '"');
+        if (v === '') flags = 2;
+      } else flags = 1;
+      if (v.length > cap(key)) { v = v.slice(0, cap(key)); if (warn) warn('QUAL_CAP', 'The value of /' + key + ' was longer than ' + cap(key) + ' characters and was cut.'); }
+      if (count >= CAPS.perFeature) { if (!capped && warn) warn('QUAL_CAP', 'A feature with more than ' + CAPS.perFeature + ' qualifiers was cut.'); capped = true; return; }
+      count++;
       (q[key] = q[key] || []).push(v);
+      order.push([key, q[key].length - 1, flags]);
     };
-    for (const line of lines) {
-      const t = line.trim();
-      if (t.startsWith('/')) {
+    const quotes = s => { let c = 0; for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) === 34) c++; return c & 1; };
+    for (const raw of lines) {
+      let line = raw.length > CAPS.line ? raw.slice(0, CAPS.line) : raw;
+      let ind = 0; while (ind < 21 && line.charCodeAt(ind) === 32) ind++;
+      line = line.slice(ind).replace(/\s+$/, '');
+      const m = open ? null : QUAL_START.exec(line.replace(/^\s+/, ''));
+      if (m) {
         flush();
-        const eq = t.indexOf('=');
-        key = eq < 0 ? t.slice(1) : t.slice(1, eq);
-        value = eq < 0 ? '' : t.slice(eq + 1);
+        const text = line.replace(/^\s+/, '');
+        key = m[1]; isFlag = m[2] === '';
+        value = isFlag ? '' : text.slice(m[0].length);
+        open = quotes(value) === 1;
+        prevText = text; prevValuePart = value.replace(/^"/, '');
       } else if (key) {
-        // Translations are one long word; everything else was wrapped at a space.
-        value += key === 'translation' ? t : ' ' + t;
+        // translations are one long word, a cut line has no space in it; everything else was wrapped at a space
+        const glue = GLUE_KEYS.has(key) || (prevText.length >= FORCED_CUT && !/ /.test(prevValuePart.replace(/^\s+/, '')));
+        value += (glue ? '' : ' ') + line;
+        if (quotes(line)) open = !open;
+        prevText = line; prevValuePart = line;
+        if (value.length > cap(key) + 8) value = value.slice(0, cap(key) + 8);
       }
     }
     flush();
-    return q;
+    return { q, order };
   }
 
   // Returns { features, source, unplaced }; `source` holds the qualifiers of the whole-molecule "source" entry, which
@@ -100,13 +135,14 @@
       const text = cur.loc.join('');
       const r = loc.parseInsdc(text, { n: c.n, circular: c.circular });
       for (const w of r.warnings) if (c.warn) c.warn(w.code, w.message + ' (' + cur.type + ' ' + text.slice(0, 60) + ')');
-      if (cur.type === 'source') source = { qualifiers: parseQualifiers(cur.q), location: text };
+      const pq = parseQualifiers(cur.q, c);
+      if (cur.type === 'source') source = { qualifiers: pq.q, qOrder: pq.order, location: text };
       else if (!r.parts.length) {
-        unplaced.push({ type: cur.type, location: r.remote || text, qualifiers: parseQualifiers(cur.q) });
+        unplaced.push({ type: cur.type, location: r.remote || text, qualifiers: pq.q, qOrder: pq.order });
         if (c.warn) c.warn('LOC_DROPPED', 'The ' + cur.type + ' at ' + text.slice(0, 60) + ' has no part on this record, so it is kept but not drawn.');
       } else {
         const parts = r.parts;
-        const q = parseQualifiers(cur.q);
+        const q = pq.q;
         // GenBank cannot say "no direction"; CloneBio notes it in a qualifier so a saved file reads back the same.
         const undirected = q.clonebio_direction && q.clonebio_direction[0] === 'none';
         delete q.clonebio_direction;
@@ -115,7 +151,7 @@
         if (undirected) parts.forEach(p => { p.strand = 0; });
         const strand = strandOf(parts);
         const color = (strand < 0 ? (q.ApEinfo_revcolor || q.ApEinfo_fwdcolor) : (q.ApEinfo_fwdcolor || q.ApEinfo_revcolor));
-        const f = { type: cur.type, name: featureName(cur.type, q), strand, locations: parts, qualifiers: q, color: color ? color[0] : null };
+        const f = { type: cur.type, name: featureName(cur.type, q), strand, locations: parts, qualifiers: q, qOrder: pq.order, color: color ? color[0] : null };
         if (r.locOp === 'order') f.locOp = 'order';
         if (r.remote) f.remote = r.remote;
         features.push(f);
@@ -172,14 +208,13 @@
     return docs;
   }
 
+  // Hard cut every `width` characters (location text and anything that has no spaces to break at).
   function wrapText(text, width) {
     const out = [];
     for (let i = 0; i < text.length; i += width) out.push(text.slice(i, i + width));
     return out.length ? out : [''];
   }
 
-  // Qualifier text is wrapped at a space where it can be, since readers join wrapped lines with a space.
-  // Translations have no spaces and are cut anywhere.
   // DNA when every letter is a nucleotide code and nearly all are plain A, C, G, T, U or N; a short protein such as MKV
   // uses only letters that are also ambiguity codes, but it is mostly not A, C, G, T.
   function looksLikeDna(letters) {
@@ -190,37 +225,107 @@
     return plain / letters.length >= 0.9;
   }
 
-  function wrapQualifier(text, key, width) {
-    if (key === 'translation') return wrapText(text, width);
+  // Wraps text for a column of `width` characters. A break goes at a space that has a non-space before it (the space is dropped, and
+  // the reader puts exactly one back), never so that the next line starts with "/", and always so that the line is at most width - 1
+  // long, so that a line of `width` characters can only be a cut one. Text with no such space is cut at exactly `width`.
+  // `noBreak` text (translations and the like) is always cut.
+  function wrapValue(text, width, noBreak) {
     const out = [];
     let rest = text;
     while (rest.length > width) {
-      let cut = rest.lastIndexOf(' ', width);
-      if (cut <= 0) { out.push(rest.slice(0, width)); rest = rest.slice(width); } else { out.push(rest.slice(0, cut)); rest = rest.slice(cut + 1); }
+      let cut = -1;
+      // a continuation starting with "/" is avoided where another space allows; otherwise it is taken, since a cut line must hold no space
+      if (!noBreak) for (const strict of [true, false]) {
+        for (let i = width - 1; i > 0; i--) if (rest.charCodeAt(i) === 32 && rest.charCodeAt(i - 1) !== 32 && (!strict || rest[i + 1] !== '/')) { cut = i; break; }
+        if (cut >= 0) break;
+      }
+      if (cut < 0) { out.push(rest.slice(0, width)); rest = rest.slice(width); } else { out.push(rest.slice(0, cut)); rest = rest.slice(cut + 1); }
     }
     out.push(rest);
     return out;
   }
+  const wrapQualifier = (text, key, width) => wrapValue(text, width, GLUE_KEYS.has(key));
 
   // A warning collector for one record: at most 200 are kept, all are counted.
   function makeWarn() {
     const list = []; let count = 0;
     return { list, warn(code, message, line) { count++; if (list.length < 200) list.push(line ? { code, line, message } : { code, message }); }, count: () => count };
   }
+  const warnTo = o => (o && o.warnings ? (code, message) => o.warnings.push({ code, message }) : null);
   const attachWarnings = (meta, W) => { if (W.count()) { meta.warnings = W.list; meta.warningCount = W.count(); } };
   const featureLocation = (f, doc, o) => loc.formatInsdc(f, doc.seq.length, { circular: doc.circular, warnings: o && o.warnings });
 
-  const UNQUOTED = new Set(['codon_start', 'transl_table', 'number', 'estimated_length']);
-  // The text lines (without the left margin) of a feature's qualifiers.
-  function qualifierLines(q) {
+  // One qualifier as text. Keys the feature table defines as literal are written without quotes when the value allows it, and so is any
+  // value that was read without quotes; everything else is quoted, with " doubled.
+  function qualifierText(key, value, bare, emptyQuoted) {
+    const v = String(value);
+    if (v === '') return emptyQuoted ? '/' + key + '=""' : '/' + key;
+    if ((LITERAL_KEYS.has(key) || bare) && /^[^\s"]{1,50}$/.test(v)) return '/' + key + '=' + v;
+    return '/' + key + '="' + v.replace(/"/g, '""') + '"';
+  }
+  // A feature's qualifiers in the order they were read (qOrder), then any added since in object order, as [{ k, v, bare, emptyQuoted }].
+  function orderedQualifiers(q, qOrder) {
+    const out = [], used = new Set();
+    for (const [k, i, flags] of qOrder || []) {
+      if (!q[k] || q[k][i] === undefined) continue;
+      used.add(k + '\u0000' + i);
+      out.push({ k, v: q[k][i], bare: !!(flags & 1), emptyQuoted: !!(flags & 2) });
+    }
+    for (const k of Object.keys(q)) q[k].forEach((v, i) => { if (!used.has(k + '\u0000' + i)) out.push({ k, v, bare: false, emptyQuoted: false }); });
+    return out;
+  }
+  // The text lines (without the left margin) of qualifiers. A newline in a value becomes one space and a name that is not a valid
+  // qualifier name is not written; both are reported through `warn`.
+  function qualifierLines(list, warn) {
     const lines = [];
-    for (const key of Object.keys(q)) {
-      for (const v of q[key]) {
-        const val = (UNQUOTED.has(key) && /^\d+$/.test(v)) || v === '' ? v : '"' + String(v).replace(/"/g, '""') + '"';
-        for (const l of wrapQualifier(v === '' ? '/' + key : '/' + key + '=' + val, key, 58)) lines.push(l);
-      }
+    for (const { k, v, bare, emptyQuoted } of list) {
+      if (!QUAL_KEY.test(k)) { if (warn) warn('QUAL_KEY', 'The qualifier name "' + String(k).slice(0, 30) + '" is not allowed in a feature table and was not written.'); continue; }
+      let val = String(v);
+      if (/[\r\n]/.test(val)) { val = val.replace(/[\r\n]+/g, ' '); if (warn) warn('QUAL_NEWLINE', 'A line break in the value of /' + k + ' was written as a space.'); }
+      for (const l of wrapQualifier(qualifierText(k, val, bare, emptyQuoted), k, 58)) lines.push(l);
     }
     return lines;
+  }
+  // The type's own colour travels in two qualifiers; they are left exactly as read unless the colour was changed since.
+  function withColour(q, f) {
+    const def = colorForType(f.type), fromFile = (f.strand < 0 ? (q.ApEinfo_revcolor || q.ApEinfo_fwdcolor) : (q.ApEinfo_fwdcolor || q.ApEinfo_revcolor));
+    if ((f.color || def) === (fromFile ? fromFile[0] : def)) return;
+    delete q.ApEinfo_fwdcolor; delete q.ApEinfo_revcolor;
+    if (f.color && f.color !== def) { q.ApEinfo_fwdcolor = [f.color]; q.ApEinfo_revcolor = [f.color]; }
+  }
+  // Everything a flat file writes for one feature: its key, location text and qualifier list. Nothing is invented for a feature that was
+  // read from a file; one made in the program gets /label from its name so the name survives.
+  function featureEntry(f, doc, o) {
+    const q = {};
+    for (const k of Object.keys(f.qualifiers || {})) q[k] = f.qualifiers[k].slice();
+    withColour(q, f);
+    if ((!f.qOrder || f.nameSetByUser) && !q.label && !q.gene && !q.product && f.name && f.name !== f.type) q.label = [f.name];
+    if (f.strand === 0) q.clonebio_direction = ['none'];
+    if (featureKey(f) !== f.type) q.clonebio_type = [f.type];
+    return { key: featureKey(f), location: featureLocation(f, doc, o), quals: orderedQualifiers(q, f.qOrder) };
+  }
+  // The feature table of a document as entries: the source, then the features, then those that could not be placed.
+  function featureEntries(doc, o) {
+    const n = doc.seq.length, meta = doc.meta || {}, entries = [];
+    const srcOut = sourceWithHistory(meta);
+    if (srcOut) entries.push({ key: 'source', location: '1..' + n, quals: orderedQualifiers(srcOut.qualifiers, srcOut.qOrder) });
+    for (const f of doc.features) entries.push(featureEntry(f, doc, o));
+    for (const u of meta.unplaced || []) {
+      const q = {}; for (const k of Object.keys(u.qualifiers || {})) q[k] = u.qualifiers[k].slice();
+      entries.push({ key: String(u.type), location: u.location, quals: orderedQualifiers(q, u.qOrder) });
+    }
+    return entries;
+  }
+  // Entries as feature-table lines: `lead` + key padded to 16 + location, continuation lines `cont` + text.
+  function entryLines(entries, lead, cont, warn) {
+    const out = [];
+    for (const e of entries) {
+      const locLines = wrapText(e.location, 58);
+      out.push(lead + e.key.padEnd(16) + locLines[0]);
+      for (const l of locLines.slice(1)) out.push(cont + l);
+      for (const l of qualifierLines(e.quals, warn)) out.push(cont + l);
+    }
+    return out;
   }
 
   function writeGenBank(doc, opts) {
@@ -238,29 +343,7 @@
     if (o.ddbj) out.push('KEYWORDS    .');
     if (meta.comment) out.push('COMMENT     ' + meta.comment.split('\n').join('\n            '));
     out.push('FEATURES             Location/Qualifiers');
-    const srcOut = sourceWithHistory(meta);
-    if (srcOut) {
-      out.push('     source          1..' + n);
-      for (const l of qualifierLines(srcOut.qualifiers)) out.push(' '.repeat(21) + l);
-    }
-    for (const f of doc.features) {
-      const locLines = wrapText(featureLocation(f, doc, o), 58);
-      out.push('     ' + featureKey(f).padEnd(16) + locLines[0]);
-      for (const l of locLines.slice(1)) out.push(' '.repeat(21) + l);
-      const q = Object.assign({}, f.qualifiers);
-      delete q.ApEinfo_fwdcolor; delete q.ApEinfo_revcolor;
-      if (f.color && f.color !== colorForType(f.type)) { q.ApEinfo_fwdcolor = [f.color]; q.ApEinfo_revcolor = [f.color]; }
-      if (!q.label && !q.gene && !q.product && f.name && f.name !== f.type) q.label = [f.name];
-      if (f.strand === 0) q.clonebio_direction = ['none'];
-      if (featureKey(f) !== f.type) q.clonebio_type = [f.type];
-      for (const l of qualifierLines(q)) out.push(' '.repeat(21) + l);
-    }
-    for (const u of meta.unplaced || []) {
-      const locLines = wrapText(u.location, 58);
-      out.push('     ' + String(u.type).padEnd(16) + locLines[0]);
-      for (const l of locLines.slice(1)) out.push(' '.repeat(21) + l);
-      for (const l of qualifierLines(u.qualifiers || {})) out.push(' '.repeat(21) + l);
-    }
+    for (const l of entryLines(featureEntries(doc, o), '     ', ' '.repeat(21), warnTo(o))) out.push(l);
     out.push('ORIGIN');
     for (let i = 0; i < n; i += 60) {
       const chunk = doc.seq.slice(i, i + 60).toLowerCase();
@@ -317,27 +400,7 @@
     if (meta.comment) { for (const c of meta.comment.split('\n')) for (const l of wrapQualifier(c, 'comment', 75)) out.push('CC   ' + l); out.push('XX'); }
     out.push('FH   Key             Location/Qualifiers');
     out.push('FH');
-    const quals = q => { for (const l of qualifierLines(q)) out.push('FT' + ' '.repeat(19) + l); };
-    const srcOut = sourceWithHistory(meta);
-    if (srcOut) { out.push('FT   ' + 'source'.padEnd(16) + '1..' + n); quals(srcOut.qualifiers); }
-    for (const f of doc.features) {
-      const locLines = wrapText(featureLocation(f, doc, o), 58);
-      out.push('FT   ' + featureKey(f).padEnd(16) + locLines[0]);
-      for (const l of locLines.slice(1)) out.push('FT' + ' '.repeat(19) + l);
-      const q = Object.assign({}, f.qualifiers);
-      delete q.ApEinfo_fwdcolor; delete q.ApEinfo_revcolor;
-      if (f.color && f.color !== colorForType(f.type)) { q.ApEinfo_fwdcolor = [f.color]; q.ApEinfo_revcolor = [f.color]; }
-      if (!q.label && !q.gene && !q.product && f.name && f.name !== f.type) q.label = [f.name];
-      if (f.strand === 0) q.clonebio_direction = ['none'];
-      if (featureKey(f) !== f.type) q.clonebio_type = [f.type];
-      quals(q);
-    }
-    for (const u of meta.unplaced || []) {
-      const locLines = wrapText(u.location, 58);
-      out.push('FT   ' + String(u.type).padEnd(16) + locLines[0]);
-      for (const l of locLines.slice(1)) out.push('FT' + ' '.repeat(19) + l);
-      quals(u.qualifiers || {});
-    }
+    for (const l of entryLines(featureEntries(doc, o), 'FT   ', 'FT' + ' '.repeat(19), warnTo(o))) out.push(l);
     out.push('XX');
     const lower = doc.seq.toLowerCase(), count = ch => (lower.match(new RegExp(ch, 'g')) || []).length;
     const a = count('a'), c = count('c'), g = count('g'), t = count('t');
