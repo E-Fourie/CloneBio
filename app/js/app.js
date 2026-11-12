@@ -88,10 +88,11 @@
   let spaces = device.spaces;
   let activeSpace = device.spaces.some(z => z.id === device.activeSpace) ? device.activeSpace : spaces[0].id;
   const pins = new Set(device.pins.map(p => p.path).filter(x => typeof x === 'string'));
+  const pinIds = new Map(device.pins.filter(p => typeof p.path === 'string' && typeof p.seqId === 'string').map(p => [p.path, p.seqId]));      // a pinned file's identifier, so a pin follows a moved file
   function saveDevice() {
     device.spaces = spaces.map(z => { const o = Object.assign({}, z); delete o.folder; delete o.last; return o; });      // what is listed in a folder is looked up again at each start
     device.activeSpace = activeSpace;
-    device.pins = [...pins].map(p => ({ path: p }));
+    device.pins = [...pins].map(p => (pinIds.get(p) ? { path: p, seqId: pinIds.get(p) } : { path: p }));
     CB.libraryStore.touchDevice();
   }
   const saveSpaces = saveDevice;
@@ -140,6 +141,7 @@
   function push(t, i) {
     t.id = nextId++;
     t.space = activeSpace;
+    if (t.doc && !t.callDoc) { const known = CB.docid.read(t.doc); t.seqId = known.id; t.parentId = known.parent; }       // the identifier the file carries, if any (opening never writes one)
     if (pinKey(t) && pins.has(pinKey(t))) t.pinned = true;
     tabs.push(t);
     activeId = t.id;
@@ -208,7 +210,7 @@
       { label: 'Close All Tabs', onClick: () => closeMany(tabs.slice(), true) },
       ...(spaces.length > 1 ? [{ separator: true }, ...benchItems([t])] : []),
       { separator: true },
-      { label: t.pinned ? 'Unpin' : 'Pin to the top', onClick: () => { t.pinned = !t.pinned; if (pinKey(t)) { if (t.pinned) pins.add(pinKey(t)); else pins.delete(pinKey(t)); saveDevice(); } render(); } },
+      { label: t.pinned ? 'Unpin' : 'Pin to the top', onClick: () => { t.pinned = !t.pinned; if (pinKey(t)) { if (t.pinned) { pins.add(pinKey(t)); if (t.seqId) pinIds.set(pinKey(t), t.seqId); } else { pins.delete(pinKey(t)); pinIds.delete(pinKey(t)); } saveDevice(); } render(); } },
       ...(t.doc ? [{ separator: true }, { label: 'Rename…', onClick: () => renameTab(t) }, { label: 'Save', hint: MOD + ' S', onClick: () => saveActive(false) }, { label: 'Save As…', hint: MOD + ' ⇧ S', onClick: () => saveActive(true) }] : [])
     ], x, y);
   }
@@ -349,7 +351,7 @@
       let rec = null;
       if (t.doc && !t.callDoc) {
         const file = fileOf(t), d = docOf(t);
-        if (file) rec = { kind: 'doc', path: file };
+        if (file) { rec = { kind: 'doc', path: file }; if (t.seqId) rec.seqId = t.seqId; }
         else if (t.draft) rec = { kind: 'doc', draft: t.draft };
         else if (!t.dirty && CB.store.drafts.isEmptyDoc(d)) rec = { kind: 'doc', blank: true, molecule: d.molecule, name: t.name };      // a new, empty sequence
       } else if (t.gelimage && (t.pending || (t.bench && t.bench.hasImage()))) rec = null;             // a picture is too big to keep here
@@ -376,7 +378,8 @@
     try {
       if (file) await Host.recovery.write({ path: file, text: CB.formats.writeGenBank(cur), dirtySince: t.dirtySince });
       else if (!CB.store.drafts.isEmptyDoc(cur)) {
-        if (!t.draftId) t.draftId = ids.next();
+        if (!t.draftId) t.draftId = t.seqId || ids.next();
+        if (!t.seqId) t.seqId = t.draftId;                   // the draft file carries it, and a Save As keeps it
         const res = await Host.drafts.write({ path: t.draft || null, name: cur.name, text: CB.formats.writeGenBank(CB.store.drafts.stampNew(cur, t.draftId, new Date().toISOString())) });
         const first = !t.draft;
         t.draft = res.path;
@@ -458,8 +461,13 @@
             used.add(rc.path); t = tabFromRecovery(rc); revived++;
             if (rc.choice === 'both') { const disk = await docFromDisk(r.path, baseName(r.path)); if (disk) { const o = { name: disk.name + ' (on disk)', path: null, doc: disk }; push(o, 0); o.space = validSpace(r.space); made.push({ rec: null, tab: o }); } }
           } else {
-            const doc = await docFromDisk(r.path, baseName(r.path));
-            if (doc) t = { name: doc.name, path: r.path, doc }; else lostFiles.push(baseName(r.path));
+            let at = r.path, doc = await docFromDisk(at, baseName(at));
+            // the file is not where it was: if it carries an identifier, it may have been moved or renamed while the app was closed
+            if (!doc && r.seqId && Host.identity) {
+              const m = await Host.identity.resolve({ seqId: r.seqId, path: r.path }).catch(() => null);
+              if (m && m.path && m.path !== r.path) { const d2 = await docFromDisk(m.path, baseName(m.path)); if (d2) { doc = d2; at = m.path; movePin(r.path, m.path); } }
+            }
+            if (doc) t = { name: doc.name, path: at, doc }; else lostFiles.push(baseName(r.path));
           }
         } else if (r.kind === 'doc' && r.draft) {
           const doc = await docFromDisk(r.draft, baseName(r.draft));
@@ -482,6 +490,23 @@
     if (revived) restoredNote = revived === 1 ? 'Your unsaved work from last time is back.' : revived + ' documents with unsaved work from last time are back.';
   }
   let restoredNote = '';
+  // a pinned file that was moved while the app was closed is found again by its identifier
+  function movePin(from, to) {
+    if (!pins.has(from)) return false;
+    pins.delete(from); pins.add(to);
+    if (pinIds.has(from)) { pinIds.set(to, pinIds.get(from)); pinIds.delete(from); }
+    saveDevice();
+    return true;
+  }
+  async function resolvePins() {
+    if (!Host.identity || !pinIds.size) return;
+    let changed = false;
+    for (const [p, id] of [...pinIds].slice(0, 30)) {
+      const m = await Host.identity.resolve({ seqId: id, path: p }).catch(() => null);
+      if (m && m.via === 'id' && m.path !== p && movePin(p, m.path)) { changed = true; for (const t of tabs) if (t.path === p) { t.path = m.path; t.pinned = true; } }
+    }
+    if (changed) { saveDevice(); render(); }
+  }
   // If the one-time rescue could not finish (it changed nothing), the old session is still read as before, so nothing is hidden from the person.
   async function restoreLegacySession() {
     const st = Host.legacy && Host.legacy.session ? Host.legacy.session() : null;
@@ -961,13 +986,29 @@
     $('update-later').onclick = done;                                        // Keep mine: Save will ask before replacing their version
     bar.hidden = false;
   }
+  // a file that moved or was renamed (found by its identifier, else by a fingerprint of its start): the tabs, the pins and the draft that
+  // hold it follow, and the copy of unsaved edits is kept under the new name
+  function followMove(from, to) {
+    let moved = false;
+    for (const t of tabs) {
+      let here = false;
+      if (t.path === from) { t.path = to; here = true; }
+      if (t.savePath === from) { t.savePath = to; here = true; }
+      if (t.draft === from) { t.draft = to; here = true; }
+      if (here) {
+        moved = true;
+        if (t.doc && t.dirty) { if (Host.recovery) Host.recovery.clear(from); draftScheduler.touch(t.id, (docOf(t).seq || '').length); }
+      }
+    }
+    if (movePin(from, to)) moved = true;
+    return moved;
+  }
   function onFolderChanged(msg) {
     const abs = rel => absPath(msg.rootId, rel);
     let moved = false;
     for (const r of msg.renamed || []) {
-      const from = abs(r.from), to = abs(r.to);
-      for (const t of tabs) { if (t.path === from) { t.path = to; moved = true; } if (t.savePath === from) t.savePath = to; }
-      if (pins.has(from)) { pins.delete(from); pins.add(to); moved = true; }
+      const from = absPath(r.fromRootId || msg.rootId, r.from), to = abs(r.to);
+      if (from && to && followMove(from, to)) moved = true;
     }
     const touched = new Set((msg.changed || []).filter(c => c.kind === 'file').map(c => abs(c.rel)));
     for (const t of tabs) {
@@ -1160,15 +1201,32 @@
       return;
     }
     if (!t || !t.doc) return;
+    // The identifier is written by a Save the person asked for, never by opening: a sequence that has none gets one now; a file that
+    // carries the same one as another file (a copy) is asked about first, and a saved copy gets an identifier of its own.
+    const live = t.bench ? t.bench.getDoc() : t.doc;
+    const target = t.savePath || (t.path && WRITABLE.test(t.path) ? t.path : null);
+    const known = CB.docid.read(live), haveId = known.id || t.seqId || null;
+    let decision = null;
+    if (haveId && target && Host.identity && !askWhere && t.idChecked !== haveId) {
+      const r = await Host.identity.check({ path: target, id: haveId }).catch(() => ({ decision: 'keep' }));
+      if (r.decision === 'cancel') return;
+      if (r.decision === 'new') decision = 'new'; else t.idChecked = haveId;           // asked and kept: not asked again for this identifier
+    }
+    // Save As writes a second file from a file that stays where it is, so the new file is a copy; a draft or a new document just moves on
+    if (!decision && askWhere && haveId && t.path && !t.draft) decision = 'new';
+    const plan = CB.store.identity.planId({ current: known, remembered: t.seqId, rememberedParent: t.parentId, decision, name: target ? baseName(target) : t.name, mint: () => ids.next(), nowIso: new Date().toISOString() });
     // The text of every format that suits this sequence is made, and the file type picks the one written.
-    const current = t.bench ? t.bench.getDoc() : t.doc;
+    const current = CB.docid.stamp(live, { id: plan.id, parent: plan.parent, history: plan.history });
     const texts = {};
     const writeWarnings = [];
     for (const f of CB.formats.saveFormatsFor(current)) { try { texts[f.id] = CB.formats.writeAs(f.id, current, { warnings: writeWarnings }); } catch (_) { /* a format that cannot hold this sequence is not offered */ } }
     const protein = current.molecule === 'protein', first = protein ? 'gp' : 'gbk';
-    const target = t.savePath || (t.path && WRITABLE.test(t.path) ? t.path : null);
+    // when nothing but the identifier is new, only the identifier lines are added to the file (the host does it and falls back to the text above)
+    const unchanged = t.bench ? !t.bench.isDirty() : !t.dirty;
+    const idPatch = CB.store.identity.planPatchOrFull({ dirty: !unchanged, ownFile: !!target && !askWhere && target === t.path, carries: !!target && /\.(gb|gbk|gbff|genbank|gp|embl|ddbj|gff3|gff)$/i.test(target), sameFormat: true, multiRecord: false }) === 'patch'
+      ? { id: plan.id, parent: plan.parent || undefined, history: plan.history } : undefined;
     let res;
-    try { res = await Host.saveText(current.name, texts[first] || texts.gbk, { path: target, askWhere: !!askWhere, texts, format: t.saveFormat || first, loses: ((current.features && current.features.length) || 0) + ((current.primers && current.primers.length) || 0) }); }
+    try { res = await Host.saveText(current.name, texts[first] || texts.gbk, { path: target, askWhere: !!askWhere, texts, format: t.saveFormat || first, idPatch, loses: ((current.features && current.features.length) || 0) + ((current.primers && current.primers.length) || 0) }); }
     catch (e) { if (t.bench) t.bench.say('Could not save: ' + (e && e.message ? e.message : 'unknown error')); return; }
     if (!res) return;
     // FASTA and plain text keep only the sequence. Writing back to the sequence's own FASTA / text file is a normal save; a FASTA copy of
@@ -1177,6 +1235,11 @@
     const ownFile = res.path && (res.path === t.path || res.path === t.savePath);
     const loses = (current.features && current.features.length) || (current.primers && current.primers.length);
     if (flat && !ownFile && loses) { if (t.bench) t.bench.say('Saved ' + res.name + (res.format === 'fa' ? ' as FASTA' : ' as plain text') + ' (sequence only; annotations and primers are not kept).'); return; }
+    // the sequence now carries the identifier the file was given (FASTA and plain text carry none)
+    if (CB.docid.carriedBy(res.format)) {
+      t.seqId = plan.id; t.parentId = plan.parent || t.parentId || null; t.idChecked = plan.id;
+      if (res.path && pins.has(res.path)) { pinIds.set(res.path, t.seqId); saveDevice(); }
+    }
     // the tab takes the name of the file it was saved as
     const stem = res.name && res.name.replace(/\.[A-Za-z0-9]+$/, '');
     if (stem && stem !== t.name) t.name = stem;
@@ -1429,6 +1492,7 @@
   Host.onMenu(onMenu);
   await restoreFolders();
   if (rescue && rescue.state !== 'done') await restoreLegacySession(); else await restoreTabs();
+  resolvePins();
   render();
   for (const n of bootNotes) say(n);
   if (restoredNote) say(restoredNote);

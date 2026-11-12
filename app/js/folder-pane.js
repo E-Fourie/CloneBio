@@ -12,6 +12,9 @@
     let model = null, filter = '', unsub = [], searchTimer = 0, searchSeq = 0, found = null, indexing = false;
     const dirs = new Map();               // 'rootId\0rel' -> { entries, next, open, loading }
     const info = new Map();               // 'rootId\0rel' -> details read from the file's start
+    const dupRels = new Map();            // rootId -> Set of rel: files that carry the same identifier as another file (nothing in them is changed)
+    const DUP_TITLE = 'Same identifier as another file (a copy). Neither file is changed; saving the copy gives it an identifier of its own.';
+    const isDup = (rootId, rel) => { const s = dupRels.get(rootId), d = info.get(K(rootId, rel)); return !!((s && s.has(rel)) || (d && d.dup && !s)); };
     aside.innerHTML = '<div class="fp-head"><strong class="fp-name"></strong><button type="button" class="fp-btn" data-fp="refresh" title="Look for new files" aria-label="Refresh the folder">↻</button><button type="button" class="fp-btn" data-fp="close" title="Close the folder" aria-label="Close the folder">×</button></div>' +
       '<input type="search" class="wb-search fp-search" placeholder="Find a file…" aria-label="Find a file in this folder"><div class="fp-list" role="listbox" aria-label="Files in the folder"></div><div class="fp-foot"></div>';
     const nameEl = aside.querySelector('.fp-name'), list = aside.querySelector('.fp-list'), foot = aside.querySelector('.fp-foot'), search = aside.querySelector('.fp-search');
@@ -42,13 +45,19 @@
     }
     // titles gain the length once the file starts have been read, without redrawing the list
     function decorate() {
-      for (const b of list.querySelectorAll('.fp-file[data-key]')) { const [rid, rel] = b.dataset.key.split('\u241f'); b.title = label({ rootId: rid, rel }); }
+      for (const b of list.querySelectorAll('.fp-file[data-key]')) {
+        const [rid, rel] = b.dataset.key.split('\u241f');
+        b.title = label({ rootId: rid, rel }) + (isDup(rid, rel) ? ' · same identifier as another file' : '');
+        const badge = b.querySelector('.fp-dup'), want = isDup(rid, rel);
+        if (want && !badge) { const sp = document.createElement('span'); sp.className = 'fp-dup'; sp.title = DUP_TITLE; sp.textContent = ' \u2248'; b.appendChild(sp); }
+        else if (!want && badge) badge.remove();
+      }
     }
 
     const rowFile = (rootId, e, depth, i) => {
       const en = entryOf(rootId, e);
       const open = options.isOpen && options.isOpen(en, model);
-      return '<button type="button" class="fp-file' + (open ? ' open' : '') + (depth ? ' nested' : '') + '" role="option" data-key="' + esc(K(rootId, e.rel)) + '" data-i="' + i + '" style="' + (depth > 1 ? 'padding-left:' + (8 + depth * 10) + 'px' : '') + '" title="' + esc(label(en)) + '">' + esc(e.name) + (e.cloudOnly ? ' <span class="fp-cloud" title="Stored online only: it is read when you open it">☁</span>' : '') + '</button>';
+      return '<button type="button" class="fp-file' + (open ? ' open' : '') + (depth ? ' nested' : '') + '" role="option" data-key="' + esc(K(rootId, e.rel)) + '" data-i="' + i + '" style="' + (depth > 1 ? 'padding-left:' + (8 + depth * 10) + 'px' : '') + '" title="' + esc(label(en)) + '">' + esc(e.name) + (e.cloudOnly ? ' <span class="fp-cloud" title="Stored online only: it is read when you open it">☁</span>' : '') + (isDup(rootId, e.rel) ? '<span class="fp-dup" title="' + esc(DUP_TITLE) + '"> \u2248</span>' : '') + '</button>';
     };
     function tree(rootId, rel, depth, out, counter) {
       const d = dirs.get(K(rootId, rel));
@@ -159,9 +168,9 @@
       show(m) {
         for (const u of unsub) u();
         unsub = [];
-        model = m; filter = ''; search.value = ''; found = null; dirs.clear(); info.clear();
+        model = m; filter = ''; search.value = ''; found = null; dirs.clear(); info.clear(); dupRels.clear();
         if (!m) { list.innerHTML = ''; return; }
-        unsub.push(m.onChanged(msg => { if (rootOf(msg.rootId)) reloadAffected(msg); }));
+        unsub.push(m.onChanged(msg => { if (!rootOf(msg.rootId)) return; if (Array.isArray(msg.dups)) { dupRels.set(msg.rootId, new Set(msg.dups)); decorate(); } reloadAffected(msg); }));
         unsub.push(m.onIndexed(msg => { if (rootOf(msg.rootId) && filter.trim()) runSearch(); }));
         draw();
         for (const r of m.roots) if (!r.missing) load(r.rootId, '', false);

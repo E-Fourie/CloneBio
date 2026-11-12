@@ -11,6 +11,8 @@ const stateFiles = require('./statefiles.js');
 const rootsLib = require('./roots.js');
 const draftsLib = require('./drafts-host.js');
 const legacyImport = require('./legacy-import.js');
+const idpatch = require('../app/js/core/idpatch.js');
+const identityLib = require('./identity-host.js');
 const ids = require('../app/js/core/ids.js').create({ now: () => Date.now(), random: n => new Uint8Array(require('node:crypto').randomBytes(n)) });
 
 const ALLOWED = new Set(EXT.DIALOG);
@@ -467,8 +469,20 @@ const foldersLib = require('./folders.js');
 const readDeviceId = () => { try { return JSON.parse(fsSync.readFileSync(path.join(app.getPath('userData'), 'device-state.json'), 'utf8')).deviceId || ''; } catch (_) { return ''; } };
 const folderSvc = foldersLib.create({
   roots, userData: () => app.getPath('userData'), deviceId: readDeviceId,
-  emit: (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); }
+  emit: (channel, payload) => {
+    if (channel === 'folder:changed') carryDiskState(payload);
+    if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+  }
 });
+// A file that was moved or renamed is still the file the app read: what it knows about the file (the stamp from the open, its line ends)
+// follows it, so Save still checks for changes made by other programs.
+function carryDiskState(msg) {
+  const keyFor = (rootId, rel) => { const r = roots.folder(rootId); return r ? path.join(realKeySync(r.path), ...String(rel).split('/')) : null; };
+  for (const m of (msg && msg.renamed) || []) {
+    const from = keyFor(m.fromRootId || msg.rootId, m.from), to = keyFor(msg.rootId, m.to);
+    if (from && to && diskState.has(from) && !diskState.has(to)) { diskState.set(to, diskState.get(from)); diskState.delete(from); }
+  }
+}
 ipcMain.handle('folders:add', async () => {
   const r = await dialog.showOpenDialog({ properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths.length) return null;
@@ -492,6 +506,12 @@ ipcMain.handle('folders:read', async (_e, rootId, rel) => {
   return readPath(abs);
 });
 
+// ── identifiers: copies of a file with the same one, and finding a moved file again ──
+const askBox = async (message, detail, buttons) => (await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'question', noLink: true, message, detail, buttons, defaultId: Math.min(1, buttons.length - 1), cancelId: 0 })).response;
+const identityHost = identityLib.create({ folders: folderSvc, ask: askBox });
+ipcMain.handle('identity:check', (_e, q) => identityHost.check(q));
+ipcMain.handle('identity:resolve', (_e, q) => folderSvc.resolveId(q));
+
 ipcMain.handle('file:open', async () => {
   const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: OPEN_FILTERS });
   if (r.canceled) return [];
@@ -514,9 +534,9 @@ const SAVE_TYPES = [
 const granted = p => typeof p === 'string' && roots.allows(p);
 // Writes one sequence file safely and asks the person what to do when it cannot be done in the usual way.
 // Returns true when the file was written, 'copy' when the person asked to save a copy instead, false otherwise.
-async function writeSequenceFile(target, text) {
+async function writeSequenceFile(target, text, rawBytes) {
   const real = await realKey(target), state = diskState.get(real) || {};
-  const bytes = savefile.applyStyle(text, state.style);
+  const bytes = rawBytes || savefile.applyStyle(text, state.style);       // rawBytes: the file as it was with only its identifier lines added
   const name = path.basename(target);
   const ask = async (message, detail, buttons) => (await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true })).response;
   let force = false, skipBackup = false;
@@ -542,7 +562,20 @@ async function writeSequenceFile(target, text) {
   }
 }
 
-ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, format, path: target, askWhere, loses }) => {
+// The file on disk with an identifier put in, when the file is exactly as it was read (same bytes as the stamp from the open).
+// -> { bytes } | { same: true } | null (not possible: the whole file is written by the ordinary writer instead)
+async function patchFromDisk(target, want) {
+  const state = diskState.get(await realKey(target));
+  if (!state || !state.stamp || !want || typeof want.id !== 'string') return null;
+  let buf; try { buf = await fs.readFile(target); } catch (_) { return null; }
+  if (savefile.sha256(buf) !== state.stamp.sha256) return null;              // changed since it was read: the normal save reports that
+  const clean = { id: want.id, parent: typeof want.parent === 'string' ? want.parent : undefined, history: (Array.isArray(want.history) ? want.history : []).slice(0, 5).filter(h => h && typeof h.at === 'string' && typeof h.label === 'string').map(h => ({ at: h.at.slice(0, 40), label: h.label.slice(0, 300) })) };
+  let out; try { out = idpatch.patchRecordText(new Uint8Array(buf.buffer, buf.byteOffset, buf.length), clean); } catch (_) { return null; }
+  if (!out) return null;
+  const outBuf = Buffer.from(out.buffer, out.byteOffset, out.length);
+  return Buffer.compare(outBuf, buf) === 0 ? { same: true } : { bytes: outBuf };
+}
+ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, format, path: target, askWhere, loses, idPatch }) => {
   const byFormat = {};
   if (texts && typeof texts === 'object') for (const t of SAVE_TYPES) if (typeof texts[t.id] === 'string') byFormat[t.id] = texts[t.id];
   if (typeof text === 'string' && !byFormat.gbk && !texts) byFormat.gbk = text;
@@ -562,7 +595,10 @@ ipcMain.handle('file:save', async (_e, { suggestedName, text, fasta, texts, form
         if (i === 1) { again = true; preferred = types.find(t => t.id === 'gbk') || types.find(t => t.id === 'gp') || preferred; }
       }
       if (!again) {
-        const done = await writeSequenceFile(target, byFormat[own.id]);
+        // a file that is otherwise unchanged gets only its identifier lines added; the rest of its bytes stay exactly as they were
+        const patched = idPatch ? await patchFromDisk(target, idPatch) : null;
+        if (patched && patched.same) return { name: path.basename(target), path: target, format: own.id };       // already carries it: nothing to write
+        const done = await writeSequenceFile(target, byFormat[own.id], patched && patched.bytes);
         if (done === true) return { name: path.basename(target), path: target, format: own.id };
         if (done !== 'copy') return null;
       }

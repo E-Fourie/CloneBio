@@ -17,6 +17,7 @@ temporary folders is touched. `CLONEBIO_E2E_KEEP=1` keeps the folders for a look
 | `state-restart` | folder benches and settings come back after a restart; a restored tab is read from its file again |
 | `folder-live` | paged listing, files added or renamed by another program shown without a refresh, clean tab reloaded, nothing created in the folder |
 | `drafts-recovery` | a new document becomes a draft file, edits to an existing file become a recovery copy, the quit question, restore at start, Save removes both, a changed file asks |
+| `ids-save` | opening changes no byte; the first Save adds one identifier line (Windows line ends kept); a second Save and a Save of a file that has one write nothing; FASTA stays plain; a copy is marked, asked about and given its own identifier with `clonebio_parent`; a renamed open file is followed with its pin; a file moved to another folder while the app is closed is found again by its identifier |
 | `upgrade` | the previous release (git revision 3e68c55) is run first and leaves its session in the browser's storage; this version then rescues it into `Documents/CloneBio/Recovered`, keeps the old keys, and a second start changes nothing |
 
 Not covered here (needs a real Windows machine): the portable exe, locked files, long paths, OneDrive placeholders.

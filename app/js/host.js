@@ -121,6 +121,8 @@
     // unsaved work kept as files (desktop only; in a plain browser nothing is kept)
     drafts: native && native.draftsWrite ? { write: a => native.draftsWrite(a), discard: p => native.draftsDiscard(p), folder: () => native.draftsFolder() } : null,
     recovery: native && native.recoveryWrite ? { write: a => native.recoveryWrite(a), clear: p => native.recoveryClear(p), shelve: p => native.recoveryShelve(p), scan: () => native.recoveryScan() } : null,
+    // identifiers (desktop only): is another file a copy of this one, and where is a sequence now
+    identity: native && native.identityCheck ? { check: q => native.identityCheck(q), resolve: q => native.identityResolve(q) } : null,
     setDirty: native && native.setDirty ? info => native.setDirty(info) : () => {},
     onSaveAll: native && native.onSaveAll ? cb => native.onSaveAll(cb) : () => {},
     onFlushDrafts: native && native.onFlushDrafts ? cb => native.onFlushDrafts(cb) : () => {},
