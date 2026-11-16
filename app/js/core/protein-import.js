@@ -9,7 +9,7 @@
 // The network call itself is in electron/protein-fetch.js, runs only when the person asks, and goes through a confirmation box like
 // the online sequence search. Reading is tested with saved sample records in test/fixtures/protein-import/ (no network in tests).
 // The record's source is kept: it is written into the document's comment, so it travels in the GenPept file the person saves.
-// Formats read: GenPept (GenBank layout for proteins), FASTA, and the UniProt text layout (ID, AC, DE, OS, SQ lines).
+// Formats read: GenPept (GenBank layout for proteins), FASTA, and the keyed text layout (ID, AC, DE, OS, SQ lines).
 (function (root, factory) {
   const formats = (typeof module === 'object' && module.exports) ? require('./formats.js') : root.CloneBio.formats;
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
@@ -21,7 +21,7 @@
   const KINDS = [
     ['RefSeq protein', /^(NP|XP|YP|WP|AP)_\d{6,9}(\.\d+)?$/],
     ['GenBank protein', /^[A-Z]{3}\d{5,7}(\.\d+)?$/],
-    ['UniProt accession', /^([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})(\.\d+)?$/]
+    ['Two-letter-keyed accession', /^([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})(\.\d+)?$/]
   ];
 
   function checkAccession(text) {
@@ -39,8 +39,8 @@
     return { host: HOST, params, url: HOST + '?' + Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&') };
   }
 
-  // UniProt text layout: ID line (name, status, length), AC line (accessions), DE lines (names), OS (organism), SQ then the sequence lines until //.
-  function parseUniprot(text) {
+  // keyed text layout: ID line (name, status, length), AC line (accessions), DE lines (names), OS (organism), SQ then the sequence lines until //.
+  function parseKeyed(text) {
     const lines = text.split(/\r?\n/);
     const id = /^ID {3}(\S+)\s+(.*?);?\s*(\d+) AA\.?/.exec(lines.find(l => /^ID {3}/.test(l)) || '');
     if (!id) return null;
@@ -64,11 +64,11 @@
     if (/^\s*(Error|ERROR)\b|Cannot process ID list|Nothing has been found/i.test(s.slice(0, 300)) && !/^\s*(LOCUS|>|ID {3})/m.test(s.slice(0, 300))) throw new Error('The database did not find that record.');
     let doc, format, accession = c.accession || '', organism = '', description = '';
     if (/^ID {3}\S+.*\d+ AA\./m.test(s.slice(0, 2000))) {
-      const u = parseUniprot(s);
-      if (!u || !u.seq) throw new Error('This UniProt-style record has no sequence.');
+      const u = parseKeyed(s);
+      if (!u || !u.seq) throw new Error('This keyed-line-style record has no sequence.');
       if (u.declared && u.declared !== u.seq.length) warnings.push('The record says ' + u.declared + ' residues but ' + u.seq.length + ' were read.');
       doc = formats.makeDoc({ name: u.name, molecule: 'protein', seq: u.seq, circular: false, features: [] });
-      format = 'UniProt text'; accession = accession || u.accession; organism = u.organism; description = u.description;
+      format = 'keyed text'; accession = accession || u.accession; organism = u.organism; description = u.description;
     } else {
       const r = formats.parse(c.fileName || 'record.txt', new TextEncoder().encode(s));
       if (!r.docs.length) throw new Error('No sequence was found in this record.');

@@ -12,8 +12,8 @@
 (function (root) {
   const sets = [
     {
-      id: 'expasy', name: 'Bjellqvist (ExPASy)', status: 'verified', checkedOn: '2026-11-12',
-      source: 'Bjellqvist B et al. (1993) Electrophoresis 14:1023-1031; end values depending on the end residue from Bjellqvist B et al. (1994) Electrophoresis 15:529-539; as tabulated in the ExPASy ProtParam and Biopython tables already held in protein-constants.js',
+      id: 'bjellqvist', name: 'Bjellqvist', status: 'verified', checkedOn: '2026-11-12',
+      source: 'Bjellqvist B et al. (1993) Electrophoresis 14:1023-1031; end values depending on the end residue from Bjellqvist B et al. (1994) Electrophoresis 15:529-539; as tabulated in the published tables already held in protein-constants.js',
       note: 'The same table the program has always used for its pI. Checked by test against protein-constants.js and against the independent bisection in protein.js.',
       nterm: 7.5, cterm: 3.55, side: { K: 10.0, R: 12.0, H: 5.98, D: 4.05, E: 4.45, C: 9.0, Y: 10.0 },
       ntermByResidue: { A: 7.59, M: 7.0, S: 6.93, P: 8.36, T: 6.82, V: 7.44, E: 7.7 }, ctermByResidue: { D: 4.55, E: 4.75 }

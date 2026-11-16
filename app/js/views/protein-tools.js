@@ -110,7 +110,7 @@
 
     function importer() {
       const have = Host && Host.proteinFetch;
-      return '<h3>Import a protein</h3><p class="cl-help">' + (have ? 'Type an accession and press the button. <b>This sends the accession, and nothing else, over the internet to NCBI\'s protein database.</b> You are asked to agree first. ' : 'Fetching by accession is available in the desktop app. ') + 'Or paste a record (GenPept, FASTA or UniProt text) below. The source is kept in the document\'s comment.</p>' +
+      return '<h3>Import a protein</h3><p class="cl-help">' + (have ? 'Type an accession and press the button. <b>This sends the accession, and nothing else, over the internet to NCBI\'s protein database.</b> You are asked to agree first. ' : 'Fetching by accession is available in the desktop app. ') + 'Or paste a record (GenPept, FASTA or keyed text) below. The source is kept in the document\'s comment.</p>' +
         (have ? '<div class="cl-grid"><label>Accession<input class="wb-search" data-t="acc" placeholder="NP_000509.1" value="' + esc(st.acc) + '"></label></div><div class="cl-actions"><button type="button" data-act="fetch"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Asking NCBI…' : 'Fetch from NCBI…') + '</button></div>' : '') +
         '<label class="cl-wide">Pasted record<textarea class="wb-search" rows="4" data-t="paste" style="width:100%" placeholder="LOCUS ... or &gt;name ...">' + esc(st.paste) + '</textarea></label><div class="cl-actions"><button type="button" data-act="paste">Open the pasted record</button></div>' +
         (st.msg ? '<p class="' + (st.err ? 'bl-error' : 'cl-note') + '">' + esc(st.msg) + '</p>' : '');

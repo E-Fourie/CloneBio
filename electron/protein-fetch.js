@@ -1,4 +1,4 @@
-// Fetches one protein record from NCBI's public protein database (Entrez efetch). Like online BLAST (blast.js) this runs only in the main
+// Fetches one protein record from NCBI's public protein database (Entrez efetch). Like the existing online search this runs only in the main
 // process, only after the person has pressed a button and agreed in a confirmation box (see main.js), and sends one accession and the tool name.
 // NCBI asks for no more than three requests a second without a key and for the tool to be named; one request per press is far below that.
 const I = require('../app/js/core/protein-import.js');

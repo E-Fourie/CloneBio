@@ -116,7 +116,7 @@ test('P4 every protease rule names a source and a status; none is marked verifie
 });
 
 // ── P7 ──
-test('P7 accessions: RefSeq, GenBank and UniProt forms are accepted, case and version handled, anything else is refused in plain words', () => {
+test('P7 accessions: RefSeq, GenBank and keyed-line forms are accepted, case and version handled, anything else is refused in plain words', () => {
   for (const a of ['NP_000509.1', 'np_000509', 'XP_011520001.2', 'WP_000000001.1', 'AAA12345.1', 'P68871', 'Q8N726', 'A0A024R161']) assert.ok(I.checkAccession(a).ok, a);
   assert.strictEqual(I.checkAccession(' np_000509.1 ').accession, 'NP_000509.1');
   for (const a of ['', 'hello world', 'NM_000518.5', '12345', 'NP_1', 'NP_000509.1 NP_000510.1', "NP_000509.1';drop"]) assert.ok(!I.checkAccession(a).ok, a);
@@ -142,11 +142,11 @@ test('P7 a GenPept record is read, its source is stored in the comment, and the 
   assert.strictEqual(back.seq, r.doc.seq);
 });
 
-test('P7 FASTA and UniProt-layout records are read; pasting is labelled as pasted and names no web address', () => {
+test('P7 FASTA and keyed-line-layout records are read; pasting is labelled as pasted and names no web address', () => {
   const f = I.parseRecord(fx('hbb.fasta'), { accession: 'NP_000509.1', via: 'pasted' });
   assert.strictEqual(f.doc.seq.length, 147); assert.strictEqual(f.source.format, 'FASTA'); assert.strictEqual(f.source.via, 'pasted');
   assert.ok(!/eutils/.test(f.doc.meta.comment)); assert.match(f.doc.meta.comment, /from pasted text/);
-  const u = I.parseRecord(fx('hbb.uniprot.txt'), { via: 'pasted' });
+  const u = I.parseRecord(fx('hbb.keyed.txt'), { via: 'pasted' });
   assert.strictEqual(u.doc.seq.length, 147); assert.strictEqual(u.source.accession, 'P68871');
   assert.strictEqual(u.source.organism, 'Homo sapiens (Human)'); assert.strictEqual(u.source.description, 'Hemoglobin subunit beta');
   assert.strictEqual(u.doc.seq, f.doc.seq);

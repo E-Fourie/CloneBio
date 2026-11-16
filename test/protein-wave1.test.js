@@ -59,7 +59,7 @@ test('P2 pK sets: each has a source; one marked verified needs a check date; unv
     else assert.strictEqual(s.checkedOn, null, s.id + ' is unverified and must not carry a check date');
     for (const k of ['K', 'R', 'H', 'D', 'E', 'C', 'Y']) assert.ok(Number.isFinite(s.side[k]), s.id + ' ' + k);
   }
-  const ex = SETS.find(s => s.id === 'expasy');
+  const ex = SETS.find(s => s.id === 'bjellqvist');
   assert.strictEqual(ex.nterm, D.posPK.Nterm); assert.strictEqual(ex.cterm, D.negPK.Cterm);
   for (const k of ['K', 'R', 'H']) assert.strictEqual(ex.side[k], D.posPK[k]);
   for (const k of ['D', 'E', 'C', 'Y']) assert.strictEqual(ex.side[k], D.negPK[k]);
@@ -84,7 +84,7 @@ test('P2 pI of Gly-Gly with N-end pK 8 and C-end pK 4 is 6, the mean of the two 
 });
 
 test('P2 the verified set gives the same pI as the program’s existing calculation, and the curve falls with pH', () => {
-  near(H.isoelectricPoint(HBB, 'expasy'), P.isoelectricPoint(HBB), 1e-3);
+  near(H.isoelectricPoint(HBB, 'bjellqvist'), P.isoelectricPoint(HBB), 1e-3);
   const c = H.curve(HBB, { step: 0.5 });
   assert.strictEqual(c.pH[0], 0); assert.strictEqual(c.pH[c.pH.length - 1], 14);
   for (const s of c.series) { for (let i = 1; i < s.charge.length; i++) assert.ok(s.charge[i] <= s.charge[i - 1] + 1e-12, s.id + ' not falling'); assert.ok(s.charge[0] > 0 && s.charge[s.charge.length - 1] < 0); }
@@ -99,8 +99,8 @@ test('P2 the pI range spans the sets, carries each set’s status, and a disulfi
   assert.strictEqual(r.verified.n, 1); assert.strictEqual(r.verified.min, r.verified.max);
   assert.ok(r.min > 5 && r.max < 9, 'beta-globin is near neutral: ' + r.min + ' to ' + r.max);
   // two Cys: with the pair in a disulfide the Cys term is gone, so the charge at high pH is less negative
-  assert.ok(H.charge('ACCA', 12, 'expasy', { disulfides: 1 }) > H.charge('ACCA', 12, 'expasy'));
-  assert.ok(Number.isNaN(H.isoelectricPoint('', 'expasy')));
+  assert.ok(H.charge('ACCA', 12, 'bjellqvist', { disulfides: 1 }) > H.charge('ACCA', 12, 'bjellqvist'));
+  assert.ok(Number.isNaN(H.isoelectricPoint('', 'bjellqvist')));
 });
 
 // ── P3 ──

@@ -19,7 +19,7 @@ Non-goals. No structure prediction, no machine learning (owner decision, Novembe
 | Several reads | Only the alignment tab (reads against one reference, a table of differences); no contig, no consensus, no verdict, no coverage | `app/js/views/alignment-tab.js`, `app/js/core/align.js` (`readAgainstReference`) |
 | Protein properties | Mass, pI (one pK set), extinction (reduced and all-oxidised), GRAVY, instability, aliphatic index, hydropathy plot | `app/js/core/protein.js`, `app/js/data/protein-constants.js`, `app/js/views/protein-pane.js` |
 | Residue masses | A table of free amino-acid masses; no element masses, no modifications, no digests | `app/js/data/protein-constants.js` |
-| Importing a protein | Open a file or paste a sequence; no source recorded; the only online service is BLAST through a confirmation box | `app/js/core/formats.js`, `electron/blast.js`, `electron/main.js` (`blast:run`) |
+| Importing a protein | Open a file or paste a sequence; no source recorded; the only online service is the online search through a confirmation box | `app/js/core/formats.js`, the online-search host file, `electron/main.js` (the search channel) |
 | Gel size of a protein | None (the gel tab is for DNA) | `app/js/core/gel.js` |
 
 ## 3 Requirements
@@ -48,7 +48,7 @@ Non-goals. No structure prediction, no machine learning (owner decision, Novembe
 - **P2 MUST** Charge against pH and pI are shown across several pK sets, each with name, source, status. A set marked verified must have a source and a check date (test). The pI is shown as a range with the spread; disulfide Cys carry no charge.
 - **P3 MUST** Instability (Guruprasad 1990, 40 threshold), aliphatic (Ikai 1980) and GRAVY (Kyte and Doolittle 1982) are returned with sources; helical wheel positions (default 100 degrees per residue) and hydrophobic moment (Eisenberg, Weiss and Terwilliger 1982) with a sliding scan for the most amphipathic stretch. Two Ile 100 degrees apart give 4.5 x 2 cos 50 = 5.785 (hand-worked in the test).
 - **P4 MUST** Cleavage-site finder and digest for 14 protease or chemical rules with proline-rule handling (blocked sites are shown, not hidden), missed cleavages, length limits, fixed Cys alkylation, monoisotopic and average masses from element counts, and m/z for charges. Intact mass with modifications (19 changes by formula), disulfides, start Met removal, C-terminal amide, warnings when more sites are asked for than exist. A digest's pieces sum to the whole plus one water per cut (test).
-- **P7 MUST** An accession is checked (RefSeq, GenBank protein, UniProt forms). The request is one URL holding the accession and tool name. The call goes through `protein:fetch` in the main process, behind a native confirmation box in the style of the BLAST one, and the page cannot press it. Records (GenPept, FASTA, UniProt text) are parsed with saved samples; the source (database, accession, retrieved date, format, address) is written into the document comment and survives saving as GenPept. Pasting a record is the fallback and is labelled as pasted. No network in tests.
+- **P7 MUST** An accession is checked (RefSeq, GenBank protein, keyed-line forms). The request is one URL holding the accession and tool name. The call goes through `protein:fetch` in the main process, behind a native confirmation box in the style of the existing online-search one, and the page cannot press it. Records (GenPept, FASTA, keyed text) are parsed with saved samples; the source (database, accession, retrieved date, format, address) is written into the document comment and survives saving as GenPept. Pasting a record is the fallback and is labelled as pasted. No network in tests.
 - **P15 MUST** A size estimate uses mass with modifications (and a glycan range from N-X-S/T sites at an adjustable mass per glycan) and flags known anomalies with the rule behind each: acidic (slower), basic (possible slower), membrane-like (Kyte and Doolittle window of 19 averaging at least 1.6, faster), very hydrophobic, proline rich, glycosylation (smear), phosphorylation, lipids, unreduced Cys, under 10 kDa. A straight-line calibration of log10 size against mobility is provided (Weber and Osborn 1969).
 
 ## 4 Design
@@ -75,7 +75,7 @@ Dye-blob and mixed-peak thresholds are heuristics tuned on synthetic traces only
 2. Plasmid verification default: depth 1 at Q20 on one strand, as shipped, or require both strands (a stricter default)?
 3. Planner defaults (read start 40, reliable length 700, Tm 52 to 64): do they match your sequencing provider's reads?
 4. Show the UNVERIFIED pK sets by default, or only the verified one until the others are checked?
-5. Import source: NCBI protein only (as built), or also the UniProt web service (a second host in the privacy statement)?
+5. Import source: NCBI protein only (as built), or also the second protein service (a second host in the privacy statement)?
 6. Gel flags: show them always, or only after a first click, to avoid noise on ordinary proteins?
 
 ## 9 Unverified, stated plainly

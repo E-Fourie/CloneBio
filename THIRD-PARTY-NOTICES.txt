@@ -1079,6 +1079,14 @@ The terms column uses CloneBio's own vocabulary: public-domain (a published tabl
     source: Henikoff S, Henikoff JG. Proc Natl Acad Sci USA 89:10915, 1992 (BLOSUM62, the standard published table)
     terms: public-domain
     basis: A published numeric table (the spec 03 example classes it this way). The owner's reading, not legal advice.
+- mass-data [matrix] app/js/data/mass-data.js
+    source: Atomic masses (Audi G, Wapstra AH, Thibault C. Nucl Phys A 729:337, 2003; Wieser ME. Pure Appl Chem 78:2051, 2006; Mohr PJ et al. Rev Mod Phys 88:035009, 2016), residue formulae and modification formulae from chemistry. Written from the author's recollection, not yet compared with the printed tables
+    terms: public-domain
+    basis: Physical constants and chemical formulae are facts, not creative expression. The owner's reading, not legal advice.
+- pka-sets [matrix] app/js/data/pka-sets.js
+    source: Published sets of pK values (Bjellqvist 1993 and 1994; an open-suite iep table; textbook values; Sillero and Ribeiro 1989; Grimsley, Scholtz and Pace 2009). Every set except the first is marked UNVERIFIED in the file and in the program
+    terms: public-domain
+    basis: Published numeric measurements are facts. The owner's reading, not legal advice.
 - protein-constants [matrix] app/js/data/protein-constants.js
     source: Published residue masses, pK values, Kyte-Doolittle hydropathy (1982), dipeptide instability weights (Guruprasad 1990), extinction coefficients (Pace 1995), aliphatic index (Ikai 1980); see NOTICE.md
     terms: unknown (to verify)
@@ -1087,3 +1095,7 @@ The terms column uses CloneBio's own vocabulary: public-domain (a published tabl
     source: SantaLucia J Jr. Proc Natl Acad Sci USA 95:1460, 1998 (unified nearest-neighbour parameters, table 1); salt correction of von Ahsen N et al., Clin Chem 47:1956, 2001
     terms: public-domain
     basis: Published numeric parameters. The owner's reading, not legal advice.
+- ligation-data [data] app/js/data/ligation-data.js
+    source: Structural placeholder written for CloneBio (three pair weights, UNVERIFIED). The measured table of Potapov et al., ACS Synth Biol 7:2665, 2018 is not included.
+    terms: author-own
+    basis: No third-party data is included; the file only names the paper it is meant to hold.
