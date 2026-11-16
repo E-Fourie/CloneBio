@@ -1,25 +1,27 @@
 // The trace viewer: the four fluorescence traces of a Sanger read with the base calls above their peaks and a quality
 // bar for each base. Scroll sideways, zoom, turn channels off, view the reverse complement, and trim the weak ends.
 //
-//   const v = CloneBio.views.createTraceView(host, { trace, name, openDoc(doc), compare(), getReferences() -> [{ label, seq }] });
+//   const v = CloneBio.views.createTraceView(host, { trace, name, openDoc(doc), compare(), getReferences() -> [{ label, seq }], trimState: { window } });
+// The window of bases to trust is automatic until a start and end are typed; it is kept in `trimState.window` so other tabs (the Sanger reads tab) use it.
+// Dye blobs can be hidden and mixed peaks marked with their ambiguity codes.
 // With a reference chosen, the called bases are aligned to it and every difference is marked on the read and listed with its quality.
 //   v.refresh();  v.destroy();
 (function (root) {
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
-  const dna = CB.dna, abif = CB.abif;
+  const dna = CB.dna, abif = CB.abif, QC = CB.traceqc;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const COLORS = { A: '#2d9d57', C: '#2f6fd6', G: 'var(--ink)', T: '#d9463f' };   // G is drawn in the text colour so it shows in both themes
   const HEIGHT = 300, QBAR = 28, TOP = 46;
 
   function createTraceView(host, options) {
     const base = options.trace;
-    const state = { scale: 1.6, channels: { A: true, C: true, G: true, T: true }, reverse: false, minQ: 20, selected: -1, showQ: true, w: 800, ref: -1, refs: [], diffs: [], status: [], refNote: '' };
+    const state = { scale: 1.6, channels: { A: true, C: true, G: true, T: true }, reverse: false, minQ: 20, selected: -1, showQ: true, w: 800, ref: -1, refs: [], diffs: [], status: [], refNote: '', win: (options.trimState && options.trimState.window) || null, mask: true, mixedOn: false, blobs: [], mixed: null };
     host.textContent = '';
     const el = document.createElement('div');
     el.className = 'tv';
     host.appendChild(el);
-    el.innerHTML = '<div class="tv-head"></div><div class="tv-bar"></div><div class="tv-scroll" tabindex="0" aria-label="Sequencing trace"><div class="tv-spacer"><canvas class="tv-canvas"></canvas></div></div><div class="tv-info" aria-live="polite"></div><div class="tv-diffs"></div>';
-    const head = el.querySelector('.tv-head'), bar = el.querySelector('.tv-bar'), scroller = el.querySelector('.tv-scroll'), spacer = el.querySelector('.tv-spacer'), canvas = el.querySelector('canvas'), info = el.querySelector('.tv-info'), diffsEl = el.querySelector('.tv-diffs');
+    el.innerHTML = '<div class="tv-head"></div><div class="tv-bar"></div><div class="tv-scroll" tabindex="0" aria-label="Sequencing trace"><div class="tv-spacer"><canvas class="tv-canvas"></canvas></div></div><div class="tv-info" aria-live="polite"></div><div class="tv-diffs"></div><div class="tv-mixed"></div>';
+    const head = el.querySelector('.tv-head'), bar = el.querySelector('.tv-bar'), scroller = el.querySelector('.tv-scroll'), spacer = el.querySelector('.tv-spacer'), canvas = el.querySelector('canvas'), info = el.querySelector('.tv-info'), diffsEl = el.querySelector('.tv-diffs'), mixedEl = el.querySelector('.tv-mixed');
     const ctx = canvas.getContext('2d');
 
     // the read as shown: turned round when "reverse complement" is on
@@ -33,12 +35,25 @@
       };
     }
     let cur = shown();
-    const region = () => abif.goodRegion(cur.quality, state.minQ, 10);
+    // The window of bases to trust. Automatic (from quality) until the person types their own; kept in the original read's direction so turning the read round keeps it.
+    function region() {
+      const n = cur.bases.length;
+      const o = { minQ: state.minQ, maskBlobs: false };
+      if (state.win) { o.from = state.reverse ? n - state.win.to : state.win.from; o.to = state.reverse ? n - state.win.from : state.win.to; }
+      const t = QC.trim(cur, o);
+      return { from: t.from, to: t.to, manual: t.manual, auto: t.auto };
+    }
+    function setWindow(fromShown, toShown) {
+      const n = cur.bases.length, a = Math.max(0, Math.min(n, fromShown)), b = Math.max(a, Math.min(n, toShown));
+      state.win = state.reverse ? { from: n - b, to: n - a } : { from: a, to: b };
+      if (options.trimState) options.trimState.window = state.win;
+    }
+    const inBlob = k => state.mask && state.blobs.some(b => k >= b.from && k < b.to);
 
     function drawHeader() {
       const r = region(), n = cur.bases.length;
       head.innerHTML = '<b>' + esc(options.name || base.name || 'Trace') + '</b> · ' + n.toLocaleString('en-US') + ' bases · ' + base.length.toLocaleString('en-US') + ' scan points' +
-        (base.instrument ? ' · ' + esc(base.instrument) : '') + ' · reliable part: bases ' + (r.to > r.from ? (r.from + 1) + '–' + r.to + ' (' + (r.to - r.from) + ')' : 'none at Q' + state.minQ);
+        (base.instrument ? ' · ' + esc(base.instrument) : '') + ' · ' + (r.manual ? 'your window' : 'reliable part') + ': bases ' + (r.to > r.from ? (r.from + 1) + '–' + r.to + ' (' + (r.to - r.from) + ')' : 'none at Q' + state.minQ) + (state.mask && state.blobs.length ? ' · ' + state.blobs.length + ' dye blob' + (state.blobs.length === 1 ? '' : 's') + ' hidden' : '') + (state.mixed ? ' · ' + state.mixed.calls.length + ' mixed position' + (state.mixed.calls.length === 1 ? '' : 's') : '');
     }
     function drawBar() {
       bar.innerHTML = ['A', 'C', 'G', 'T'].map(c => '<label class="wb-check tv-ch" style="color:' + COLORS[c] + '"><input type="checkbox" data-ch="' + c + '"' + (state.channels[c] ? ' checked' : '') + '> ' + c + '</label>').join('') +
@@ -47,6 +62,11 @@
         '<label class="wb-check"><input type="checkbox" data-rev' + (state.reverse ? ' checked' : '') + '> Reverse complement</label>' +
         '<label class="wb-check"><input type="checkbox" data-q' + (state.showQ ? ' checked' : '') + '> Quality</label>' +
         '<label class="tv-zoom">Reliable at Q <input class="wb-search tv-q" type="number" min="1" max="60" data-minq value="' + state.minQ + '"></label>' +
+        '<label class="tv-zoom">Window from <input class="wb-search tv-q" type="number" min="1" data-winfrom value="' + (region().from + 1) + '" aria-label="First base of the window"></label>' +
+        '<label class="tv-zoom">to <input class="wb-search tv-q" type="number" min="1" data-winto value="' + region().to + '" aria-label="Last base of the window"></label>' +
+        '<button type="button" data-act="win-auto"' + (state.win ? '' : ' disabled') + '>Automatic window</button>' +
+        '<label class="wb-check"><input type="checkbox" data-mask' + (state.mask ? ' checked' : '') + '> Hide dye blobs</label>' +
+        '<label class="wb-check"><input type="checkbox" data-mixed' + (state.mixedOn ? ' checked' : '') + '> Mark mixed peaks</label>' +
         '<button type="button" data-act="open-all">Open all bases as a sequence</button><button type="button" data-act="open-good">Open reliable part</button>' + (options.compare ? '<button type="button" data-act="compare">Compare with a sequence…</button>' : '');
     }
 
@@ -119,6 +139,13 @@
       const xr0 = (cur.peaks[r.from] || 0) * s - left, xr1 = (cur.peaks[Math.max(r.from, r.to - 1)] || 0) * s - left;
       if (r.to > r.from) { if (xr0 > 0) ctx.fillRect(0, 0, Math.min(w, xr0), HEIGHT); if (xr1 < w) ctx.fillRect(Math.max(0, xr1), 0, w - Math.max(0, xr1), HEIGHT); }
       else ctx.fillRect(0, 0, w, HEIGHT);
+      // dye blobs (hidden from every count) are hatched
+      if (state.mask) for (const b of state.blobs) {
+        const xa = (cur.peaks[b.from] || 0) * s - left - 6, xb = (cur.peaks[Math.max(b.from, b.to - 1)] || 0) * s - left + 6;
+        if (xb < 0 || xa > w) continue;
+        ctx.fillStyle = 'rgba(154,95,192,.16)'; ctx.fillRect(xa, 0, xb - xa, HEIGHT);
+        ctx.fillStyle = muted; ctx.font = '10px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('dye blob', Math.max(2, xa + 2), 12); ctx.textAlign = 'center';
+      }
       // traces: scaled so the tallest peak in view fills the height
       const base0 = HEIGHT - 8, plotH = HEIGHT - TOP - QBAR - 20;
       let top = 1;
@@ -133,6 +160,7 @@
       }
       // base letters, quality bars and numbers
       ctx.textAlign = 'center'; ctx.font = '600 13px ui-monospace, Menlo, Consolas, monospace';
+      const mixedAt = new Map(state.mixed ? state.mixed.calls.map(c => [c.index, c.code]) : []);
       for (let k = 0; k < cur.bases.length; k++) {
         const p = cur.peaks[k]; if (p < x0 - 8 || p > x1 + 8) continue;
         const x = p * s - left, b = cur.bases[k];
@@ -145,13 +173,23 @@
         if (st === 'mm' || st === 'ins') { ctx.fillStyle = st === 'mm' ? 'rgba(224,90,90,.30)' : 'rgba(154,95,192,.30)'; ctx.fillRect(x - 8, TOP - 6, 16, 18); }
         if (st === 'del') { ctx.fillStyle = 'rgba(138,138,138,.45)'; ctx.fillRect(x - 9, TOP - 6, 2, 18); }
         ctx.fillStyle = colorOf(b) || ink;
-        ctx.fillText(b, x, TOP + 8);
+        ctx.fillText(inBlob(k) ? 'N' : b, x, TOP + 8);
+        if (state.mixed && mixedAt.has(k)) { ctx.fillStyle = css('--accent'); ctx.fillText(mixedAt.get(k), x, TOP + 38); ctx.fillRect(x - 5, TOP + 12, 10, 2); ctx.fillStyle = colorOf(b) || ink; }
         if (k === state.selected) { ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2; ctx.strokeRect(x - 7, TOP - 6, 14, 18); }
         if ((k + 1) % 10 === 0) { ctx.fillStyle = muted; ctx.font = '10px system-ui, sans-serif'; ctx.fillText(String(k + 1), x, TOP + 24); ctx.font = '600 13px ui-monospace, Menlo, Consolas, monospace'; }
       }
     }
 
-    function redraw() { cur = shown(); compare(); drawDiffs(); drawHeader(); size(); paint(); }
+    function analyse() { state.blobs = state.mask ? QC.findBlobs(cur) : []; state.mixed = state.mixedOn ? QC.mixedPeaks(cur) : null; }
+    function drawMixed() {
+      if (!state.mixed) { mixedEl.textContent = ''; return; }
+      const m = state.mixed, r = region(), inWin = m.calls.filter(c => c.index >= r.from && c.index < r.to);
+      let h = '<p class="fd-note">' + inWin.length + ' mixed position' + (inWin.length === 1 ? '' : 's') + ' inside the window (a second peak at least ' + Math.round(m.thresholds.ratio * 100) + '% as tall as the main one). Each is written as its ambiguity code when you open the bases as a sequence. A run of them usually means two templates or an insertion or deletion in one copy, not separate changes.' +
+        (m.regions.length ? ' Stretches: ' + m.regions.map(x => (x.from + 1) + '–' + x.to).join(', ') + '.' : '') + '</p>';
+      if (inWin.length) h += '<table class="wb-table"><thead><tr><th>Base</th><th>Called</th><th>Code</th><th>Peaks</th><th>Second peak</th><th>Quality</th></tr></thead><tbody>' + inWin.slice(0, 300).map(c => '<tr class="tv-diff" data-k="' + c.index + '" tabindex="0"><td>' + (c.index + 1) + '</td><td>' + c.called + '</td><td>' + c.code + '</td><td>' + c.set.join('/') + '</td><td>' + Math.round(c.ratio * 100) + '% of the main</td><td>' + c.quality + '</td></tr>').join('') + '</tbody></table>';
+      mixedEl.innerHTML = h;
+    }
+    function redraw() { cur = shown(); analyse(); compare(); drawDiffs(); drawMixed(); drawHeader(); size(); paint(); }
     function select(k) {
       state.selected = k;
       if (k >= 0) {
@@ -162,6 +200,7 @@
     }
 
     // ── events ──
+    mixedEl.addEventListener('click', e => { const tr = e.target.closest('.tv-diff'); if (!tr) return; const k = Number(tr.dataset.k); select(k); scroller.scrollLeft = Math.max(0, cur.peaks[k] * state.scale - state.w / 2); });
     diffsEl.addEventListener('click', e => {
       const tr = e.target.closest('.tv-diff'); if (!tr) return;
       const k = Number(tr.dataset.k); select(k);
@@ -185,7 +224,7 @@
     bar.addEventListener('input', e => {
       const t = e.target;
       if (t.hasAttribute('data-zoom')) { const mid = (scroller.scrollLeft + state.w / 2) / state.scale; state.scale = Number(t.value); size(); scroller.scrollLeft = mid * state.scale - state.w / 2; paint(); }
-      else if (t.hasAttribute('data-minq')) { state.minQ = Math.max(1, Math.min(60, Number(t.value) || 20)); drawHeader(); paint(); }
+      else if (t.hasAttribute('data-minq')) { state.minQ = Math.max(1, Math.min(60, Number(t.value) || 20)); drawHeader(); drawMixed(); paint(); }
     });
     bar.addEventListener('change', e => {
       const t = e.target;
@@ -193,16 +232,31 @@
       else if (t.hasAttribute('data-rev')) { state.reverse = t.checked; state.selected = -1; redraw(); scroller.scrollLeft = 0; select(-1); }
       else if (t.hasAttribute('data-q')) { state.showQ = t.checked; paint(); }
       else if (t.hasAttribute('data-ref')) { state.ref = Number(t.value); redraw(); }
+      else if (t.hasAttribute('data-winfrom') || t.hasAttribute('data-winto')) {
+        const r = region(), f = bar.querySelector('[data-winfrom]'), e2 = bar.querySelector('[data-winto]');
+        const a = Number(f.value), b = Number(e2.value);
+        setWindow(Number.isFinite(a) ? a - 1 : r.from, Number.isFinite(b) ? b : r.to);
+        drawBar(); drawHeader(); drawMixed(); paint();
+      }
+      else if (t.hasAttribute('data-mask')) { state.mask = t.checked; redraw(); }
+      else if (t.hasAttribute('data-mixed')) { state.mixedOn = t.checked; redraw(); }
     });
     bar.addEventListener('click', e => {
       const b = e.target.closest('[data-act]');
       if (!b) return;
       const name = options.name || base.name || 'Trace';
       if (b.dataset.act === 'compare') options.compare();
+      else if (b.dataset.act === 'win-auto') { state.win = null; if (options.trimState) options.trimState.window = null; drawBar(); drawHeader(); drawMixed(); paint(); }
       else {
         const r = b.dataset.act === 'open-good' ? region() : { from: 0, to: cur.bases.length };
         if (!(r.to > r.from)) { info.textContent = 'No reliable part at Q' + state.minQ + '. Lower the quality level or open all the bases.'; return; }
-        options.openDoc({ name: name + (b.dataset.act === 'open-good' ? ' (reliable part)' : ' (called bases)') + (state.reverse ? ' rc' : ''), molecule: 'DNA', seq: cur.bases.slice(r.from, r.to).replace(/[^ACGTRYSWKMBDHVN]/g, 'N'), circular: false, features: [] });
+        options.openDoc({ name: name + (b.dataset.act === 'open-good' ? ' (reliable part)' : ' (called bases)') + (state.reverse ? ' rc' : ''), molecule: 'DNA', seq: (() => {
+          // blob bases become N; with mixed peaks marked, each mixed position is written as its ambiguity code
+          const codes = new Map(state.mixed ? state.mixed.calls.map(c => [c.index, c.code]) : []);
+          let sq = '';
+          for (let k = r.from; k < r.to; k++) sq += inBlob(k) ? 'N' : codes.get(k) || cur.bases[k];
+          return sq.replace(/[^ACGTRYSWKMBDHVN]/g, 'N');
+        })(), circular: false, features: [] });
       }
     });
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { size(); paint(); }) : null;

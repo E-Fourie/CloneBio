@@ -153,6 +153,8 @@
     openUpdatePage: native && native.openUpdatePage ? url => native.openUpdatePage(url) : () => {},
     // online BLAST (desktop only)
     blast: native && native.blastRun ? { run: q => native.blastRun(q), cancel: () => native.blastCancel(), onProgress: cb => native.onBlastProgress(cb) } : null,
+    // protein record by accession (desktop only; the confirmation box is in the main process)
+    proteinFetch: native && native.proteinFetch ? acc => native.proteinFetch(acc) : null,
     bam: native && native.bamChoose ? { choose: () => native.bamChoose(), analyze: q => native.bamAnalyze(q) } : null,
     openFolder: pickFolder,
     isDesktop: !!native,

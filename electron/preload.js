@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('cloneBioHost', {
   blastRun: q => ipcRenderer.invoke('blast:run', q),
   blastCancel: () => ipcRenderer.send('blast:cancel'),
   onBlastProgress: cb => { const f = (_e, p) => cb(p); ipcRenderer.on('blast:progress', f); return () => ipcRenderer.removeListener('blast:progress', f); },
+  proteinFetch: accession => ipcRenderer.invoke('protein:fetch', accession),
   bamChoose: () => ipcRenderer.invoke('bam:choose'),
   bamOpen: p => ipcRenderer.invoke('bam:open', p),
   pathForFile: f => { try { return webUtils.getPathForFile(f); } catch (_) { return ''; } },

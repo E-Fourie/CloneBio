@@ -276,6 +276,7 @@ function buildMenu() {
           item('TA / blunt', 'cloning-ends')
         ] },
         item('Alignment', 'new-alignment', 'CmdOrCtrl+Shift+A'),
+        item('Sanger Reads…', 'new-sanger'),
         { type: 'separator' },
         item('BLAST This Sequence…', 'view-blast')
       ]
@@ -387,6 +388,19 @@ ipcMain.handle('blast:run', async (e, q) => {
   } catch (err) {
     return { error: err && err.message ? err.message : 'The search failed.' };
   } finally { blastJob = null; }
+});
+// ── protein by accession: one request to NCBI's protein database, only after the person agrees here ──
+const proteinFetch = require('./protein-fetch.js');
+const proteinImport = require('../app/js/core/protein-import.js');
+ipcMain.handle('protein:fetch', async (e, accession) => {
+  const check = proteinImport.checkAccession(accession);
+  if (!check.ok) return { error: check.error };
+  const ok = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', noLink: true, message: 'Ask NCBI for this protein?', detail: 'The accession ' + check.accession + " will be sent over the internet to NCBI's public protein database (eutils.ncbi.nlm.nih.gov), together with the name of this program, and nothing else. NCBI handles it under its own terms.", buttons: ['Cancel', 'Ask NCBI'], defaultId: 0, cancelId: 0 });
+  if (ok.response !== 1) return { error: 'Cancelled. Nothing was sent.' };
+  try {
+    const r = await proteinFetch.fetchRecord(check.accession);
+    return { text: r.text, url: r.url, accession: r.accession, retrieved: new Date().toISOString().slice(0, 10) };
+  } catch (err) { return { error: err && err.message ? err.message : 'The request failed.' }; }
 });
 // ── BAM files: chosen by the person in a dialog, read in a worker thread ──
 const bamAllowed = new Set();

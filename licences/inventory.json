@@ -475,6 +475,34 @@
       "bundled": true
     },
     {
+      "id": "mass-data",
+      "kind": "matrix",
+      "files": [
+        "app/js/data/mass-data.js"
+      ],
+      "source": "Atomic masses (Audi G, Wapstra AH, Thibault C. Nucl Phys A 729:337, 2003; Wieser ME. Pure Appl Chem 78:2051, 2006; Mohr PJ et al. Rev Mod Phys 88:035009, 2016), residue formulae and modification formulae from chemistry. Written from the author's recollection, not yet compared with the printed tables",
+      "version": "n/a",
+      "terms": "public-domain",
+      "basis": "Physical constants and chemical formulae are facts, not creative expression. The owner's reading, not legal advice.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods",
+      "bundled": true
+    },
+    {
+      "id": "pka-sets",
+      "kind": "matrix",
+      "files": [
+        "app/js/data/pka-sets.js"
+      ],
+      "source": "Published sets of pK values (Bjellqvist 1993 and 1994; an open-suite iep table; textbook values; Sillero and Ribeiro 1989; Grimsley, Scholtz and Pace 2009). Every set except the first is marked UNVERIFIED in the file and in the program",
+      "version": "n/a",
+      "terms": "public-domain",
+      "basis": "Published numeric measurements are facts. The owner's reading, not legal advice.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods",
+      "bundled": true
+    },
+    {
       "id": "protein-constants",
       "kind": "matrix",
       "files": [
