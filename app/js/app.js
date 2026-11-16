@@ -253,11 +253,11 @@
   }
 
   // ── the sidebar ──
-  const ITEM_ICON = t => (t.gel ? 'gel' : t.cellcount ? 'cells' : t.gelimage ? 'gelimg' : t.alignment ? 'align' : t.cloning ? 'cloning' : t.trace ? 'trace' : t.doc && t.doc.molecule === 'protein' ? 'protein' : t.doc && t.doc.circular ? 'ring' : 'bar');
+  const ITEM_ICON = t => (t.gel ? 'gel' : t.cellcount ? 'cells' : t.gelimage ? 'gelimg' : t.alignment ? 'align' : t.cloning ? 'cloning' : t.sanger || t.trace ? 'trace' : t.doc && t.doc.molecule === 'protein' ? 'protein' : t.doc && t.doc.circular ? 'ring' : 'bar');
   const metaOf = t => {
     const d = t.doc ? (t.bench && t.bench.getDoc ? t.bench.getDoc() : t.doc) : t.callDoc;       // the open copy, so the length follows your edits
     if (d) return d.seq.length.toLocaleString('en-US') + (d.molecule === 'protein' ? ' aa' : ' bp');
-    return t.gelimage && t.meta ? t.meta : t.gel ? 'simulation' : t.cellcount ? 'counter' : t.gelimage ? 'gel image' : t.alignment ? 'alignment' : t.cloning ? 'cloning' : '';
+    return t.gelimage && t.meta ? t.meta : t.gel ? 'simulation' : t.cellcount ? 'counter' : t.gelimage ? 'gel image' : t.alignment ? 'alignment' : t.cloning ? 'cloning' : t.sanger ? 'sanger reads' : '';
   };
   // Several tabs can be picked (Shift-click for a stretch, Cmd/Ctrl-click one at a time) to move or close them together.
   const picked = new Set(); let pickAnchor = null;
@@ -343,7 +343,7 @@
   // to an existing file are kept as a recovery copy (see electron/drafts-host.js); both come back at the next start.
   const fileOf = t => t.savePath || t.path || null;
   const docOf = t => (t.bench && t.bench.getDoc ? t.bench.getDoc() : t.doc);
-  const STUB_KINDS = ['gel', 'gelimage', 'alignment', 'cloning', 'cellcount'];
+  const STUB_KINDS = ['gel', 'gelimage', 'alignment', 'cloning', 'cellcount', 'sanger'];
   let tabsTimer = 0;
   function tabRecords() {
     const records = [], kept = [];
@@ -438,7 +438,7 @@
       return r.docs[0];
     } catch (_) { return null; }
   }
-  const stubName = k => ({ gel: 'Simulate Gel', gelimage: 'Gel image', alignment: 'Alignment', cloning: 'Cloning wizards', cellcount: 'Cell Counter' }[k] || k);
+  const stubName = k => ({ gel: 'Simulate Gel', gelimage: 'Gel image', alignment: 'Alignment', cloning: 'Cloning wizards', cellcount: 'Cell Counter', sanger: 'Sanger reads' }[k] || k);
   const baseName = p => String(p).split(/[\\/]/).pop();
   const validSpace = id => (spaces.some(z => z.id === id) ? id : spaces[0].id);
   // a tab from a recovery copy: the edits, unsaved, on the file they belong to
@@ -1054,6 +1054,15 @@
     render();
     return t;
   }
+  // ── Sanger reads: assemble traces, check them against an expected sequence, plan primers for gaps (one per bench) ──
+  const sangerTab = () => tabs.find(t => t.sanger && t.space === activeSpace) || null;
+  function openSanger() {
+    let t = sangerTab();
+    if (!t) { t = { name: 'Sanger reads', sanger: true, path: null }; push(t, 0); } else activeId = t.id;
+    render();
+    if (t.bench && t.bench.refresh) t.bench.refresh();
+    return t;
+  }
   // ── Cell Counter: count cells in pictures (one per bench) ──
   const cellTab = () => tabs.find(t => t.cellcount && t.space === activeSpace) || null;
   function openCellCounter() {
@@ -1122,8 +1131,12 @@
     if (!t.host) {
       t.host = el('section', { className: 'doc', role: 'tabpanel' });
       ws.appendChild(t.host);
-      if (t.trace) {
-        try { t.bench = CB.views.createTraceView(t.host, { trace: t.trace, name: t.name, openDoc: openDocTab, compare: openAlignment, getReferences: () => tabs.filter(x => x.doc && x.doc.molecule === 'DNA').map(x => ({ label: x.name, seq: (x.bench ? x.bench.getDoc() : x.doc).seq })) }); }
+      if (t.sanger) {
+        try { t.bench = CB.views.createSangerTab(t.host, { getTraces: () => tabs.filter(x => x.trace && x.space === t.space).map(x => ({ tabId: x.id, name: x.name, trace: x.trace, window: x.trim && x.trim.window })), getSequences: () => sequencesForAlign(t.space).filter(s => s.doc && s.doc.molecule !== 'protein'), importFiles: () => Host.openFiles(), openDoc: openDocTab, copyText: text => { try { navigator.clipboard.writeText(text); } catch (_) { /* clipboard not available */ } } }); }
+        catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start the Sanger reads tool.'; }
+      } else if (t.trace) {
+        t.trim = t.trim || { window: null };
+        try { t.bench = CB.views.createTraceView(t.host, { trimState: t.trim, trace: t.trace, name: t.name, openDoc: openDocTab, compare: openAlignment, getReferences: () => tabs.filter(x => x.doc && x.doc.molecule === 'DNA').map(x => ({ label: x.name, seq: (x.bench ? x.bench.getDoc() : x.doc).seq })) }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not draw this trace.'; }
       } else if (t.alignment) {
         try { t.bench = CB.views.createAlignmentTab(t.host, { getSequences: () => sequencesForAlign(t.space), openFile: openFilesBehind, referenceTab: t.refTab, startMode: t.startMode, showOnReference: ({ tabId, reads }) => { const rt = tabs.find(x => x.id === tabId); if (rt && rt.bench && rt.bench.addAligned) { activeId = rt.id; render(); rt.bench.addAligned(reads); } }, importFiles: () => Host.openFiles(), bam: Host.bam ? { choose: () => Host.bam.choose(), analyze: q => Host.bam.analyze(q) } : null, saveFile: (name, bytes, ext) => Host.saveBinary(name, bytes, ext) }); }
@@ -1169,7 +1182,7 @@
     if (t) showTab(t);
     $('btn-save').disabled = !canSave(t);
     renderHeader();
-    $('workspace').classList.toggle('has-doc', !!(t && (t.doc || t.gel || t.cellcount || t.gelimage || t.cloning || t.alignment || t.trace)));
+    $('workspace').classList.toggle('has-doc', !!(t && (t.doc || t.gel || t.cellcount || t.gelimage || t.cloning || t.alignment || t.sanger || t.trace)));
     document.title = titleFor(t);
   }
 
@@ -1415,6 +1428,7 @@
     else if (id === 'open-folder') openFolder();
     else if (id === 'new-gel') openGel();
     else if (id === 'new-cellcount') openCellCounter();
+    else if (id === 'new-sanger') openSanger();
     else if (id === 'new-gelimage') openGelImage();
     else if (id === 'new-cloning') openCloning();
     else if (/^cloning-(restriction|golden|overlap|ends)$/.test(id)) openCloning(id.slice(8));

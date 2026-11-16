@@ -560,7 +560,7 @@ button.danger { color: var(--error); border-color: color-mix(in srgb, var(--erro
 .bv-info { font-size: 13px; color: var(--muted); min-height: 20px; }
 .bv-vars { max-height: 220px; overflow: auto; }
 .bv-var { cursor: pointer; }
-.tv-diffs { max-height: 220px; overflow: auto; }
+.tv-diffs, .tv-mixed { max-height: 220px; overflow: auto; }
 .tv-diff { cursor: pointer; }
 
 .st-grid label:has(input[type=email]) { grid-column: 1 / -1; max-width: 460px; }

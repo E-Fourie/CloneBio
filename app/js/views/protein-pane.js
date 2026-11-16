@@ -30,6 +30,9 @@
     el.className = 'pp';
     container.appendChild(el);
 
+    // the calculators at the foot of the tab (views/protein-tools.js); the node survives each redraw of this pane
+    const toolsHost = document.createElement('div');
+    const tools = V.createProteinTools(toolsHost, { openDoc: d => options.openDoc(d) });
     const isProtein = () => options.getDoc().molecule === 'protein';
     const cdsList = () => options.getDoc().features.filter(f => f.type === 'CDS');
 
@@ -47,7 +50,7 @@
 
     function draw() {
       const doc = options.getDoc(), src = source();
-      if (!src) { el.innerHTML = '<h2>Protein</h2><p class="cl-help">This sequence has no coding feature (CDS) to look at. Add a CDS annotation in the Features tab, or open a protein file.</p>'; return; }
+      if (!src) { el.innerHTML = '<h2>Protein</h2><p class="cl-help">This sequence has no coding feature (CDS) to look at. Add a CDS annotation in the Features tab, or open a protein file.</p>'; el.appendChild(toolsHost); tools.render({ seq: '', name: '' }); return; }
       const props = P.properties(src.protein);
       let h = '<h2>Protein</h2>';
       if (!isProtein()) {
@@ -91,6 +94,8 @@
           '<pre class="pp-dna">' + esc(r.dna.replace(/(.{60})/g, '$1\n')) + '</pre><button type="button" data-act="open-dna">Open as a new sequence</button></div>';
       }
       el.innerHTML = h;
+      el.appendChild(toolsHost);
+      tools.render({ seq: src.protein, name: src.name });
     }
 
     function plot(seq) {
@@ -145,7 +150,7 @@
         const f = cdsList().find(x => x.locations.some(l => l.from <= r.from && r.to <= l.to));
         if (f && f.id !== state.feature) { state.feature = f.id; state.result = null; }
       },
-      destroy() { container.textContent = ''; }
+      destroy() { tools.destroy(); container.textContent = ''; }
     };
   }
 
