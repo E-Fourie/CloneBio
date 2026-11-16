@@ -10,10 +10,10 @@
 // Every method returns products as { doc, seq, notes[] } ready to open as a new sequence.
 (function (root, factory) {
   const load = n => ((typeof module === 'object' && module.exports) ? require('./' + n + '.js') : root.CloneBio[n]);
-  const api = factory(load('dna'), load('enzymes'), load('digest'), load('assembly'), load('primers'), load('pcr'), load('thermo'));
+  const api = factory(load('dna'), load('enzymes'), load('digest'), load('assembly'), load('primers'), load('pcr'), load('thermo'), load('fidelity'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.CloneBio = root.CloneBio || {}).cloning = api;
-})(typeof self !== 'undefined' ? self : this, function (dna, enz, dig, A, pr, pcr, thermo) {
+})(typeof self !== 'undefined' ? self : this, function (dna, enz, dig, A, pr, pcr, thermo, fid) {
   const rc = dna.reverseComplement;
   const mod = (a, n) => ((a % n) + n) % n;
 
@@ -216,6 +216,9 @@
       seen[key] = (seen[key] || 0) + 1;
     }
     for (const k of Object.keys(seen)) if (seen[k] > 2) out.notes.push('The overhang ' + k + ' is used at more than one joint, so the parts can join in more than one order.');
+    // how well the overhangs keep each part to its own neighbour (fidelity.js; an estimate unless measured data has been entered)
+    const lefts = out.ends.filter(x => x.side === 'left' && x.kind !== 'blunt' && x.seq.length === 4).map(x => x.seq);
+    if (fid && lefts.length === chosen.length) out.fidelity = fid.setFidelity(lefts);
     const rings = A.assembleCircular(chosen);
     for (const p of rings) out.products.push({ doc: A.buildDoc(p, 'Golden Gate assembly' + (rings.length > 1 ? ' ' + (out.products.length + 1) : '')), seq: p.seq, order: p.order, ring: p });
     if (!rings.length && !out.notes.length) out.notes.push('No complete assembly forms from these parts.');
