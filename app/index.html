@@ -68,6 +68,11 @@
       <button id="btn-open-big" type="button" class="primary">Or choose files…</button>
       <button id="btn-folder-big" type="button">Open a folder…</button>
     </div>
+    <section id="checklist" class="checklist" aria-labelledby="checklist-h" hidden>
+      <h2 id="checklist-h">First steps</h2>
+      <ul id="checklist-list"></ul>
+      <div class="row"><button id="btn-example-digest" type="button">Open the gel example</button><button id="btn-example-transfer" type="button">Open the annotation example</button><button id="btn-checklist-hide" type="button">Hide these steps</button></div>
+    </section>
   </section>
 </main>
 </div>
@@ -143,6 +148,10 @@
 <script src="js/core/coords.js"></script>
 <script src="js/core/location.js"></script>
 <script src="js/core/layout.js"></script>
+<script src="js/core/sha256.js"></script>
+<script src="js/core/scene.js"></script>
+<script src="js/core/rows.js"></script>
+<script src="js/core/a11y.js"></script>
 <script src="js/core/enzymes.js"></script>
 <script src="js/core/methylation.js"></script>
 <script src="js/core/digest.js"></script>
@@ -171,10 +180,15 @@
 <script src="js/core/codon.js"></script>
 <script src="js/core/assembly.js"></script>
 <script src="js/core/cloning.js"></script>
+<script src="js/core/provenance.js"></script>
 <script src="js/core/primeralign.js"></script>
 <script src="js/core/primerlist.js"></script>
 <script src="js/core/so.js"></script>
 <script src="js/core/formats.js"></script>
+<script src="js/core/examples.js"></script>
+<script src="js/core/onboarding.js"></script>
+<script src="js/core/figures.js"></script>
+<script src="js/core/transfer.js"></script>
 <script src="js/core/oplog.js"></script>
 <script src="js/core/docdiff.js"></script>
 <script src="js/core/edit.js"></script>
@@ -207,6 +221,7 @@
 <script src="js/views/fragment-strip.js"></script>
 <script src="js/views/help-dialog.js"></script>
 <script src="js/views/feature-detect.js"></script>
+<script src="js/views/transfer-pane.js"></script>
 <script src="js/views/bam-view.js"></script>
 <script src="js/views/feature-dialog.js"></script>
 <script src="js/views/blast-pane.js"></script>

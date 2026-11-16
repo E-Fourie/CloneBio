@@ -179,6 +179,27 @@
       <h3>Proteins</h3>
       <p>The <b>Protein</b> tab gives mass, charge, pI, extinction coefficient and more for a protein or a coding feature, a hydropathy plot, how well the codons suit a host, the protein as a new tab, and DNA re-coded for another host. Codon tables for 26 organisms are built in.</p>` },
 
+    { id: 'examples', title: 'Worked examples', html: `
+      <p>Two example benches use a small made-up plasmid (2,657 bp) that comes with CloneBio. Open them from <b>Help &gt; Open Example</b>. Nothing is saved until you save it.</p>
+      <h3>Cut and run a gel</h3>
+      <ol>
+        <li>Open the <b>Digest and gel</b> tab under the map.</li>
+        <li>Type <b>EcoRI</b> and <b>HindIII</b> in the enzyme box. Each enzyme cuts the plasmid once, 51 bases apart.</li>
+        <li>The digest makes two fragments: <b>51 bp</b> (the multiple cloning site) and <b>2,606 bp</b> (the rest of the circle). The two sizes add up to the 2,657 bases of the plasmid.</li>
+        <li>Press <b>Gel</b>. The 2,606 bp band runs a little below the 3,000 bp ladder band; the 51 bp band runs near the front, below the smallest ladder band.</li>
+      </ol>
+      <h3>Carry annotations across</h3>
+      <ol>
+        <li>Open <b>plasmid-variant</b> and its <b>Features</b> tab. It has no annotations. It is the plasmid with 40 bases removed at the start of the origin and one codon of the resistance gene changed.</li>
+        <li>Under <b>Carry annotations from another sequence</b> choose <b>example-plasmid</b> and press <b>Compare</b>.</li>
+        <li>The multiple cloning site arrives <b>whole</b>. The resistance gene arrives <b>changed</b>: one base differs, and the protein has one different amino acid. The origin arrives <b>cut short</b>: 40 bases are missing at its 5&prime; end. Each result is written in words as well as marked with a sign.</li>
+        <li>Tick the ones you want and press <b>Add</b>. The new annotations carry a note saying where they came from.</li>
+      </ol>
+      <h3>Keeping a record of a run</h3>
+      <p>In the PCR table and under every cloning result, <b>Record run</b> keeps the inputs, the settings, the CloneBio version and the results with the sequence (in its hidden folder, for a saved sequence). In the History tab, <b>Run again and compare</b> runs it again on the sequences you have open and says whether it comes out the same. Sequences are never stored in a record, only a fingerprint of each.</p>
+      <h3>Using the keyboard</h3>
+      <p>Click the map, then use the arrow keys to move from one annotation to the next; the sequence and the Features table follow, and the annotation is read out in words. In the Features table, the up and down arrows, Home, End and Page Up and Down move between rows. <b>Display</b> has a colour-blind-safe set of colours, a setting for bases per line in the sequence view, and print and save commands for the rows. <b>File</b> saves the map, the rows and the gel as SVG or PDF with real text.</p>` },
+
     { id: 'blast', title: 'BLAST', html: `
       <p><b>Tools &gt; BLAST This Sequence</b> sends the sequence (or your selection) to NCBI's online BLAST when you press the search button, and shows the matches. It needs an internet connection and only works in the desktop app. Nothing is sent until you press the button. A contact email is optional (<b>Settings &gt; BLAST</b>); it is only sent with a search.</p>` },
 

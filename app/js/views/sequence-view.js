@@ -71,7 +71,7 @@
       const n = doc.seq.length;
       state.cw = probe.getBoundingClientRect().width / 10 || 8;
       const avail = Math.max(200, scroller.clientWidth - 24) - gutterPx();
-      state.perRow = state.group ? Math.max(10, Math.floor((avail / state.cw + 1) / (state.group + 1)) * state.group) : Math.max(10, Math.floor(avail / state.cw / 10) * 10);
+      state.perRow = state.fixedPerRow ? state.fixedPerRow : state.group ? Math.max(10, Math.floor((avail / state.cw + 1) / (state.group + 1)) * state.group) : Math.max(10, Math.floor(avail / state.cw / 10) * 10);
       // Primers are not features: they are drawn as arrows on the strand they match (forward ones above the DNA, reverse ones
       // below), with any part that does not pair shown as a dashed tail.
       const featList = doc.features.filter(f => f.type !== 'primer_bind');
@@ -639,6 +639,8 @@
       setTracks(list) { state.tracks = list || []; if (state.doc) rebuild(); },
       setTranslations(on) { state.translations = !!on; if (state.doc) rebuild(); },
       // true: a space after every ten bases (the default); false: bases run together
+      // a fixed number of bases on each line (0 goes back to fitting the window); a line wider than the window scrolls sideways
+      setPerRow(k) { state.fixedPerRow = Math.max(0, Math.min(500, Math.round(Number(k)) || 0)); if (state.fixedPerRow && state.fixedPerRow < 10) state.fixedPerRow = 10; if (state.doc) rebuild(); },
       setGrouping(on) { state.group = on ? 10 : 0; if (state.doc) rebuild(); },
       setMarked(list) { state.marked = new Set(list || []); paint(true); },
       setSelection(r) { state.selection = r; if (!r || r.from === r.to) state.focusAtStart = false; paint(true); },

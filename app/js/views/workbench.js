@@ -43,7 +43,7 @@
     // `name` is given when the sequence's own name changed (renamed, or the rename undone), so the tab can follow it
     let lastName = startDoc.name;
     const notifyChange = () => { const renamed = doc.name !== lastName; lastName = doc.name; if (options && options.onChange) options.onChange({ dirty: doc !== savedDoc, name: renamed ? doc.name : undefined }); };
-    const state = { digest: { enzymes: [], partial: false, singles: false, ladder: root.CloneBio.defaults.get('gelLadder'), percent: Number(root.CloneBio.defaults.get('gelPercent')) || 1.0, stain: root.CloneBio.defaults.get('gelStain') }, show: { enzymes: true, features: true, primers: true, alts: false, seqFeatures: true, seqPrimers: true }, selection: null, info: {}, mapAbove: false, spaced: true, tab: null, dockOpen: false, layout: 'both', filter: 'unique6', extra: new Set(), hide: new Set(), search: '', featSearch: '', translations: true };
+    const state = { digest: { enzymes: [], partial: false, singles: false, ladder: root.CloneBio.defaults.get('gelLadder'), percent: Number(root.CloneBio.defaults.get('gelPercent')) || 1.0, stain: root.CloneBio.defaults.get('gelStain') }, show: { enzymes: true, features: true, primers: true, alts: false, seqFeatures: true, seqPrimers: true }, selection: null, info: {}, mapAbove: false, spaced: true, tab: null, dockOpen: false, layout: 'both', filter: 'unique6', extra: new Set(), hide: new Set(), search: '', featSearch: '', translations: true, palette: 'standard', perRow: 0, mapSites: [] };
     { const pref = root.CloneBio.defaults.get('enzymeFilter'); if (pref && pref !== state.filter && EL.options(store() ? store().getSetting('hiddenLists', []) : [], store() ? store().getSetting('enzymeLists', []) : []).some(o => o[0] === pref)) state.filter = pref; }
 
     const presetSet = new Set(((root.CloneBioData.enzymeSets || []).find(s => s.id === 'common-lab') || { enzymes: [] }).enzymes);
@@ -72,6 +72,7 @@
     dock.append(grip, tabs, panes);
     container.append(bar, stage, dock, status, pop);
 
+    let transferPane = null;
     const DOCK_TABS = (isDna ? [['enzymes', 'Cuts'], ['digest', 'Digest and gel'], ['primers', 'Primers'], ['align', 'Align']] : []).concat([['features', 'Features'], ['history', 'History'], ['protein', 'Protein'], ['blast', 'BLAST']]);
     const paneEls = {};
     for (const id of isDna ? ['map', 'sequence'] : ['sequence']) { paneEls[id] = el('section', 'wb-pane'); paneEls[id].setAttribute('role', 'region'); }
@@ -103,6 +104,7 @@
       }
       state.selection = range || null;
       state.info = info || {};
+      if (info && info.feature && options && options.onStep) options.onStep('map');
       if (!(info && info.re)) state.reSel = null;
       if (!(info && info.site)) markSites([]);
       if (map) map.setSelection(state.selection);
@@ -113,6 +115,9 @@
       if (ppane) ppane.selectionChanged();
     }
 
+    // ── what is drawn: the palette the person chose is applied to a copy, never to the document ──
+    const viewDoc = d => (root.CloneBio.a11y ? root.CloneBio.a11y.recolour(d, state.palette) : d);
+
     // ── map and sequence ──
     const map = isDna ? V.createMapView(paneEls.map, { onEditFeature: id => editFeatureById(id), onSelect: (r, i) => (i && i.site ? visitSite(i.site.pos, i.site.name, i.shift) : select(r, i)) }) : null;
     const sv = V.createSequenceView(paneEls.sequence, { onSelect: (r, i) => (i && i.site ? visitSite(i.site.pos, i.site.name, i.shift) : select(r, i)), onEdit: a => handleEdit(a), onCopy: reverse => copyPayload(reverse), onEditFeature: id => editFeatureById(id) });
@@ -122,7 +127,8 @@
       const mp = paneEls.map;
       mp.tabIndex = 0;
       mp.addEventListener('pointerdown', () => mp.focus({ preventScroll: true }));
-      mp.addEventListener('keydown', ev => { if ((ev.key === 'Delete' || ev.key === 'Backspace') && !(ev.metaKey || ev.ctrlKey || ev.altKey)) { ev.preventDefault(); handleEdit({ type: 'delete', dir: 0 }); } });
+      mp.setAttribute('role', 'group'); mp.setAttribute('aria-label', 'Map. Press the left and right arrow keys to move between annotations.');
+      mp.addEventListener('keydown', ev => { if (!(ev.metaKey || ev.ctrlKey || ev.altKey) && ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(ev.key)) { ev.preventDefault(); stepFeature(ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : -1); return; } if ((ev.key === 'Delete' || ev.key === 'Backspace') && !(ev.metaKey || ev.ctrlKey || ev.altKey)) { ev.preventDefault(); handleEdit({ type: 'delete', dir: 0 }); } });
       const put = (ev, payload) => {
         ev.clipboardData.setData('text/plain', payload.text);
         try { ev.clipboardData.setData('application/x-clonebio-dna', JSON.stringify(payload)); } catch (_) { /* kept in memory instead */ }
@@ -209,6 +215,55 @@
         mapSection);
     } else {
       optsEl.append(section('Sequence', check('Annotations', state.show.seqFeatures, v => { state.show.seqFeatures = v; applyShow(); }), check('Space the bases in tens', state.spaced, v => { state.spaced = v; LS.set('clonebio.spaced', v ? '1' : '0'); sv.setGrouping(v); })));
+    }
+
+
+    // ── rows, colours and figures (Wave 1 spec 07) ──
+    const CBr = root.CloneBio;
+    state.palette = ['standard', 'safe'].includes(LS.get('clonebio.palette', 'standard')) ? LS.get('clonebio.palette', 'standard') : 'standard';
+    state.perRow = Number(LS.get('clonebio.perRow', '0')) || 0;
+    const live = el('div', 'wb-sr'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); container.appendChild(live);
+    const announce = text => { live.textContent = ''; setTimeout(() => { live.textContent = text; }, 30); };
+    const palSel = el('select', 'wb-select'); palSel.setAttribute('aria-label', 'Annotation colours');
+    for (const pl of CBr.a11y.PALETTES) { const o = el('option', null, pl.name); o.value = pl.id; palSel.appendChild(o); }
+    palSel.value = state.palette; palSel.title = CBr.a11y.PALETTES.find(x => x.id === state.palette).note;
+    palSel.onchange = () => { state.palette = palSel.value; LS.set('clonebio.palette', state.palette); palSel.title = CBr.a11y.PALETTES.find(x => x.id === state.palette).note; if (map) map.setDoc(viewDoc(doc)); sv.setDoc(viewDoc(doc), { keepView: true }); };
+    const perRowInput = Object.assign(el('input', 'wb-search'), { type: 'number', min: CBr.rows.MIN_PER_ROW, max: CBr.rows.MAX_PER_ROW, step: 10, placeholder: 'fit window', value: state.perRow || '' });
+    perRowInput.setAttribute('aria-label', 'Bases per line in the sequence view (empty fits the window)');
+    perRowInput.onchange = () => { const v = perRowInput.value === '' ? 0 : CBr.rows.clampPerRow(perRowInput.value); perRowInput.value = v || ''; state.perRow = v; LS.set('clonebio.perRow', String(v)); sv.setPerRow(v); };
+    const palField = el('label', 'wb-field'); palField.append(el('span', null, 'Annotation colours'), palSel);
+    const rowField = el('label', 'wb-field'); rowField.append(el('span', null, 'Bases per line'), perRowInput);
+    const figBtn = (label, fn) => { const b = el('button', 'wb-btn', label); b.type = 'button'; b.onclick = fn; return b; };
+    optsEl.append(section('Colours and lines', palField, rowField, figBtn('Print the sequence rows…', () => api.printRows()), figBtn('Save rows as SVG…', () => api.exportFigure('rows', 'svg')), figBtn('Save rows as PDF…', () => api.exportFigure('rows', 'pdf'))));
+    if (isDna) mapSection.append(figBtn('Save map as SVG…', () => api.exportFigure('map', 'svg')), figBtn('Save map as PDF…', () => api.exportFigure('map', 'pdf')));
+
+    // a figure for saving: the map or the rows, drawn from the document's numbers (core/figures.js), as SVG or PDF with real text
+    function figureFor(kind, format) {
+      const F = CBr.figures, S = CBr.scene;
+      let scenes;
+      if (kind === 'map') scenes = [F.mapScene(doc, { sites: state.mapSites.map(x => ({ name: x.name, pos: x.pos, count: x.count })), palette: state.palette, primers: state.show.primers })];
+      else scenes = F.rowsPages(doc, { perRow: state.perRow || 60, group: state.spaced ? 10 : 0, translations: state.translations, palette: state.palette, fit: format === 'svg' }).pages;
+      return format === 'svg' ? new TextEncoder().encode(S.toSvg(scenes[0])) : S.toPdf(scenes);
+    }
+    // printing: the pages are put in the window for the print dialog and removed when it closes
+    function printRowsNow() {
+      const r = CBr.figures.rowsPages(doc, { perRow: state.perRow || 60, group: state.spaced ? 10 : 0, translations: state.translations, palette: state.palette });
+      const holder = document.createElement('div'); holder.id = 'cb-print';
+      holder.innerHTML = r.pages.map(pg => '<div class="cb-print-page">' + CBr.scene.toSvg(pg).replace(/^<\?xml[^>]*>\s*/, '') + '</div>').join('');
+      document.body.appendChild(holder); document.body.classList.add('cb-printing');
+      const done = () => { document.body.classList.remove('cb-printing'); holder.remove(); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      try { window.print(); } catch (_) { done(); }
+    }
+
+    // ── the keyboard: Left and Right (or Up and Down) walk the annotations on the map, the table follows ──
+    function stepFeature(dir) {
+      const f = CBr.a11y.neighbour(doc, state.info.feature && state.info.feature.id, dir);
+      if (!f) return;
+      const ps = f.locations, range = ps.length === 1 ? { from: ps[0].from, to: ps[0].to } : { from: Math.min(...ps.map(q => q.from)), to: Math.max(...ps.map(q => q.to)) };
+      select(range, { feature: f });
+      sv.scrollTo(range.from);
+      announce(CBr.a11y.describeFeature(f, n, doc.molecule));
     }
 
     // ── the bar above the stage: layout, find, and the Display choices ──
@@ -312,6 +367,7 @@
         seqSites.push({ name: names.join(' · '), others, cutTop: g.pos, cutBottom: g.bottom, from: g.from, to: g.to, unique: g.count === 1 });
       }
       mapSites.sort((a, b) => a.pos - b.pos);
+      state.mapSites = mapSites;
       map.setSites(mapSites);
       if (typeof renderStatus === 'function') renderStatus();
       sv.setSites(seqSites);
@@ -397,6 +453,7 @@
     }
     const sideEl = k => side.querySelector('[data-side="' + k + '"]');
     let sideSeq = 0;
+    let runRows = [];
     async function renderSide() {
       if (!sideApi || histPane.hidden) return;
       const mine = ++sideSeq, info = sideApi.info();
@@ -405,17 +462,19 @@
       try { r = await sideApi.list(); } catch (_) { r = null; }
       if (mine !== sideSeq) return;
       const rows = ((r && r.items) || []).filter(x => x.kind !== 'version'), list = sideEl('list');
+      runRows = rows;
       const kind = x => (x.kind === 'attachment' ? 'File' : x.kind === 'note' ? 'Note' : 'Run');
       const when = x => esc(String(x.created || '').replace('T', ' ').replace(/\.\d+Z$/, 'Z'));
       const body = x => x.kind === 'attachment' ? esc(x.label || x.fileName) + ' <span class="wb-bar-note">' + esc(x.fileName) + ' · ' + fmtNum(Math.round((x.size || 0) / 1024)) + ' KB</span> ' + (/\.(png|jpe?g|tiff?|gif|bmp|webp|pdf|txt|csv)$/i.test(x.fileName || '') && sideApi.open ? '<button type="button" class="wb-btn" data-att="' + esc(x.id) + '" data-act="open">Open</button> ' : '') + '<button type="button" class="wb-btn" data-att="' + esc(x.id) + '">Save a copy…</button>' + (sideApi.remove ? ' <button type="button" class="wb-btn" data-att="' + esc(x.id) + '" data-act="remove">Remove…</button>' : '')
-        : x.kind === 'note' ? esc(String(x.text || '').slice(0, 600)) : esc(x.tool || 'run') + ' <span class="wb-bar-note">recorded</span>';
+        : x.kind === 'note' ? esc(String(x.text || '').slice(0, 600)) : (x.run && x.run.params && x.run.params.method && root.CloneBio.provenance ? esc(root.CloneBio.provenance.describe(x.run)) + ' <button type="button" class="wb-btn" data-replay="' + runRows.indexOf(x) + '">Run again and compare</button>' : esc(x.tool || 'run') + ' <span class="wb-bar-note">recorded</span>');
       list.innerHTML = rows.length ? '<table class="wb-table"><thead><tr><th></th><th>What</th><th>Added</th></tr></thead><tbody>' + rows.map(x => '<tr><td>' + kind(x) + '</td><td>' + body(x) + '</td><td>' + when(x) + '</td></tr>').join('') + '</tbody></table>'
         : '<p class="wb-bar-note">' + (r && r.noFile ? 'Save this sequence to a file to keep notes and files with it.' : 'Nothing attached yet. Notes and files are kept in a hidden folder beside this file.') + '</p>';
     }
     if (sideApi) {
       side.addEventListener('click', async e => {
-        const b = e.target.closest('[data-side],[data-att]');
+        const b = e.target.closest('[data-side],[data-att],[data-replay]');
         if (!b) return;
+        if (b.dataset.replay !== undefined) { const run = runRows[Number(b.dataset.replay)]; if (run && sideApi.replay) notify(sideApi.replay(run.run), true); return; }
         if (b.dataset.att) {
           if (b.dataset.act === 'open') await sideApi.open(b.dataset.att);
           else if (b.dataset.act === 'remove') { await sideApi.remove(b.dataset.att); renderSide(); }
@@ -536,6 +595,7 @@
       const fdHost = el('div', 'wb-fd');
       featPane.append(featBar, fdHost, featBody);
       featureDetect = V.createFeatureDetect(fdHost, { getDoc: () => doc, addFeatures: feats => commitFeatures(doc.features.concat(feats.map(f => Object.assign({}, f, { id: 0 })))) });
+      if (V.createTransferPane && options && options.getSequences) { const trHost = el('div', 'wb-fd'); featPane.insertBefore(trHost, featBody); transferPane = V.createTransferPane(trHost, { getDoc: () => doc, getSequences: options.getSequences, addFeatures: feats => commitFeatures(doc.features.concat(feats.map(f => Object.assign({}, f, { id: 0 })))) }); }
     } else featPane.append(featBar, featBody);
 
     function renderFeatures() {
@@ -543,10 +603,10 @@
       const q = state.featSearch;
       const list = doc.features.filter(f => !q || f.name.toLowerCase().includes(q) || f.type.toLowerCase().includes(q))
         .sort((a, b) => Math.min(...a.locations.map(l => l.from)) - Math.min(...b.locations.map(l => l.from)));
-      let h = '<table class="wb-table"><thead><tr><th>Name</th><th>Type</th><th>Location</th><th>Length</th><th>Direction</th></tr></thead><tbody>';
+      let h = '<table class="wb-table" role="grid" aria-label="Annotations. Use the up and down arrow keys to move between them."><thead><tr><th>Name</th><th>Type</th><th>Location</th><th>Length</th><th>Direction</th></tr></thead><tbody>';
       for (const f of list) {
         const len = f.locations.reduce((t, l) => t + dna.rangeLength(l, n), 0);
-        h += '<tr data-fid="' + f.id + '"><td><span class="wb-swatch" style="background:' + safeColour(f.color) + '"></span>' + esc(f.name) + '</td><td>' + esc(f.type) + '</td><td>' + esc(layout.locationsText(f.locations, n)) + '</td><td>' + fmtNum(len) + (doc.molecule === 'protein' ? ' aa' : ' bp') + '</td><td>' + (f.strand > 0 ? 'forward' : f.strand < 0 ? 'reverse' : '—') + '</td></tr>';
+        h += '<tr data-fid="' + f.id + '" tabindex="-1" aria-selected="false"><td><span class="wb-swatch" aria-hidden="true" style="background:' + safeColour(f.color) + '"></span>' + esc(f.name) + '</td><td>' + esc(f.type) + '</td><td>' + esc(layout.locationsText(f.locations, n)) + '</td><td>' + fmtNum(len) + (doc.molecule === 'protein' ? ' aa' : ' bp') + '</td><td>' + (f.strand > 0 ? 'forward' : f.strand < 0 ? 'reverse' : '—') + '</td></tr>';
       }
       if (!list.length) h += '<tr><td colspan="5" class="wb-empty">' + (doc.features.length ? 'No annotations match.' : 'This sequence has no annotations.') + '</td></tr>';
       featBody.innerHTML = h + '</tbody></table>';
@@ -563,8 +623,19 @@
     });
     function highlightRows() {
       const id = state.info.feature && state.info.feature.id;
-      for (const tr of featBody.querySelectorAll('tr[data-fid]')) tr.classList.toggle('wb-row-on', Number(tr.dataset.fid) === id);
+      const trs = [...featBody.querySelectorAll('tr[data-fid]')];
+      trs.forEach((tr, i) => { const on = Number(tr.dataset.fid) === id; tr.classList.toggle('wb-row-on', on); tr.setAttribute('aria-selected', String(on)); tr.tabIndex = on || (i === 0 && !trs.some(x => Number(x.dataset.fid) === id)) ? 0 : -1; });
     }
+    // the table is a list the keyboard can walk: Up, Down, Home, End, Page Up and Page Down move and select; Enter or Space selects the focused row
+    featBody.addEventListener('keydown', e => {
+      const trs = [...featBody.querySelectorAll('tr[data-fid]')], at = trs.indexOf(e.target.closest('tr[data-fid]'));
+      if (at < 0) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); trs[at].click(); return; }
+      if (!['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) return;
+      e.preventDefault();
+      const to = root.CloneBio.a11y.moveIndex(at, e.key, trs.length, 8);
+      if (to >= 0) { trs[to].click(); const again = [...featBody.querySelectorAll('tr[data-fid]')][to]; if (again) again.focus(); }
+    });
 
     // ── properties ──
     // The selection read in the frame of the nearest coding sequence (overlapping it, or within 60 bases of it), so DNA added next to a
@@ -670,8 +741,8 @@
       try { hits = []; hitAt = -1; findCount.textContent = ''; } catch (_) { /* the find bar is not built yet */ }   // old find positions no longer fit the new sequence
       n = doc.seq.length;
       scanned = null;
-      sv.setDoc(doc, { keepView: true });
-      if (map) map.setDoc(doc);
+      sv.setDoc(viewDoc(doc), { keepView: true });
+      if (map) map.setDoc(viewDoc(doc));
       select(selection, {});
       if (selection) sv.scrollTo(selection.to);
       const heavy = () => { renderHistory(); if (isDna) applyEnzymes(); renderFeatures(); renderProps(); renderShape(); dgRender(); if (ppane) ppane.refresh({ keep: !!(opts && opts.annotationOnly) }); };
@@ -1086,6 +1157,7 @@
         removeFeature: id => commitFeatures(doc.features.filter(f => f.id !== id)),
         replaceFeature: (id, feats) => commitFeatures(doc.features.filter(f => f.id !== id).concat(feats)),
         openDoc: d => { if (options && options.onOpenDoc) options.onOpenDoc(d); },
+        recordRun: (run, quiet) => (options && options.recordRun ? options.recordRun(run, quiet) : false), version: () => (options && options.version ? options.version() : 'unknown'),
         sendSizes: x => { if (options && options.onSendSizesToGel) options.onSendSizesToGel(x); },
         notify: msg => notify(msg), store: root.CloneBio.libraryStore
       });
@@ -1167,11 +1239,13 @@
       if (id === 'sequence') { if (isDna && state.layout === 'map') setLayout('both'); else sv.refresh(); return; }
       if (!paneEls[id]) return;
       state.tab = id; state.dockOpen = true;
+      if ((id === 'digest' || id === 'enzymes') && options && options.onStep) options.onStep('digest');
       applyDock();
       if (id === 'blast') blast.show();
       if (id === 'protein') { proteinPane.setSelection(state.selection); proteinPane.show(); }
       if (id === 'digest') dgRender();
       if (id === 'history') renderHistory();
+      if (id === 'features' && transferPane) transferPane.refresh();
       if (id === 'primers' && ppane) ppane.show();
     }
     // the split between map and sequence, and the height of the dock, are dragged and remembered
@@ -1206,8 +1280,9 @@
       if (state.dockOpen && state.tab === 'digest') dgRender();
     }) : () => {};
 
-    map && map.setDoc(doc);
-    sv.setDoc(doc);
+    map && map.setDoc(viewDoc(doc));
+    sv.setDoc(viewDoc(doc));
+    if (state.perRow) sv.setPerRow(state.perRow);
     sv.setTranslations(state.translations);
     if (!state.spaced) sv.setGrouping(false);
     renderFeatures();
@@ -1227,6 +1302,14 @@
       showTab(id) { if (paneEls[id]) showTab(id); },
       detectFeatures() { if (!featureDetect) return; showTab('features'); featureDetect.run(); },
       toggleTopology() { if (isDna) toggleTopology(); },
+      exportFigure(kind, format) {
+        if (kind === 'map' && !map) return;
+        if (!doc.seq.length) { notify('There is nothing to draw yet.'); return; }
+        let bytes; try { bytes = figureFor(kind, format); } catch (e) { notify(e.message); return; }
+        Promise.resolve(options && options.saveBinary ? options.saveBinary(doc.name + (kind === 'map' ? '-map' : '-rows'), bytes, format) : null).then(r => { if (r) notify('Saved ' + (r.name || 'the figure') + '.', true); }, err => notify(err.message));
+      },
+      printRows() { if (!doc.seq.length) { notify('There is nothing to print yet.'); return; } printRowsNow(); },
+      stepFeature,
       saveMapPng() { if (!map) return; showTab('map'); map.toPng(2).then(bytes => (options && options.saveImage ? options.saveImage(doc.name + '-map', bytes) : null)).then(r => { if (r) notify('Saved ' + (r.name || 'the map') + '.', true); }, err => notify(err.message)); },
       toggleOption(label) { const i = optionControls[label]; if (i) { i.checked = !i.checked; i.onchange({ target: i }); } },
       undo() { return restore(history.undo()); },

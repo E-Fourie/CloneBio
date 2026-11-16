@@ -1,12 +1,20 @@
 {
   "$comment": "Files that opted in to type checking with // @ts-check on their first line (Wave 0 spec 03, section 5.3). The list only grows: test/arch/typed-files.test.js fails if a listed file loses its comment, if a file has the comment but is not listed, or if the list is shorter than 'minimum'. To opt a file in: add the comment, fix what npm run typecheck reports, add the file here and raise 'minimum'. Next in order: dna, formats, then primers, align, assembly, cloning, cellcount, gel-image, electron/*.",
-  "minimum": 6,
+  "minimum": 14,
   "files": [
+    "app/js/core/a11y.js",
     "app/js/core/digest.js",
     "app/js/core/enzymes.js",
+    "app/js/core/figures.js",
     "app/js/core/gel.js",
     "app/js/core/layout.js",
     "app/js/core/methylation.js",
-    "app/js/core/pcr.js"
+    "app/js/core/onboarding.js",
+    "app/js/core/pcr.js",
+    "app/js/core/provenance.js",
+    "app/js/core/rows.js",
+    "app/js/core/scene.js",
+    "app/js/core/sha256.js",
+    "app/js/core/transfer.js"
   ]
 }

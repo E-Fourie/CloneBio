@@ -19,7 +19,7 @@
 })(typeof self !== 'undefined' ? self : this, function (ids, rules) {
   const SCHEMA = 1;
   const KINDS = ['attachment', 'note', 'run', 'anchor', 'version'];
-  const TOOLS = ['gel', 'alignment', 'cloning', 'pcr', 'digest'];
+  const TOOLS = ['gel', 'alignment', 'cloning', 'pcr', 'digest', 'assembly'];
   const LIMITS = { record: 1024 * 1024, note: 1024 * 1024, attachment: 256 * 1024 * 1024, label: 200 };
   const HEX64 = /^[0-9a-f]{64}$/;
   const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
