@@ -1049,6 +1049,7 @@
   const sequencesForGel = space => tabs.filter(t => t.doc && t.doc.molecule === 'DNA' && t.space === space).map(t => ({ tabId: t.id, name: t.name, doc: t.bench ? t.bench.getDoc() : t.doc }));
   const gelTab = () => tabs.find(t => t.gel && t.space === activeSpace) || null;       // each bench has its own
   function openGel() {
+    firstStep('gel');
     let t = gelTab();
     if (!t) { t = { name: 'Simulate Gel', gel: true, path: null }; push(t, 0); } else activeId = t.id;
     render();
@@ -1117,11 +1118,13 @@
     render();
   }
   function sendSizesToGel(setup) {
+    firstStep('gel');
     const t = openGel();
     if (t.bench) t.bench.addSizes(setup);
   }
 
   function sendToGel(fromTab, setup) {
+    firstStep('gel');
     const t = openGel();
     if (t.bench) t.bench.addDigest(Object.assign({ tabId: fromTab.id }, setup));
   }
@@ -1142,7 +1145,7 @@
         try { t.bench = CB.views.createAlignmentTab(t.host, { getSequences: () => sequencesForAlign(t.space), openFile: openFilesBehind, referenceTab: t.refTab, startMode: t.startMode, showOnReference: ({ tabId, reads }) => { const rt = tabs.find(x => x.id === tabId); if (rt && rt.bench && rt.bench.addAligned) { activeId = rt.id; render(); rt.bench.addAligned(reads); } }, importFiles: () => Host.openFiles(), bam: Host.bam ? { choose: () => Host.bam.choose(), analyze: q => Host.bam.analyze(q) } : null, saveFile: (name, bytes, ext) => Host.saveBinary(name, bytes, ext) }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start alignment.'; }
       } else if (t.cloning) {
-        try { t.bench = CB.views.createCloningTab(t.host, { getSequences: () => sequencesForAlign(t.space), openDoc: openDocTab, importFiles: () => Host.openFiles() }); }
+        try { t.bench = CB.views.createCloningTab(t.host, { recordRun: (tabId, run, quiet) => { const x = tabs.find(y => String(y.id) === String(tabId)); return x ? recordRunFor(x, run, quiet) : false; }, version: () => appVersion, getSequences: () => sequencesForAlign(t.space), openDoc: openDocTab, importFiles: () => Host.openFiles() }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start cloning.'; }
       } else if (t.cellcount) {
         try { t.bench = CB.views.createCellCounter(t.host, { saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), saveCsv: (name, bytes) => Host.saveBinary(name, bytes, 'csv') }); }
@@ -1157,10 +1160,10 @@
           if (t.pending) { t.bench.loadFile(t.pending); t.pending = null; }
         } catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start the gel image tool.'; }
       } else if (t.gel) {
-        try { t.bench = CB.views.createGelTab(t.host, { getSequences: () => sequencesForGel(t.space), openFile: openFilesBehind, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png') }); }
+        try { t.bench = CB.views.createGelTab(t.host, { getSequences: () => sequencesForGel(t.space), openFile: openFilesBehind, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), saveBinary: (name, bytes, ext) => Host.saveBinary(name, bytes, ext) }); }
         catch (e) { t.host.textContent = 'CloneBio could not start the gel.'; }
       } else if (t.doc) {
-        try { t.bench = CB.views.createWorkbench(t.host, t.doc, { startDirty: !!t.startDirty, sidecar: sidecarApi(t), versions: versionsApi(t), onOpenDoc: openDocTab, onCloneFromSites: spec => openCloning(null, spec), importFiles: () => Host.openFiles(), onOpenAlignment: () => { activeId = t.id; openAlignment(); }, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), onSendSizesToGel: sendSizesToGel, onSendToGel: setup => sendToGel(t, setup), onChange: info => { t.dirty = info.dirty; if (info.name) t.name = info.name; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = false; } }); }
+        try { t.bench = CB.views.createWorkbench(t.host, t.doc, { startDirty: !!t.startDirty, getSequences: () => sequencesForGel(t.space).filter(x => x.tabId !== t.id), recordRun: (run, quiet) => recordRunFor(t, run, quiet), version: () => appVersion, onStep: firstStep, sidecar: sidecarApi(t), versions: versionsApi(t), onOpenDoc: openDocTab, onCloneFromSites: spec => openCloning(null, spec), importFiles: () => Host.openFiles(), onOpenAlignment: () => { activeId = t.id; openAlignment(); }, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), saveBinary: (name, bytes, ext) => Host.saveBinary(name, bytes, ext), onSendSizesToGel: sendSizesToGel, onSendToGel: setup => sendToGel(t, setup), onChange: info => { t.dirty = info.dirty; if (info.name) t.name = info.name; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = false; } }); }
         catch (e) { console.error(e); t.host.textContent = ''; t.host.appendChild(el('p', { className: 'error', textContent: 'CloneBio could not display this sequence.' })); }
       } else {
         t.host.appendChild(el('h2', { textContent: t.name }));
@@ -1179,7 +1182,7 @@
     const t = activeTab();
     $('welcome').hidden = !!t;
     for (const x of tabs) if (x.host && x !== t) x.host.hidden = true;
-    if (t) showTab(t);
+    if (t) { showTab(t); firstStep('open'); }
     $('btn-save').disabled = !canSave(t);
     renderHeader();
     $('workspace').classList.toggle('has-doc', !!(t && (t.doc || t.gel || t.cellcount || t.gelimage || t.cloning || t.alignment || t.sanger || t.trace)));
@@ -1199,7 +1202,7 @@
   // menu items that act on the sequence that is open
   const OPTION = { 'toggle-enzymes': 'Show enzyme sites', 'toggle-alts': 'Other names for the same site', 'toggle-annotations': 'Annotations', 'toggle-primers': 'Primers', 'toggle-aa': 'Amino acids under coding features', 'toggle-dna-annotations': 'Annotations on the DNA', 'toggle-dna-primers': 'Primers on the DNA' };
   const MENU_TO_BENCH = {
-    'detect-features': b => b.detectFeatures(), 'toggle-topology': b => b.toggleTopology(), 'save-map-png': b => b.saveMapPng(),
+    'detect-features': b => b.detectFeatures(), 'toggle-topology': b => b.toggleTopology(), 'save-map-png': b => b.saveMapPng(), 'export-map-svg': b => b.exportFigure('map', 'svg'), 'export-map-pdf': b => b.exportFigure('map', 'pdf'), 'export-rows-svg': b => b.exportFigure('rows', 'svg'), 'export-rows-pdf': b => b.exportFigure('rows', 'pdf'), 'print-rows': b => b.printRows(),
     'view-map': b => b.showTab('map'), 'view-sequence': b => b.showTab('sequence'), 'view-enzymes': b => b.showTab('enzymes'), 'view-digest': b => b.showTab('digest'),
     'view-primers': b => b.showTab('primers'), 'view-protein': b => b.showTab('protein'), 'view-blast': b => b.showTab('blast'), 'view-features': b => b.showTab('features'), 'view-history': b => b.showTab('history')
   };
@@ -1290,6 +1293,7 @@
     if (t.draft && Host.drafts && res.path !== t.draft) { const d = t.draft; t.draft = null; Host.drafts.discard(d); }
     if (before && res.path && res.path !== before && Host.recovery) Host.recovery.clear(before);
     scheduleTabs();
+    firstStep('save');
     if (t.bench) { t.bench.markSaved(); t.bench.say('Saved ' + res.name + keptNote); }
   }
 
@@ -1310,8 +1314,22 @@
     if (r.addedRoot) { const sp = spaceOf(activeSpace); if (!spaces.some(z => (z.folders || []).some(x => x.rootId === r.addedRoot.rootId))) { setFolders(sp, folderRoots(sp).concat([r.addedRoot])); saveDevice(); currentFolder = null; render(); } }
     if (r.error) { say(r.error); return false; }
     if (r.cancelled) return false;
+    if (kind === 'note') firstStep('note');
     say((kind === 'version' ? 'Saved the version "' + (r.record && r.record.name || '') + '".' : kind === 'note' ? 'Note added.' : kind === 'run' ? 'The run was recorded.' : 'Attached ' + (r.record && r.record.fileName || 'the file') + '.') + (r.warning ? ' ' + r.warning : ''));
     return true;
+  }
+  // The version recorded with every run; read once from the desktop.
+  let appVersion = 'unknown';
+  if (Host.info) Host.info().then(i => { if (i && i.version) appVersion = i.version; }).catch(() => {});
+  // A record of a PCR, a wizard or an assembly. With `quiet` it is made only for a sequence that already has an identifier and a hidden folder, with
+  // no question and nothing created; without it the person is asked, as for a note.
+  async function recordRunFor(t, run, quiet) {
+    if (!Host.sidecar || !t || !run) return false;
+    if (!quiet) return sidecarAct(t, 'run', { tool: run.tool, params: run.params, result: run.result });
+    const file = fileOf(t);
+    if (!file || !t.seqId) return false;
+    try { const r = await Host.sidecar.run({ path: file, id: t.seqId, tool: run.tool, params: run.params, result: run.result, quiet: true }); if (r && r.ok) { if (t.bench && t.bench.refreshSide) t.bench.refreshSide(); return true; } } catch (_) { /* a record that cannot be made never stops the work */ }
+    return false;
   }
   function sidecarApi(t) {
     if (!Host.sidecar) return null;
@@ -1319,6 +1337,8 @@
       info: () => ({ id: t.seqId || null, parent: t.parentId || null }),
       list: () => (fileOf(t) ? Host.sidecar.list({ path: fileOf(t), id: t.seqId }) : Promise.resolve({ items: [], has: false, noFile: true })),
       note: text => sidecarAct(t, 'note', { text }),
+      // run a recorded run again on the sequences that are open and say whether it comes out the same
+      replay: run => { const open = tabs.filter(x => x.doc && x.doc.molecule === 'DNA').map(x => (x.bench ? x.bench.getDoc() : x.doc)); return CB.provenance.replay(run, open, { version: appVersion }).message; },
       attach: () => sidecarAct(t, 'attach', {}),
       open: async id => { const r = await Host.sidecar.open({ path: fileOf(t), attachment: id }); if (r && r.error) say(r.error); },
       remove: async id => { const r = await Host.sidecar.remove({ path: fileOf(t), attachment: id }); if (r && r.error) say(r.error); else if (r && r.ok) say('Removed ' + r.name + '. It is in the trash.'); },
@@ -1360,6 +1380,45 @@
   if (Host.sidecar) Host.sidecar.onChanged(() => { const t = activeTab(); if (t && t.bench && t.bench.refreshSide) t.bench.refreshSide(); });
 
   // The + button and File > New Sequence make an empty nucleic acid sequence; File > New Protein Sequence makes an empty protein.
+  // ── first run: the checklist on the welcome screen and the example benches (Wave 1 spec 07, G9) ──
+  const OB_KEY = 'clonebio.firstSteps', OB_HIDE = 'clonebio.firstStepsHidden';
+  const obLocal = () => (CB.libraryStore && CB.libraryStore.local) || { get: (k, d) => d, set: () => {} };
+  const obRead = () => { try { return JSON.parse(obLocal().get(OB_KEY, 'null')); } catch (_) { return null; } };
+  function firstStep(id) {
+    try {
+      if (!CB.onboarding) return;
+      const before = CB.onboarding.progress(obRead()).done.length, next = CB.onboarding.mark(obRead(), id);
+      if (next.done.length !== before) { obLocal().set(OB_KEY, JSON.stringify(next)); renderChecklist(); }
+    } catch (_) { /* the checklist is a convenience: it never gets in the way */ }
+  }
+  function renderChecklist() {
+    const box = $('checklist');
+    if (!box || !CB.onboarding) return;
+    const st = obRead(), done = CB.onboarding.progress(st).done;
+    box.hidden = obLocal().get(OB_HIDE, '0') === '1' || CB.onboarding.finished(st);
+    $('checklist-list').innerHTML = CB.onboarding.STEPS.map(s => '<li>' + (done.includes(s.id) ? '<span aria-hidden="true">\u2713</span><span class="wb-sr">Done: </span>' : '<span aria-hidden="true">\u25cb</span><span class="wb-sr">To do: </span>') + ' ' + s.text + '</li>').join('');
+  }
+  // opens a bench made for the example: its own bench, its sequences as new unsaved items
+  function openExample(which) {
+    const b = CB.onboarding && CB.onboarding.benches().find(x => x.id === which);
+    if (!b) return;
+    const id = ids.next();
+    spaces.push({ id, name: b.name.slice(0, 28), color: BENCH_COLOURS[(spaces.length * 3 + 7) % 16], folders: [] });
+    saveSpaces();
+    spaceOf(activeSpace).last = activeId;
+    activeSpace = id; activeId = null;
+    b.items.forEach((it, k) => { if (k === 0 || which === 'transfer') push({ name: it.name, path: null, doc: it.doc }, k); });
+    render();
+    firstStep('open');
+    CB.views.openHelp('examples');
+  }
+  if ($('btn-example-digest')) {
+    $('btn-example-digest').onclick = () => openExample('digest');
+    $('btn-example-transfer').onclick = () => openExample('transfer');
+    $('btn-checklist-hide').onclick = () => { obLocal().set(OB_HIDE, '1'); renderChecklist(); };
+    renderChecklist();
+  }
+
   function newSequence(protein) {
     protein = protein === true;
     const stem = protein ? 'Untitled protein' : 'Untitled', used = tabs.filter(t => t.name === stem || t.name.indexOf(stem + ' ') === 0).length;
@@ -1452,6 +1511,7 @@
     else if (MENU_TO_BENCH[id]) { const t = activeTab(); if (t && t.bench && t.doc) MENU_TO_BENCH[id](t.bench); }
     else if (id === 'shortcuts') showShortcuts();
     else if (id === 'help') CB.views.openHelp();
+    else if (id === 'example-digest' || id === 'example-transfer') openExample(id.slice(8));
     else if (id === 'palette') openPalette();
     else if (id === 'toggle-sidebar') setSidebar(!sidebarOpen());
     else if (id === 'new-bench') newBench();

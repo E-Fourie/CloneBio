@@ -7,6 +7,8 @@ date-released: "2026-11-12"
 authors:
   - family-names: "Fourie"
     given-names: "Elliott"
+abstract: "CloneBio is free desktop software for sequence work at the bench: plasmid maps, sequence editing, restriction digests and simulated gels, primers and PCR, cloning wizards, alignments, Sanger traces and BAM reads. It reads and writes open sequence formats, keeps the person's own files as the library, works offline, and records the inputs, settings and version of a PCR or cloning run so it can be run again."
+url: "https://github.com/E-Fourie/CloneBio"
 repository-code: "https://github.com/E-Fourie/CloneBio"
 license: "Apache-2.0"
 keywords:
@@ -14,3 +16,8 @@ keywords:
   - "plasmid maps"
   - "restriction digest"
   - "molecular cloning"
+  - "primer design"
+  - "gel simulation"
+  - "sequence alignment"
+  - "GenBank"
+# A DOI is added here (doi: and identifiers:) only after a release has been archived; see docs/publication-plan.md.

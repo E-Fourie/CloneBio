@@ -182,6 +182,7 @@
         current = Object.assign({ percent: 1, stain: 'white', ladderLabels: true, lanes: [] }, g);
         render(screenScale());
       },
+      getGel() { return current; },
       // A sharper copy for saving, drawn at twice the size on a white background.
       toPng() {
         return new Promise((resolve, reject) => {

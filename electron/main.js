@@ -221,6 +221,11 @@ function buildMenu() {
         item('Save As…', 'save-as', 'CmdOrCtrl+Shift+S'),
         item('Export as FASTA…', 'export-fasta'),
         item('Save Map as PNG…', 'save-map-png'),
+        item('Save Map as SVG…', 'export-map-svg'),
+        item('Save Map as PDF…', 'export-map-pdf'),
+        item('Save Sequence Rows as SVG…', 'export-rows-svg'),
+        item('Save Sequence Rows as PDF…', 'export-rows-pdf'),
+        item('Print Sequence Rows…', 'print-rows'),
         { type: 'separator' },
         item('Attach File to Sequence…', 'attach-file'),
         item('Add Note to Sequence…', 'add-note'),
@@ -315,6 +320,8 @@ function buildMenu() {
       label: 'Help',
       submenu: [
         item('User Guide', 'help', 'F1'),
+        item('Open Example: Cut and Run a Gel', 'example-digest'),
+        item('Open Example: Carry Annotations Across', 'example-transfer'),
         item('Keyboard Shortcuts', 'shortcuts', 'CmdOrCtrl+/'),
         item('Check for Updates…', 'check-updates'),
         item('License', 'license'),
@@ -567,7 +574,7 @@ ipcMain.handle('identity:resolve', (_e, q) => folderSvc.resolveId(q));
 
 // what the page may ask about notes and attachments: always about one granted file, never a path inside the folder
 const CARRIES = /\.(gb|gbk|gbff|genbank|gp|embl|ddbj|gff3|gff)$/i;
-const strip = r => ({ id: r.id, kind: r.kind, label: r.label, text: r.text, fileName: r.fileName, size: r.size, tool: r.tool, created: r.created });
+const strip = r => ({ id: r.id, kind: r.kind, label: r.label, text: r.text, fileName: r.fileName, size: r.size, tool: r.tool, created: r.created, run: r.kind === 'run' ? { params: r.params, result: r.result } : undefined });
 async function sidecarFor(q) {
   const file = q && typeof q.path === 'string' ? q.path : null;
   if (!file || !granted(file)) return { error: 'Save this sequence to a file first.' };
@@ -632,6 +639,12 @@ ipcMain.handle('sidecar:note', async (_e, q) => {
 });
 ipcMain.handle('sidecar:run', async (_e, q) => {
   if (!q || typeof q.tool !== 'string') return { error: 'Nothing to record.' };
+  if (q.quiet) {
+    // a record made without being asked for: only when the hidden folder is already there and the sequence already has an identifier; nothing is made and nothing is asked
+    const file = typeof q.path === 'string' ? q.path : null;
+    const where = file && granted(file) ? sidecarHost.locate(file) : null;
+    if (!where || !where.exists || !q.id) return { skipped: true };
+  }
   const p = await sidecarFor(q);
   if (!p.loc) return p;
   if (!p.own.who.id) return { error: 'Runs are recorded for sequences that carry an identifier. Save this one as GenBank first.' };
@@ -968,7 +981,7 @@ ipcMain.handle('image:write', async (_e, { path: target, bytes }) => {
 });
 
 // Saves a picture or a text export chosen in a Save dialog. Only these file types are offered.
-const EXPORT_TYPES = { png: 'PNG image', tif: 'TIFF image', jpg: 'JPEG image', webp: 'WebP image', csv: 'CSV file', fa: 'FASTA file' };
+const EXPORT_TYPES = { png: 'PNG image', tif: 'TIFF image', jpg: 'JPEG image', webp: 'WebP image', csv: 'CSV file', fa: 'FASTA file', svg: 'SVG image', pdf: 'PDF document' };
 ipcMain.handle('file:save-binary', async (_e, { suggestedName, bytes, ext }) => {
   if (!(bytes instanceof Uint8Array) || !EXPORT_TYPES[ext]) throw new Error('Nothing to save.');
   const base = String(suggestedName || 'file').replace(/[\\/:*?"<>|]/g, '_').replace(/\.[A-Za-z0-9]+$/, '');

@@ -110,6 +110,16 @@
       renderProducts();
     }
 
+    // A PCR is kept as a run record: the primers, the settings, the version of CloneBio and the products (as fingerprints, never the letters).
+    // Taking a product forward (Open or Gel) records it quietly when the sequence already keeps records; the button records it on request.
+    async function recordPcr(quiet) {
+      if (!api.recordRun || !state.pcrSetup || !CB.provenance) return false;
+      try {
+        const run = CB.provenance.makeRun({ method: 'pcr', inputs: [{ role: 'template', doc: doc() }], settings: state.pcrSetup }, { version: api.version ? api.version() : 'unknown' });
+        return await api.recordRun(run, quiet);
+      } catch (_) { return false; }
+    }
+
     function renderProducts() {
       const el = body.querySelector('.pp-products');
       if (!el) return;
@@ -118,6 +128,7 @@
       if (use.length < 1) { el.innerHTML = '<p class="pp-empty">Tick at least a forward and a reverse primer above.</p>'; state.products = []; return; }
       const prods = pcr.pcr(doc(), use.map(e => ({ name: e.name, seq: e.seq })), { minExact: state.minExact, maxProduct: state.maxProduct, conditions: cond() });
       state.products = prods;
+      state.pcrSetup = { primers: use.map(e => ({ name: e.name, seq: e.seq })), minExact: state.minExact, maxProduct: state.maxProduct, conditions: JSON.parse(JSON.stringify(cond() || null)) };
       if (!prods.length) {
         const bound = use.map(e => pcr.bindingSites(doc(), e.seq, { minExact: state.minExact }).length);
         el.innerHTML = '<p class="pp-empty">No product. ' + (bound.every(n => n === 0) ? 'None of these primers bind this sequence.' : 'A forward primer and a reverse primer must bind facing each other, within ' + num(state.maxProduct) + ' bp.') + '</p>';
@@ -131,7 +142,7 @@
         if (!p.fwd.site.perfect || !p.rev.site.perfect) notes.push('5′ tail on a primer');
         const dim = pr.dimerEstimate(p.fwd.seq, p.rev.seq);
         if (dim.dg <= -9 || (dim.endsAt3 && dim.dg <= -6)) notes.push('primers can pair with each other (about ' + dim.dg.toFixed(1) + ' kcal/mol)');
-        h += '<tr data-pid="' + p.id + '"><td>' + p.id + '</td><td><b>' + num(p.size) + ' bp</b></td><td>' + esc(p.fwd.name) + ' → ← ' + esc(p.rev.name) + '</td><td>' + rangeOf(p.from, p.to) + '</td><td title="' + tmTip(p.fwd.site.tmInfo) + '">' + degSite(p.fwd.site) + ' / ' + degSite(p.rev.site) + '</td><td class="pp-note">' + esc(notes.join('; ')) + '</td><td class="pp-actions"><button type="button" data-act="p-select">Select</button><button type="button" data-act="p-open">Open</button><button type="button" data-act="p-gel">Gel</button></td></tr>';
+        h += '<tr data-pid="' + p.id + '"><td>' + p.id + '</td><td><b>' + num(p.size) + ' bp</b></td><td>' + esc(p.fwd.name) + ' → ← ' + esc(p.rev.name) + '</td><td>' + rangeOf(p.from, p.to) + '</td><td title="' + tmTip(p.fwd.site.tmInfo) + '">' + degSite(p.fwd.site) + ' / ' + degSite(p.rev.site) + '</td><td class="pp-note">' + esc(notes.join('; ')) + '</td><td class="pp-actions"><button type="button" data-act="p-select">Select</button><button type="button" data-act="p-open">Open</button><button type="button" data-act="p-gel">Gel</button><button type="button" data-act="p-record" title="Keep the primers, settings and result of this PCR with the sequence">Record run</button></td></tr>';
       }
       const advice = thermo.annealing(prods.reduce((l, p) => l.concat([p.fwd.site, p.rev.site]), []), cond());
       h += '</tbody></table>' + (advice.text ? '<p class="pp-hint">' + esc(advice.text) + '</p>' : '') + tmNote('binding', null);
@@ -439,8 +450,9 @@
         const p = (state.products || []).find(x => x.id === Number(row.dataset.pid));
         if (!p) return;
         if (act === 'p-select') api.select(p.from < p.to ? { from: p.from, to: p.to } : { from: p.from, to: p.to });
-        else if (act === 'p-open') api.openDoc(fmt.makeDoc(pcr.productDoc(d, p, d.name + ' PCR ' + p.size + ' bp')));
-        else if (act === 'p-gel') api.sendSizes({ label: d.name + ' PCR: ' + p.fwd.name + ' + ' + p.rev.name, sizes: [p.size] });
+        else if (act === 'p-record') recordPcr(false).then(ok => { if (ok === false && api.notify) api.notify('The run was not recorded.'); });
+        else if (act === 'p-open') { recordPcr(true); api.openDoc(fmt.makeDoc(pcr.productDoc(d, p, d.name + ' PCR ' + p.size + ' bp'))); }
+        else if (act === 'p-gel') { recordPcr(true); api.sendSizes({ label: d.name + ' PCR: ' + p.fwd.name + ' + ' + p.rev.name, sizes: [p.size] }); }
       }
       else if (act === 'design') runDesign();
       else if (act === 'use-pair') {

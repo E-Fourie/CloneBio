@@ -100,7 +100,7 @@
 
     function plot(seq) {
       const w = Math.max(3, Math.min(41, state.window | 1)), v = P.hydropathy(seq, w), W = 720, H = 170, L = 36, B = 22, T = 8;
-      const pts = v.map((y, i) => (y == null ? null : [L + (i / Math.max(1, v.length - 1)) * (W - L - 6), T + ((4.5 - y) / 9) * (H - T - B)])).filter(Boolean);
+      const pts = v.map((y, i) => (y == null || !Number.isFinite(y) ? null : [L + (i / Math.max(1, v.length - 1)) * (W - L - 6), T + ((4.5 - y) / 9) * (H - T - B)])).filter(Boolean);
       if (pts.length < 2) return '<p class="cl-note">The protein is shorter than the window.</p>';
       const zero = T + (4.5 / 9) * (H - T - B);
       let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="pp-svg" role="img" aria-label="Hydropathy plot"><line x1="' + L + '" x2="' + (W - 6) + '" y1="' + zero + '" y2="' + zero + '" class="pp-zero"/>';

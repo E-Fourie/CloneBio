@@ -349,7 +349,7 @@
 
     function run(kind) {
       const m = state.method;
-      let html = '', products = [];
+      let html = '', products = [], spec = null;
       derivedNotes = [];
       try {
         if (DESIGN.includes(m)) { show(designRun(m)); return; }
@@ -366,6 +366,7 @@
             const ie = ies[0], ins0 = ins[0];
             const r = C.restrictionClone({ vector: { doc: v.doc, enzymes: ve.names, pick: s.vPick }, insert: { doc: ins0.doc, enzymes: ie.names, pick: s.iPick } });
             s.vPick = r.vectorPick != null ? r.vectorPick : null; s.iPick = r.insertPick != null ? r.insertPick : null;
+            spec = { method: 'restriction', inputs: [{ role: 'vector', doc: v.doc, tabId: s.vector }, { role: 'insert', doc: ins0.doc, tabId: s.vector }], settings: { vector: { input: 0, enzymes: ve.names, pick: r.vectorPick != null ? r.vectorPick : null }, inserts: [{ input: 1, enzymes: ie.names, pick: r.insertPick != null ? r.insertPick : null }] } };
             html += notes(derivedNotes.concat(r.notes, methWarnings(v.doc, ve.names, v.name), methWarnings(ins0.doc, ie.names, ins0.name)));
             html += stripsHtml([{ name: v.name, fragments: r.vectorFragments, pick: r.vectorPick, color: PASTEL[0] }, { name: ins0.name, fragments: r.insertFragments, pick: r.insertPick, color: PASTEL[1] }]);
             if (r.vectorFragments.length) html += '<h3>Vector pieces</h3>' + fragTable(r.vectorFragments, 'vPick', r.vectorPick);
@@ -377,6 +378,7 @@
             const r = C.restrictionClone({ vector: { doc: v.doc, enzymes: ve.names, pick: s.vPick, name: v.name }, inserts: ins.map((x, k) => ({ doc: x.doc, enzymes: ies[k].names, pick: s[insKeys(k).pick], name: x.name })) });
             s.vPick = r.vectorPick != null ? r.vectorPick : null;
             r.insertSets.forEach((set, k) => { s[insKeys(k).pick] = set.pick != null ? set.pick : null; });
+            spec = { method: 'restriction', inputs: [{ role: 'vector', doc: v.doc, tabId: s.vector }].concat(ins.map((x, k) => ({ role: 'insert ' + (k + 1), doc: x.doc, tabId: s.vector }))), settings: { vector: { input: 0, enzymes: ve.names, pick: r.vectorPick != null ? r.vectorPick : null }, inserts: ins.map((x, k) => ({ input: k + 1, enzymes: ies[k].names, pick: r.insertSets[k] && r.insertSets[k].pick != null ? r.insertSets[k].pick : null })) } };
             html += notes(derivedNotes.concat(r.notes, methWarnings(v.doc, ve.names, v.name), ...ins.map((x, k) => methWarnings(x.doc, ies[k].names, x.name))));
             html += stripsHtml([{ name: v.name, fragments: r.vectorFragments, pick: r.vectorPick, color: PASTEL[0] }].concat(r.insertSets.map((set, k) => ({ name: 'Insert ' + (k + 1) + ': ' + ins[k].name, fragments: set.fragments, pick: set.pick, color: PASTEL[(k + 1) % PASTEL.length] }))));
             if (r.junctions.length) html += '<h3>Joints</h3><ul class="cl-notes cl-joints">' + r.junctions.map((j, i) => '<li class="' + (j.ok ? 'ok' : 'bad') + '"><b>' + (j.ok ? '✓' : '✗') + ' Joint ' + (i + 1) + ' · ' + esc(j.label) + '</b> ' + esc(j.text) + '</li>').join('') + '</ul>';
@@ -391,6 +393,7 @@
           const parts = s.parts.map((p, i) => { const d = byTab(p.tabId, cds => C.goldenGatePart({ enzyme: p.enzyme || e.names[0], cds, left: p.left, right: p.right }), e.names.concat(p.enzyme ? [p.enzyme] : [])); return { doc: (d || {}).doc, name: (d || {}).name, pick: p.pick, enzyme: p.enzyme || undefined }; }).filter(p => p.doc);
           if (parts.length < 2) { show(notes(['Choose a vector and at least one part.'])); return; }
           const r = C.goldenGate({ enzyme: e.names[0], parts });
+          spec = { method: 'golden', inputs: parts.map((p, k) => ({ role: k === 0 ? 'vector' : 'part ' + k, doc: p.doc, tabId: s.parts[0].tabId })), settings: { enzyme: e.names[0], parts: parts.map((p, k) => ({ input: k, pick: r.parts[k] && r.parts[k].pick != null ? r.parts[k].pick : (p.pick != null ? p.pick : null), enzyme: p.enzyme })) } };
           html += notes(derivedNotes.concat(r.errors, r.notes));
           if (r.fidelity && r.fidelity.junctions.length) html += '<div class="cl-product"><b>Overhang fidelity: about ' + (100 * r.fidelity.fidelity).toFixed(0) + '%</b>' + (r.fidelity.weakest ? ' (weakest overhang ' + esc(r.fidelity.weakest.overhang) + ', ' + (100 * r.fidelity.weakest.fidelity).toFixed(0) + '%)' : '') + '. ' + esc(r.fidelity.basisText) + '</div>';
           html += stripsHtml(r.parts.map((p, i) => ({ name: p.name + (p.enzyme ? ' (' + p.enzyme + ')' : ''), fragments: p.fragments, pick: p.pick, color: PASTEL[i % PASTEL.length] })));
@@ -425,6 +428,7 @@
           if (pieces.some(p => !p || !(p.ring || p.to > p.from))) { show(notes(['Check the piece ranges: each needs a start before its end.'])); return; }
           if (kind === 'primers') {
             const r = C.designOverlapPrimers(pieces, primerOptions(Number(s.overlap) || 30, CB.libraryStore)), cnd = CB.thermo.loadConditions(CB.libraryStore);
+            spec = { method: 'overlap-primers', inputs: pieces.map((p, k) => ({ role: 'piece ' + (k + 1), doc: p.doc, tabId: s.pieces[0].tabId })), settings: { overlap: Number(s.overlap) || 30, conditions: JSON.parse(JSON.stringify(cnd || null)), pieces: pieces.map((p, k) => ({ input: k, from: p.from, to: p.to, flip: !!p.flip, mode: p.mode, ring: !!p.ring, name: p.name })) } };
             html += notes(derivedNotes.concat(digestNotes, r.notes));
             html += '<h3>Primers</h3><table class="wb-table cl-table"><thead><tr><th>Piece</th><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Tail</th><th>Binds</th><th>Tm (pairing part)</th></tr></thead><tbody>' + r.pieces.map(p => p.fwd ? [['fwd', p.fwd], ['rev', p.rev]].map(([k, x]) => '<tr><td>' + esc(p.name) + '</td><td>' + esc(x.name) + '</td><td class="mono">' + esc(x.seq) + '</td><td class="mono cl-tail">' + esc(x.tail) + '</td><td class="mono">' + esc(x.binding) + '</td><td>' + (isFinite(x.tm) ? x.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') : '<tr><td>' + esc(p.name) + '</td><td colspan="5">' + (p.mode === 'fixed' ? 'used as it is, no primers' : 'no primers could be made') + '</td></tr>').join('') + '</tbody></table>' + CB.thermo.noteHtml(cnd, 'binding');
             html += '<h3>Joints</h3><table class="wb-table cl-table"><thead><tr><th>Between</th><th>Shared overlap</th><th>Tm (shared overlap)</th></tr></thead><tbody>' + r.junctions.map(j => '<tr><td>' + (j.between[0] + 1) + ' → ' + (j.between[1] + 1) + '</td><td class="mono">' + esc(j.overlap || '') + (j.note ? ' <span class="cl-note">' + esc(j.note) + '</span>' : '') + '</td><td>' + (isFinite(j.tm) ? j.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') + '</tbody></table>' + CB.thermo.noteHtml(cnd, 'overlap');
@@ -438,6 +442,7 @@
           } else {
             const frags = pieces.map(p => { const f = A.bluntFragment(p.doc, p.from, p.to, p.name); return p.flip ? A.flip(f) : f; });
             const rings = C.overlapAssemble(frags, { minOverlap: Number(s.minOverlap) || 15 });
+            spec = { method: 'overlap-assemble', inputs: pieces.map((p, k) => ({ role: 'piece ' + (k + 1), doc: p.doc, tabId: s.pieces[0].tabId })), settings: { minOverlap: Number(s.minOverlap) || 15, pieces: pieces.map((p, k) => ({ input: k, from: p.from, to: p.to, flip: !!p.flip, name: p.name })) } };
             const out = rings.map((r, i) => ({ doc: A.buildDoc(r, 'Overlap assembly' + (rings.length > 1 ? ' ' + (i + 1) : '')), seq: r.seq, notes: ['Overlaps (bases): ' + r.overlaps.join(', ')] }));
             html += notes(derivedNotes.concat(digestNotes));
             html += rings.length ? '' : notes(['These pieces do not form a ring: each needs an end of at least ' + (Number(s.minOverlap) || 15) + ' bases matching the start of the next. Use Design primers to add the overlaps.']);
@@ -459,6 +464,7 @@
             if (r0.cuts[0].site && r0.fragments[0] && r0.fragments[0].leftEnd && r0.fragments[0].leftEnd.kind !== 'blunt') endNotes.push(names.join(' + ') + ' leaves sticky ends; the vector is opened at its cut site and treated as ' + (s.mode === 'blunt' ? 'blunt' : 'TA') + '-ended. Choose a blunt cutter for a true blunt-end clone.');
           }
           const r = C.endClone({ vector: { doc: v.doc, from: pos, to: (pos + rem) % n }, insert: { doc: ins.doc }, mode: s.mode });
+          spec = { method: 'ends', inputs: [{ role: 'vector', doc: v.doc, tabId: s.vector }, { role: 'insert', doc: ins.doc, tabId: s.vector }], settings: { vector: { input: 0, from: pos, to: (pos + rem) % n }, insert: { input: 1 }, mode: s.mode } };
           html += notes(derivedNotes.concat(endNotes, r.notes)) + '<h3>Products</h3>' + productsHtml(r.products);
           products = r.products.map(p => p.doc);
         }
@@ -466,9 +472,21 @@
         console.error(e);
         html = '<p class="cl-none">CloneBio could not work this one out. Check the sequences and settings.</p>';
       }
-      show(html, products);
+      show(html, products, spec);
     }
-    function show(html, products) { result = { products: products || [] }; resultEl.innerHTML = html; mountDiagrams(); diagrams = []; drawProgress(); }
+    // What was run is kept as a run record (core/provenance.js). Taking a product forward records it quietly when the sequence already keeps records; the button records it on request.
+    function recordNow(quiet) {
+      const sp = result && result.spec;
+      if (!sp || !options.recordRun || !CB.provenance) return Promise.resolve(false);
+      try {
+        const run = CB.provenance.makeRun({ method: sp.method, inputs: sp.inputs, settings: sp.settings }, { version: options.version ? options.version() : 'unknown' });
+        return Promise.resolve(options.recordRun(sp.inputs[0].tabId, run, quiet)).catch(() => false);
+      } catch (_) { return Promise.resolve(false); }
+    }
+    function show(html, products, spec) {
+      result = { products: products || [], spec: spec && products && products.length ? spec : null };
+      if (result.spec && options.recordRun) html += '<p><button type="button" data-record="1" title="Keep the sequences, settings and results of this run with the first sequence">Record this run</button></p>';
+      resultEl.innerHTML = html; mountDiagrams(); diagrams = []; drawProgress(); }
 
     // ── events ──
     function onChange(e) {
@@ -504,7 +522,8 @@
       else if (t.dataset.delPart) { state.golden.parts.splice(Number(t.dataset.delPart), 1); draw(true); }
       else if (t.dataset.addPiece) { state.overlap.pieces.push({ tabId: valid('', state.overlap.pieces.length), from: '', to: '', flip: false, mode: 'pcr', enzymes: '' }); draw(true); }
       else if (t.dataset.delPiece) { state.overlap.pieces.splice(Number(t.dataset.delPiece), 1); draw(true); }
-      else if (t.dataset.open != null && result) { const d = result.products[Number(t.dataset.open)]; if (d) options.openDoc(d); }
+      else if (t.dataset.record) recordNow(false).then(ok => { if (!ok && options.notify) options.notify('The run was not recorded.'); });
+      else if (t.dataset.open != null && result) { const d = result.products[Number(t.dataset.open)]; if (d) { recordNow(true); options.openDoc(d); } }
     }
     rootEl.addEventListener('change', onChange);
     rootEl.addEventListener('click', onClick);

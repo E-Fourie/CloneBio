@@ -32,7 +32,7 @@
       '<label class="wb-check">Stain <select class="wb-select" data-g="stain"><option value="white">White on dark</option><option value="orange">Orange on dark</option><option value="ink">Dark on light</option></select></label>' +
       '<label class="wb-check"><input type="checkbox" data-g="labels" checked> Ladder sizes</label>' +
       '<label class="wb-check">Brightness <input type="range" min="0.3" max="2" step="0.05" value="1" data-g="exposure"></label>' +
-      '<button type="button" data-g="export">Save picture…</button><button type="button" data-g="clear">Clear lanes</button><span class="gt-msg" aria-live="polite"></span></div>' +
+      '<button type="button" data-g="export">Save picture…</button><button type="button" data-g="svg">Save as SVG…</button><button type="button" data-g="pdf">Save as PDF…</button><button type="button" data-g="clear">Clear lanes</button><span class="gt-msg" aria-live="polite"></span></div>' +
       '<div class="gt-stage"><label class="gt-spread" title="Spread: slide up to run the gel longer and pull the bands apart, down to squeeze them together"><span>Spread</span><input type="range" min="0.5" max="1.6" step="0.02" value="1" data-g="spread" aria-label="Spread"></label><div class="gt-canvas"></div></div><p class="gt-note">A simulation: bands are placed by size and brightness follows mass for equal amounts of each fragment. Uncut circular DNA runs differently in a real gel (supercoiled DNA runs faster than its length suggests). Ladder sizes follow published values; check your own lot.</p></section>';
     const lanesEl = root_.querySelector('.gt-lanes'), msg = root_.querySelector('.gt-msg');
     const canvas = V.createGelCanvas(root_.querySelector('.gt-canvas'));
@@ -143,7 +143,17 @@
         draw(true);
       } else if (t.dataset.g === 'clear') { state.lanes = [newLane('ladder')]; draw(true); }
       else if (t.dataset.g === 'export') savePicture();
+      else if (t.dataset.g === 'svg' || t.dataset.g === 'pdf') saveFigure(t.dataset.g);
     });
+
+    // a vector copy (text stays text), drawn from the same numbers as the picture
+    function saveFigure(format) {
+      const g = canvas.getGel && canvas.getGel();
+      if (!state.lanes.length || !g) { say('Add a lane first.'); return; }
+      if (!options.saveBinary) { say('Saving as ' + format.toUpperCase() + ' is available in the desktop app.'); return; }
+      const sc = CloneBio.figures.gelScene(g), bytes = format === 'svg' ? new TextEncoder().encode(CloneBio.scene.toSvg(sc)) : CloneBio.scene.toPdf(sc);
+      Promise.resolve(options.saveBinary('gel', bytes, format)).then(r => { if (r) say('Saved ' + r.name); }, err => say(err.message));
+    }
 
     function savePicture() {
       if (!state.lanes.length) { say('Add a lane first.'); return; }
