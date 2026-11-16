@@ -47,6 +47,8 @@
         <div class="card">
           <h4>Crop &amp; original</h4>
           <div class="grid c2"><button class="btn" id="gi-b-crop"><i data-ic="crop"></i> Crop…</button><button class="btn danger" id="gi-b-revert"><i data-ic="undo"></i> Revert image</button></div>
+          <p class="note" id="gi-orig-note"></p>
+          <details class="more"><summary>Edit log</summary><div class="note" id="gi-editlog"></div></details>
         </div>
         <details class="card adv">
           <summary>Advanced settings</summary>
@@ -125,6 +127,11 @@
             <summary>More band options</summary>
             <div><div class="row"><label title="Higher finds fainter bands">Sensitivity</label><span class="val" id="gi-v-sens">50</span></div><input type="range" id="gi-s-sens" min="0" max="100" value="50"></div>
             <div><div class="row"><label title="How wide a stretch of the lane counts as background. 0 turns background subtraction off.">Background window</label><span class="val" id="gi-v-base">8%</span></div><input type="range" id="gi-s-base" min="0" max="40" value="8"></div>
+            <div><div class="note">Background method</div><select id="gi-sel-bg" style="width:100%"><option value="rolling">Rolling baseline (as before)</option><option value="none">None</option><option value="constant">A fixed value</option><option value="ring-median">Median of a frame round the band</option><option value="lane-percentile">Low percentile of the lane outside the bands</option><option value="edge-line">Line between the strips above and below</option></select></div>
+            <div id="gi-bg-const" class="hidden"><div class="note">Background value (stored pixel units)</div><input type="number" id="gi-n-bgval" min="0" max="65535" value="0" style="width:100%;box-sizing:border-box"></div>
+            <div><div class="note">Camera bit depth (for the saturation check)</div><select id="gi-sel-bits"><option value="0">Stored values (16-bit)</option><option value="14">14-bit</option><option value="12">12-bit</option><option value="10">10-bit</option></select></div>
+            <button class="btn sm" id="gi-b-sens" title="Show how much the first band's number moves with the background method">Sensitivity table</button>
+            <div id="gi-sens" class="tscroll hidden"></div>
             <p class="note">Drag a band box to move it, its top or bottom edge to resize it, Delete removes it. The Add band tool (B) clicks one in.</p>
           </details>
         </div>
@@ -135,12 +142,26 @@
             <div><div class="note">Marker lane</div><select id="gi-sel-mlane"></select></div>
           </div>
           <div><div class="note">Marker</div><select id="gi-sel-ladder" style="width:100%"></select></div>
+          <div><div class="note">Model</div><select id="gi-sel-model" style="width:100%"><option value="piecewise">Piecewise log-linear (as before)</option><option value="loglinear">One log-linear line</option><option value="poly2">Polynomial, degree 2</option><option value="poly3">Polynomial, degree 3</option></select></div>
           <div id="gi-cal-custom" class="hidden"><div class="note">Sizes, largest first (comma separated)</div><input type="text" id="gi-t-msizes" placeholder="250, 150, 100, 75, 50" style="width:100%;box-sizing:border-box"></div>
           <p class="note" id="gi-cal-note">Detect bands, then choose the marker lane.</p>
         </div>
+        <details class="card adv">
+          <summary>Normalise and compare</summary>
+          <div><div class="note">Normalise to</div><select id="gi-sel-nmode" style="width:100%"><option value="off">Nothing</option><option value="control">A loading control band</option><option value="total">Whole-lane signal (total protein)</option></select></div>
+          <div class="grid c2">
+            <div><div class="note">Target band #</div><input type="number" id="gi-n-ntarget" min="1" value="1"></div>
+            <div id="gi-nctl-box"><div class="note">Control band #</div><input type="number" id="gi-n-nctl" min="1" value="2"></div>
+          </div>
+          <div><div class="note">Reference lane (the calibrator)</div><select id="gi-sel-nref" style="width:100%"></select></div>
+          <div><div class="note">Its value on the first blot (optional, to compare blots)</div><input type="number" id="gi-n-ncal" step="any" style="width:100%;box-sizing:border-box"></div>
+          <div><div class="note">Load in each lane, in lane order (optional, checks the linear range)</div><input type="text" id="gi-t-nloads" placeholder="1, 2, 4, 8, 16" style="width:100%;box-sizing:border-box"></div>
+          <p class="note">Whole-lane signal is only as good as the stain. A saturated or uneven control is flagged below the table.</p>
+        </details>
         <div class="card">
           <h4>Results</h4>
-          <div class="tscroll"><table class="bt"><thead><tr><th>Lane</th><th>#</th><th>Rf</th><th id="gi-th-size">Size</th><th>% lane</th><th>Int. density</th></tr></thead><tbody id="gi-btbody"></tbody></table></div>
+          <div class="tscroll"><table class="bt"><thead><tr><th>Lane</th><th>#</th><th>Rf</th><th id="gi-th-size">Size</th><th>% lane</th><th>Int. density</th><th id="gi-th-rel" class="hidden">Rel.</th></tr></thead><tbody id="gi-btbody"></tbody></table></div>
+          <p class="note">Measured on the stored pixel values. Black point, white point, gamma and invert change only the screen. S marks a band on saturated pixels, L one outside the linear range.</p>
           <p class="note" id="gi-bt-note">Showing the selected lane (or all lanes if none selected).</p>
         </div>
       </div>
@@ -328,15 +349,17 @@ const S = {
   invert: false, black: 0, white: 1, gamma: 1, showSat: false,
   zoom: 1, panX: 0, panY: 0, tool: 'select',
   lanes: [], bands: [], annos: [],
-  cal: { kind: 'dna', ladder: null, lane: null, custom: '' },
+  cal: { kind: 'dna', ladder: null, lane: null, custom: '', model: 'piecewise' },
   laneSel: null, bandSel: null, sel: null,
   showLanes: true, showBands: true, showLabels: true, group: false, linkW: true,
   pol: 'auto', sens: 50, basePct: 0.08, doBase: true,
   laneStyle: { rot: 45, size: 0, color: null },
   style: { color: null, width: 0, fill: null, fillAlpha: 0.3, dash: false, head: 'end', size: 0, bold: true, italic: false, font: 'sans', align: 'left', rot: 0, tbg: 'none' },
   angle: 0, crop: null, levelLine: null,
-  unit: 1, profLane: null
+  unit: 1, profLane: null,
+  prov: null, log: null, bgMethod: 'rolling', bgValue: 0, camBits: 0, norm: { mode: 'off', target: 1, control: 2, ref: null, calib: '', loads: '' }
 };
+let pendingBytes = null, pendingBits = 8;
 let undoStack = [], redoStack = [];
 let disp = null, dispCtx = null, dispImg = null, dispDirty = true, edgeColor = '#000000', edgeLum = 0;
 let profCache = new Map();
@@ -412,6 +435,7 @@ function updateUndoBtns() { $('btn-undo').disabled = !undoStack.length; $('btn-r
 function setImage(w, h, nc, data, name, keepOrig) {
   S.img = { w, h, nc, data, gray: null };
   if (!keepOrig) S.orig = S.img;
+  if (!keepOrig) { S.prov = null; S.log = CB.blot ? CB.blot.createEditLog() : null; if (pendingBytes && CB.blot) S.prov = CB.blot.provenance(pendingBytes, { name: name, width: w, height: h, bitDepth: pendingBits, channels: nc }); pendingBytes = null; renderOrig(); }
   S.name = name || 'gel';
   S.lanes = []; S.bands = []; S.annos = []; S.laneSel = null; S.bandSel = null; S.sel = null; S.angle = 0; S.crop = null;
   undoStack = []; redoStack = []; updateUndoBtns();
@@ -443,6 +467,7 @@ function decodeTiff(buf, name) {
   const ifds = UTIF.decode(buf); if (!ifds.length) throw new Error('no pages');
   const ifd = ifds[0]; UTIF.decodeImage(buf, ifd, ifds);
   const w = ifd.width, h = ifd.height, n = w * h;
+  pendingBits = (ifd.t258 || [8])[0];
   const bps = (ifd.t258 || [8])[0], spp = (ifd.t277 || [1])[0], ph = (ifd.t262 || [1])[0], fmt = (ifd.t339 || [1])[0], d = ifd.data;
   const okLayout = d && (ph === 0 || ph === 1 || ph === 2) && (bps === 8 || bps === 16 || bps === 32) && (spp === 1 || spp === 2 || spp >= 3) && d.length >= n * spp * bps / 8;
   if (!okLayout) { // fallback: 8-bit RGBA conversion
@@ -460,12 +485,27 @@ function decodeTiff(buf, name) {
 function handleFile(file) {
   if (!file) return;
   const nm = file.name.replace(/\.[^.]+$/, '');
-  if (/\.tiff?$/i.test(file.name) || file.type === 'image/tiff') {
-    if (typeof UTIF === 'undefined') { toast('TIFF decoder unavailable'); return; }
-    const r = new FileReader();
-    r.onload = e => { try { decodeTiff(e.target.result, nm); } catch (err) { console.error(err); toast('Could not decode this TIFF'); } };
-    r.readAsArrayBuffer(file);
-  } else loadBlobImage(file, nm);
+  const r = new FileReader();
+  r.onload = e => {
+    pendingBytes = new Uint8Array(e.target.result); pendingBits = 8;                 // the original file, hashed when the picture is set
+    if (/\.tiff?$/i.test(file.name) || file.type === 'image/tiff') {
+      if (typeof UTIF === 'undefined') { toast('TIFF decoder unavailable'); return; }
+      try { decodeTiff(e.target.result, nm); } catch (err) { console.error(err); toast('Could not decode this TIFF'); }
+    } else loadBlobImage(file, nm);
+  };
+  r.readAsArrayBuffer(file);
+}
+/* ---------- original, edit log (spec W1-06, B1) ---------- */
+function esc(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function logOp(op, params) { if (!S.log) return; try { S.log.append(op, params || {}, new Date().toISOString()); } catch (err) { console.error(err); } renderOrig(); }
+function renderOrig() {
+  if (!$('orig-note')) return;
+  const p = S.prov;
+  $('orig-note').textContent = p ? 'Original kept: ' + p.bytes.toLocaleString() + ' bytes, SHA-256 ' + p.sha256.slice(0, 12) + '…' : (S.img ? 'The original file was not recorded for this picture.' : '');
+  $('orig-note').title = p ? 'SHA-256 ' + p.sha256 : '';
+  const es = S.log ? S.log.entries() : [];
+  const info = es.length ? CB.blot.integrity(es, { black: S.black, white: S.white, gamma: S.gamma, invert: S.invert }) : null;
+  $('editlog').innerHTML = es.length ? es.map(e => esc(e.n + '. ' + e.op + ' (' + e.cls + ')' + (e.at ? ' ' + e.at.slice(0, 19).replace('T', ' ') : ''))).join('<br>') + '<br>' + info.notes.map(esc).join('<br>') + '<br>' + esc(info.figureNote) : 'No steps yet.';
 }
 /* ---------- levels / display ---------- */
 function levelFn(v) {
@@ -770,7 +810,7 @@ function medianLaneW() { return S.lanes.length ? Math.round(A.median(S.lanes.map
 function detectLanesAction() {
   if (!S.img) return;
   const N = parseInt($('n-lanes').value) || 0; S.pol = $('sel-pol').value;
-  pushUndo();
+  pushUndo(); logOp('detect-lanes', { count: N });
   let res; try { res = A.detectLanesRobust(gray(), S.img.w, S.img.h, S.pol, N); } catch (err) { console.error(err); undoStack.pop(); updateUndoBtns(); toast('Lane detection failed: ' + err.message, 6000); return; }
   if (!res.lanes.length) { undoStack.pop(); updateUndoBtns(); toast('No lanes found — add them manually with double-click, or set the lane count'); return; }
   const old = laneOrder();
@@ -788,17 +828,37 @@ function recomputeBand(b) {
   const l = S.lanes.find(q => q.id === b.laneId); if (!l) return;
   const p = getProf(l); b.y0 = clamp(b.y0, l.y0, l.y1 - 3); b.y1 = clamp(b.y1, b.y0 + 3, l.y1);
   const st = A.bandStats(p, b.y0, b.y1); b.peak = st.peak; b.area = st.area; b.yc = st.yc;
+  quantExtras(b, l);
+}
+function bandRect(b, l) {
+  const w = S.img.w, h = S.img.h, x0 = clamp(Math.round(l.x + l.w * 0.2), 0, w - 1), x1 = clamp(Math.round(l.x + l.w * 0.8), x0 + 1, w);
+  const y0 = clamp(Math.round(b.y0), 0, h - 1), y1 = clamp(Math.round(b.y1), y0 + 1, h);
+  return { x0, y0, x1, y1 };
+}
+function bgSpec() { return S.bgMethod === 'constant' ? { method: 'constant', value: S.bgValue } : { method: S.bgMethod }; }
+// saturation is always checked; a background other than the rolling baseline replaces the band's number with the core module's (stored values only)
+function quantExtras(b, l) {
+  const Q = CB.blot; if (!Q || !S.img) return; b.sat = null; b.net = undefined; b.qerr = null;
+  try {
+    const w = S.img.w, h = S.img.h, raw = gray(), rect = bandRect(b, l), bits = S.camBits || 16;
+    b.sat = Q.saturation(raw, rect, { width: w, height: h, polarity: curPol(), bitDepth: bits });
+    if (S.bgMethod !== 'rolling') {
+      const others = S.bands.filter(q => q.id !== b.id && q.laneId === l.id).map(q => bandRect(q, l));
+      const x0 = rect.x0, x1 = rect.x1, r = Q.quantify(raw, w, h, rect, { polarity: curPol(), bitDepth: bits, background: bgSpec(), others, lane: { x0, x1, y0: Math.round(l.y0), y1: Math.round(l.y1) }, provenance: S.prov, log: S.log });
+      b.net = r.netSum; b.area = r.netSum; b.neg = r.negativePixels;
+    }
+  } catch (err) { b.qerr = err.message; }
 }
 function updatePcts() {
-  for (const l of S.lanes) { const bs = S.bands.filter(b => b.laneId === l.id), tot = bs.reduce((s, b) => s + b.area, 0); bs.forEach(b => b.pct = tot > 0 ? b.area / tot * 100 : 0); }
+  for (const l of S.lanes) { const bs = S.bands.filter(b => b.laneId === l.id), tot = bs.reduce((s, b) => s + Math.max(0, b.area), 0); bs.forEach(b => b.pct = tot > 0 ? Math.max(0, b.area) / tot * 100 : 0); }
 }
 // the thin-feature map of the image (bands, wells), made once per image and polarity
 function features() { const im = S.img, pol = curPol(); if (!im.feat || im.featPol !== pol) { im.feat = A.features(gray(), im.w, im.h, pol); im.featPol = pol; } return im.feat; }
 function detectBandsAction() {
   if (!S.img) return; if (!S.lanes.length) { toast('Detect or add lanes first'); return; }
-  pushUndo(); let lanes, res; try { lanes = laneOrder(); res = A.findBandsT(lanes.map(getProf), S.sens, features()); } catch (err) { console.error(err); undoStack.pop(); updateUndoBtns(); toast('Band detection failed: ' + err.message, 6000); return; }
+  pushUndo(); logOp('detect-bands', { sensitivity: S.sens }); let lanes, res; try { lanes = laneOrder(); res = A.findBandsT(lanes.map(getProf), S.sens, features()); } catch (err) { console.error(err); undoStack.pop(); updateUndoBtns(); toast('Band detection failed: ' + err.message, 6000); return; }
   S.bands = []; lanes.forEach((l, i) => res[i].forEach(b => S.bands.push({ id: nid(), laneId: l.id, y0: b.y0, y1: b.y1, yc: b.yc, peak: b.peak, area: b.area, pct: 0 })));
-  updatePcts(); S.bandSel = null; fullRefresh(); toast(S.bands.length + ' bands found. Drag, resize or delete to correct them.');
+  S.bands.forEach(recomputeBand); updatePcts(); S.bandSel = null; fullRefresh(); toast(S.bands.length + ' bands found. Drag, resize or delete to correct them.');
 }
 function laneChanged(ids) {
   invalidateProfiles(); const set = new Set(ids);
@@ -1055,14 +1115,14 @@ function replaceImage(nw, nh, nc, data) {
   $('st-dim').textContent = nw + ' × ' + nh + ' px'; $('fname').textContent = S.name + '  ·  ' + nw + '×' + nh + (nc === 3 ? ' RGB' : ''); fullRefresh(); fitView();
 }
 function rotate90(cw) {
-  if (!S.img) return; pushUndo(); const { w, h, nc, data } = S.img, out = new Uint16Array(data.length);
+  if (!S.img) return; pushUndo(); logOp('rotate90', { clockwise: !!cw }); const { w, h, nc, data } = S.img, out = new Uint16Array(data.length);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const nx = cw ? h - 1 - y : y, ny = cw ? x : w - 1 - x, si = (y * w + x) * nc, di = (ny * h + nx) * nc; for (let c = 0; c < nc; c++) out[di + c] = data[si + c]; }
   const hadLanes = S.lanes.length;
   mapAnnos(cw ? (x, y) => [h - y, x] : (x, y) => [y, w - x], cw ? 90 : -90, false);
   replaceImage(h, w, nc, out); if (hadLanes) toast('Image rotated — lanes cleared, re-detect them');
 }
 function applyStraighten() {
-  if (!S.img || !S.angle) return; pushUndo(); const th = S.angle * PI / 180, { w, h, nc, data } = S.img, out = new Uint16Array(data.length), cx = w / 2, cy = h / 2, cs = Math.cos(th), sn = Math.sin(th);
+  if (!S.img || !S.angle) return; pushUndo(); logOp('straighten', { degrees: S.angle }); const th = S.angle * PI / 180, { w, h, nc, data } = S.img, out = new Uint16Array(data.length), cx = w / 2, cy = h / 2, cs = Math.cos(th), sn = Math.sin(th);
   const fill = []; for (let c = 0; c < nc; c++) { const v = []; for (let x = 0; x < w; x += Math.max(1, w >> 6)) { v.push(data[x * nc + c], data[((h - 1) * w + x) * nc + c]); } for (let y = 0; y < h; y += Math.max(1, h >> 6)) { v.push(data[y * w * nc + c], data[(y * w + w - 1) * nc + c]); } fill.push(A.median(v)); }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const dx = x - cx, dy = y - cy, sx = cx + dx * cs + dy * sn, sy = cy - dx * sn + dy * cs, di = (y * w + x) * nc;
@@ -1075,7 +1135,7 @@ function applyStraighten() {
 }
 function applyCrop() {
   const r = S.crop; if (!r || !S.img) return; const iw = S.img.w, ih = S.img.h, x0 = clamp(Math.round(r.x), 0, iw), y0 = clamp(Math.round(r.y), 0, ih), cw = clamp(Math.round(r.x + r.w), 0, iw) - x0, ch = clamp(Math.round(r.y + r.h), 0, ih) - y0; if (cw < 4 || ch < 4) return;
-  pushUndo(); const { w, nc, data } = S.img, out = new Uint16Array(cw * ch * nc);
+  pushUndo(); logOp('crop', { x: x0, y: y0, width: cw, height: ch }); const { w, nc, data } = S.img, out = new Uint16Array(cw * ch * nc);
   for (let y = 0; y < ch; y++) out.set(data.subarray(((y0 + y) * w + x0) * nc, ((y0 + y) * w + x0 + cw) * nc), y * cw * nc);
   const lanes = S.lanes.map(l => ({ ...l, x: l.x - x0, y0: l.y0 - y0, y1: l.y1 - y0 })).filter(l => l.x + l.w > 2 && l.x < cw - 2).map(l => { const x = Math.max(0, l.x), xe = Math.min(cw, l.x + l.w); return { ...l, x, w: xe - x, y0: Math.max(0, l.y0), y1: Math.min(ch, l.y1) }; });
   mapAnnos((x, y) => [x - x0, y - y0], 0, false); const keep = lanes; setTool('select');
@@ -1087,7 +1147,7 @@ function updateCropBar() {
   if (show) $('crop-info').textContent = 'Crop ' + Math.round(S.crop.w) + ' × ' + Math.round(S.crop.h) + ' px';
 }
 function revertImage() {
-  if (!S.orig || S.img === S.orig) { toast('Already the original'); return; } pushUndo(); const o = S.orig; replaceImage(o.w, o.h, o.nc, o.data); S.annos = []; fullRefresh();
+  if (!S.orig || S.img === S.orig) { toast('Already the original'); return; } pushUndo(); logOp('revert', {}); const o = S.orig; replaceImage(o.w, o.h, o.nc, o.data); S.annos = []; fullRefresh();
 }
 function updateAngleUI() { $('v-angle').textContent = S.angle.toFixed(1) + '°'; $('b-angle-apply').disabled = !S.angle; }
 
@@ -1147,10 +1207,11 @@ new ResizeObserver(() => { schedule(); positionEditor(); }).observe(vpEl);
 
 /* ---------- levels UI ---------- */
 function levelsChanged() { dispDirty = true; syncLevelUI(); drawHist(); schedule(); markDirty(); }
+$('s-black').addEventListener('change', () => logOp('black', { value: S.black })); $('s-white').addEventListener('change', () => logOp('white', { value: S.white })); $('s-gamma').addEventListener('change', () => logOp('gamma', { value: S.gamma }));
 $('s-black').addEventListener('input', e => { S.black = Math.min(+e.target.value / 1000, S.white - 0.005); levelsChanged(); });
 $('s-white').addEventListener('input', e => { S.white = Math.max(+e.target.value / 1000, S.black + 0.005); levelsChanged(); });
 $('s-gamma').addEventListener('input', e => { S.gamma = +e.target.value / 100; levelsChanged(); });
-$('b-invert').addEventListener('click', () => { S.invert = !S.invert; levelsChanged(); });
+$('b-invert').addEventListener('click', () => { S.invert = !S.invert; logOp('invert', { on: S.invert }); levelsChanged(); });
 $('auto-levels').addEventListener('click', () => { if (S.img) { autoLevels(); levelsChanged(); } });
 $('b-reset-levels').addEventListener('click', () => { S.black = 0; S.white = 1; S.gamma = 1; S.invert = false; S.showSat = false; levelsChanged(); });
 $('b-rotl').addEventListener('click', () => rotate90(false)); $('b-rotr').addEventListener('click', () => rotate90(true));
@@ -1244,22 +1305,37 @@ function calMarkers() {
   if (!lane) return null;
   const bs = S.bands.filter(b => b.laneId === lane.id).sort((a, b) => a.yc - b.yc), sizes = calSizes(), n = Math.min(bs.length, sizes.length);
   if (n < 2) return null;
-  const mk = []; for (let i = 0; i < n; i++) mk.push({ rf: (bs[i].yc - lane.y0) / Math.max(1, lane.y1 - lane.y0), size: sizes[i] });
-  return { lane, markers: mk, bands: bs.length, ladder: sizes.length };
+  const rfOf = b => (b.yc - lane.y0) / Math.max(1, lane.y1 - lane.y0);
+  let use = sizes.slice(0, n), assist = null;
+  if (CB.ladders && bs.length >= 2 && bs.length < sizes.length) { const a = CB.ladders.assign(bs.map(rfOf), sizes); if (a.best) { use = a.best.sizes; assist = a; } }
+  const mk = []; for (let i = 0; i < n; i++) mk.push({ rf: rfOf(bs[i]), size: use[i] });
+  const m = S.cal.model, fit = CB.sizecal ? CB.sizecal.fit(mk, m === 'poly2' || m === 'poly3' ? 'polynomial' : m, { degree: m === 'poly3' ? 3 : 2 }) : null;
+  return { lane, markers: mk, bands: bs.length, ladder: sizes.length, fit, assist };
 }
 function fmtSize(v) { return S.cal.kind === 'protein' ? String(v >= 100 ? Math.round(v) : Number(v.toPrecision(3))) : String(Math.round(v)); }
+function predictSize(cal, rf) {
+  if (cal.fit && !cal.fit.error) return cal.fit.predict([rf])[0];
+  if (cal.fit) return null;
+  const r = CB.gelimage.sizeFromMarkers(cal.markers, [rf]); return r ? r[0] : null;
+}
+function fitNote(mk) {
+  if (!mk || !mk.fit) return '';
+  if (mk.fit.error) return ' ' + mk.fit.error;
+  const f = mk.fit, W = CB.sizecal.WARNINGS;
+  return ' Markers sit ' + f.rms.toFixed(1) + '% from the fit' + (f.looRms !== null ? '; predicting each marker from the others is off by ' + f.looRms.toFixed(1) + '% (rms)' : '') + '.' + f.warnings.map(w => ' ' + (W[w] || w)).join('') + (mk.assist ? ' Marker bands were matched to the ladder by the straightest fit' + (mk.assist.ambiguous ? ' (ambiguous: check them)' : '') + '.' : '') + ' Built-in marker sizes are unverified: compare them with your maker\'s sheet.';
+}
 function sizeText(b, l, cal) {
   if (!cal) return '';
-  const r = CB.gelimage.sizeFromMarkers(cal.markers, [(b.yc - l.y0) / Math.max(1, l.y1 - l.y0)]);
-  return r ? (r[0].outside ? '≈ ' : '') + fmtSize(r[0].size) : '';
+  const r = predictSize(cal, (b.yc - l.y0) / Math.max(1, l.y1 - l.y0));
+  return r ? (r.outside ? '≈ ' : '') + fmtSize(r.size) : '';
 }
 function syncCalUI() {
   if (!$('sel-skind')) return;
   const c = S.cal, list = calLadders();
   if (c.ladder !== 'custom' && !list.some(l => l.id === c.ladder)) c.ladder = c.kind === 'protein' ? list[0].id : ((CB.defaults && CB.defaults.get('gelLadder') && list.some(l => l.id === CB.defaults.get('gelLadder'))) ? CB.defaults.get('gelLadder') : list[0].id);
-  $('sel-skind').value = c.kind;
+  $('sel-skind').value = c.kind; $('sel-model').value = c.model;
   // the lists are only rebuilt when they change, so a menu the person has open is not closed by a redraw of the table
-  const lh = list.map(l => '<option value="' + l.id + '">' + l.name + '</option>').join('') + '<option value="custom">Custom sizes…</option>';
+  const lh = list.map(l => '<option value="' + l.id + '">' + l.name + ' · unverified</option>').join('') + '<option value="custom">Custom sizes…</option>';
   if ($('sel-ladder').dataset.h !== lh) { $('sel-ladder').innerHTML = lh; $('sel-ladder').dataset.h = lh; }
   $('sel-ladder').value = c.ladder;
   $('cal-custom').classList.toggle('hidden', c.ladder !== 'custom');
@@ -1268,29 +1344,100 @@ function syncCalUI() {
   const mh = order.map(l => '<option value="' + l.id + '">Lane ' + laneIndex(l) + (l.label ? ' · ' + String(l.label).replace(/[<>&"]/g, '') : '') + '</option>').join('');
   if ($('sel-mlane').dataset.h !== mh) { $('sel-mlane').innerHTML = mh; $('sel-mlane').dataset.h = mh; }
   if (keep) $('sel-mlane').value = keep;
+  const nh = '<option value="">First lane</option>' + order.map(l => '<option value="' + l.id + '">Lane ' + laneIndex(l) + '</option>').join('');
+  if ($('sel-nref').dataset.h !== nh) { $('sel-nref').innerHTML = nh; $('sel-nref').dataset.h = nh; $('sel-nref').value = S.norm.ref || ''; }
   const mk = calMarkers(), th = $('th-size'); th.textContent = mk ? 'Size (' + calKinds() + ')' : 'Size';
   $('cal-note').textContent = !order.length ? 'Detect lanes and bands first.' : !mk ? 'The marker lane needs at least two detected bands, and the marker at least two sizes.'
-    : (mk.bands !== mk.ladder ? 'The marker lane has ' + mk.bands + ' bands and the marker ' + mk.ladder + ' sizes, so they are matched from the top. Add or remove bands in that lane if this is wrong. ' : '') + '“≈” marks a size outside the marker bands, which is only a rough guide.';
+    : (mk.bands !== mk.ladder ? 'The marker lane has ' + mk.bands + ' bands and the marker ' + mk.ladder + ' sizes, so they are matched from the top. Add or remove bands in that lane if this is wrong. ' : '') + '“≈” marks a size outside the marker bands, which is only a rough guide.' + fitNote(mk);
 }
+function bgChanged() {
+  $('bg-const').classList.toggle('hidden', S.bgMethod !== 'constant');
+  S.bands.forEach(recomputeBand); updatePcts(); renderBandTable(); schedule();
+}
+$('sel-bg').addEventListener('change', e => { S.bgMethod = e.target.value; logOp('background', { method: S.bgMethod, value: S.bgValue }); bgChanged(); });
+$('n-bgval').addEventListener('input', e => { S.bgValue = Number(e.target.value) || 0; if (S.bgMethod === 'constant') bgChanged(); });
+$('sel-bits').addEventListener('change', e => { S.camBits = Number(e.target.value); bgChanged(); });
+$('b-sens').addEventListener('click', () => {
+  const box = $('sens'), b = S.bands.find(q => q.id === S.bandSel) || S.bands[0], l = b && S.lanes.find(q => q.id === b.laneId);
+  if (!b || !CB.blot) { box.classList.remove('hidden'); box.textContent = 'Detect bands first.'; return; }
+  const raw = gray(), w = S.img.w, h = S.img.h, rect = bandRect(b, l), others = S.bands.filter(q => q.id !== b.id && q.laneId === l.id).map(q => bandRect(q, l));
+  const ms = [{ method: 'none' }, { method: 'ring-median' }, { method: 'lane-percentile' }, { method: 'edge-line' }]; if (S.bgValue > 0) ms.push({ method: 'constant', value: S.bgValue });
+  const r = CB.blot.sensitivity(raw, w, h, rect, { polarity: curPol(), bitDepth: S.camBits || 16, others, lane: { x0: rect.x0, x1: rect.x1, y0: Math.round(l.y0), y1: Math.round(l.y1) } }, ms);
+  box.classList.remove('hidden');
+  box.innerHTML = '<table class="bt"><thead><tr><th>Method</th><th>Net signal</th><th>vs median</th></tr></thead><tbody>' + r.rows.map(x => '<tr><td>' + esc(x.method) + '</td><td>' + (isFinite(x.net) ? fmtInt(x.net) : esc(x.error || '–')) + '</td><td>' + (isFinite(x.ratio) ? x.ratio.toFixed(2) : '') + '</td></tr>').join('') + '</tbody></table><p class="note">' + (r.unstable ? 'The number moves by ' + (isFinite(r.spread) ? Math.round(r.spread * 100) + '%' : 'more than its own size') + ' with the method: say which one you used.' : 'The number moves by ' + Math.round(r.spread * 100) + '% across these methods.') + ' Band ' + (S.bands.filter(q => q.laneId === l.id).sort((a, c) => a.yc - c.yc).indexOf(b) + 1) + ' of lane ' + laneIndex(l) + '.</p>';
+});
+function normChanged() {
+  const N = S.norm; N.mode = $('sel-nmode').value; N.target = Math.max(1, parseInt($('n-ntarget').value) || 1); N.control = Math.max(1, parseInt($('n-nctl').value) || 2);
+  N.ref = $('sel-nref').value; N.calib = $('n-ncal').value; N.loads = $('t-nloads').value; $('nctl-box').classList.toggle('hidden', N.mode !== 'control'); renderBandTable();
+}
+['sel-nmode', 'n-ntarget', 'n-nctl', 'sel-nref', 'n-ncal', 't-nloads'].forEach(id => $(id).addEventListener(id.startsWith('sel') ? 'change' : 'input', normChanged));
+$('sel-nmode').addEventListener('change', () => logOp('normalise', { mode: S.norm.mode }));
 function calChanged() { syncCalUI(); renderBandTable(); }
 $('sel-skind').addEventListener('change', e => { S.cal.kind = e.target.value; S.cal.ladder = null; calChanged(); });
 $('sel-ladder').addEventListener('change', e => { S.cal.ladder = e.target.value; calChanged(); });
+$('sel-model').addEventListener('change', e => { S.cal.model = e.target.value; logOp('size-model', { model: S.cal.model }); calChanged(); });
 $('sel-mlane').addEventListener('change', e => { S.cal.lane = e.target.value; calChanged(); });
 $('t-msizes').addEventListener('input', e => { S.cal.custom = e.target.value; syncCalUI(); renderBandTable(); });
 
+const bandSig = b => b.net !== undefined ? b.net : b.area;
+function computeNorm() {
+  const N = S.norm, Q = CB.blot, out = { rows: new Map(), flags: new Map(), warnings: [], on: N.mode !== 'off' };
+  if (!Q) return out;
+  const order = laneOrder(), sorted = l => S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc);
+  if (N.mode !== 'off') {
+    const lanes = order.map(l => {
+      const bs = sorted(l), t = bs[N.target - 1], c = bs[N.control - 1], flags = [];
+      if (N.mode === 'control' && c && c.sat && c.sat.saturated) flags.push('saturated');
+      return { id: l.id, bandId: t && t.id, target: t ? bandSig(t) : undefined, control: N.mode === 'total' ? (bs.length ? bs.reduce((s, b) => s + Math.max(0, bandSig(b)), 0) : NaN) : (c ? bandSig(c) : undefined), controlFlags: flags };
+    });
+    const ref = N.ref && order.some(l => String(l.id) === String(N.ref)) ? N.ref : (order[0] && order[0].id), res = Q.normalise(lanes, { reference: ref });
+    out.warnings.push(...res.warnings);
+    const cal = Number(N.calib) > 0 ? Q.calibrate([{ id: 'first', calibratorId: 'c', values: [{ id: 'c', value: Number(N.calib) }] }, { id: 'this', calibratorId: ref, values: res.rows.map(r => ({ id: r.id, value: r.normalised })) }]) : null;
+    if (cal && cal.left.length) out.warnings.push('Blots not compared: ' + cal.left.map(x => x.reason).join(' '));
+    const scaled = cal && cal.blots.find(b => b.id === 'this');
+    res.rows.forEach((r, i) => {
+      const lane = lanes[i], v = scaled ? scaled.values[i].value : r.relative;
+      out.rows.set(lane.bandId, { text: v === null || v === undefined ? '–' : Number(v.toPrecision(3)).toString(), title: r.reason || ('Normalised ' + (r.normalised === null ? '–' : Number(r.normalised.toPrecision(4))) + (r.warnings.length ? '. ' + r.warnings.join(' ') : '')) });
+      r.warnings.forEach(w => out.warnings.push('Lane ' + laneIndex(S.lanes.find(q => q.id === r.id)) + ': ' + w));
+    });
+  }
+  const loads = String(N.loads || '').split(/[\s,;]+/).filter(Boolean).map(Number);
+  if (loads.length >= 3) {
+    if (loads.length !== order.length) out.warnings.push('There are ' + loads.length + ' loads but ' + order.length + ' lanes.');
+    else {
+      const pts = order.map((l, i) => { const t = sorted(l)[N.target - 1]; return { load: loads[i], signal: t ? bandSig(t) : NaN, bandId: t && t.id }; }), lr = Q.linearRange(pts);
+      if (!lr.range) out.warnings.push('Linear range: ' + lr.reason);
+      else {
+        out.warnings.push('Linear range: loads ' + lr.range.lo + ' to ' + lr.range.hi + ' (' + lr.range.points + ' points, R² ' + lr.range.r2.toFixed(3) + ').');
+        Q.flagBands(pts.filter(p => isFinite(p.signal)).map(p => ({ netSum: p.signal, bandId: p.bandId })), lr.range).forEach(r => { if (r.rangeFlag !== 'inRange') out.flags.set(r.bandId, r.rangeFlag); });
+      }
+    }
+  }
+  return out;
+}
+function csvRel(b) { const n = computeNorm(), r = n.rows.get(b.id); return r ? r.text : ''; }
+function flagHtml(b, nm) {
+  let h = '';
+  if (b.sat && b.sat.saturated) h += ' <b style="color:#c2410c" title="' + b.sat.saturatedPixels + ' of ' + b.sat.pixels + ' pixels are at the top of the range: this band reads low">S</b>';
+  else if (b.sat && b.sat.nearSaturation) h += ' <span style="color:#c2410c" title="The brightest pixel is within 5% of the top of the range">s</span>';
+  if (nm.flags.has(b.id)) h += ' <b style="color:#c2410c" title="Outside the linear range of the load series (' + nm.flags.get(b.id) + ')">L</b>';
+  if (b.neg) h += ' <span style="color:#c2410c" title="' + b.neg + ' pixels are below the background">−</span>';
+  return h;
+}
 function renderBandTable() {
-  syncCalUI(); const cal = calMarkers();
+  syncCalUI(); const cal = calMarkers(), nm = computeNorm();
+  $('th-rel').classList.toggle('hidden', !nm.on);
   const tb = $('btbody'); tb.innerHTML = ''; const order = laneOrder(); let rows = 0;
   const lanes = S.laneSel ? order.filter(l => l.id === S.laneSel) : order;
   for (const l of lanes) {
     const bs = S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc);
     bs.forEach((b, i) => {
       const tr = document.createElement('tr'); if (b.id === S.bandSel) tr.className = 'sel'; const rf = (b.yc - l.y0) / Math.max(1, l.y1 - l.y0);
-      tr.innerHTML = '<td>' + (l.label || laneIndex(l)) + '</td><td>' + (i + 1) + '</td><td>' + rf.toFixed(3) + '</td><td>' + sizeText(b, l, cal) + '</td><td>' + b.pct.toFixed(1) + '</td><td>' + fmtInt(b.area) + '</td>';
+      tr.innerHTML = '<td>' + (l.label || laneIndex(l)) + '</td><td>' + (i + 1) + '</td><td>' + rf.toFixed(3) + '</td><td>' + sizeText(b, l, cal) + '</td><td>' + b.pct.toFixed(1) + '</td><td>' + fmtInt(b.area) + flagHtml(b, nm) + '</td>' + (nm.on ? '<td title="' + esc((nm.rows.get(b.id) || {}).title || '') + '">' + ((nm.rows.get(b.id) || {}).text || '') + '</td>' : '');
       tr.addEventListener('click', () => selectBand(b)); tb.appendChild(tr); rows++;
     });
   }
-  $('bt-note').textContent = rows ? (S.laneSel ? 'Selected lane. Click empty gel to show all lanes.' : 'All lanes. Rf = fraction of lane length from the top.') : 'No bands yet — press “Detect bands”.';
+  $('bt-note').textContent = (rows ? (S.laneSel ? 'Selected lane. Click empty gel to show all lanes.' : 'All lanes. Rf = fraction of lane length from the top.') : 'No bands yet — press “Detect bands”.') + (nm.warnings.length ? ' ' + nm.warnings.join(' ') : '');
   drawProfile();
 }
 function drawProfile() {
@@ -1314,9 +1461,9 @@ $('pcv').addEventListener('click', e => {
 });
 $('b-csv').addEventListener('click', () => {
   if (!S.bands.length) { toast('No bands to export'); return; }
-  const rows = [['lane', 'label', 'band', 'y_centre_px', 'y_top_px', 'y_bottom_px', 'Rf', 'peak_intensity', 'integrated_density', 'percent_of_lane_bands', 'size_' + calKinds()]];
+  const rows = [['lane', 'label', 'band', 'y_centre_px', 'y_top_px', 'y_bottom_px', 'Rf', 'peak_intensity', 'integrated_density', 'percent_of_lane_bands', 'size_' + calKinds(), 'saturated', 'relative', 'background', 'original_sha256']];
   const calc = calMarkers();
-  for (const l of laneOrder()) S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc).forEach((b, i) => rows.push([laneIndex(l), '"' + (l.label || '').replace(/"/g, '""') + '"', i + 1, b.yc.toFixed(1), b.y0.toFixed(0), b.y1.toFixed(0), ((b.yc - l.y0) / (l.y1 - l.y0)).toFixed(4), Math.round(b.peak * 65535), Math.round(b.area), b.pct.toFixed(2), calc ? (() => { const r = CB.gelimage.sizeFromMarkers(calc.markers, [(b.yc - l.y0) / (l.y1 - l.y0)]); return r ? (r[0].outside ? '~' : '') + Number(r[0].size.toPrecision(4)) : ''; })() : '']));
+  for (const l of laneOrder()) S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc).forEach((b, i) => rows.push([laneIndex(l), '"' + (l.label || '').replace(/"/g, '""') + '"', i + 1, b.yc.toFixed(1), b.y0.toFixed(0), b.y1.toFixed(0), ((b.yc - l.y0) / (l.y1 - l.y0)).toFixed(4), Math.round(b.peak * 65535), Math.round(b.area), b.pct.toFixed(2), calc ? (() => { const r = predictSize(calc, (b.yc - l.y0) / (l.y1 - l.y0)); return r ? (r.outside ? '~' : '') + Number(r.size.toPrecision(4)) : ''; })() : '', b.sat && b.sat.saturated ? 'yes' : 'no', csvRel(b), S.bgMethod, S.prov ? S.prov.sha256 : '']));
   saveBlob(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }), S.name + '_bands.csv');
 });
 

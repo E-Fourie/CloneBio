@@ -20,13 +20,9 @@
     { id: 'dark', label: 'Dark or stained cells on bright field (trypan blue, stain)', mode: 'dark', bg: 50, smooth: 1, minD: 8, maxD: 0, split: 8, shape: 'loose', hint: 'Dark cells on a bright field. On a counting chamber, draw a counting area inside a square so the grid lines are not counted.' },
     { id: 'bright', label: 'Bright spots on a dark field (any colour)', family: 'fluor', channel: 'gray', bg: 50, smooth: 1, minD: 6, maxD: 0, split: 8, shape: 'loose', hint: 'Anything bright on a dark field, read from all colours together.' }
   ];
-  // Counting chambers: the volume above one square, in microlitres
-  const CHAMBERS = [
-    { id: 'neubauer', label: 'Neubauer, large square (1 mm × 1 mm × 0.1 mm)', ul: 0.1 },
-    { id: 'neubauer-s', label: 'Neubauer, small square (0.25 mm × 0.25 mm × 0.1 mm; 16 make a large one)', ul: 0.00625 },
-    { id: 'fuchs', label: 'Fuchs-Rosenthal, square (1 mm × 1 mm × 0.2 mm)', ul: 0.2 },
-    { id: 'custom', label: 'Another volume (set below)', ul: 0 }
-  ];
+  // Counting chambers: one list, in core/cellstats.js (side, depth and the boundary rule of each)
+  const CHAMBERS = CB.cellstats.chambers;
+
 
   const TEMPLATE = `
 <div class="cc">
@@ -72,10 +68,22 @@
       <label class="cc-field">Counting chamber<select class="wb-select" data-c="chamber"></select></label>
       <div class="cc-grid">
         <label class="cc-field">Squares counted<input type="number" class="wb-search" min="1" step="1" data-c="squares" aria-label="Squares counted"></label>
-        <label class="cc-field" title="2 if the cells were mixed 1:1 with trypan blue">Dilution factor<input type="number" class="wb-search" min="1" step="any" data-c="dilution" aria-label="Dilution factor"></label>
+        <label class="cc-field" title="1 if the sample was not diluted; 2 if the cells were mixed 1:1 with trypan blue. Required: it is never assumed.">Dilution factor<input type="number" class="wb-search" min="1" step="any" data-c="dilution" aria-label="Dilution factor" placeholder="required"></label>
         <label class="cc-field">Suspension (mL)<input type="number" class="wb-search" min="0" step="any" data-c="susp" aria-label="Volume of suspension in millilitres" placeholder="optional"></label>
-        <label class="cc-field cc-ulbox" hidden>Volume per square (µL)<input type="number" class="wb-search" min="0" step="any" data-c="ul" aria-label="Volume per square in microlitres"></label>
+        <label class="cc-field">Depth (mm)<input type="number" class="wb-search" min="0" step="any" data-c="depth" aria-label="Depth of the chamber in millimetres"></label>
+        <label class="cc-field cc-ulbox" hidden>Square side (mm)<input type="number" class="wb-search" min="0" step="any" data-c="side" aria-label="Side of the counting square in millimetres"></label>
       </div>
+      <p class="cc-hint cc-rule"></p>
+    </details>
+    <details class="cc-sec cc-plansec">
+      <summary>Plan seeding</summary>
+      <div class="cc-grid">
+        <label class="cc-field">Vessel area (cm²)<input type="number" class="wb-search" min="0" step="any" data-c="area" aria-label="Vessel area in square centimetres"></label>
+        <label class="cc-field">Cells per cm²<input type="number" class="wb-search" min="0" step="any" data-c="density" aria-label="Seeding density in cells per square centimetre"></label>
+        <label class="cc-field">Final volume (mL)<input type="number" class="wb-search" min="0" step="any" data-c="finalml" aria-label="Final volume of medium in millilitres"></label>
+      </div>
+      <div class="cc-plan" aria-live="polite"></div>
+      <p class="cc-hint">Uses the cells per mL counted above (live cells when live and dead are counted). Enter the vessel area from its maker's sheet.</p>
     </details>
   </aside>
   <section class="cc-main">
@@ -145,7 +153,8 @@
     const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, shape: 'normal', pale: true, show: 'all' }, saved.st || {});
     const lv = { black: 0, white: 255, gamma: 1 };
     const shows = () => ({ marks: st.show !== 'none', nums: st.show === 'numbers', rej: st.show === 'all' || st.show === 'numbers' });
-    const conc = Object.assign({ chamber: 'neubauer', squares: 1, ul: 0.1, dilution: 1, susp: 5 }, saved.v === 2 ? saved.conc || {} : {});
+    const conc = Object.assign({ chamber: 'neubauer', squares: 1, depth: 0.1, side: 1, dilution: '', susp: 5, area: '', density: '', finalml: '' }, saved.v === 2 ? saved.conc || {} : {});
+    let lastPerMl = 0;
     const files = []; let cur = -1, pic = null, view = { zoom: 1, fit: true }, areaMode = false, drag = null, runId = 0, timer = 0, busy = false;
     const persist = () => { try { window.CloneBio.libraryStore.setCellcount({ v: 2, st, conc }); } catch (_) { /* the settings are only a convenience */ } };
 
@@ -164,7 +173,8 @@
       $('.cc-chan').hidden = p.family !== 'fluor'; $('[data-k=channel]').value = st.channel;
       for (const k of ['sens', 'minD', 'maxD', 'bg', 'smooth', 'split']) { const i = $('input[data-k=' + k + ']'); i.value = st[k]; $('[data-v=' + k + ']').textContent = valueText(k); }
       $('[data-k=show]').value = st.show; $('[data-k=pale]').checked = st.pale; $('[data-pale]').hidden = p.mode !== 'green'; $('[data-k=shape]').value = st.shape; syncLevels();
-      $('[data-c=chamber]').value = conc.chamber; $('[data-c=squares]').value = conc.squares; $('[data-c=ul]').value = conc.ul; $('[data-c=dilution]').value = conc.dilution; $('[data-c=susp]').value = conc.susp;
+      $('[data-c=chamber]').value = conc.chamber; $('[data-c=squares]').value = conc.squares; $('[data-c=depth]').value = conc.depth; $('[data-c=side]').value = conc.side; $('[data-c=dilution]').value = conc.dilution; $('[data-c=susp]').value = conc.susp; for (const k of ['area', 'density', 'finalml']) $('[data-c=' + k + ']').value = conc[k];
+      const ch = CHAMBERS.find(c => c.id === conc.chamber); $('.cc-rule').textContent = ch ? ch.rule : '';
       $('.cc-ulbox').hidden = conc.chamber !== 'custom';
     }
     function valueText(k) {
@@ -295,15 +305,26 @@
       $('[data-a=clear-area]').hidden = !(f && f.roi); $('[data-a=area]').textContent = areaMode ? 'Drag on the picture…' : f && f.roi ? 'Redraw counting area' : 'Draw counting area';
       showConc(t);
     }
+    // the volume counted, in microlitres, from the chamber's side and depth as entered (0 when something is missing)
+    function volUl() { const n = Number(conc.squares || 0), side = conc.chamber === 'custom' ? Number(conc.side) : ((CHAMBERS.find(c => c.id === conc.chamber) || {}).sideMm), d = Number(conc.depth); return n > 0 && side > 0 && d > 0 ? n * CB.cellstats.squareVolumeUl(side, d) : 0; }
+    function concOf(n) { return CB.cellstats.concentration({ count: n, squares: conc.squares, dilution: conc.dilution, chamber: conc.chamber, depthMm: conc.depth, sideMm: conc.chamber === 'custom' ? conc.side : undefined }); }
     function showConc(t) {
-      const out = $('.cc-conc'), ul = (conc.chamber === 'custom' ? conc.ul : (CHAMBERS.find(c => c.id === conc.chamber) || {}).ul) * Number(conc.squares || 0);
-      if (!t || !(ul > 0) || !(Number(conc.dilution) > 0)) { out.textContent = ''; return; }
-      const per = n => n / ul * 1000 * Number(conc.dilution);          // cells per mL: count / volume (µL) × 1000 µL per mL × dilution
-      const num = v => fmt(Math.round(v)), what = t.live != null ? 'live cells' : 'cells', n = t.live != null ? t.live : t.n;
-      let h = '<div><b>' + num(per(n)) + '</b> ' + what + ' per mL</div>';
-      const s = Number(conc.susp); if (s > 0) h += '<div><b>' + num(per(n) * s) + '</b> ' + what + ' in ' + s + ' mL</div>';
-      if (t.live != null) h += '<div class="cc-hint">' + num(per(t.n)) + ' cells per mL in all</div>';
+      const out = $('.cc-conc'), plan = $('.cc-plan'); plan.textContent = ''; lastPerMl = 0;
+      if (!t) { out.textContent = ''; return; }
+      const num = v => fmt(Math.round(v)), what = t.live != null ? 'live cells' : 'cells', n = t.live != null ? t.live : t.n, r = concOf(n);
+      if (r.error) { out.innerHTML = '<div class="cc-hint">' + esc(r.error) + '</div>'; return; }
+      lastPerMl = r.perMl;
+      let h = '<div><b>' + num(r.perMl) + '</b> ' + what + ' per mL</div><div class="cc-hint">' + Math.round(r.level * 100) + '% interval ' + num(r.loPerMl) + ' to ' + num(r.hiPerMl) + ' per mL</div>';
+      const s = Number(conc.susp); if (s > 0) h += '<div><b>' + num(r.perMl * s) + '</b> ' + what + ' in ' + s + ' mL</div>';
+      if (t.live != null) h += '<div class="cc-hint">' + num(concOf(t.n).perMl) + ' cells per mL in all</div>';
+      for (const note of r.notes) h += '<div class="cc-hint">' + esc(note) + '</div>';
+      const counts = files.filter(f => f.result).map(f => { const x = totals(f); return x.live != null ? x.live : x.n; });
+      if (counts.length >= 2) { const d = CB.cellstats.dispersion(counts); if (d.note) h += '<div class="cc-hint">' + esc(d.note) + '</div>'; }
       out.innerHTML = h;
+      if (Number(conc.area) > 0 && Number(conc.density) > 0 && Number(conc.finalml) > 0) {
+        try { const p = CB.calc.seeding({ areaCm2: Number(conc.area), densityPerCm2: Number(conc.density), stock: r.perMl, finalVolumeMl: Number(conc.finalml) }); plan.innerHTML = '<div><b>' + num(p.cells) + '</b> cells: <b>' + Number(p.stockMl.toPrecision(3)) + ' mL</b> of suspension and <b>' + Number(p.mediumMl.toPrecision(3)) + ' mL</b> of medium</div>' + p.warnings.map(w => '<div class="cc-hint">' + esc(w) + '</div>').join(''); }
+        catch (err) { plan.innerHTML = '<div class="cc-hint">' + esc(err.message) + '</div>'; }
+      }
     }
 
     // ── drawing ──
@@ -392,7 +413,7 @@
       else if (t.dataset.k === 'shape') { st.shape = t.value; persist(); run(); }
       else if (t.dataset.k === 'pale') { st.pale = t.checked; persist(); run(); }
       else if (t.dataset.k === 'show') { st.show = t.value; persist(); draw(); }
-      else if (t.dataset.c === 'chamber') { conc.chamber = t.value; const c = CHAMBERS.find(x => x.id === t.value); if (c && c.ul) conc.ul = c.ul; syncControls(); persist(); showCount(); }
+      else if (t.dataset.c === 'chamber') { conc.chamber = t.value; const c = CHAMBERS.find(x => x.id === t.value); conc.depth = c && c.depthMm ? c.depthMm : ''; if (c && c.sideMm) conc.side = c.sideMm; syncControls(); persist(); showCount(); }
     });
     el.addEventListener('click', async e => {
       const rm = e.target.closest('[data-rm]'), file = e.target.closest('.cc-file'), b = e.target.closest('[data-a]');
@@ -450,12 +471,11 @@
     }
     async function exportCsv() {
       if (files.some(f => f.n == null || (f.sig && f.sig !== JSON.stringify(engineOptions())))) await countAll();
-      const ul = (conc.chamber === 'custom' ? conc.ul : (CHAMBERS.find(c => c.id === conc.chamber) || {}).ul) * Number(conc.squares || 0);
-      const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+      const ul = volUl(), q = s => '"' + String(s).replace(/"/g, '""') + '"';
       const rows = [['picture', 'count', 'left_out', 'live', 'dead', 'viable_percent', 'dilution', 'squares', 'volume_ul', 'cells_per_ml'].join(',')];
       for (const f of files) {
         const t = totals(f), live = t.live != null ? t.live : '', dead = t.dead != null ? t.dead : '';
-        const cm = ul > 0 ? Math.round((t.live != null ? t.live : t.n) / ul * 1000 * Number(conc.dilution || 1)) : '';
+        const cr = concOf(t.live != null ? t.live : t.n), cm = cr.error ? '' : Math.round(cr.perMl);
         rows.push([q(f.name), t.n, leftOut(f).length, live, dead, t.live != null && t.n ? (100 * t.live / t.n).toFixed(1) : '', conc.dilution, conc.squares, ul > 0 ? ul : '', cm].join(','));
       }
       const bytes = new TextEncoder().encode(rows.join('\n') + '\n');
