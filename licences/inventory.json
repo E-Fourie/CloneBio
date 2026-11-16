@@ -501,6 +501,20 @@
       "checked": null,
       "attribution": "NOTICE.md#methods",
       "bundled": true
+    },
+    {
+      "id": "ligation-data",
+      "kind": "data",
+      "files": [
+        "app/js/data/ligation-data.js"
+      ],
+      "source": "Structural placeholder written for CloneBio (three pair weights, UNVERIFIED). The measured table of Potapov et al., ACS Synth Biol 7:2665, 2018 is not included.",
+      "version": "n/a",
+      "terms": "author-own",
+      "basis": "No third-party data is included; the file only names the paper it is meant to hold.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods",
+      "bundled": true
     }
   ]
 }

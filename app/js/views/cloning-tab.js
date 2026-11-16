@@ -21,7 +21,11 @@
     ['golden', 'Golden Gate'],
     ['overlap', 'Overlap assembly'],
     ['ends', 'TA / blunt'],
-    ['ligation', 'Ligation calculator']
+    ['ligation', 'Ligation calculator'],
+    ['mutagenesis', 'Mutagenesis'],
+    ['library', 'Degenerate library'],
+    ['primers', 'Primer design'],
+    ['diagnostic', 'Diagnostic digest']
   ];
   // what each wizard does, in a few words, and a small picture of it
   const SVG = body => '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
@@ -30,7 +34,11 @@
     golden: ['Several parts joined through their overhangs', SVG('<rect x="2.5" y="8" width="5.5" height="8" rx="1.5"/><rect x="9.25" y="8" width="5.5" height="8" rx="1.5"/><rect x="16" y="8" width="5.5" height="8" rx="1.5"/>')],
     overlap: ['Pieces that share matching ends', SVG('<rect x="2.5" y="5.5" width="13" height="5.5" rx="2.5"/><rect x="8.5" y="13" width="13" height="5.5" rx="2.5"/>')],
     ends: ['Put an insert into one opened place', SVG('<path d="M8 5.2A8 8 0 1 0 16 5.2"/><rect x="9.5" y="2.5" width="5" height="5" rx="1.2"/>')],
-    ligation: ['How much insert to add', SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>')]
+    ligation: ['How much insert to add', SVG('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>')],
+    mutagenesis: ['Change, delete or insert bases with the right method', SVG('<path d="M4 8h16M4 16h16"/><path d="M12 8v8" stroke-dasharray="2 2.4"/><circle cx="12" cy="12" r="2.2"/>')],
+    library: ['Degenerate codons and how many clones to pick', SVG('<path d="M5 20V10M10 20V5M15 20V13M20 20V8"/>')],
+    primers: ['Primers for a region, with masks and variants avoided', SVG('<path d="M3 8h13l-3-3M21 16H8l3 3"/>')],
+    diagnostic: ['Enzymes that tell the right clone from wrong ones', SVG('<path d="M7 3v18M12 3v18M17 3v18"/><path d="M5 8h4M10 14h4M15 6h4" />')]
   };
 
   function createCloningTab(host, options) {
@@ -46,9 +54,15 @@
       restriction: { vector: '', vEnz: '', insert: '', iEnz: '', vPick: null, iPick: null, n: 1 },
       codon: { host: CB.defaults.get('codonHost'), mode: CB.defaults.get('codonMode'), seed: Number(CB.defaults.get('codonSeed')) || 1, avoid: CB.defaults.get('codonAvoid') },
       golden: { enzyme: CB.defaults.get('ggEnzyme') || 'BsaI', parts: [{ tabId: '', pick: null, left: '', right: '' }, { tabId: '', pick: null, left: '', right: '' }] },
-      overlap: { overlap: Number(CB.defaults.get('overlapBases')) || 30, minOverlap: Number(CB.defaults.get('overlapMin')) || 15, pieces: [{ tabId: '', from: '', to: '', flip: false, mode: 'pcr', enzymes: '' }, { tabId: '', from: '', to: '', flip: false, mode: 'pcr', enzymes: '' }] },
+      overlap: { overlap: Number(CB.defaults.get('overlapBases')) || 30, minOverlap: Number(CB.defaults.get('overlapMin')) || 15, preset: '', pieces: [{ tabId: '', from: '', to: '', flip: false, mode: 'pcr', enzymes: '' }, { tabId: '', from: '', to: '', flip: false, mode: 'pcr', enzymes: '' }] },
       ends: { vector: '', insert: '', mode: 'ta', pos: 1, remove: 0, enzyme: '' },
-      ligation: { vectorBp: 3000, vectorNg: 50, insertBp: 1000, ratio: 3 }
+      ligation: { vectorBp: 3000, vectorNg: 50, insertBp: 1000, ratio: 3 },
+      design: {
+        mutagenesis: { tab: '', type: 'substitution', from: '1', to: '3', seq: '', method: '', cdsFrom: '1', cdsTo: '', codons: '', scheme: 'NNK' },
+        library: { scheme: 'NNK', custom: '', sites: 1, coverage: 95, want: '' },
+        primers: { tab: '', from: '1', to: '100', pmin: 100, pmax: 1000, tmopt: 60, masks: '', variants: '', soft: false },
+        diagnostic: { tab: '', alt1: '', alt2: '' }
+      }
     };
     let result = null;   // { html, products: [doc] } for the method on show
 
@@ -145,7 +159,9 @@
           '<label>Insert length (bp)<input class="wb-search" type="number" min="1" data-l="insertBp" value="' + esc(s.insertBp) + '"></label><label>Insert : vector molar ratio<input class="wb-search" type="number" min="0" step="any" data-l="ratio" value="' + esc(s.ratio) + '"></label></div>' +
           '<div class="cl-product">' + (r ? '<b>Insert needed: ' + r.insertNg.toFixed(r.insertNg < 10 ? 2 : 1) + ' ng</b> (' + r.insertPmol.toFixed(3) + ' pmol) with ' + r.vectorPmol.toFixed(3) + ' pmol of vector.' : 'Enter all four numbers.') + '</div>';
       }
+      if (m === 'library') return designForm(m);
       if (!seqs().length && !proteins().length) return '<p class="cl-note">Open the sequences you want to join (as tabs) and come back here.</p>';
+      if (DESIGN.includes(m)) return designForm(m);
       if (m === 'restriction') {
         const s = state.restriction;
         const pane = (label, field, enzKey, sel, noProtein, role, tools) => '<div class="cl-pane" data-role="' + (role || field) + '"><div class="cl-pane-head"><span>' + label + '</span>' + (tools || '') + '</div><label class="cl-pane-sel">' + seqSelect('data-f="' + field + '"', sel, noProtein) + '</label>' +
@@ -172,7 +188,7 @@
       if (m === 'overlap') {
         const s = state.overlap;
         return '<p class="cl-help">List the pieces in the order they should join around the circle. <b>Assemble</b> joins pieces that already share a matching end. <b>Design primers</b> adds the overlapping tails needed to make pieces amplified by PCR join their neighbours. A piece can also be cut out of a plasmid with enzymes: the largest piece that results is used as it is.</p>' +
-          '<div class="cl-grid"><label>Overlap at each joint (bases)<input class="wb-search" type="number" min="10" max="80" data-o="overlap" value="' + s.overlap + '"></label><label>Smallest overlap to accept (bases)<input class="wb-search" type="number" min="8" max="60" data-o="minOverlap" value="' + s.minOverlap + '"></label></div>' +
+          '<div class="cl-grid"><label>Kit preset (generic values)<select class="wb-select" data-o="preset"><option value="">None: the overlap length below</option>' + Object.values(CB.overlapdesign.PRESETS).map(x => '<option value="' + x.id + '"' + (s.preset === x.id ? ' selected' : '') + '>' + esc(x.label + ' (' + x.minOverlap + '–' + x.maxOverlap + ' bases)') + '</option>').join('') + '</select></label><label>Overlap at each joint (bases)<input class="wb-search" type="number" min="10" max="80" data-o="overlap" value="' + s.overlap + '"></label><label>Smallest overlap to accept (bases)<input class="wb-search" type="number" min="8" max="60" data-o="minOverlap" value="' + s.minOverlap + '"></label></div>' +
           '<div class="cl-rows">' + s.pieces.map((p, i) => '<div class="cl-row cl-piece">' + '<span class="cl-n">' + (i + 1) + '</span>' + seqSelect('data-piece="' + i + '" data-pf="tabId"', p.tabId) +
             '<label class="cl-mini">from<input class="wb-search" data-piece="' + i + '" data-pf="from" placeholder="1" value="' + esc(p.from) + '"></label><label class="cl-mini">to<input class="wb-search" data-piece="' + i + '" data-pf="to" placeholder="end" value="' + esc(p.to) + '"></label>' +
             '<label class="wb-check"><input type="checkbox" data-piece="' + i + '" data-pf="flip"' + (p.flip ? ' checked' : '') + '> reverse</label>' +
@@ -192,6 +208,7 @@
     // The codon choice shown when a protein is among the chosen sources.
     function usesProtein() {
       const m = state.method;
+      if (DESIGN.includes(m)) return false;
       if (m === 'restriction') return Array.from({ length: state.restriction.n }, (_, k) => isProteinTab(state.restriction[insKeys(k).tab])).some(Boolean);
       if (m === 'golden') return state.golden.parts.some((p, i) => i > 0 && isProteinTab(p.tabId));
       if (m === 'overlap') return state.overlap.pieces.some(p => isProteinTab(p.tabId));
@@ -206,12 +223,93 @@
         '<label>Also avoid sites of' + CB.views.enzymeChipsHtml('data-c="avoid"', c.avoid) + '</label></div></div>';
     }
 
+    // ── design tools (Wave 1 spec 04): mutagenesis, degenerate library, primer design, diagnostic digest ──
+    const DESIGN = ['mutagenesis', 'library', 'primers', 'diagnostic'];
+    const opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(label) + '</option>';
+    const inp = (key, label, val, extra) => '<label>' + label + '<input class="wb-search" data-n="' + key + '" value="' + esc(val) + '"' + (extra || '') + '></label>';
+    const range1 = text => String(text || '').split(/[\s,;]+/).filter(Boolean).map(x => { const m = /^(\d+)(?:-(\d+))?$/.exec(x); return m ? { from: Number(m[1]) - 1, to: Number(m[2] || m[1]) } : null; }).filter(Boolean);
+    const riskHtml = list => list && list.length ? '<h3>What could go wrong</h3><ul class="cl-notes">' + list.map(r => '<li><b>' + esc(r.severity) + '</b> · ' + esc(r.message) + '</li>').join('') + '</ul>' : '';
+    const D = () => state.design;
+    function designForm(m) {
+      const s = D()[m];
+      const help = t => '<p class="cl-help">' + t + '</p>';
+      if (m === 'library') {
+        const DG = CB.degenerate, info = DG.analyse(s.scheme), ms = DG.multiSite(Array.from({ length: Math.max(1, Math.min(8, Number(s.sites) || 1)) }, () => s.scheme), { coverage: (Number(s.coverage) || 95) / 100 });
+        const rows = info.aas.map(a => '<tr><td>' + esc(a) + '</td><td>' + (info.perAa[a] || 0) + '</td><td>' + (100 * info.freq[a]).toFixed(1) + '%</td></tr>').join('') + (info.stops ? '<tr><td>stop</td><td>' + info.stops + '</td><td>' + (100 * info.pStop).toFixed(1) + '%</td></tr>' : '');
+        return help('What a degenerate codon encodes, and how many clones to pick so that a given variant is likely to be in the library. Clones needed = ln(1 − P) / ln(1 − 1/N) for N equally likely variants (Bosley and Ostermeier 2005).') +
+          '<div class="cl-grid"><label>Scheme<select class="wb-select" data-n="scheme">' + Object.keys(DG.SCHEMES).map(k => opt(k, k, s.scheme)).join('') + '</select></label>' +
+          inp('custom', 'Or a codon (IUPAC)', s.custom, ' maxlength="3" placeholder="e.g. NNK"') + inp('sites', 'Sites randomised', s.sites, ' type="number" min="1" max="8"') + inp('coverage', 'Chance a variant is present (%)', s.coverage, ' type="number" min="50" max="99.9" step="any"') + '</div>' +
+          '<div class="cl-product"><b>' + esc(info.name) + '</b>: ' + info.codons + ' codons, ' + info.nAA + ' amino acids' + (info.stops ? ', ' + info.stops + ' stop' + (info.stops === 1 ? '' : 's') : ', no stop') + '. ' + esc(info.about) + '</div>' +
+          '<table class="wb-table cl-table"><thead><tr><th>Amino acid</th><th>Codons</th><th>Share of clones</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+          '<div class="cl-product"><b>' + ms.sites + ' site' + (ms.sites === 1 ? '' : 's') + ':</b> ' + fmt(ms.variantsDna) + ' DNA variants, ' + fmt(ms.variantsProtein) + ' protein variants. Pick about <b>' + fmt(ms.clonesDna) + '</b> clones to cover each DNA variant with ' + esc(s.coverage) + '% probability (' + fmt(ms.clonesProtein) + ' for the protein variants, if all were equally likely). Chance a clone has a stop codon at some site: ' + (100 * ms.pStop).toFixed(1) + '%.</div>' +
+          '<div class="cl-find"><label>Find a codon for these amino acids' + '<input class="wb-search" data-n="want" value="' + esc(s.want) + '" placeholder="e.g. ADEG"></label></div>' + (s.want ? (() => { const f = DG.findCodon({ want: s.want }); return f ? '<div class="cl-product"><b>' + esc(f.codon) + '</b> encodes ' + esc(f.aas.join(' ')) + ' (' + f.codons + ' codons, ' + f.extra + ' extra amino acid' + (f.extra === 1 ? '' : 's') + ').</div>' : '<p class="cl-none">No degenerate codon covers exactly those without a stop.</p>'; })() : '');
+      }
+      if (m === 'mutagenesis') {
+        const sat = s.type === 'saturation';
+        return help('Choose the change; the methods are ranked for it and the primers for the one you pick are designed. Positions are numbered from 1. Saturation mutagenesis replaces whole codons of a coding sequence with a degenerate codon.') +
+          '<div class="cl-grid"><label>Sequence' + seqSelect('data-n="tab"', s.tab, true) + '</label>' +
+          '<label>Change<select class="wb-select" data-n="type">' + [['substitution', 'Substitution'], ['deletion', 'Deletion'], ['insertion', 'Insertion'], ['saturation', 'Saturation (degenerate codons)']].map(([v, l]) => opt(v, l, s.type)).join('') + '</select></label>' +
+          (sat ? inp('cdsFrom', 'Coding sequence starts at base', s.cdsFrom, ' type="number" min="1"') + inp('cdsTo', 'and ends at base', s.cdsTo, ' type="number" min="1"') + inp('codons', 'Codons (numbers, e.g. 12 15 20)', s.codons) + '<label>Scheme<select class="wb-select" data-n="scheme">' + Object.keys(CB.degenerate.SCHEMES).map(k => opt(k, k, s.scheme)).join('') + '</select></label>'
+            : s.type === 'insertion' ? inp('from', 'Insert after base', s.from, ' type="number" min="0"') + inp('seq', 'Bases to insert', s.seq)
+            : inp('from', 'From base', s.from, ' type="number" min="1"') + inp('to', 'To base', s.to, ' type="number" min="1"') + (s.type === 'substitution' ? inp('seq', 'New bases', s.seq) : '')) +
+          '<label>Method<select class="wb-select" data-n="method">' + [['', 'Best for this change']].concat(CB.mutagenesis.METHODS.map(x => [x, CB.mutagenesis.LABEL[x]])).map(([v, l]) => opt(v, l, s.method)).join('') + '</select></label></div>' +
+          '<div class="cl-actions"><button type="button" class="primary" data-run="1">Design primers</button></div>';
+      }
+      if (m === 'primers') {
+        return help('Primers for a region of a sequence. The product must contain the target. Masks are regions no primer may touch (for example repeats); variants are positions that differ between individuals, kept out of the last ' + 5 + ' bases of each primer. Give them as numbers or ranges from 1, e.g. 120-140, 300.') +
+          '<div class="cl-grid"><label>Template' + seqSelect('data-n="tab"', s.tab, true) + '</label>' + inp('from', 'Target from base', s.from, ' type="number" min="1"') + inp('to', 'to base', s.to, ' type="number" min="1"') +
+          inp('pmin', 'Product at least (bp)', s.pmin, ' type="number" min="30"') + inp('pmax', 'Product at most (bp)', s.pmax, ' type="number" min="30"') + inp('tmopt', 'Primer Tm (°C)', s.tmopt, ' type="number" step="any"') +
+          inp('masks', 'Masked regions', s.masks) + inp('variants', 'Variant positions', s.variants) + '<label class="wb-check"><input type="checkbox" data-n="soft"' + (s.soft ? ' checked' : '') + '> treat lower-case bases as masked</label></div>' +
+          '<div class="cl-actions"><button type="button" class="primary" data-run="1">Design primers</button></div>';
+      }
+      return help('Pick enzymes that tell the right construct from wrong ones on a gel. Give the expected product and up to two wrong ones (the empty vector, the insert the other way round).') +
+        '<div class="cl-grid"><label>Expected product' + seqSelect('data-n="tab"', s.tab, true) + '</label><label>Wrong product 1' + seqSelect('data-n="alt1"', s.alt1, true) + '</label><label>Wrong product 2' + seqSelect('data-n="alt2"', s.alt2, true) + '</label></div>' +
+        '<div class="cl-actions"><button type="button" class="primary" data-run="1">Find enzymes</button></div>';
+    }
+    const primerTable = ps => '<table class="wb-table cl-table"><thead><tr><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Length</th><th>Tm (pairing part)</th><th>Role</th></tr></thead><tbody>' + ps.map(p => '<tr><td>' + esc(p.name) + '</td><td class="mono">' + esc(p.seq) + '</td><td>' + p.length + '</td><td>' + (isFinite(p.tm) ? p.tm.toFixed(1) + ' °C' : '') + '</td><td>' + esc(p.role) + '</td></tr>').join('') + '</tbody></table>';
+    function designRun(m) {
+      const s = D()[m], cnd = CB.thermo.loadConditions(CB.libraryStore), t = byTab(s.tab, null, []);
+      if (m === 'library') return '';
+      if (!t) return '<p class="cl-none">Choose a sequence.</p>';
+      const doc = t.doc, n = doc.seq.length;
+      if (m === 'mutagenesis') {
+        const MU = CB.mutagenesis, o = { method: s.method || null, conditions: cnd };
+        let html = '';
+        if (s.type === 'saturation') {
+          const codons = String(s.codons).split(/[\s,;]+/).filter(Boolean).map(Number);
+          if (!codons.length || codons.some(c => !(c >= 1))) return notes(['Enter the codon numbers to randomise, such as 12 15 20.']);
+          const r = MU.saturation(doc, { cds: { from: Math.max(1, Number(s.cdsFrom)) - 1, to: Number(s.cdsTo) }, codons, scheme: s.scheme, method: s.method || 'overlapping', options: { conditions: cnd } });
+          html += notes(r.notes) + '<div class="cl-product">' + esc(r.info.name) + ': ' + r.info.codons + ' codons, ' + r.info.nAA + ' amino acids. ' + codons.length + ' site' + (codons.length === 1 ? '' : 's') + ': pick about ' + fmt(r.library.clonesDna) + ' clones for 95% coverage of each DNA variant.</div>';
+          for (const p of r.positions) for (const d of p.designs) html += '<h3>Codon ' + p.codonNumber + ' (' + esc(p.wildType) + ', ' + esc(p.wildTypeAa) + ')' + (p.designs.length > 1 ? ' · ' + esc(d.codon) + ' (ratio ' + d.ratio + ')' : '') + '</h3>' + notes(d.warnings.concat(d.notes)) + primerTable(d.primers.map(x => Object.assign({}, x, { name: x.name + '_' + p.codonNumber })));
+          return html;
+        }
+        const ch = s.type === 'insertion' ? { type: 'insertion', at: Math.max(0, Number(s.from) || 0), insert: s.seq } : s.type === 'deletion' ? { type: 'deletion', from: Math.max(1, Number(s.from)) - 1, to: Number(s.to) } : { type: 'substitution', from: Math.max(1, Number(s.from)) - 1, to: Number(s.to), replacement: s.seq };
+        const rank = MU.chooseMethod(ch, { circular: !!doc.circular }), d = MU.design(doc, ch, o);
+        html += '<h3>Methods for this change</h3><table class="wb-table cl-table"><thead><tr><th>Method</th><th>Fit (rule of thumb)</th><th>Why</th></tr></thead><tbody>' + rank.map(x => '<tr><td>' + esc(x.label) + (x.method === d.method ? ' · <b>used below</b>' : '') + '</td><td>' + x.score + '</td><td>' + esc(x.reasons.concat(x.cautions).join(' ')) + '</td></tr>').join('') + '</tbody></table>';
+        html += '<h3>Primers · ' + esc(d.label) + '</h3>' + notes(d.warnings.concat(d.notes)) + primerTable(d.primers) + '<div class="cl-product">Product: ' + fmt(d.productLength) + ' bp (' + (d.delta >= 0 ? '+' : '') + d.delta + ' bp).</div>' + CB.thermo.noteHtml(cnd, 'binding');
+        return html;
+      }
+      if (m === 'primers') {
+        const PD = CB.primerdesign, from = Math.max(1, Number(s.from) || 1) - 1, to = Math.min(n, Number(s.to) || n);
+        const r = PD.designPrimers(s.soft ? doc.seq : doc.seq.toUpperCase(), { target: { from, to }, product: { min: Number(s.pmin) || 100, max: Number(s.pmax) || 1000 }, tm: { min: (Number(s.tmopt) || 60) - 3, opt: Number(s.tmopt) || 60, max: (Number(s.tmopt) || 60) + 3 }, masks: range1(s.masks), variants: range1(s.variants).map(x => ({ from: x.from, to: x.to })), softMask: !!s.soft, conditions: cnd });
+        let html = notes(r.notes);
+        if (r.pairs.length) html += '<h3>Primer pairs</h3><table class="wb-table cl-table"><thead><tr><th>#</th><th>Product</th><th>Forward (5′ → 3′)</th><th>Reverse (5′ → 3′)</th><th>Tm (pairing part)</th><th>Notes</th></tr></thead><tbody>' + r.pairs.map((p, i) => '<tr><td>' + (i + 1) + '</td><td>' + p.size + ' bp (' + (p.fwd.from + 1) + '–' + p.rev.to + ')</td><td class="mono">' + esc(p.fwd.seq) + '</td><td class="mono">' + esc(p.rev.seq) + '</td><td>' + p.fwd.tm.toFixed(1) + ' / ' + p.rev.tm.toFixed(1) + ' °C</td><td>' + esc(p.fwd.notes.map(x => 'forward: ' + x).concat(p.rev.notes.map(x => 'reverse: ' + x), p.notes).join('; ') + ' · 3′ stability ' + p.fwd.threePrime.toFixed(1) + ' / ' + p.rev.threePrime.toFixed(1) + ' kcal/mol') + '</td></tr>').join('') + '</tbody></table>' + CB.thermo.noteHtml(cnd, 'binding');
+        return html;
+      }
+      const alts = [s.alt1, s.alt2].map(id => byTab(id, null, [])).filter(x => x && String(x.tabId) !== String(t.tabId));
+      const r = CB.diagnostic.designDigest({ name: t.name, doc }, alts.map(a => ({ name: a.name, doc: a.doc })), {});
+      if (!r.length) return notes(['No enzyme in the usual list cuts ' + t.name + ' one to four times.']);
+      return '<h3>Enzymes to try</h3><table class="wb-table cl-table"><thead><tr><th>Enzymes</th><th>Right clone (bp)</th>' + alts.map(a => '<th>' + esc(a.name) + '</th>').join('') + '<th>Notes</th></tr></thead><tbody>' + r.map(x => '<tr><td>' + esc(x.enzymes.join(' + ')) + '</td><td>' + x.expected.join(', ') + '</td>' + x.distinguishes.map(d => '<td>' + d.pattern.join(', ') + (d.distinct ? '' : ' <span class="wb-flag">same</span>') + '</td>').join('') + '<td>' + esc(x.notes.join('; ')) + '</td></tr>').join('') + '</tbody></table><p class="cl-help">Sizes are fragment lengths in bp. Two fragments within 10% of each other would run as one band. Methylation is not applied.</p>';
+    }
+
     function fixDefaults() {
       const r = state.restriction;
       r.vector = valid(r.vector, 0); for (let k = 0; k < r.n; k++) { const key = insKeys(k).tab; r[key] = valid(r[key], 1 + k); }
       state.golden.parts.forEach((p, i) => { p.tabId = valid(p.tabId, i); });
       state.overlap.pieces.forEach((p, i) => { p.tabId = valid(p.tabId, i); });
       state.ends.vector = valid(state.ends.vector, 0); state.ends.insert = valid(state.ends.insert, 1);
+      const dz = state.design; dz.mutagenesis.tab = valid(dz.mutagenesis.tab, 0); dz.primers.tab = valid(dz.primers.tab, 0);
+      dz.diagnostic.tab = valid(dz.diagnostic.tab, 0); dz.diagnostic.alt1 = valid(dz.diagnostic.alt1, 1); dz.diagnostic.alt2 = valid(dz.diagnostic.alt2, 2);
     }
 
     // ── running a method ──
@@ -254,6 +352,7 @@
       let html = '', products = [];
       derivedNotes = [];
       try {
+        if (DESIGN.includes(m)) { show(designRun(m)); return; }
         if (m === 'restriction') {
           const s = state.restriction, ve = enzNames(s.vEnz);
           const ies = Array.from({ length: s.n }, (_, k) => enzNames(s[insKeys(k).enz]));
@@ -293,6 +392,7 @@
           if (parts.length < 2) { show(notes(['Choose a vector and at least one part.'])); return; }
           const r = C.goldenGate({ enzyme: e.names[0], parts });
           html += notes(derivedNotes.concat(r.errors, r.notes));
+          if (r.fidelity && r.fidelity.junctions.length) html += '<div class="cl-product"><b>Overhang fidelity: about ' + (100 * r.fidelity.fidelity).toFixed(0) + '%</b>' + (r.fidelity.weakest ? ' (weakest overhang ' + esc(r.fidelity.weakest.overhang) + ', ' + (100 * r.fidelity.weakest.fidelity).toFixed(0) + '%)' : '') + '. ' + esc(r.fidelity.basisText) + '</div>';
           html += stripsHtml(r.parts.map((p, i) => ({ name: p.name + (p.enzyme ? ' (' + p.enzyme + ')' : ''), fragments: p.fragments, pick: p.pick, color: PASTEL[i % PASTEL.length] })));
           if (r.parts.length) html += '<h3>Pieces used</h3><table class="wb-table cl-table"><thead><tr><th></th><th>Sequence</th><th>Cuts</th><th>Piece kept</th><th>Left overhang</th><th>Right overhang</th></tr></thead><tbody>' + r.parts.map((p, i) => {
             const L = r.ends.find(x => x.part === i && x.side === 'left'), R = r.ends.find(x => x.part === i && x.side === 'right');
@@ -300,6 +400,7 @@
             return '<tr><td>' + (i === 0 ? 'Vector' : 'Part ' + i) + '</td><td>' + esc(p.name) + '</td><td>' + (p.sites != null ? p.sites + ' site' + (p.sites === 1 ? '' : 's') : '') + '</td><td>' + (p.pick != null ? fmt(p.fragments[p.pick].top.length) + ' bp' : esc(p.problem)) + '</td><td>' + e2(L) + '</td><td>' + e2(R) + '</td></tr>';
           }).join('') + '</tbody></table>';
           html += '<h3>Products</h3>' + productsHtml(r.products);
+          html += riskHtml(CB.diagnostic.assemblyRisks({ method: 'golden', enzyme: e.names[0], product: r.products[0] ? { seq: r.products[0].seq, circular: true } : null, parts: [] }));
           products = r.products.map(p => p.doc);
         } else if (m === 'overlap') {
           const s = state.overlap;
@@ -327,6 +428,13 @@
             html += notes(derivedNotes.concat(digestNotes, r.notes));
             html += '<h3>Primers</h3><table class="wb-table cl-table"><thead><tr><th>Piece</th><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Tail</th><th>Binds</th><th>Tm (pairing part)</th></tr></thead><tbody>' + r.pieces.map(p => p.fwd ? [['fwd', p.fwd], ['rev', p.rev]].map(([k, x]) => '<tr><td>' + esc(p.name) + '</td><td>' + esc(x.name) + '</td><td class="mono">' + esc(x.seq) + '</td><td class="mono cl-tail">' + esc(x.tail) + '</td><td class="mono">' + esc(x.binding) + '</td><td>' + (isFinite(x.tm) ? x.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') : '<tr><td>' + esc(p.name) + '</td><td colspan="5">' + (p.mode === 'fixed' ? 'used as it is, no primers' : 'no primers could be made') + '</td></tr>').join('') + '</tbody></table>' + CB.thermo.noteHtml(cnd, 'binding');
             html += '<h3>Joints</h3><table class="wb-table cl-table"><thead><tr><th>Between</th><th>Shared overlap</th><th>Tm (shared overlap)</th></tr></thead><tbody>' + r.junctions.map(j => '<tr><td>' + (j.between[0] + 1) + ' → ' + (j.between[1] + 1) + '</td><td class="mono">' + esc(j.overlap || '') + (j.note ? ' <span class="cl-note">' + esc(j.note) + '</span>' : '') + '</td><td>' + (isFinite(j.tm) ? j.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') + '</tbody></table>' + CB.thermo.noteHtml(cnd, 'overlap');
+            if (s.preset) {
+              const OD = CB.overlapdesign, sq = pieces.map(p => { const x = p.ring ? dna.sliceRange(p.doc.seq, { from: p.from, to: p.to }) : p.doc.seq.slice(p.from, p.to); return { name: p.name, mode: p.mode, seq: p.flip ? dna.reverseComplement(x) : x }; });
+              const plan = OD.planAssembly(sq, s.preset, { conditions: CB.thermo.loadConditions(CB.libraryStore) });
+              html += '<h3>Optimised overlaps · ' + esc(plan.preset.label) + '</h3>' + notes(plan.notes) + '<table class="wb-table cl-table"><thead><tr><th>Between</th><th>Overlap</th><th>Length</th><th>From each side</th><th>Tm (pairing part)</th><th>Notes</th></tr></thead><tbody>' + plan.junctions.map(j => j.error ? '<tr><td>' + (j.between[0] + 1) + ' → ' + (j.between[1] + 1) + '</td><td colspan="5">' + esc(j.error) + '</td></tr>' : '<tr><td>' + (j.between[0] + 1) + ' → ' + (j.between[1] + 1) + '</td><td class="mono">' + esc(j.overlap) + '</td><td>' + j.length + '</td><td>' + j.a + ' + ' + j.b + '</td><td>' + j.tm.toFixed(1) + ' °C</td><td>' + esc(j.notes.join('; ')) + '</td></tr>').join('') + '</tbody></table>' +
+                '<h3>Primers with the optimised tails</h3><table class="wb-table cl-table"><thead><tr><th>Piece</th><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Tail</th><th>Binds</th><th>Tm (pairing part)</th></tr></thead><tbody>' + plan.pieces.map(p => p.fwd ? [p.fwd, p.rev].map(x => '<tr><td>' + esc(p.name) + '</td><td>' + esc(x.name) + '</td><td class="mono">' + esc(x.seq) + '</td><td class="mono cl-tail">' + esc(x.tail) + '</td><td class="mono">' + esc(x.binding) + '</td><td>' + x.tm.toFixed(1) + ' °C</td></tr>').join('') : '<tr><td>' + esc(p.name) + '</td><td colspan="5">used as it is, no primers</td></tr>').join('') + '</tbody></table>';
+              html += riskHtml(CB.diagnostic.assemblyRisks({ method: 'overlap', overlaps: plan.junctions.map(j => ({ overlap: j.overlap, tm: j.tm, error: j.error })), parts: sq.map(x => ({ name: x.name, seq: x.seq, pcr: x.mode === 'pcr' })) }));
+            }
           } else {
             const frags = pieces.map(p => { const f = A.bluntFragment(p.doc, p.from, p.to, p.name); return p.flip ? A.flip(f) : f; });
             const rings = C.overlapAssemble(frags, { minOverlap: Number(s.minOverlap) || 15 });
@@ -334,6 +442,7 @@
             html += notes(derivedNotes.concat(digestNotes));
             html += rings.length ? '' : notes(['These pieces do not form a ring: each needs an end of at least ' + (Number(s.minOverlap) || 15) + ' bases matching the start of the next. Use Design primers to add the overlaps.']);
             html += '<h3>Products</h3>' + productsHtml(out);
+            if (out[0]) html += riskHtml(CB.diagnostic.assemblyRisks({ method: 'overlap', product: { seq: out[0].seq, circular: true } }));
             products = out.map(p => p.doc);
           }
         } else {
@@ -364,6 +473,14 @@
     // ── events ──
     function onChange(e) {
       const t = e.target, m = state.method;
+      if (t.dataset.n) {
+        const k = t.dataset.n, d = state.design[m];
+        d[k] = t.type === 'checkbox' ? t.checked : t.value;
+        if (m === 'library' && k === 'custom') { const c = t.value.toUpperCase(); if (/^[ACGTRYSWKMBDHVN]{3}$/.test(c)) d.scheme = c; }
+        if (m === 'library' && k === 'scheme') d.custom = '';
+        draw(true); if (m !== 'library') { result = null; resultEl.textContent = ''; }
+        return;
+      }
       if (t.dataset.f) { const s = state[m]; s[t.dataset.f] = t.value; if (m === 'restriction') { resetPicks(); draw(true); return; } }
       else if (t.dataset.c) { state.codon[t.dataset.c] = t.dataset.c === 'seed' ? Number(t.value) || 1 : t.value; if (t.dataset.c === 'mode') draw(true); }
       else if (t.dataset.pf3) state.golden.parts[Number(t.dataset.part)].enzyme = t.value;
@@ -442,7 +559,8 @@
     // ── where you are: the steps, and a picture of what is being built with the part you are on lit up ──
     const STEPS = {
       restriction: ['Choose the vector', 'Choose the insert', 'See the product'], ends: ['Choose the vector', 'Choose the insert', 'See the product'],
-      golden: ['Choose the vector', 'Choose the parts', 'See the product'], overlap: ['Choose the pieces', 'Set the overlaps', 'See the product'], ligation: ['Enter the numbers']
+      golden: ['Choose the vector', 'Choose the parts', 'See the product'], overlap: ['Choose the pieces', 'Set the overlaps', 'See the product'], ligation: ['Enter the numbers'],
+      mutagenesis: ['Choose the change', 'See the primers'], primers: ['Choose the target', 'See the primers'], diagnostic: ['Choose the products', 'See the enzymes'], library: ['Choose the codon']
     };
     let focusRole = 'vector';
     const roleOf = el => {
@@ -457,9 +575,9 @@
     rootEl.addEventListener('pointerdown', e => { const r = roleOf(e.target); if (r && r !== focusRole) { focusRole = r; if (!result) drawProgress(); } });
     function drawProgress() {
       const m = state.method, steps = (STEPS[m] || []).map(t => (m === 'restriction' && state.restriction.n > 1 ? t.replace('the insert', 'the inserts') : t)), done = !!(result && result.products && result.products.length);
-      const at = done ? steps.length - 1 : (m === 'ligation' ? 0 : focusRole === 'insert' && steps.length > 2 ? 1 : 0);
+      const at = done ? steps.length - 1 : (m === 'ligation' || DESIGN.includes(m) ? 0 : focusRole === 'insert' && steps.length > 2 ? 1 : 0);
       stepsEl.innerHTML = steps.map((t, i) => '<li class="' + (i === at ? 'on' : i < at ? 'done' : '') + '"><span class="cl-step-n">' + (i < at ? '✓' : i + 1) + '</span>' + t + '</li>').join('');
-      if (m === 'ligation') { footEl.innerHTML = ''; footEl.hidden = true; return; }
+      if (m === 'ligation' || DESIGN.includes(m)) { footEl.innerHTML = ''; footEl.hidden = true; return; }
       footEl.hidden = false;
       const hi = (on, dim) => (on ? ' on' : dim ? ' dim' : '');
       const v = !done && focusRole === 'vector', f = !done && focusRole !== 'vector';

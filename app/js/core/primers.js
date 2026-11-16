@@ -1,15 +1,16 @@
-// Primer maths: melting temperature, quality checks, and estimates of hairpin and dimer stability.
+// Primer maths: melting temperature, quality checks, and estimates of hairpin and dimer stability (from the fold in fold.js).
 //
 // Melting temperature is computed in thermo.js (the only place that evaluates it); `tm` here is a number-only
-// wrapper. Hairpin and dimer free energies are estimates from stacking energies, for ranking and flagging;
+// wrapper. Hairpin and dimer free energies are estimates from a nearest-neighbour fold, for ranking and flagging;
 // they are not a full thermodynamic fold.
 (function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const thermo = (typeof module === 'object' && module.exports) ? require('./thermo.js') : root.CloneBio.thermo;
-  const api = factory(dna, thermo);
+  const fold = (typeof module === 'object' && module.exports) ? require('./fold.js') : root.CloneBio.fold;
+  const api = factory(dna, thermo, fold);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.CloneBio = root.CloneBio || {}).primers = api;
-})(typeof self !== 'undefined' ? self : this, function (dna, thermo) {
+})(typeof self !== 'undefined' ? self : this, function (dna, thermo, fold) {
   const NN = thermo.NN, DEFAULT_CONDITIONS = thermo.DEFAULT_CONDITIONS;
   const clean = thermo.clean, effectiveMonovalent = thermo.effectiveMonovalent;
   // the old four-field conditions with defaults filled in (the stored shape); the model itself reads schema 2
@@ -35,56 +36,12 @@
     return best;
   }
 
-  const MISMATCH = 1.0;     // kcal/mol added for an internal mismatch
-  const INIT = 0.98;        // kcal/mol to start a helix
-
-  // Estimated ΔG (kcal/mol) of the most stable way two oligos can pair: a paired stretch of at least 3 bases,
-  // read along one diagonal, allowing up to two internal mismatches that each cost MISMATCH. Returns
-  // { dg, length, endsAt3 }; endsAt3 says the stretch reaches the last base of `a`, so a primer extended from
-  // there could copy the other. More negative means stickier.
-  function dimerEstimate(a, b) {
-    const x = clean(a), y = dna.reverseComplement(clean(b));
-    let best = { dg: 0, length: 0, endsAt3: false };
-    for (let shift = -(y.length - 1); shift < x.length; shift++) {
-      let cur = null, prevMatch = false;
-      for (let i = 0; i < x.length; i++) {
-        const j = i - shift;
-        if (j < 0 || j >= y.length) { cur = null; prevMatch = false; continue; }
-        if (x[i] !== y[j]) {
-          if (cur) { cur.e += MISMATCH; cur.mm++; if (cur.mm > 2 || cur.e > 0) cur = null; }
-          prevMatch = false;
-          continue;
-        }
-        if (!cur) cur = { e: INIT, len: 1, mm: 0 };
-        else { cur.e += prevMatch ? stackDG(x[i - 1], x[i]) : 0.5 * stackDG(x[i - 1], x[i]); cur.len++; }
-        prevMatch = true;
-        if (cur.len >= 3 && cur.e < best.dg) best = { dg: cur.e, length: cur.len, endsAt3: i === x.length - 1 };
-      }
-    }
-    return best;
-  }
-
-  // Estimated ΔG of the best hairpin: a stem of at least 3 pairs (one internal mismatch allowed) closing a
-  // loop of 3 to 12 bases.
-  const LOOP = { 3: 3.5, 4: 3.5, 5: 3.3, 6: 4.0, 7: 4.2, 8: 4.3, 9: 4.5, 10: 4.6 };
-  const loopPenalty = l => (LOOP[l] !== undefined ? LOOP[l] : 4.6 + 0.3 * Math.log(l / 10));
-  function hairpinEstimate(seq) {
-    const s = clean(seq), n = s.length;
-    let best = { dg: 0, stem: 0, loop: 0 };
-    for (let a0 = 0; a0 < n; a0++) {
-      for (let loop = 3; loop <= 12; loop++) {
-        const b0 = a0 + loop + 1;
-        if (b0 >= n) break;
-        if (dna.COMPLEMENT[s[a0]] !== s[b0]) continue;
-        let e = loopPenalty(loop), mm = 0, pairs = 1;
-        for (let k = 1; a0 - k >= 0 && b0 + k < n; k++) {
-          const a = a0 - k, b = b0 + k;
-          if (dna.COMPLEMENT[s[a]] === s[b]) { e += stackDG(s[a], s[a + 1]); pairs++; if (pairs >= 3 && e < best.dg) best = { dg: e, stem: pairs, loop }; } else { mm++; if (mm > 1) break; e += MISMATCH; }
-        }
-      }
-    }
-    return best;
-  }
+  // Estimated ΔG (kcal/mol) of the most stable way two oligos can pair, and of the best hairpin, from the nearest-neighbour fold in
+  // fold.js (stacks from thermo.js). dimerEstimate returns { dg, length, endsAt3 }: endsAt3 says the paired stretch reaches the last
+  // base of `a`, so a primer extended from there could copy the other. hairpinEstimate returns { dg, stem, loop }. More negative
+  // means stickier. The names and shapes are the old ones; fold.js has the detail (pairs, structure).
+  function dimerEstimate(a, b) { const r = fold.dimer(a, b); return { dg: r.dg, length: r.length, endsAt3: r.endsAt3 }; }
+  function hairpinEstimate(seq) { const r = fold.hairpin(seq); return { dg: r.dg, stem: r.stem, loop: r.loop }; }
 
   // Everything worth knowing about one primer, with plain-language warnings. The sequence given is taken to be the part
   // that pairs with the template, so its Tm is the 'binding' Tm (tmInfo has the model, conditions and warnings).
@@ -92,7 +49,7 @@
     const s = clean(seq), warnings = [];
     const tmInfo = thermo.tm(seq, cond, { role: 'binding' }), t = tmInfo.tm, gc = gcPercent(s);
     const last5 = s.slice(-5), clamp = (last5.match(/[GC]/g) || []).length;
-    const self = dimerEstimate(s, s), hp = hairpinEstimate(s);
+    const self = dimerEstimate(s, s), hp = hairpinEstimate(s), threePrime = fold.threePrimeStability(s);
     if (s.length !== String(seq).toUpperCase().replace(/\s+/g, '').length) warnings.push('Letters other than A, C, G and T were left out of the checks below, and no melting temperature is given.');
     if (s.length < 15) warnings.push('Short: under 15 bases may bind many places.');
     if (gc < 35 || gc > 65) warnings.push('GC content ' + gc.toFixed(0) + '% is outside 35–65%.');
@@ -103,7 +60,8 @@
     if (self.endsAt3 && self.dg <= -6) warnings.push('The 3′ end can pair with another copy of this primer (self-dimer, about ' + self.dg.toFixed(1) + ' kcal/mol).');
     else if (self.dg <= -9) warnings.push('Can pair with itself (self-dimer, about ' + self.dg.toFixed(1) + ' kcal/mol).');
     if (hp.dg <= -3) warnings.push('Can fold back on itself (hairpin, about ' + hp.dg.toFixed(1) + ' kcal/mol).');
-    return { seq: s, length: s.length, tm: t, tmInfo, gc, clamp, selfDimer: self, hairpin: hp, warnings };
+    if (threePrime < -9) warnings.push('The last 5 bases are very stable (about ' + threePrime.toFixed(1) + ' kcal/mol); a 3′ end this sticky can mis-prime.');
+    return { seq: s, length: s.length, tm: t, tmInfo, gc, clamp, selfDimer: self, hairpin: hp, threePrime, warnings };
   }
 
   // Length, GC content and melting temperature of any piece of DNA. Short pieces (8 to 70 bases of A, C, G and T) use the
