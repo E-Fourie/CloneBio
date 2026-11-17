@@ -1099,3 +1099,11 @@ The terms column uses CloneBio's own vocabulary: public-domain (a published tabl
     source: Structural placeholder written for CloneBio (three pair weights, UNVERIFIED). The measured table of Potapov et al., ACS Synth Biol 7:2665, 2018 is not included.
     terms: author-own
     basis: No third-party data is included; the file only names the paper it is meant to hold.
+- synthesis-profiles [data] app/js/data/synthesis-profiles.js
+    source: Generic starting values written for CloneBio (every value UNVERIFIED, no supplier named, no source claimed).
+    terms: author-own
+    basis: No third-party data is included; the numbers are the author's own placeholders and are marked unverified in the file and in every result.
+- crispr-pam-table [data] app/js/data/crispr-data.js
+    source: PAM sequences (facts) with the citation of the paper that reports each, written from memory and marked unverified: Jinek et al. Science 337:816, 2012; Hsu et al. Nat Biotechnol 31:827, 2013; Nishimasu et al. Science 361:1259, 2018; Walton et al. Science 368:290, 2020; Kleinstiver et al. Nature 523:481, 2015 and Nat Biotechnol 33:1293, 2015; Ran et al. Nature 520:186, 2015; Zetsche et al. Cell 163:759, 2015.
+    terms: public-domain
+    basis: A PAM sequence is a fact reported in a paper; no table, text or coefficient is copied. The owner's reading, not legal advice.
