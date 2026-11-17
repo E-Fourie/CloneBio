@@ -108,6 +108,7 @@ module.exports = {
         try { rec = JSON.parse(fs.readFileSync(path.join(dirs.userData, 'device-state.json'), 'utf8')).tabs.find(t => t.path === path.join(lab, 'renamed.gb')); } catch (_) { rec = null; }
       }
       assert.ok(rec && rec.seqId === id, 'the open tab is remembered with its identifier');
+      const ds = JSON.parse(fs.readFileSync(path.join(dirs.userData, 'device-state.json'), 'utf8'));
       assert.ok(ds.pins.some(p => p.path === path.join(lab, 'renamed.gb') && p.seqId === id), 'and so is the pin');
       dialogs.message = () => 0;
       await closeWindow(ctx);
