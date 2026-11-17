@@ -84,5 +84,14 @@
     return { length: s.length, gc, tm: t, method, label, note, rough, info };
   }
 
-  return { dnaFacts, NN, DEFAULT_CONDITIONS, conditions, effectiveMonovalent, tm, duplexDG, gcPercent, longestRun, longestDinucRepeat, dimerEstimate, hairpinEstimate, describe, clean };
+  // The Wallace rule: Tm = 2 (A + T) + 4 (G + C) degrees C, a rough figure for a short oligonucleotide (Wallace RB et al. 1979, Nucleic Acids Res 6:3543-3557).
+  // It ignores salt and strand concentration and is meant for oligonucleotides of about 14 bases or fewer, so it is offered as a quick estimate,
+  // never as the Tm shown for a primer. Ambiguity codes are not counted (returned in `skipped`).
+  function wallace(seq) {
+    let at = 0, gc = 0, skipped = 0;
+    for (const c of String(seq).toUpperCase()) { if (c === 'A' || c === 'T') at++; else if (c === 'G' || c === 'C') gc++; else skipped++; }
+    return 2 * at + 4 * gc;
+  }
+
+  return { wallace, dnaFacts, NN, DEFAULT_CONDITIONS, conditions, effectiveMonovalent, tm, duplexDG, gcPercent, longestRun, longestDinucRepeat, dimerEstimate, hairpinEstimate, describe, clean };
 });

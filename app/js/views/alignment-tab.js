@@ -19,7 +19,7 @@
   const BARS = '▁▂▃▄▅▆▇█';
 
   function createAlignmentTab(host, options) {
-    const state = { mode: 'reads', picked: new Set(), ref: null, pasted: [], dots: true, colour: false, size: 13, pasteOpen: false, seqMode: 'reads', bam: null, bamView: null, scoring: { match: Number(CB.defaults.get('alignMatch')), mismatch: Number(CB.defaults.get('alignMismatch')), gapOpen: Number(CB.defaults.get('alignGapOpen')), gapExtend: Number(CB.defaults.get('alignGapExtend')) }, result: null, error: '', busy: false, per: 60 };
+    const state = { msg: '', codon: false, table: 1, figure: null, model: 'p', cmp: null, mode: 'reads', picked: new Set(), ref: null, pasted: [], dots: true, colour: false, size: 13, pasteOpen: false, seqMode: 'reads', bam: null, bamView: null, scoring: { match: Number(CB.defaults.get('alignMatch')), mismatch: Number(CB.defaults.get('alignMismatch')), gapOpen: Number(CB.defaults.get('alignGapOpen')), gapExtend: Number(CB.defaults.get('alignGapExtend')) }, result: null, error: '', busy: false, per: 60 };
     let nextPaste = 1;
     const modes = () => MODES.filter(m => m[0] !== 'bam' || options.bam);
 
@@ -32,7 +32,7 @@
 
     const open = () => options.getSequences();
     // everything that can be aligned: open tabs, then imported and pasted sequences
-    const all = () => open().map(s => ({ key: 't' + s.tabId, name: s.name, seq: s.doc.seq, molecule: s.doc.molecule, source: 'open' })).concat(state.pasted.map(p => ({ key: p.key, name: p.name, seq: p.seq, molecule: p.molecule, pasted: true, source: p.source || 'pasted' })));
+    const all = () => open().map(s => ({ key: 't' + s.tabId, name: s.name, seq: s.doc.seq, molecule: s.doc.molecule, source: 'open', doc: s.doc })).concat(state.pasted.map(p => ({ key: p.key, name: p.name, seq: p.seq, molecule: p.molecule, pasted: true, source: p.source || 'pasted' })));
     const unit = s => (s.molecule === 'protein' ? ' aa' : ' bp');
 
     // ── the set-up side ──
@@ -69,6 +69,8 @@
         if (state.mode === 'reads' && picked.length >= 2) h += '<label class="al-refsel">Compare the others with<select data-refsel>' + picked.map(x => '<option value="' + esc(x.key) + '"' + (x.key === state.ref ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>';
         h += '<details class="al-adv"><summary>More options</summary>' +
           '<label class="al-how">How to line them up<select data-how>' + [['reads', 'Against one reference (reads)'], ['global', 'Whole sequences, end to end'], ['local', 'Best matching part of two']].map(([v, l]) => '<option value="' + v + '"' + (state.mode === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
+          '<label class="wb-check al-codon"><input type="checkbox" data-codon' + (state.codon ? ' checked' : '') + '> Keep codons together (coding DNA, whole sequences)</label>' +
+          (state.codon ? '<label class="al-how">Genetic code<select data-table aria-label="Genetic code">' + CB.gencode.list().map(t => '<option value="' + t.id + '"' + (t.id === state.table ? ' selected' : '') + '>' + t.id + ' · ' + esc(t.name) + '</option>').join('') + '</select></label>' : '') +
           '<div class="al-score">' + [['match', 'Match (DNA)'], ['mismatch', 'Mismatch (DNA)'], ['gapOpen', 'Gap open'], ['gapExtend', 'Gap extend']].map(([k, l]) => '<label>' + l + '<input class="wb-search" type="number" step="any" data-sc="' + k + '" value="' + sc[k] + '"></label>').join('') + '</div><p class="al-note">A gap of k bases costs the opening cost plus (k − 1) × the extension cost. Proteins use BLOSUM62.</p></details>';
         h += '<button type="button" class="primary al-run" data-act="run"' + (state.picked.size < 2 || state.busy ? ' disabled' : '') + '>' + (state.busy ? 'Aligning…' : 'Align') + '</button>';
         h += '<p class="al-hint">' + (state.picked.size < 2 ? 'Tick at least two sequences.' : state.mode === 'local' && state.picked.size !== 2 ? 'A best-matching-part alignment compares exactly two sequences.' : '') + '</p>';
@@ -95,7 +97,7 @@
     const progress = txt => { const b = out.querySelector('.al-busy'); if (b) b.lastChild.textContent = txt; };
     async function run() {
       const picked = all().filter(s => state.picked.has(s.key));
-      state.error = ''; state.result = null;
+      state.error = ''; state.msg = ''; state.result = null; state.figure = null; state.cmp = null;
       if (picked.length < 2) { state.error = 'Choose at least two sequences.'; return drawOut(); }
       const mols = new Set(picked.map(s => s.molecule));
       if (mols.size > 1) { state.error = 'DNA and protein sequences cannot be aligned to each other. Choose sequences of one kind.'; return drawOut(); }
@@ -120,8 +122,10 @@
             state.result = { kind: 'reads', names: [ref.name].concat(reads.map(r => r.name)), rows: m.rows, turned: [false].concat(turned), molecule, refKey: ref.key, reads: reads.map(r => ({ name: r.name, seq: r.seq })) };
           } else if (state.mode === 'global') {
             if (picked.length > 2) { progress('Aligning ' + picked.length + ' sequences…'); await tick(); }
-            const m = picked.length === 2 ? pairRows(picked[0].seq, picked[1].seq, Object.assign({}, opts, { mode: 'global' })) : A.progressive(picked.map(s => s.seq), opts);
-            state.result = { kind: 'global', names: picked.map(s => s.name), rows: m.rows, molecule, score: m.score, star: !!m.star };
+            let m, notes = [];
+            if (state.codon && molecule === 'DNA') { const c = CB.codonalign.codonAlign(picked.map(s => s.seq), { table: state.table, gapOpen: opts.gapOpen, gapExtend: opts.gapExtend }); m = { rows: c.rows }; notes = c.notes; }
+            else m = picked.length === 2 ? pairRows(picked[0].seq, picked[1].seq, Object.assign({}, opts, { mode: 'global' })) : A.progressive(picked.map(s => s.seq), opts);
+            state.result = { kind: 'global', names: picked.map(s => s.name), keys: picked.map(s => s.key), rows: m.rows, molecule, score: m.score, star: !!m.star, codon: !!(state.codon && molecule === 'DNA'), notes };
           } else {
             if (picked.length !== 2) throw new Error('A local alignment compares exactly two sequences. Tick two.');
             const r = A.pairwise(picked[0].seq, picked[1].seq, Object.assign({}, opts, { mode: 'local' }));
@@ -185,6 +189,8 @@
         '<details class="al-display"><summary>Display</summary><div class="al-displaybox"><label class="wb-check"><input type="checkbox" data-dots' + (state.dots ? ' checked' : '') + '> Dots for matches</label>' +
         '<label class="wb-check"><input type="checkbox" data-colour' + (state.colour ? ' checked' : '') + '> Colour the letters</label>' +
         '<label class="al-size">Text <input type="range" min="10" max="18" value="' + state.size + '" data-size aria-label="Text size"></label></div></details></div></div>';
+      for (const n of r.notes || []) h += '<p class="al-note">' + esc(n) + '</p>';
+      if (r.codon) h += '<p class="al-note">Codons were kept whole: each gap is a whole number of codons, and the alignment was found on the translated proteins.</p>';
       if (r.star) h += '<p class="al-note">These sequences are long, so they were lined up in pairs against the most central one (a star alignment) rather than all together. That is quick and fine for sequences that are mostly alike.</p>';
       // a card for each sequence compared with the first
       h += '<div class="al-cards">' + rows.slice(1).map((row, i) => {
@@ -249,7 +255,41 @@
         h += '<h3 class="al-h">Differences from ' + esc(r.names[0]) + (count ? ' <span class="al-meta">' + fmt(count) + '</span>' : '') + '</h3>' +
           (count ? '<div class="al-tablewrap"><table class="wb-table al-table"><thead><tr><th>Sequence</th><th>Type</th><th>Position in ' + esc(r.names[0]) + '</th><th>Change</th></tr></thead><tbody>' + t + '</tbody></table></div>' : '<p class="al-note">No differences where the sequences overlap.</p>');
       }
+      if (r.kind === 'global') h += moreSection(r);
       out.innerHTML = h;
+    }
+
+    // Beyond the alignment itself (Wave 2): add ticked sequences to it, a tree, a logo, and a feature-aware comparison of two open sequences.
+    function moreSection(r) {
+      const have = new Set(r.keys || []), extra = all().filter(x => state.picked.has(x.key) && !have.has(x.key) && x.molecule === r.molecule);
+      let h = '<h3 class="al-h">Add, tree and logo</h3>' + (state.msg ? '<div class="al-banner error" role="alert">' + esc(state.msg) + '</div>' : '') + '<div class="al-tools">';
+      if (extra.length) h += '<button type="button" data-act="addmore">Add ' + extra.length + ' more ticked ' + (extra.length === 1 ? 'sequence' : 'sequences') + ' to this alignment</button>';
+      h += '<label class="al-how">Distance<select data-model aria-label="Distance for the tree"><option value="p"' + (state.model === 'p' ? ' selected' : '') + '>Proportion different</option><option value="jc"' + (state.model === 'jc' ? ' selected' : '') + '>Corrected for repeated changes</option></select></label>' +
+        '<button type="button" data-act="tree"' + (r.rows.length < 2 ? ' disabled' : '') + '>Draw a tree</button><button type="button" data-act="logo">Draw a logo</button>';
+      const picked = all().filter(x => (r.keys || []).includes(x.key));
+      if (picked.length === 2 && picked.every(x => x.doc && x.molecule === 'DNA')) h += '<button type="button" data-act="compare">Compare features</button>';
+      h += '</div>';
+      if (state.figure) h += '<div class="al-figure" style="background:#fff;padding:8px;overflow:auto;border-radius:6px">' + state.figure.svg + '</div><div class="al-tools"><button type="button" data-act="fig-svg">Save as SVG</button><button type="button" data-act="fig-pdf">Save as PDF</button>' + (state.figure.newick ? '<button type="button" data-act="fig-newick">Save tree as Newick text</button>' : '') + '</div>' +
+        (state.figure.note ? '<p class="al-note">' + esc(state.figure.note) + '</p>' : '');
+      if (state.cmp) {
+        const c = state.cmp;
+        h += '<h3 class="al-h">Features compared</h3><p class="al-note">' + esc(r.names[0]) + ' and ' + esc(r.names[1]) + ': ' + (Math.round(c.identity * 1000) / 10) + '% of the longer sequence is shared in order. ' + c.diff.lines.map(esc).join(' ') + '</p>' +
+          (c.features.length ? '<div class="al-tablewrap"><table class="wb-table al-table"><thead><tr><th>Difference</th></tr></thead><tbody>' + c.features.map(f => '<tr><td>' + esc(f.text) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="al-note">No feature differs.</p>');
+      }
+      return h;
+    }
+    const stripXml = svg => svg.replace(/^<\?xml[^>]*>\s*/, '');
+    function makeFigure(kind) {
+      const r = state.result, rows = r.rows.map(x => x.toUpperCase());
+      const names = r.names.map(n => n.replace(/\s+/g, '_'));
+      if (kind === 'tree') {
+        const d = CB.phylo.distances(rows, { model: state.model, molecule: r.molecule });
+        const tree = CB.phylo.neighbourJoining(d.matrix, r.names);
+        const sc = CB.phylo.treeScene(tree);
+        return { scene: sc, svg: stripXml(CB.scene.toSvg(sc)), name: 'tree', newick: CB.phylo.newick(tree) + '\n', note: 'Neighbour-joining (Saitou and Nei 1987) on ' + (state.model === 'jc' ? 'corrected' : 'plain proportion') + ' distances; the tree has no root of its own and is drawn from the middle of its longest path. Columns with a gap in either sequence are skipped for that pair. A tree from a few short sequences is a quick look, not evidence of ancestry.' };
+      }
+      const sc = CB.logo.logoScene(rows, { molecule: r.molecule });
+      return { scene: sc, svg: stripXml(CB.scene.toSvg(sc)), name: 'logo', note: 'Information content in bits per column (Schneider and Stephens 1990), with the correction for few sequences. Gaps lower a column\'s height. With only a few sequences the heights are rough.' };
     }
 
     // ── events ──
@@ -270,6 +310,23 @@
       else if (a === 'import') importFasta();
       else if (a === 'show-under' && state.result && state.result.reads) options.showOnReference({ tabId: Number(state.result.refKey.slice(1)), reads: state.result.reads });
       else if (a === 'choosebam') chooseBam();
+      else if (a === 'tree' || a === 'logo') { state.msg = ''; try { state.figure = makeFigure(a); } catch (err) { state.figure = null; state.msg = err.message; } drawOut(); }
+      else if (a === 'fig-svg' && state.figure) options.saveFile(state.figure.name, new TextEncoder().encode(CB.scene.toSvg(state.figure.scene)), 'svg');
+      else if (a === 'fig-pdf' && state.figure) options.saveFile(state.figure.name, CB.scene.toPdf(state.figure.scene), 'pdf');
+      else if (a === 'fig-newick' && state.figure) options.saveFile('tree', new TextEncoder().encode(state.figure.newick), 'txt');
+      else if (a === 'addmore' && state.result) {
+        const r = state.result, have = new Set(r.keys), extra = all().filter(x => state.picked.has(x.key) && !have.has(x.key) && x.molecule === r.molecule);
+        try {
+          const m = A.addToAlignment(r.rows, extra.map(x => x.seq), Object.assign({ molecule: r.molecule }, state.scoring));
+          state.result = Object.assign({}, r, { rows: m.rows, names: r.names.concat(extra.map(x => x.name)), keys: r.keys.concat(extra.map(x => x.key)), codon: false });
+          state.figure = null; state.cmp = null; state.msg = '';
+        } catch (err) { state.msg = err.message; }
+        drawOut();
+      } else if (a === 'compare' && state.result) {
+        const two = all().filter(x => (state.result.keys || []).includes(x.key));
+        state.msg = ''; try { state.cmp = CB.compare.compare(two[0].doc, two[1].doc); } catch (err) { state.msg = err.message; }
+        drawOut();
+      }
       else if (a === 'togglepaste') { state.pasteOpen = !state.pasteOpen; drawForm(); }
       else if (a === 'paste') {
         const p = parsePaste(form.querySelector('[data-paste=name]').value.trim(), form.querySelector('[data-paste=text]').value);
@@ -291,6 +348,9 @@
       else if (t.hasAttribute('data-how')) { state.mode = state.seqMode = t.value; state.result = null; state.error = ''; drawForm(); drawOut(); }
       else if (t.dataset.pick) { if (t.checked) state.picked.add(t.dataset.pick); else state.picked.delete(t.dataset.pick); drawForm(); }
       else if (t.dataset.sc) state.scoring[t.dataset.sc] = Number(t.value);
+      else if (t.hasAttribute('data-codon')) { state.codon = t.checked; drawForm(); }
+      else if (t.hasAttribute('data-table')) state.table = Number(t.value);
+      else if (t.hasAttribute('data-model')) { state.model = t.value; state.figure = null; drawOut(); }
       else if (t.hasAttribute('data-dots')) { state.dots = t.checked; drawOut(); }
       else if (t.hasAttribute('data-colour')) { state.colour = t.checked; drawOut(); }
     });
