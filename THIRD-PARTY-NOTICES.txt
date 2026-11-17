@@ -1079,6 +1079,10 @@ The terms column uses CloneBio's own vocabulary: public-domain (a published tabl
     source: Henikoff S, Henikoff JG. Proc Natl Acad Sci USA 89:10915, 1992 (BLOSUM62, the standard published table)
     terms: public-domain
     basis: A published numeric table (the spec 03 example classes it this way). The owner's reading, not legal advice.
+- genetic-codes [matrix] app/js/data/genetic-codes.js
+    source: Elzanowski A, Ostell J, The Genetic Codes, NCBI Taxonomy (translation tables 1 to 6, 9 to 16 and 21 to 25), read 2026-11-17 through a summarising fetch tool and cross-checked in a test against an independent list of differences from table 1
+    terms: public-domain
+    basis: The tables are a statement of the genetic code, a set of facts, published by a US government database. The owner's reading, not legal advice; the database's own terms were not re-read for this entry.
 - mass-data [matrix] app/js/data/mass-data.js
     source: Atomic masses (Audi G, Wapstra AH, Thibault C. Nucl Phys A 729:337, 2003; Wieser ME. Pure Appl Chem 78:2051, 2006; Mohr PJ et al. Rev Mod Phys 88:035009, 2016), residue formulae and modification formulae from chemistry. Written from the author's recollection, not yet compared with the printed tables
     terms: public-domain

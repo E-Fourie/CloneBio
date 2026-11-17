@@ -108,6 +108,23 @@
         '<p class="cl-note">The thresholds behind these flags are CloneBio rules of thumb, not published constants. Calibrate against your own markers: log₁₀ size falls along a straight line with distance run (Weber and Osborn 1969).</p>';
     }
 
+    // P5 and P6: stretches found by simple rules, each one labelled as a heuristic (core/protein-heuristics.js)
+    function rules() {
+      const X = CB.proteinheur, rows = [];
+      const lc = X.lowComplexity(cur.seq), cc = X.coiledCoil(cur.seq), dis = X.disorder(cur.seq), mods = X.modifications(cur.seq);
+      for (const r of lc.regions) rows.push([r.from, r.to, 'Low complexity', 'entropy ' + fmt(r.entropy, 2) + ' bits at its lowest window', lc.method]);
+      for (const r of cc.regions) rows.push([r.from, r.to, 'Heptad repeat (coiled-coil-like)', 'score ' + fmt(r.score, 2) + ', register ' + (r.register + 1), cc.method]);
+      for (const r of dis.regions) rows.push([r.from, r.to, 'Composition like an unfolded chain', 'charge-hydropathy rule', dis.method]);
+      for (const m of mods.motifs.slice(0, 200)) rows.push([m.from, m.to, m.name, esc(m.match) + ' (site ' + (m.site + 1) + ')', 'Residue pattern only; it does not show the site is modified']);
+      rows.sort((a, b) => a[0] - b[0]);
+      const w = dis.whole;
+      let h = '<h3>Stretches found by simple rules</h3><p class="cl-note"><b>HEURISTIC.</b> These are rules of thumb on the sequence alone, not predictions tested against experiment, and their settings are UNVERIFIED. A hit is a reason to look, never a result.</p>';
+      h += Number.isFinite(w.hydropathy) ? '<p>Whole chain: mean hydropathy ' + fmt(w.hydropathy, 3) + ', mean net charge per residue ' + fmt(w.charge, 3) + ', boundary ' + fmt(w.boundary, 3) + ': ' + (w.disordered ? 'on the unfolded side' : 'on the folded side') + ' of the charge-hydropathy rule.</p>' : '';
+      h += rows.length ? '<div style="max-height:320px;overflow:auto"><table class="wb-table"><thead><tr><th>Residues</th><th>Kind</th><th>Detail</th><th>Method</th></tr></thead><tbody>' + rows.map(r => '<tr><td>' + (r[0] + 1) + '–' + r[1] + '</td><td>' + esc(r[2]) + '</td><td>' + r[3] + '</td><td>' + esc(r[4]) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="cl-help">No stretch matched any rule.</p>';
+      h += '<p class="cl-note">Consensus patterns used: ' + mods.catalogue.map(c => esc(c.name) + ' (' + esc(c.source) + ')').join('; ') + '. All UNVERIFIED.</p>';
+      return h;
+    }
+
     function importer() {
       const have = Host && Host.proteinFetch;
       return '<h3>Import a protein</h3><p class="cl-help">' + (have ? 'Type an accession and press the button. <b>This sends the accession, and nothing else, over the internet to NCBI\'s protein database.</b> You are asked to agree first. ' : 'Fetching by accession is available in the desktop app. ') + 'Or paste a record (GenPept, FASTA or keyed text) below. The source is kept in the document\'s comment.</p>' +
@@ -120,7 +137,7 @@
       if (p) cur = p;
       const has = cur.seq && cur.seq.length;
       const active = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.t : null;
-      el.innerHTML = (has ? concentration() + charge() + wheel() + digest() + intact() + gel() : '') + importer();
+      el.innerHTML = (has ? concentration() + charge() + wheel() + digest() + intact() + gel() + rules() : '') + importer();
       if (active) { const x = el.querySelector('[data-t="' + active + '"]'); if (x && x.focus) { x.focus(); if (x.setSelectionRange && x.type !== 'number') { try { x.setSelectionRange(x.value.length, x.value.length); } catch (_) { /* some inputs have no caret */ } } } }
     }
 

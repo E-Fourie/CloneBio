@@ -8,7 +8,7 @@
 //         | { t: 'line', x1, y1, x2, y2, stroke, sw, dash }
 //         | { t: 'path', d: [['M', x, y], ['L', x, y], ['C', x1, y1, x2, y2, x, y], ['Z']], fill, stroke, sw, opacity, title }
 //         | { t: 'circle', cx, cy, r, fill, stroke, sw, opacity }
-//         | { t: 'text', x, y, s, size, anchor: 'start' | 'middle' | 'end', fill, font: 'sans' | 'mono', bold, rotate, title }
+//         | { t: 'text', x, y, s, size, anchor: 'start' | 'middle' | 'end', fill, font: 'sans' | 'mono', bold, rotate, sx, title }   (sx stretches the text sideways, 1 by default; used by sequence logos)
 //   toSvg(scene) -> text            toPdf(scene | [scene]) -> Uint8Array (one page per scene)
 //   textWidth(s, size, font, bold) -> pixels       the width used for placing text, the same in both formats
 //   arc(cx, cy, r, a0, a1) -> path commands (cubic curves) for a circular arc, angles in radians clockwise from 12 o'clock
@@ -75,7 +75,7 @@
     if (it.t === 'text') {
       const anchor = it.anchor === 'middle' || it.anchor === 'end' ? it.anchor : 'start';
       const open = '<text x="' + r2(it.x) + '" y="' + r2(it.y) + '" font-family="' + escXml(FONTS[it.font] || FONTS.sans) + '" font-size="' + r2(it.size || 12) + '"' + (it.bold ? ' font-weight="bold"' : '') + (anchor !== 'start' ? ' text-anchor="' + anchor + '"' : '') +
-        ' fill="' + safeColour(it.fill, '#000000') + '"' + (it.rotate ? ' transform="rotate(' + r2(it.rotate) + ' ' + r2(it.x) + ' ' + r2(it.y) + ')"' : '') + (it.font === 'mono' ? ' xml:space="preserve"' : '') + '>';
+        ' fill="' + safeColour(it.fill, '#000000') + '"' + (it.rotate ? ' transform="rotate(' + r2(it.rotate) + ' ' + r2(it.x) + ' ' + r2(it.y) + ')"' : (it.sx && it.sx !== 1 ? ' transform="translate(' + r2(it.x) + ' ' + r2(it.y) + ') scale(' + r2(it.sx) + ' 1) translate(' + r2(-it.x) + ' ' + r2(-it.y) + ')"' : '')) + (it.font === 'mono' ? ' xml:space="preserve"' : '') + '>';
       return open + (it.title ? '<title>' + escXml(it.title) + '</title>' : '') + escXml(it.s) + '</text>';
     }
     return '';
@@ -127,10 +127,10 @@
         out.push('q ' + style(it) + pathOps(d) + ' ' + finish(it) + ' Q');
       } else if (it.t === 'text') {
         const size = it.size || 12, font = '/' + (it.font === 'mono' ? (it.bold ? 'F4' : 'F3') : (it.bold ? 'F2' : 'F1'));
-        const w = textWidth(it.s, size, it.font, it.bold), dx = it.anchor === 'middle' ? -w / 2 : it.anchor === 'end' ? -w : 0;
+        const sx = it.sx > 0 ? it.sx : 1, w = textWidth(it.s, size, it.font, it.bold) * sx, dx = it.anchor === 'middle' ? -w / 2 : it.anchor === 'end' ? -w : 0;
         const th = ((it.rotate || 0) * Math.PI) / 180, a = Math.cos(th), b = Math.sin(th);
         const tx = it.x + dx * a, ty = it.y + dx * b;
-        out.push('q ' + gs(it.opacity) + col(it.fill || '#000000', false) + 'BT ' + font + ' ' + r2(size) + ' Tf ' + [a, b, b, -a, tx, ty].map(r2).join(' ') + ' Tm (' + pdfText(it.s) + ') Tj ET Q');
+        out.push('q ' + gs(it.opacity) + col(it.fill || '#000000', false) + 'BT ' + font + ' ' + r2(size) + ' Tf ' + [a * sx, b * sx, b, -a, tx, ty].map(r2).join(' ') + ' Tm (' + pdfText(it.s) + ') Tj ET Q');
       }
     }
     out.push('Q');
