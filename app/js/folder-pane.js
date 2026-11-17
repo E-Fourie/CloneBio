@@ -16,7 +16,7 @@
     const CONFLICT_TITLE = 'Looks like a copy left by a sync tool. Neither file is changed; File, Resolve Sync Conflict lets you compare and choose.';
     const DUP_TITLE = 'Same identifier as another file (a copy). Neither file is changed; saving the copy gives it an identifier of its own.';
     const isDup = (rootId, rel) => { const s = dupRels.get(rootId), d = info.get(K(rootId, rel)); return !!((s && s.has(rel)) || (d && d.dup && !s)); };
-    aside.innerHTML = '<div class="fp-head"><strong class="fp-name"></strong><button type="button" class="fp-btn" data-fp="refresh" title="Look for new files" aria-label="Refresh the folder">↻</button><button type="button" class="fp-btn" data-fp="close" title="Close the folder" aria-label="Close the folder">×</button></div>' +
+    aside.innerHTML = '<div class="fp-head"><strong class="fp-name"></strong><button type="button" class="fp-btn" data-fp="refresh" title="Look for new files" aria-label="Refresh the folder">↻</button><button type="button" class="fp-btn" data-fp="inventory" title="List what is in these files" aria-label="Inventory of the files in this folder">≣</button><button type="button" class="fp-btn" data-fp="close" title="Close the folder" aria-label="Close the folder">×</button></div>' +
       '<input type="search" class="wb-search fp-search" placeholder="Find a file…" aria-label="Find a file in this folder"><div class="fp-list" role="listbox" aria-label="Files in the folder"></div><div class="fp-foot"></div>';
     const nameEl = aside.querySelector('.fp-name'), list = aside.querySelector('.fp-list'), foot = aside.querySelector('.fp-foot'), search = aside.querySelector('.fp-search');
     const K = (rootId, rel) => rootId + '\u241f' + rel;
@@ -144,6 +144,7 @@
       else if (dir) { const [rid, rel] = dir.dataset.dir.split('\u241f'); const d = dirs.get(K(rid, rel)); if (d) { d.open = !d.open; draw(); } else load(rid, rel, false); }
       else if (more) { const [rid, rel] = more.dataset.more.split('\u241f'); load(rid, rel, true); draw(); }
       else if (b && b.dataset.fp === 'close') options.onClose();
+      else if (b && b.dataset.fp === 'inventory' && model && options.onInventory) options.onInventory(model);
       else if (b && b.dataset.fp === 'locate' && options.onLocate) options.onLocate(rootOf(b.dataset.root));
       else if (b && b.dataset.fp === 'removeroot' && options.onRemoveRoot) options.onRemoveRoot(rootOf(b.dataset.root));
       else if (b && b.dataset.fp === 'refresh' && model) { for (const r of model.roots) if (!r.missing) reloadAffected({ rootId: r.rootId, rescan: true }); }

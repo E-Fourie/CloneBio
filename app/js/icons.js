@@ -18,6 +18,7 @@
     save: svg('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'),
     gel: svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h2M8 12h2M8 16h2M14 10h2M14 14h2"/>'),
     gelimg: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M6 7.5h2.5M10.7 7.5h2.5M15.5 7.5h2.5M6 12.5h2.5M10.7 15.5h2.5M15.5 11h2.5M6 16.5h2.5"/>'),
+    plate: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="7.5" cy="9.5" r="1.1"/><circle cx="12" cy="9.5" r="1.1"/><circle cx="16.5" cy="9.5" r="1.1"/><circle cx="7.5" cy="14.5" r="1.1"/><circle cx="12" cy="14.5" r="1.1"/><circle cx="16.5" cy="14.5" r="1.1"/>'),
     cells: svg('<circle cx="8" cy="8.5" r="3.6"/><circle cx="16.5" cy="9" r="3"/><circle cx="11" cy="16.5" r="3.8"/><circle cx="18" cy="17" r="2.2"/>'),
     primers: svg('<path d="M4 9h13m-3-3 3 3-3 3M20 15H7m3-3-3 3 3 3"/>'),
     keys: svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M10 10h.01M13 10h.01M16 10h.01M7 14h10"/>'),

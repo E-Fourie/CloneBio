@@ -1,0 +1,77 @@
+# What changed in CloneBio
+
+Each version lists what is new, what works better and what was fixed, in plain words. Older versions are shorter because their notes were written afterwards from the project's own record; where that record did not say, nothing is claimed. Release notes for a download page are made from this file with `node scripts/release-notes.js 0.4.0`.
+
+## Unreleased
+
+### New
+- Plate tool: read a plate-reader file, lay out a plate map for 96 or 384 wells, fit a standard curve (straight line, quadratic, or a four- or five-parameter S-shaped curve), read sample concentrations off it, and summarise replicates after being asked whether they are biological or technical. The ELISA, Bradford and BCA templates are generic starting points that you edit; they are marked unverified.
+- Read the text export of a qPCR run. Undetermined wells stay empty instead of becoming a number, and a file the program does not recognise is refused with a list of what it expected.
+- Cell Counter: trypan-blue viability with an interval, colony counting with colony-forming units per mL, the area covered by what was counted, and the sizes of what was counted (in micrometres once you give the scale). The scale can be read from the picture's own file or set from a known length.
+- Gel Image Editor: a report of the measurement (the original file's fingerprint, the settings, everything done to the picture, the findings a reviewer would ask about) as text, CSV, SVG or PDF.
+- Inventory of your sequence folder: filter your own files by name, feature, notes or where the tube is kept, and save the list as a CSV. Nothing is stored anywhere except in your files.
+- Protocol cards in the History tab: a digest, a ligation or a template amount, with the amounts worked out from the sequence you have open, saved as a note beside the file.
+- Sequencing traces: change a base call and see every change in a log you can copy and undo.
+- Sanger tab: a quality summary of a read file (FASTQ) and a count of reads for each barcode of a multiplexed run.
+- A documented scripting object for the command line and Node (`docs/SCRIPTING.md`).
+- An accessibility statement and checklist (`docs/ACCESSIBILITY.md`), and a check of the running program against it.
+
+### Better
+- The command line has an `api` command that lists the scripting object.
+
+### Fixed
+- Nothing recorded yet for this version.
+
+## Version 0.4.0 (2026-11-16)
+
+### New
+- Undo and redo for every change, named versions, and automatic copies kept before an edit that removes a lot, with a comparison of any two.
+- A command line that opens, lists, digests and converts files without the window.
+- Sanger reads: put traces together, check them against the sequence you expect, and plan primers for the gaps.
+- Cloning design tools: overhang fidelity for Golden Gate, overlap checks, mutagenesis, mixed-base libraries and a diagnostic digest.
+- Blot and gel measurements you can defend: the original picture is fingerprinted, every edit is logged, saturated bands are flagged, and the background method is a choice with its effect shown.
+- Cell counter statistics: an exact interval on every count, the counting chamber's rules, and a check when squares disagree more than chance explains.
+- Unit-aware calculators for dilutions, amounts and seeding.
+- Save the map, the rows and the gel as SVG or PDF; copy annotations from one sequence to another.
+- Notes and attached files kept beside your sequence file, and records of what a run did that can be run again.
+
+### Better
+- Files that are large or many open quickly and stay current when another program changes them.
+- Colours can be chosen so nothing depends on colour alone.
+
+### Fixed
+- Sync-tool copies of a file are recognised and nothing is changed until you choose.
+
+## Version 0.3.0 (2026-11-12)
+
+### New
+- Your own files are the library: folders are listed a page at a time, and a new document is kept as a draft so unsaved work survives a crash.
+- A small identifier is added to a file the first time you save it, so notes and attachments can follow it when it is renamed or moved.
+- A portable Windows mode that keeps everything beside the program.
+
+### Better
+- Files open and save faithfully: GenBank, EMBL, DDBJ and GFF3 round-trip, and what could not be kept is said when a file opens or saves.
+- Saving is safe: a file is written whole or not at all, with backups.
+
+### Fixed
+- Damaged trace and alignment files give a plain message instead of an error code.
+
+## Version 0.2.0 (2026-10-31)
+
+### Better
+- Primer tails and names no longer overlap when a primer reaches past the end of a circular sequence.
+
+## Version 0.1.2 (2026-10-30)
+
+### New
+- Annotations, a history of changes, and gel and primer improvements.
+
+## Version 0.1.1 (2026-10-30)
+
+### New
+- Shift-click features to select the stretch between them, and save a gel with Cmd or Ctrl and S.
+
+## Version 0.1.0 (2026-10-27)
+
+### New
+- The first release: view sequences, virtual digests, gels, primers and alignments.

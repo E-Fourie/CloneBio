@@ -31,16 +31,16 @@
       <div class="panel active" id="gi-p-image">
         <div class="card">
           <h4>Levels <button class="btn sm" id="gi-auto-levels" title="Set black and white points from the picture"><i data-ic="wand"></i> Auto</button></h4>
-          <canvas id="gi-hist" width="300" height="72" title="Drag the two ends to set the black and white points"></canvas>
-          <div><div class="row"><label>Black point</label><span class="val" id="gi-v-black">0</span></div><input type="range" id="gi-s-black" min="0" max="1000" value="0"></div>
-          <div><div class="row"><label>White point</label><span class="val" id="gi-v-white">100</span></div><input type="range" id="gi-s-white" min="0" max="1000" value="1000"></div>
-          <div><div class="row"><label>Gamma</label><span class="val" id="gi-v-gamma">1.00</span></div><input type="range" id="gi-s-gamma" min="20" max="300" value="100"></div>
+          <canvas id="gi-hist" aria-label="Histogram of the picture brightness, with the black and white points" width="300" height="72" title="Drag the two ends to set the black and white points"></canvas>
+          <div><div class="row"><label>Black point</label><span class="val" id="gi-v-black">0</span></div><input type="range" id="gi-s-black" aria-label="Black point" min="0" max="1000" value="0"></div>
+          <div><div class="row"><label>White point</label><span class="val" id="gi-v-white">100</span></div><input type="range" id="gi-s-white" aria-label="White point" min="0" max="1000" value="1000"></div>
+          <div><div class="row"><label>Gamma</label><span class="val" id="gi-v-gamma">1.00</span></div><input type="range" id="gi-s-gamma" aria-label="Gamma" min="20" max="300" value="100"></div>
           <div class="grid c2"><button class="btn" id="gi-b-invert"><i data-ic="invert"></i> Invert</button><button class="btn" id="gi-b-reset-levels"><i data-ic="undo"></i> Reset levels</button></div>
         </div>
         <div class="card">
           <h4>Orientation</h4>
           <div class="grid c2"><button class="btn" id="gi-b-rotl"><i data-ic="rotl"></i> Rotate 90° left</button><button class="btn" id="gi-b-rotr"><i data-ic="rotr"></i> Rotate 90° right</button></div>
-          <div><div class="row"><label>Straighten</label><span class="val" id="gi-v-angle">0.0°</span></div><input type="range" id="gi-s-angle" min="-100" max="100" value="0"></div>
+          <div><div class="row"><label>Straighten</label><span class="val" id="gi-v-angle">0.0°</span></div><input type="range" id="gi-s-angle" aria-label="Straighten angle" min="-100" max="100" value="0"></div>
           <div class="grid c2"><button class="btn" id="gi-b-level" title="Drag along something that should be horizontal, such as a row of wells or the dye front"><i data-ic="level"></i> Level by line</button><button class="btn primary" id="gi-b-angle-apply" disabled title="Apply the straightening (Enter)">Apply</button></div>
           <p class="note">Level by line, then press Enter to apply. Straighten before detecting lanes.</p>
         </div>
@@ -55,7 +55,7 @@
           <p class="note">How a picture is written when you use Save As.</p>
           <div class="grid c2">
             <div><div class="lbl">Save as</div><select id="gi-x-fmt"><option value="tiff">TIFF</option><option value="png">PNG</option><option value="jpeg">JPEG</option></select></div>
-            <div id="gi-x-dpibox"><div class="lbl">Resolution (DPI)</div><input type="number" id="gi-x-dpi" value="300" min="36" max="2400"></div>
+            <div id="gi-x-dpibox"><div class="lbl">Resolution (DPI)</div><input type="number" id="gi-x-dpi" aria-label="Resolution in dots per inch" value="300" min="36" max="2400"></div>
           </div>
           <div id="gi-x-tiffbox"><div class="lbl">TIFF type</div>
             <select id="gi-x-tmode">
@@ -70,7 +70,7 @@
           <div id="gi-x-markbox" class="gi-stack">
             <label class="check"><input type="checkbox" id="gi-x-ann" checked> Include annotations and lane labels</label>
             <label class="check"><input type="checkbox" id="gi-x-lanes"> Include lane outlines and band boxes</label>
-            <div class="grid c2"><div><div class="lbl">Extra margin (px)</div><input type="number" id="gi-x-margin" value="0" min="0"></div>
+            <div class="grid c2"><div><div class="lbl">Extra margin (px)</div><input type="number" id="gi-x-margin" aria-label="Extra margin in pixels" value="0" min="0"></div>
               <div><div class="lbl">Margin colour</div><select id="gi-x-bg"><option value="auto">Match gel</option><option value="#ffffff">White</option><option value="#000000">Black</option><option value="none">Transparent</option></select></div></div>
           </div>
           <p class="note" id="gi-x-info"></p>
@@ -222,10 +222,10 @@
       <div class="gi-grp gi-polgrp" title="Whether the bands are darker or lighter than the gel behind them"><span class="gi-lab">Bands</span><select class="gi-sel" id="gi-sel-pol"><option value="auto">Auto</option><option value="bright">Light on dark</option><option value="dark">Dark on light</option></select></div>
       <span class="gi-pill gi-pol" id="gi-pol-note"></span>
       <span class="gi-grow"></span>
-      <div class="gi-grp"><button type="button" class="gi-act" id="gi-b-copy" title="Copy the picture as shown, with its markup"><i data-ic="copy"></i> Copy image</button><button type="button" class="gi-act" id="gi-b-csv" title="Save the band table as a CSV file"><i data-ic="chart"></i> Band table</button></div>
+      <div class="gi-grp"><button type="button" class="gi-act" id="gi-b-copy" title="Copy the picture as shown, with its markup"><i data-ic="copy"></i> Copy image</button><button type="button" class="gi-act" id="gi-b-csv" title="Save the band table as a CSV file"><i data-ic="chart"></i> Band table</button><button type="button" class="gi-act" id="gi-b-report" title="A report of this measurement: the original file, the settings, everything done to the picture and the bands"><i data-ic="chart"></i> Report</button></div>
     </div>
     <div id="gi-viewport">
-      <canvas id="gi-cv"></canvas>
+      <canvas id="gi-cv" aria-label="The picture being measured, with its lanes and bands marked"></canvas>
       <textarea id="gi-editor" spellcheck="false"></textarea>
       <div class="floatbar hidden" id="gi-cropbar"><span id="gi-crop-info">Crop</span><button class="btn primary sm" id="gi-crop-apply">Apply (Enter)</button><button class="btn sm" id="gi-crop-cancel">Cancel (Esc)</button></div>
       <div class="hint hidden" id="gi-hint"></div>
@@ -243,8 +243,8 @@
     </div>
     <div class="profile" id="gi-profile">
       <div class="profile-head"><i data-ic="chart"></i><span id="gi-plbl">Lane profile</span><span class="sp"></span>
-        <button class="btn sm icon" id="gi-p-prev"><i data-ic="chevl"></i></button><button class="btn sm icon" id="gi-p-next"><i data-ic="chevr"></i></button>
-        <button class="btn sm icon" id="gi-p-close"><i data-ic="x"></i></button></div>
+        <button class="btn sm icon" id="gi-p-prev" aria-label="Previous lane" title="Previous lane"><i data-ic="chevl"></i></button><button class="btn sm icon" id="gi-p-next" aria-label="Next lane" title="Next lane"><i data-ic="chevr"></i></button>
+        <button class="btn sm icon" id="gi-p-close" aria-label="Close the lane profile" title="Close the lane profile"><i data-ic="x"></i></button></div>
       <canvas id="gi-pcv"></canvas>
     </div>
     <footer><span id="gi-st-dim">–</span><span id="gi-st-xy">x: –, y: –</span><span id="gi-st-val"></span><span class="sp"></span><span id="gi-st-lane"></span></footer>
@@ -1465,6 +1465,27 @@ $('b-csv').addEventListener('click', () => {
   const calc = calMarkers();
   for (const l of laneOrder()) S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc).forEach((b, i) => rows.push([laneIndex(l), '"' + (l.label || '').replace(/"/g, '""') + '"', i + 1, b.yc.toFixed(1), b.y0.toFixed(0), b.y1.toFixed(0), ((b.yc - l.y0) / (l.y1 - l.y0)).toFixed(4), Math.round(b.peak * 65535), Math.round(b.area), b.pct.toFixed(2), calc ? (() => { const r = predictSize(calc, (b.yc - l.y0) / (l.y1 - l.y0)); return r ? (r.outside ? '~' : '') + Number(r.size.toPrecision(4)) : ''; })() : '', b.sat && b.sat.saturated ? 'yes' : 'no', csvRel(b), S.bgMethod, S.prov ? S.prov.sha256 : '']));
   saveBlob(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }), S.name + '_bands.csv');
+});
+
+// A report of the measurement (Wave 2 slice C, B10): text, CSV, SVG or PDF, made by core/benchreport.js from the log and the stored values
+function buildReport() {
+  const calc = calMarkers(), bands = [];
+  for (const l of laneOrder()) S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc).forEach((b, i) => {
+    const r = calc ? predictSize(calc, (b.yc - l.y0) / (l.y1 - l.y0)) : null;
+    bands.push({ lane: laneIndex(l), label: l.label || '', band: i + 1, rf: (b.yc - l.y0) / (l.y1 - l.y0), size: r ? r.size : null, sizeOutside: !!(r && r.outside), integratedDensity: b.area, percentOfLane: b.pct, saturated: !!(b.sat && b.sat.saturated), relative: csvRel(b) || null });
+  });
+  return CB.benchreport.build({ title: S.name + ' (gel or blot report)', version: options && options.version ? options.version() : undefined, provenance: S.prov, log: S.log,
+    settings: { polarity: curPol(), background: bgSpec(), sizeModel: calc ? (S.cal && S.cal.model ? S.cal.model : 'size calibration from markers') + ' (' + calKinds() + ')' : null, display: { black: S.black, white: S.white, gamma: S.gamma, invert: S.invert } }, bands });
+}
+$('b-report').addEventListener('click', e => {
+  if (!S.img || !CB.benchreport) { toast('Open an image first'); return; }
+  const r = e.currentTarget.getBoundingClientRect(), name = S.name + '_report', mk = (label, ext, make) => ({ label, onClick: async () => { try { const rep = buildReport(); await saveBlob(make(rep), name + '.' + ext); } catch (err) { toast('Could not save the report: ' + err.message, 6000); } } });
+  CB.contextMenu.show([
+    mk('Text (.txt)', 'txt', rep => new Blob([CB.benchreport.toText(rep)], { type: 'text/plain' })),
+    mk('Table (.csv)', 'csv', rep => new Blob([CB.benchreport.toCsv(rep)], { type: 'text/csv' })),
+    mk('Figure (.svg)', 'svg', rep => new Blob([CB.scene.toSvg(CB.figures.reportScene(rep))], { type: 'image/svg+xml' })),
+    mk('Figure (.pdf)', 'pdf', rep => new Blob([CB.scene.toPdf([CB.figures.reportScene(rep)])], { type: 'application/pdf' }))
+  ], r.left, r.bottom);
 });
 
 /* ---------- markup UI ---------- */

@@ -378,7 +378,7 @@
     const enzPane = paneEls.enzymes;
     const enzSearch = isDna ? document.createElement('input') : null;
     if (isDna) {
-      enzSearch.type = 'search'; enzSearch.placeholder = 'Find an enzyme or site…'; enzSearch.className = 'wb-search';
+      enzSearch.type = 'search'; enzSearch.placeholder = 'Find an enzyme or site…'; enzSearch.setAttribute('aria-label', 'Find an enzyme or site'); enzSearch.className = 'wb-search';
       enzSearch.oninput = () => { state.search = enzSearch.value.trim().toLowerCase(); renderEnzymes(); };
       const bar = el('div', 'wb-bar');
       bar.append(enzSearch, el('span', 'wb-bar-note', '* = blocked by Dam/Dcm methylation'));
@@ -448,11 +448,25 @@
       side.innerHTML = '<div class="wb-bar"><span class="wb-bar-note" data-side="ident"></span></div>' +
         '<div class="wb-bar"><strong>Notes and attachments</strong><button type="button" class="wb-btn" data-side="attach">Attach a file…</button></div>' +
         '<div class="wb-bar"><input type="text" class="wb-search" data-side="text" placeholder="Write a note about this sequence…" aria-label="A note about this sequence"><button type="button" class="wb-btn" data-side="note">Add note</button></div>' +
+        (isDna && root.CloneBio.protocol ? '<div class="wb-bar"><strong>Protocol card</strong><select class="wb-select" data-side="card" aria-label="Protocol card"><option value="">choose a card…</option>' + root.CloneBio.protocol.CARDS.map(c => '<option value="' + c.id + '">' + esc(c.title.replace(/\{name\}/g, 'this sequence')) + '</option>').join('') + '</select><span class="wb-bar-note">Amounts are worked out from this sequence as it is now. Generic starting points, not a kit sheet.</span></div><div class="wb-bar" data-side="cardfields"></div><pre class="pp-dna" data-side="cardtext" hidden></pre><div class="wb-bar" data-side="cardbtns" hidden><button type="button" class="wb-btn" data-side="cardnote">Add as a note</button><button type="button" class="wb-btn" data-side="cardcopy">Copy</button></div>' : '') +
         '<div class="wb-table-wrap" data-side="list"></div>';
       histPane.appendChild(side);
     }
     const sideEl = k => side.querySelector('[data-side="' + k + '"]');
     let sideSeq = 0;
+    // protocol cards (Wave 2 slice C, L4): fields typed here, amounts from the sequence as it is now, saved as an ordinary note beside the file
+    const PR = root.CloneBio.protocol;
+    let cardText = '';
+    function drawCard() {
+      const sel = sideEl('card'); if (!sel) return;
+      const card = PR.CARDS.find(c => c.id === sel.value), box = sideEl('cardfields'), pre = sideEl('cardtext'), btns = sideEl('cardbtns');
+      if (!card) { box.textContent = ''; pre.hidden = true; btns.hidden = true; cardText = ''; return; }
+      if (box.dataset.card !== card.id) { box.dataset.card = card.id; box.innerHTML = card.inputs.map(i => '<label class="tv-zoom">' + esc(i.label) + (i.unit ? ' (' + esc(i.unit) + ')' : '') + ' <input class="wb-search" data-cf="' + i.key + '" ' + (i.type === 'number' ? 'type="number" min="0" step="any"' : 'type="text"') + ' aria-label="' + esc(i.label) + '"></label>').join(''); }
+      const vals = {}; for (const i of box.querySelectorAll('input')) if (i.value.trim() !== '') vals[i.dataset.cf] = i.type === 'number' ? Number(i.value) : i.value.trim();
+      pre.hidden = false;
+      try { const r = PR.render(card, PR.context(doc, vals)); cardText = r.text; pre.textContent = r.text; btns.hidden = false; }
+      catch (e) { cardText = ''; btns.hidden = true; pre.textContent = e.code === 'MISSING_FIELD' ? 'Fill in the boxes above: this card needs "' + e.field + '".' : e.message; }
+    }
     let runRows = [];
     async function renderSide() {
       if (!sideApi || histPane.hidden) return;
@@ -481,9 +495,13 @@
           else await sideApi.saveCopy(b.dataset.att);
           return;
         }
+        if (b.dataset.side === 'cardnote') { if (cardText && await sideApi.note(cardText)) renderSide(); return; }
+        if (b.dataset.side === 'cardcopy') { try { await navigator.clipboard.writeText(cardText); } catch (_) { /* clipboard not available */ } return; }
         if (b.dataset.side === 'attach') { await sideApi.attach(); renderSide(); }
         else if (b.dataset.side === 'note') { const box = sideEl('text'), text = box.value.trim(); if (!text) return; if (await sideApi.note(text)) box.value = ''; renderSide(); }
       });
+      side.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.cf !== undefined) drawCard(); });
+      side.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-side="card"]')) drawCard(); });
       side.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-side="text"]')) { e.preventDefault(); side.querySelector('[data-side="note"]').click(); } });
     }
     // ── versions: named versions and automatic snapshots, and a comparison of any two ──
@@ -584,7 +602,7 @@
     const featPane = paneEls.features;
     const featBar = el('div', 'wb-bar');
     const featSearch = document.createElement('input');
-    featSearch.type = 'search'; featSearch.placeholder = 'Find an annotation…'; featSearch.className = 'wb-search';
+    featSearch.type = 'search'; featSearch.placeholder = 'Find an annotation…'; featSearch.setAttribute('aria-label', 'Find an annotation'); featSearch.className = 'wb-search';
     featSearch.oninput = () => { state.featSearch = featSearch.value.trim().toLowerCase(); renderFeatures(); };
     const featCount = el('span', 'wb-bar-note', '');
     const countText = () => doc.features.length + ' annotation' + (doc.features.length === 1 ? '' : 's');

@@ -1,0 +1,64 @@
+{
+  "apiVersion": 1,
+  "namespaces": {
+    "parse": {
+      "sequence": 2,
+      "gtf": 2,
+      "bed": 2,
+      "vcf": 2,
+      "fastq": 2
+    },
+    "dna": {
+      "reverseComplement": 1,
+      "translate": 2,
+      "gcFraction": 1
+    },
+    "digest": {
+      "run": 3
+    },
+    "thermo": {
+      "tm": 2
+    },
+    "stats": {
+      "summarise": 2,
+      "replicates": 2,
+      "compare": 2,
+      "tQuantile": 2,
+      "poissonInterval": 2,
+      "wilson": 3,
+      "concentration": 1,
+      "viability": 1,
+      "cfu": 1,
+      "sizeDistribution": 2
+    },
+    "plate": {
+      "parsePlateText": 2,
+      "parseQpcrText": 2,
+      "qpcrGroups": 1,
+      "wells": 1,
+      "range": 2,
+      "templates": 0
+    },
+    "curves": {
+      "fit": 2,
+      "predict": 2,
+      "inverse": 2,
+      "quantify": 1
+    },
+    "image": {
+      "readCalibration": 1,
+      "fromKnownLength": 3,
+      "scaleBar": 2
+    },
+    "reads": {
+      "summarise": 2,
+      "barcodeReport": 3,
+      "parseBarcodes": 1
+    },
+    "inventory": {
+      "entry": 2,
+      "filter": 2,
+      "toCsv": 1
+    }
+  }
+}

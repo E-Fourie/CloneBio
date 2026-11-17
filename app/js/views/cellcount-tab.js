@@ -84,6 +84,31 @@
       </div>
       <div class="cc-plan" aria-live="polite"></div>
       <p class="cc-hint">Uses the cells per mL counted above (live cells when live and dead are counted). Enter the vessel area from its maker's sheet.</p>
+    <details class="cc-sec cc-moresec">
+      <summary>Viability, colonies, coverage and sizes</summary>
+      <p class="cc-hint"><b>Scale.</b> Sizes are in pixels until the picture has a scale.</p>
+      <div class="cc-grid">
+        <label class="cc-field">Micrometres per pixel<input type="number" class="wb-search" min="0" step="any" data-m="um" aria-label="Micrometres per pixel"></label>
+        <label class="cc-field">Or a known length (µm)<input type="number" class="wb-search" min="0" step="any" data-m="known" aria-label="A known length in micrometres, to measure on the picture" placeholder="then draw it"></label>
+      </div>
+      <div class="cc-row"><button type="button" data-m-act="scale-file" title="Read the pixel size the picture file records, if it records one">Read scale from the file</button><button type="button" data-m-act="scale-draw" title="Drag across the known length on the picture; the width of the box is the length">Measure on the picture</button></div>
+      <p class="cc-hint cc-m-scale" aria-live="polite"></p>
+      <p class="cc-hint"><b>Trypan blue.</b> Type the live (unstained) and dead (blue) counts. The chamber, squares and dilution above give the cells per mL.</p>
+      <div class="cc-grid">
+        <label class="cc-field">Live<input type="number" class="wb-search" min="0" step="1" data-m="live" aria-label="Live cells counted"></label>
+        <label class="cc-field">Dead<input type="number" class="wb-search" min="0" step="1" data-m="dead" aria-label="Dead cells counted"></label>
+      </div>
+      <div class="cc-m-via" aria-live="polite"></div>
+      <p class="cc-hint"><b>Colonies.</b> Colonies on each plate, separated by commas.</p>
+      <div class="cc-grid">
+        <label class="cc-field">Colonies per plate<input type="text" class="wb-search" data-m="colonies" placeholder="e.g. 42, 38" aria-label="Colonies counted on each plate, separated by commas"></label>
+        <label class="cc-field">Volume plated (mL)<input type="number" class="wb-search" min="0" step="any" data-m="vol" aria-label="Volume plated on each plate in millilitres"></label>
+        <label class="cc-field" title="How many times the sample was diluted for the plated dilution: 10000 for a 10^-4 dilution. Never assumed.">Dilution factor<input type="number" class="wb-search" min="1" step="any" data-m="cfudil" aria-label="Dilution factor of the plated dilution"></label>
+      </div>
+      <div class="cc-m-cfu" aria-live="polite"></div>
+      <p class="cc-hint"><b>Coverage and sizes</b> of what is counted in this picture.</p>
+      <div class="cc-m-cov" aria-live="polite"></div>
+      <details class="cc-more"><summary>How these are worked out</summary><div class="cc-hint cc-m-cite"></div></details>
     </details>
   </aside>
   <section class="cc-main">
@@ -303,7 +328,38 @@
       else if (t) sub.dataset.say = '';
       $('[data-a=undo]').disabled = !f || !f.edits.undo.length; $('[data-a=reset]').disabled = !f || !(f.edits.add.length || f.edits.remove.length || f.edits.accept.length);
       $('[data-a=clear-area]').hidden = !(f && f.roi); $('[data-a=area]').textContent = areaMode ? 'Drag on the picture…' : f && f.roi ? 'Redraw counting area' : 'Draw counting area';
-      showConc(t);
+      showConc(t); showMore();
+    }
+    // ── viability, colonies, coverage and sizes (Wave 2 slice C, B13 and B15): typed counts and the cells in the picture; nothing here changes the count ──
+    const more = { um: '', known: '', live: '', dead: '', colonies: '', vol: '', cfudil: '', measuring: false };
+    const mv = k => $('[data-m=' + k + ']');
+    function showMore() {
+      const CS = CB.cellstats, g = n => $(n), num = (v, d) => (Number.isFinite(v) ? Number(v.toPrecision(d || 3)).toString() : '–'), pc = v => (100 * v).toFixed(1) + '%';
+      // trypan blue
+      const via = g('.cc-m-via');
+      if (more.live === '' && more.dead === '') via.textContent = '';
+      else {
+        const v = CS.viability({ live: Number(more.live || 0), dead: Number(more.dead || 0), chamber: conc.chamber, squares: conc.squares, dilution: conc.dilution, depthMm: conc.depth, sideMm: conc.chamber === 'custom' ? conc.side : undefined });
+        via.innerHTML = v.error ? '<div class="cc-hint">' + esc(v.error) + '</div>' : '<div><b>' + pc(v.viability) + '</b> viable</div><div class="cc-hint">' + Math.round(v.level * 100) + '% interval ' + pc(v.lo) + ' to ' + pc(v.hi) + ' (' + v.live + ' of ' + v.total + ')</div>' + (v.liveConc ? '<div><b>' + fmt(Math.round(v.liveConc.perMl)) + '</b> live cells per mL, ' + fmt(Math.round(v.totalConc.perMl)) + ' in all</div>' : '<div class="cc-hint">' + (v.concentrationError ? 'Cells per mL: ' + esc(v.concentrationError.error) : 'Fill in the chamber, squares and dilution above for cells per mL.') + '</div>') + v.notes.map(n => '<div class="cc-hint">' + esc(n) + '</div>').join('');
+      }
+      // colonies
+      const cf = g('.cc-m-cfu');
+      if (more.colonies === '' && more.vol === '' && more.cfudil === '') cf.textContent = '';
+      else {
+        const r = CS.cfu({ colonies: String(more.colonies).split(/[,;\s]+/).filter(Boolean).map(Number), volumePlatedMl: Number(more.vol), dilutionFactor: more.cfudil === '' ? NaN : Number(more.cfudil) });
+        cf.innerHTML = r.error ? '<div class="cc-hint">' + esc(r.error) + '</div>' : '<div><b>' + (r.upperLimitOnly ? 'below ' + num(r.hiPerMl) : num(r.cfuPerMl)) + '</b> CFU per mL</div><div class="cc-hint">' + Math.round(r.level * 100) + '% interval ' + num(r.loPerMl) + ' to ' + num(r.hiPerMl) + ' (' + r.total + ' colonies on ' + r.plates + ' plate' + (r.plates === 1 ? '' : 's') + ')</div>' + r.notes.map(n => '<div class="cc-hint">' + esc(n) + '</div>').join('');
+      }
+      // coverage and sizes of the cells counted in this picture
+      const cov = g('.cc-m-cov'), f = files[cur], um = Number(more.um) > 0 ? Number(more.um) : 0;
+      if (!f || !f.result) cov.textContent = '';
+      else {
+        const cells = finalCells(f).filter(c => c.d > 0), box = f.roi ? (f.roi.x1 - f.roi.x0) * (f.roi.y1 - f.roi.y0) : pic ? pic.width * pic.height : 0;
+        const area = cells.reduce((t, c) => t + (c.area || Math.PI * c.d * c.d / 4), 0), cv = CS.confluence({ coveredPixels: Math.min(area, box), totalPixels: box });
+        const sd = CS.sizeDistribution(cells.map(c => c.d), { umPerPixel: um || undefined });
+        cov.innerHTML = (cv.error ? '' : '<div><b>' + cv.percent.toFixed(1) + '%</b> of ' + (f.roi ? 'the counting area' : 'the picture') + ' is covered by the objects counted</div><div class="cc-hint">' + esc(cv.description) + '</div>') +
+          (sd.error ? '' : '<div>Diameter: mean <b>' + num(sd.mean) + '</b> ' + sd.unit + ', median ' + num(sd.median) + ', SD ' + num(sd.sd) + ' (n = ' + sd.n + ', ' + num(sd.min) + ' to ' + num(sd.max) + ')</div>' + (sd.calibrated ? '' : '<div class="cc-hint">Sizes are in pixels: give the scale above for micrometres.</div>') + '<table class="wb-table"><thead><tr><th>From</th><th>To</th><th>Count</th></tr></thead><tbody>' + sd.bins.filter(b => b.count).map(b => '<tr><td>' + num(b.from) + '</td><td>' + num(b.to) + '</td><td>' + b.count + '</td></tr>').join('') + '</tbody></table>');
+      }
+      g('.cc-m-cite').innerHTML = [CS.METHODS.wilson, CS.METHODS.garwood, CS.METHODS.trypan, CS.METHODS.cfu, CS.METHODS.confluence, 'Scale: PNG pHYs, TIFF resolution tags or JFIF density, as the file records them (core/imagecal.js); otherwise typed or measured from a known length.'].map(esc).join('<br>');
     }
     // the volume counted, in microlitres, from the chamber's side and depth as entered (0 when something is missing)
     function volUl() { const n = Number(conc.squares || 0), side = conc.chamber === 'custom' ? Number(conc.side) : ((CHAMBERS.find(c => c.id === conc.chamber) || {}).sideMm), d = Number(conc.depth); return n > 0 && side > 0 && d > 0 ? n * CB.cellstats.squareVolumeUl(side, d) : 0; }
@@ -365,7 +421,7 @@
     canvas.addEventListener('pointerdown', e => {
       if (!pic || e.button !== 0) return;
       const p = at(e);
-      if (areaMode) { drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; canvas.setPointerCapture(e.pointerId); return; }
+      if (areaMode || more.measuring) { drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; canvas.setPointerCapture(e.pointerId); return; }
       const f = files[cur]; if (!f || !f.result) return;
       let rej = null;
       const near = finalCells(f).map(c => ({ c, d: Math.hypot(c.x - p.x, c.y - p.y) })).filter(o => o.d <= Math.max(o.c.d / 2, 6 / view.zoom)).sort((a, b) => a.d - b.d)[0];
@@ -386,6 +442,12 @@
     canvas.addEventListener('pointerup', () => {
       if (!drag) return;
       const f = files[cur], w = Math.abs(drag.x1 - drag.x0), h = Math.abs(drag.y1 - drag.y0);
+      if (more.measuring) {                                       // the width of the dragged box, over the known length, is the scale
+        more.measuring = false; drag = null;
+        const r = CB.imagecal.fromKnownLength(w, Number(more.known), 'um');
+        if (r.error) $('.cc-m-scale').textContent = r.error; else { more.um = String(Number(r.umPerPixel.toPrecision(5))); mv('um').value = more.um; $('.cc-m-scale').textContent = 'Measured: ' + more.um + ' µm per pixel (' + Math.round(w) + ' pixels over ' + more.known + ' µm).'; }
+        draw(); showMore(); return;
+      }
       if (f && w > 8 && h > 8) f.roi = { x0: Math.max(0, Math.min(drag.x0, drag.x1)), y0: Math.max(0, Math.min(drag.y0, drag.y1)), x1: Math.min(pic.width, Math.max(drag.x0, drag.x1)), y1: Math.min(pic.height, Math.max(drag.y0, drag.y1)) };
       drag = null; areaMode = false; if (f) f.n = finalCells(f).length; listFiles(); draw(); showCount();
     });
@@ -405,6 +467,20 @@
       if (t.dataset.l) { lv[t.dataset.l] = Number(t.value); if (lv.white <= lv.black) { if (t.dataset.l === 'black') lv.black = lv.white - 1; else lv.white = lv.black + 1; } syncLevels(); levelsChanged(); }
       else if (t.dataset.k && t.type === 'range') { st[t.dataset.k] = Number(t.value); $('[data-v=' + t.dataset.k + ']').textContent = valueText(t.dataset.k); persist(); schedule(); }
       else if (t.dataset.c && t.tagName === 'INPUT') { conc[t.dataset.c] = t.value === '' ? '' : Number(t.value); persist(); showCount(); }
+      else if (t.dataset.m) { more[t.dataset.m] = t.value; showMore(); }
+    });
+    el.addEventListener('click', async e => {
+      const b = e.target.closest('[data-m-act]'); if (!b) return;
+      const f = files[cur], say2 = s => { $('.cc-m-scale').textContent = s; };
+      if (b.dataset.mAct === 'scale-file') {
+        if (!f || !f.file) { say2('Open a picture first.'); return; }
+        try { const r = CB.imagecal.readCalibration(new Uint8Array(await f.file.arrayBuffer())); if (r.umPerPixel) { more.um = String(Number(r.umPerPixel.toPrecision(5))); mv('um').value = more.um; say2('Read from the file (' + r.source.toUpperCase() + '): ' + more.um + ' µm per pixel. Check it against a stage micrometre before relying on it.'); } else say2(r.reason + ' Type the scale or measure a known length.'); } catch (_) { say2('The file could not be read for its scale.'); }
+        showMore();
+      } else if (b.dataset.mAct === 'scale-draw') {
+        if (!f || !pic) { say2('Open a picture first.'); return; }
+        if (!(Number(more.known) > 0)) { say2('Type the known length in micrometres first, then drag a line over it on the picture.'); return; }
+        more.measuring = true; say2('Drag across the known length on the picture, left to right; the width of the box is used.');
+      }
     });
     el.addEventListener('change', e => {
       const t = e.target;

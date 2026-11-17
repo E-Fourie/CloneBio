@@ -37,7 +37,7 @@
     return Math.exp(-x + a * Math.log(x) - lnGamma(a)) * h;
   }
   function gammaQ(a, x) { if (x <= 0) return 1; return x < a + 1 ? 1 - gammaP(a, x) : gammaQcf(a, x); }
-  C._gammaP = gammaP; C._gammaQ = gammaQ;
+  C._gammaP = gammaP; C._gammaQ = gammaQ; C.lnGamma = lnGamma;
 
   // P(X <= k) and P(X >= k) for a Poisson variable of mean m
   C.poissonCdf = (k, m) => k < 0 ? 0 : gammaQ(k + 1, m);
@@ -107,6 +107,92 @@
     const over = p < alpha;
     return { n, mean, variance, index: variance / mean, chi2, df: n - 1, p, overdispersed: over,
       note: over ? 'The counts differ more than counting chance explains (index of dispersion ' + (variance / mean).toFixed(2) + ', p = ' + p.toPrecision(2) + '): mix the sample again, or count more squares, before trusting the interval.' : null };
+  };
+
+  /* ---- Wave 2 slice C (B13): viability, colony counting, confluence, size distribution ---- */
+  // Where each method comes from; the interface prints these under the result. An entry marked UNVERIFIED was written from memory and is not a rule.
+  C.METHODS = {
+    wilson: 'Wilson EB (1927) Probable inference, the law of succession, and statistical inference. J Am Stat Assoc 22:209-212 (score interval for a proportion).',
+    garwood: 'Garwood F (1951) Fiducial limits for the Poisson distribution. Biometrika 38:437-442 (exact interval for a count).',
+    trypan: 'Trypan blue exclusion: cells with an intact membrane stay unstained and are counted live; stained cells are counted dead. Viability is live over live plus dead.',
+    cfu: 'Colony-forming units per mL: colonies counted, divided by the volume plated, times the dilution factor of the plated dilution. UNVERIFIED as a general rule: the countable range below is a convention quoted from memory.',
+    confluence: 'Confluence here is the share of the picture covered by the objects found; it is not a segmentation of a cell layer.'
+  };
+  C.COUNTABLE_RANGE = { lo: 30, hi: 300, status: 'UNVERIFIED' };
+
+  // Wilson score interval for k of n (z from the two-sided level; the normal quantile is found by bisection on erf, so no table is used)
+  function normalQuantile(p) {
+    // P(Z <= z) = 1/2 + sign(z) P(1/2, z^2/2) / 2, with P the regularised incomplete gamma function; the quantile is found by bisection
+    const cdf = z => 0.5 + (z >= 0 ? 1 : -1) * gammaP(0.5, z * z / 2) / 2;
+    let lo = -10, hi = 10;
+    for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (cdf(mid) < p) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  C.normalQuantile = normalQuantile;
+  C.wilson = function (k, n, level) {
+    level = level === undefined ? 0.95 : level;
+    if (!(Number.isInteger(k) && Number.isInteger(n) && k >= 0 && n > 0 && k <= n)) throw new Error('Wilson interval: k and n must be whole numbers with 0 <= k <= n and n > 0.');
+    const z = normalQuantile(1 - (1 - level) / 2), p = k / n, d = 1 + z * z / n;
+    const centre = (p + z * z / (2 * n)) / d, half = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+    return { p, lo: k === 0 ? 0 : Math.max(0, centre - half), hi: k === n ? 1 : Math.min(1, centre + half), level, z };
+  };
+
+  // Trypan-blue viability from typed counts. With a chamber (and squares and dilution) the cells per mL are given too, as live and total.
+  C.viability = function (inp) {
+    inp = inp || {};
+    const live = Number(inp.live), dead = Number(inp.dead);
+    if (!Number.isInteger(live) || live < 0) return { error: 'The live count must be a whole number, zero or more.', field: 'live' };
+    if (!Number.isInteger(dead) || dead < 0) return { error: 'The dead count must be a whole number, zero or more.', field: 'dead' };
+    const total = live + dead;
+    if (total === 0) return { error: 'No cells were counted, so there is no viability to give.', field: 'live' };
+    const w = C.wilson(live, total, inp.level);
+    const out = { live, dead, total, viability: w.p, lo: w.lo, hi: w.hi, level: w.level, liveConc: null, totalConc: null, concentrationError: null, citation: C.METHODS.wilson + ' ' + C.METHODS.trypan,
+      notes: ['The interval covers counting only; staining time and the person counting move viability too.'] };
+    if (inp.chamber) {
+      const base = { squares: inp.squares, dilution: inp.dilution, chamber: inp.chamber, depthMm: inp.depthMm, sideMm: inp.sideMm, level: inp.level };
+      const a = C.concentration(Object.assign({ count: live }, base));
+      if (a.error) out.concentrationError = { error: a.error, field: a.field };           // the proportion stands; the cells per mL are refused with the reason
+      else { out.liveConc = a; out.totalConc = C.concentration(Object.assign({ count: total }, base)); }
+    }
+    return out;
+  };
+
+  // Colony-forming units. colonies: counts per plate; volumePlatedMl: volume put on each plate; dilutionFactor: how many times the sample was diluted for the plated dilution (1e4 for 10^-4).
+  C.cfu = function (inp) {
+    inp = inp || {};
+    const plates = Array.isArray(inp.colonies) ? inp.colonies.map(Number) : [];
+    if (!plates.length || plates.some(c => !Number.isInteger(c) || c < 0)) return { error: 'Enter the colonies counted on each plate as whole numbers (zero or more).', field: 'colonies' };
+    const vol = Number(inp.volumePlatedMl), dil = Number(inp.dilutionFactor);
+    if (!(vol > 0)) return { error: 'Enter the volume plated on each plate, in mL.', field: 'volumePlatedMl' };
+    if (!(dil >= 1)) return { error: 'Enter the dilution factor of the plated dilution (1 for undiluted, 10000 for a 10^-4 dilution). It is never assumed.', field: 'dilutionFactor' };
+    const range = inp.range || C.COUNTABLE_RANGE, total = plates.reduce((a, b) => a + b, 0), volume = vol * plates.length, f = dil / volume;
+    const iv = C.poissonInterval(total, inp.level), notes = [];
+    plates.forEach((c, i) => { if (c < range.lo || c > range.hi) notes.push('Plate ' + (i + 1) + ' has ' + c + ' colonies, outside the usual countable range of ' + range.lo + ' to ' + range.hi + (c === 0 ? '; zero colonies gives only an upper limit.' : '.')); });
+    notes.push('The interval covers counting only, not the dilution series or the volume pipetted.');
+    return { cfuPerMl: total * f, loPerMl: iv.lo * f, hiPerMl: iv.hi * f, total, plates: plates.length, volumeMl: volume, dilutionFactor: dil, upperLimitOnly: total === 0, level: iv.level, outsideRange: plates.map((c, i) => (c < range.lo || c > range.hi ? i : -1)).filter(i => i >= 0), notes, citation: C.METHODS.cfu + ' ' + C.METHODS.garwood };
+  };
+
+  C.confluence = function (inp) {
+    inp = inp || {};
+    const cov = Number(inp.coveredPixels), tot = Number(inp.totalPixels);
+    if (!(tot > 0)) return { error: 'The picture area must be more than zero.', field: 'totalPixels' };
+    if (!(cov >= 0) || cov > tot) return { error: 'The covered area must be between zero and the picture area.', field: 'coveredPixels' };
+    return { percent: 100 * cov / tot, coveredPixels: cov, totalPixels: tot, description: C.METHODS.confluence };
+  };
+
+  // Sizes of the counted objects. Bins are half open, [k w, (k + 1) w), starting at 0; counts add up to n.
+  C.sizeDistribution = function (diametersPx, o) {
+    o = o || {};
+    const d = (diametersPx || []).filter(v => Number.isFinite(v) && v > 0);
+    if (!d.length) return { error: 'There are no sizes to describe.' };
+    const scale = o.umPerPixel > 0 ? o.umPerPixel : 1, unit = o.umPerPixel > 0 ? 'um' : 'px';
+    const v = d.map(x => x * scale).sort((a, b) => a - b), n = v.length, mean = v.reduce((a, b) => a + b, 0) / n;
+    const sd = n > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (n - 1)) : null, median = n % 2 ? v[n >> 1] : (v[n / 2 - 1] + v[n / 2]) / 2;
+    let w = o.binWidth;
+    if (!(w > 0)) { const raw = (v[n - 1] || 1) / 10, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; w = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
+    const nb = Math.floor(v[n - 1] / w) + 1, bins = Array.from({ length: nb }, (_, k) => ({ from: k * w, to: (k + 1) * w, count: 0 }));
+    for (const x of v) bins[Math.floor(x / w)].count++;
+    return { n, unit, mean, median, sd, min: v[0], max: v[n - 1], binWidth: w, bins, calibrated: o.umPerPixel > 0 };
   };
   return C;
 });

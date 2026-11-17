@@ -14,14 +14,18 @@
   const HEIGHT = 300, QBAR = 28, TOP = 46;
 
   function createTraceView(host, options) {
-    const base = options.trace;
-    const state = { scale: 1.6, channels: { A: true, C: true, G: true, T: true }, reverse: false, minQ: 20, selected: -1, showQ: true, w: 800, ref: -1, refs: [], diffs: [], status: [], refNote: '', win: (options.trimState && options.trimState.window) || null, mask: true, mixedOn: false, blobs: [], mixed: null };
+    const baseTrace = options.trace;
+    let editor = null;
+    try { editor = QC.createEditor(baseTrace); } catch (_) { editor = null; }              // a trace without usable calls cannot be edited
+    let base = baseTrace;
+    const syncBase = () => { if (!editor) return; const c = editor.current(); base = Object.assign({}, baseTrace, { bases: c.bases, quality: c.quality, peaks: c.peaks, edited: c.edited }); };
+    const state = { scale: 1.6, channels: { A: true, C: true, G: true, T: true }, reverse: false, minQ: 20, selected: -1, showQ: true, w: 800, ref: -1, refs: [], diffs: [], status: [], refNote: '', win: (options.trimState && options.trimState.window) || null, mask: true, mixedOn: false, blobs: [], mixed: null, edit: false };
     host.textContent = '';
     const el = document.createElement('div');
     el.className = 'tv';
     host.appendChild(el);
-    el.innerHTML = '<div class="tv-head"></div><div class="tv-bar"></div><div class="tv-scroll" tabindex="0" aria-label="Sequencing trace"><div class="tv-spacer"><canvas class="tv-canvas"></canvas></div></div><div class="tv-info" aria-live="polite"></div><div class="tv-diffs"></div><div class="tv-mixed"></div>';
-    const head = el.querySelector('.tv-head'), bar = el.querySelector('.tv-bar'), scroller = el.querySelector('.tv-scroll'), spacer = el.querySelector('.tv-spacer'), canvas = el.querySelector('canvas'), info = el.querySelector('.tv-info'), diffsEl = el.querySelector('.tv-diffs'), mixedEl = el.querySelector('.tv-mixed');
+    el.innerHTML = '<div class="tv-head"></div><div class="tv-bar"></div><div class="tv-scroll" tabindex="0" aria-label="Sequencing trace"><div class="tv-spacer"><canvas class="tv-canvas"></canvas></div></div><div class="tv-info" aria-live="polite"></div><div class="tv-diffs"></div><div class="tv-mixed"></div><div class="tv-edits"></div>';
+    const head = el.querySelector('.tv-head'), bar = el.querySelector('.tv-bar'), scroller = el.querySelector('.tv-scroll'), spacer = el.querySelector('.tv-spacer'), canvas = el.querySelector('canvas'), info = el.querySelector('.tv-info'), diffsEl = el.querySelector('.tv-diffs'), mixedEl = el.querySelector('.tv-mixed'), editsEl = el.querySelector('.tv-edits');
     const ctx = canvas.getContext('2d');
 
     // the read as shown: turned round when "reverse complement" is on
@@ -30,7 +34,7 @@
       const n = base.length, comp = { A: 'T', C: 'G', G: 'C', T: 'A' };
       const flip = a => Array.from(a).reverse();
       return {
-        length: n, bases: dna.reverseComplement(base.bases), quality: base.quality.slice().reverse(), peaks: base.peaks.map(p => n - 1 - p).reverse(),
+        length: n, bases: dna.reverseComplement(base.bases), quality: base.quality.slice().reverse(), edited: (base.edited || []).slice().reverse(), peaks: base.peaks.map(p => n - 1 - p).reverse(),
         traces: { A: flip(base.traces.T), C: flip(base.traces.G), G: flip(base.traces.C), T: flip(base.traces.A) }
       };
     }
@@ -65,6 +69,7 @@
         '<label class="tv-zoom">Window from <input class="wb-search tv-q" type="number" min="1" data-winfrom value="' + (region().from + 1) + '" aria-label="First base of the window"></label>' +
         '<label class="tv-zoom">to <input class="wb-search tv-q" type="number" min="1" data-winto value="' + region().to + '" aria-label="Last base of the window"></label>' +
         '<button type="button" data-act="win-auto"' + (state.win ? '' : ' disabled') + '>Automatic window</button>' +
+        (editor ? '<label class="wb-check" title="Change a base call. Every change is recorded in a log below and can be undone. Turn off Reverse complement to edit."><input type="checkbox" data-edit' + (state.edit ? ' checked' : '') + (state.reverse ? ' disabled' : '') + '> Edit bases</label>' + (state.edit && !state.reverse ? '<label class="tv-zoom">Why <input class="wb-search" data-edit-reason placeholder="optional" aria-label="Reason for the change"></label><label class="tv-zoom">Insert <select class="wb-select" data-ins-base aria-label="Base to insert"><option>A</option><option>C</option><option>G</option><option>T</option><option>N</option></select></label><button type="button" data-act="ins">Insert before selected</button><button type="button" data-act="del">Remove selected</button>' : '') : '') +
         '<label class="wb-check"><input type="checkbox" data-mask' + (state.mask ? ' checked' : '') + '> Hide dye blobs</label>' +
         '<label class="wb-check"><input type="checkbox" data-mixed' + (state.mixedOn ? ' checked' : '') + '> Mark mixed peaks</label>' +
         '<button type="button" data-act="open-all">Open all bases as a sequence</button><button type="button" data-act="open-good">Open reliable part</button>' + (options.compare ? '<button type="button" data-act="compare">Compare with a sequence…</button>' : '');
@@ -169,6 +174,7 @@
           ctx.fillStyle = q >= 30 ? 'rgba(80,170,120,.75)' : q >= state.minQ ? 'rgba(220,180,70,.75)' : 'rgba(220,100,100,.7)';
           ctx.fillRect(x - Math.max(1, s * 2.5), TOP - 6 - h, Math.max(2, s * 5), h);
         }
+        if (cur.edited && cur.edited[k]) { ctx.fillStyle = 'rgba(47,111,214,.28)'; ctx.fillRect(x - 8, TOP - 6, 16, 18); ctx.fillStyle = css('--accent'); ctx.fillRect(x - 8, TOP + 12, 16, 2); }
         const st = state.status[k];
         if (st === 'mm' || st === 'ins') { ctx.fillStyle = st === 'mm' ? 'rgba(224,90,90,.30)' : 'rgba(154,95,192,.30)'; ctx.fillRect(x - 8, TOP - 6, 16, 18); }
         if (st === 'del') { ctx.fillStyle = 'rgba(138,138,138,.45)'; ctx.fillRect(x - 9, TOP - 6, 2, 18); }
@@ -189,7 +195,39 @@
       if (inWin.length) h += '<table class="wb-table"><thead><tr><th>Base</th><th>Called</th><th>Code</th><th>Peaks</th><th>Second peak</th><th>Quality</th></tr></thead><tbody>' + inWin.slice(0, 300).map(c => '<tr class="tv-diff" data-k="' + c.index + '" tabindex="0"><td>' + (c.index + 1) + '</td><td>' + c.called + '</td><td>' + c.code + '</td><td>' + c.set.join('/') + '</td><td>' + Math.round(c.ratio * 100) + '% of the main</td><td>' + c.quality + '</td></tr>').join('') + '</tbody></table>';
       mixedEl.innerHTML = h;
     }
-    function redraw() { cur = shown(); analyse(); compare(); drawDiffs(); drawMixed(); drawHeader(); size(); paint(); }
+    // ── editing the base calls: every change goes to a log that can be read, copied and undone ──
+    const reasonText = () => { const r = bar.querySelector('[data-edit-reason]'); return r ? r.value.trim() : ''; };
+    function shiftWindow(index, delta) {
+      if (!state.win) return;
+      const w = { from: state.win.from, to: state.win.to };
+      if (index < w.from) { w.from += delta; w.to += delta; } else if (index < w.to) w.to += delta;
+      state.win = w; if (options.trimState) options.trimState.window = w;
+    }
+    function applyEdit(kind, arg) {
+      if (!editor || state.reverse || !state.edit) return;
+      const k = state.selected, now = new Date().toISOString();
+      try {
+        if (kind === 'set') { if (k < 0) { info.textContent = 'Click a base first, then type A, C, G, T or N.'; return; } editor.set(k, arg, reasonText(), now); }
+        else if (kind === 'remove') { if (k < 0) { info.textContent = 'Click the base to remove first.'; return; } editor.remove(k, reasonText(), now); shiftWindow(k, -1); }
+        else if (kind === 'insert') { if (k < 0) { info.textContent = 'Click the base to insert before first.'; return; } editor.insert(k, arg, reasonText(), now); shiftWindow(k, 1); }
+        else if (kind === 'undo') { const before = editor.current().bases.length; editor.undo(now); const d = editor.current().bases.length - before; if (d) shiftWindow(Math.max(0, k), d); }
+      } catch (e) { info.textContent = e.message; return; }
+      syncBase(); redraw(); select(Math.min(Math.max(state.selected, -1), cur.bases.length - 1));
+    }
+    function drawEdits() {
+      if (!editor) { editsEl.textContent = ''; return; }
+      const log = editor.log(), changes = log.filter(e => e.op !== 'undo').length, undone = log.length - changes;
+      if (!state.edit && !log.length) { editsEl.textContent = ''; return; }
+      let h = '<p class="fd-note">' + (log.length ? changes + ' change' + (changes === 1 ? '' : 's') + ' to the base calls (' + undone + ' undone). An edited base has quality 0 and is marked blue; the traces themselves are the instrument\'s and are not changed. The Sanger reads tab still uses the read as called by the instrument.' : 'No changes yet. Click a base, then type A, C, G, T or N to change it; Delete removes it.') + '</p>';
+      if (log.length) h += '<table class="wb-table"><thead><tr><th>#</th><th>Change</th><th>Why</th><th>When</th></tr></thead><tbody>' + log.map(e => '<tr><td>' + e.n + '</td><td>' + (e.op === 'set' ? 'base ' + e.index + ': ' + esc(e.was) + ' → ' + esc(e.now) : e.op === 'remove' ? 'removed base ' + e.index + ' (' + esc(e.was) + ')' : e.op === 'insert' ? 'inserted ' + esc(e.now) + ' before base ' + e.index : 'undid change ' + e.undoes) + '</td><td>' + esc(e.op === 'undo' ? '' : e.reason || '') + '</td><td>' + esc(String(e.at || '').replace('T', ' ').replace(/\.\d+Z$/, 'Z')) + '</td></tr>').join('') + '</tbody></table><div class="cl-actions"><button type="button" data-edit-undo' + (editor.canUndo ? '' : ' disabled') + '>Undo the last change</button><button type="button" data-edit-copy>Copy the change log</button></div>';
+      editsEl.innerHTML = h;
+    }
+    editsEl.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-edit-undo')) applyEdit('undo');
+      else if (b.hasAttribute('data-edit-copy')) { try { navigator.clipboard.writeText(editor.logText()); info.textContent = 'The change log is copied.'; } catch (_) { info.textContent = 'Could not copy the change log.'; } }
+    });
+    function redraw() { cur = shown(); analyse(); compare(); drawDiffs(); drawMixed(); drawHeader(); drawEdits(); size(); paint(); }
     function select(k) {
       state.selected = k;
       if (k >= 0) {
@@ -214,6 +252,10 @@
       if (best >= 0 && bd < 20) select(best);
     });
     scroller.addEventListener('keydown', e => {
+      if (state.edit && editor && !state.reverse && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (/^[acgtnACGTN]$/.test(e.key)) { e.preventDefault(); applyEdit('set', e.key.toUpperCase()); return; }
+        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); applyEdit('remove'); return; }
+      }
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       e.preventDefault();
       const k = Math.max(0, Math.min(cur.bases.length - 1, (state.selected < 0 ? 0 : state.selected) + (e.key === 'ArrowRight' ? 1 : -1)));
@@ -229,7 +271,7 @@
     bar.addEventListener('change', e => {
       const t = e.target;
       if (t.dataset.ch) { state.channels[t.dataset.ch] = t.checked; paint(); }
-      else if (t.hasAttribute('data-rev')) { state.reverse = t.checked; state.selected = -1; redraw(); scroller.scrollLeft = 0; select(-1); }
+      else if (t.hasAttribute('data-rev')) { state.reverse = t.checked; state.selected = -1; drawBar(); redraw(); scroller.scrollLeft = 0; select(-1); }
       else if (t.hasAttribute('data-q')) { state.showQ = t.checked; paint(); }
       else if (t.hasAttribute('data-ref')) { state.ref = Number(t.value); redraw(); }
       else if (t.hasAttribute('data-winfrom') || t.hasAttribute('data-winto')) {
@@ -238,6 +280,7 @@
         setWindow(Number.isFinite(a) ? a - 1 : r.from, Number.isFinite(b) ? b : r.to);
         drawBar(); drawHeader(); drawMixed(); paint();
       }
+      else if (t.hasAttribute('data-edit')) { state.edit = t.checked; drawBar(); drawEdits(); if (state.edit) scroller.focus(); }
       else if (t.hasAttribute('data-mask')) { state.mask = t.checked; redraw(); }
       else if (t.hasAttribute('data-mixed')) { state.mixedOn = t.checked; redraw(); }
     });
@@ -246,6 +289,8 @@
       if (!b) return;
       const name = options.name || base.name || 'Trace';
       if (b.dataset.act === 'compare') options.compare();
+      else if (b.dataset.act === 'ins') applyEdit('insert', (bar.querySelector('[data-ins-base]') || { value: 'N' }).value);
+      else if (b.dataset.act === 'del') applyEdit('remove');
       else if (b.dataset.act === 'win-auto') { state.win = null; if (options.trimState) options.trimState.window = null; drawBar(); drawHeader(); drawMixed(); paint(); }
       else {
         const r = b.dataset.act === 'open-good' ? region() : { from: 0, to: cur.bases.length };

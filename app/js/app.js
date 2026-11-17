@@ -282,11 +282,11 @@
   }
 
   // ── the sidebar ──
-  const ITEM_ICON = t => (t.gel ? 'gel' : t.cellcount ? 'cells' : t.gelimage ? 'gelimg' : t.alignment ? 'align' : t.cloning ? 'cloning' : t.sanger || t.trace ? 'trace' : t.doc && t.doc.molecule === 'protein' ? 'protein' : t.doc && t.doc.circular ? 'ring' : 'bar');
+  const ITEM_ICON = t => (t.gel ? 'gel' : t.cellcount ? 'cells' : t.plate ? 'plate' : t.gelimage ? 'gelimg' : t.alignment ? 'align' : t.cloning ? 'cloning' : t.sanger || t.trace ? 'trace' : t.doc && t.doc.molecule === 'protein' ? 'protein' : t.doc && t.doc.circular ? 'ring' : 'bar');
   const metaOf = t => {
     const d = t.doc ? (t.bench && t.bench.getDoc ? t.bench.getDoc() : t.doc) : t.callDoc;       // the open copy, so the length follows your edits
     if (d) return d.seq.length.toLocaleString('en-US') + (d.molecule === 'protein' ? ' aa' : ' bp');
-    return t.gelimage && t.meta ? t.meta : t.gel ? 'simulation' : t.cellcount ? 'counter' : t.gelimage ? 'gel image' : t.alignment ? 'alignment' : t.cloning ? 'cloning' : t.sanger ? 'sanger reads' : '';
+    return t.gelimage && t.meta ? t.meta : t.gel ? 'simulation' : t.cellcount ? 'counter' : t.plate ? 'plate' : t.gelimage ? 'gel image' : t.alignment ? 'alignment' : t.cloning ? 'cloning' : t.sanger ? 'sanger reads' : '';
   };
   // Several tabs can be picked (Shift-click for a stretch, Cmd/Ctrl-click one at a time) to move or close them together.
   const picked = new Set(); let pickAnchor = null;
@@ -372,7 +372,7 @@
   // to an existing file are kept as a recovery copy (see electron/drafts-host.js); both come back at the next start.
   const fileOf = t => t.savePath || t.path || null;
   const docOf = t => (t.bench && t.bench.getDoc ? t.bench.getDoc() : t.doc);
-  const STUB_KINDS = ['gel', 'gelimage', 'alignment', 'cloning', 'cellcount', 'sanger'];
+  const STUB_KINDS = ['gel', 'gelimage', 'alignment', 'cloning', 'cellcount', 'sanger', 'plate'];
   let tabsTimer = 0;
   function tabRecords() {
     const records = [], kept = [];
@@ -467,7 +467,7 @@
       return r.docs[0];
     } catch (_) { return null; }
   }
-  const stubName = k => ({ gel: 'Simulate Gel', gelimage: 'Gel image', alignment: 'Alignment', cloning: 'Cloning wizards', cellcount: 'Cell Counter', sanger: 'Sanger reads' }[k] || k);
+  const stubName = k => ({ gel: 'Simulate Gel', gelimage: 'Gel image', alignment: 'Alignment', cloning: 'Cloning wizards', cellcount: 'Cell Counter', sanger: 'Sanger reads', plate: 'Plate' }[k] || k);
   const baseName = p => String(p).split(/[\\/]/).pop();
   const validSpace = id => (spaces.some(z => z.id === id) ? id : spaces[0].id);
   // a tab from a recovery copy: the edits, unsaved, on the file they belong to
@@ -927,6 +927,7 @@
       addFiles([file]);
       folderUi.refreshMarks();
     },
+    onInventory: model => CB.views.openInventory({ roots: model.roots.filter(r => !r.missing), run: (rootId, opts) => (model.inventory ? model.inventory(rootId, opts) : Promise.resolve({ entries: [], scanned: 0, unreadable: [], capped: false, limit: 0, unavailable: true })), saveText: (name, text) => Host.saveBinary(name, new TextEncoder().encode(text), 'csv') }),
     onLocate: async r => {
       const sp = spaceOf(activeSpace);
       const found = sp.folder && await sp.folder.locate(r.rootId);
@@ -1101,6 +1102,14 @@
     render();
     return t;
   }
+  // ── Plate: plate-reader and qPCR files, plate maps and standard curves (one per bench) ──
+  const plateTab = () => tabs.find(t => t.plate && t.space === activeSpace) || null;
+  function openPlate() {
+    let t = plateTab();
+    if (!t) { t = { name: 'Plate', plate: true, path: null }; push(t, 0); } else activeId = t.id;
+    render();
+    return t;
+  }
   // ── Gel Image Editor: a picture opened from anywhere gets a tab of its own, like a sequence ──
   const imageName = n => String(n).replace(/\.[A-Za-z0-9]+$/, '');
   const gelImageSettings = () => {
@@ -1185,13 +1194,16 @@
       } else if (t.cloning) {
         try { t.bench = CB.views.createCloningTab(t.host, { recordRun: (tabId, run, quiet) => { const x = tabs.find(y => String(y.id) === String(tabId)); return x ? recordRunFor(x, run, quiet) : false; }, version: () => appVersion, getSequences: () => sequencesForAlign(t.space), openDoc: openDocTab, importFiles: () => Host.openFiles(), onShowOnGel: sendLanesToGel }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start cloning.'; }
+      } else if (t.plate) {
+        try { t.bench = CB.views.createPlateTab(t.host, { saveText: (name, text, ext) => Host.saveBinary(name, new TextEncoder().encode(text), ext) }); }
+        catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start the plate tool.'; }
       } else if (t.cellcount) {
         try { t.bench = CB.views.createCellCounter(t.host, { saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), saveCsv: (name, bytes) => Host.saveBinary(name, bytes, 'csv') }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start the cell counter.'; }
       } else if (t.gelimage) {
         try {
           t.bench = CB.views.createGelImageTab(t.host, {
-            chooseImage: (name, fmt) => Host.chooseImage(name, fmt), writeImage: (p, bytes) => Host.writeImage(p, bytes),
+            version: () => appVersion, chooseImage: (name, fmt) => Host.chooseImage(name, fmt), writeImage: (p, bytes) => Host.writeImage(p, bytes),
             saveBinary: (name, bytes, ext) => Host.saveBinary(name, bytes, ext), settings: gelImageSettings, openImage: f => openGelImage(f), chooseFiles: () => openFiles(),
             onChange: info => { t.dirty = info.dirty; t.meta = info.meta; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = !canSave(activeTab()); }
           });
@@ -1223,7 +1235,7 @@
     if (t) { showTab(t); firstStep('open'); }
     $('btn-save').disabled = !canSave(t);
     renderHeader();
-    $('workspace').classList.toggle('has-doc', !!(t && (t.doc || t.gel || t.cellcount || t.gelimage || t.cloning || t.alignment || t.sanger || t.trace)));
+    $('workspace').classList.toggle('has-doc', !!(t && (t.doc || t.gel || t.cellcount || t.plate || t.gelimage || t.cloning || t.alignment || t.sanger || t.trace)));
     document.title = titleFor(t);
   }
 
@@ -1495,7 +1507,7 @@
       if (!dna) { add('Copy as 1-letter amino acids', () => t.bench.copyAs('aa1')); add('Copy as 3-letter amino acids', () => t.bench.copyAs('aa3')); }
       else { add('Copy translation (1-letter)', () => t.bench.copyAs('tr1')); add('Copy translation (3-letter)', () => t.bench.copyAs('tr3')); }
     }
-    add('Simulate Gel', () => openGel()); add('Cell Counter', () => openCellCounter()); add('Gel Image Editor', () => openGelImage()); add('Open a gel image…', openFiles); add('Alignment', () => openAlignment()); add('Cloning wizards', () => openCloning());
+    add('Simulate Gel', () => openGel()); add('Cell Counter', () => openCellCounter()); add('Plate', () => openPlate()); add('Gel Image Editor', () => openGelImage()); add('Open a gel image…', openFiles); add('Alignment', () => openAlignment()); add('Cloning wizards', () => openCloning());
     add('Cloning: restriction cloning', () => openCloning('restriction')); add('Cloning: Golden Gate', () => openCloning('golden')); add('Cloning: overlap assembly', () => openCloning('overlap'));
     add('Cloning: TA / blunt', () => openCloning('ends')); add('Cloning: ligation calculator', () => openCloning('ligation'));
     if (t && t.doc) {
@@ -1525,6 +1537,7 @@
     else if (id === 'open-folder') openFolder();
     else if (id === 'new-gel') openGel();
     else if (id === 'new-cellcount') openCellCounter();
+    else if (id === 'new-plate') openPlate();
     else if (id === 'new-sanger') openSanger();
     else if (id === 'new-gelimage') openGelImage();
     else if (id === 'new-cloning') openCloning();
@@ -1649,6 +1662,7 @@
   else if (innerWidth < 720) $('app').classList.add('sb-closed');      // a narrow window starts with the sidebar tucked away
   $('btn-gel').onclick = openGel;
   $('btn-cells').onclick = openCellCounter;
+  $('btn-plate').onclick = openPlate;
   $('btn-gelimg').onclick = () => openGelImage();
   $('btn-cloning').onclick = () => openCloning();
   $('btn-align').onclick = () => openAlignment();

@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('cloneBioHost', {
   versionsNamedSave: q => ipcRenderer.invoke('versions:named-save', q),
   versionsNamedRead: q => ipcRenderer.invoke('versions:named-read', q),
   foldersRead: (id, rel) => ipcRenderer.invoke('folders:read', id, rel),
+  foldersInventory: (id, opts) => ipcRenderer.invoke('folders:inventory', id, opts),
   onFolderChanged: cb => { const f = (_e, m) => cb(m); ipcRenderer.on('folder:changed', f); return () => ipcRenderer.removeListener('folder:changed', f); },
   onFolderIndexed: cb => { const f = (_e, m) => cb(m); ipcRenderer.on('folder:indexed', f); return () => ipcRenderer.removeListener('folder:indexed', f); },
   saveText: (suggestedName, text, opts) => ipcRenderer.invoke('file:save', { suggestedName, text, fasta: opts && opts.fasta, texts: opts && opts.texts, format: opts && opts.format, path: opts && opts.path, askWhere: !!(opts && opts.askWhere), loses: opts && opts.loses, idPatch: opts && opts.idPatch }),
