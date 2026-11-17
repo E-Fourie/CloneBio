@@ -5,7 +5,7 @@
 //   9, 1 and 0. An interval inside one 16 kb window starting at 0 has bin 4681; the next 16 kb window has bin 4682. Thus [0, 16384) and [0, 1)
 //   give 4681 and [16384, 16385) gives 4682.
 // Checked: 2026-11-11 by the test author. Tolerance: exact. The app's BAM reader does not compute bins (it reads records), so the reference
-//   function below is the specification's, and the application test is pending until a bin function exists.
+//   function below is the specification's, and electron/bam.js has the same function, checked against it.
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -25,6 +25,12 @@ test('W13 the specification function gives 4681, 4681 and 4682 for the worked in
   assert.strictEqual(reg2bin(16384, 16385), 4682);
   assert.strictEqual(reg2bin(0, 16385), 585);          // crosses a 16 kb boundary, so it moves up a level
 });
-test('W13 the app computes bins', { todo: 'electron/bam.js has no bin function' }, () => {
-  assert.strictEqual(typeof require('../../electron/bam.js').reg2bin, 'function');
+test('W13 the app computes the same bins as the specification function', () => {
+  const app = require('../../electron/bam.js').reg2bin;
+  assert.strictEqual(typeof app, 'function');
+  assert.strictEqual(app(0, 16384), 4681);
+  assert.strictEqual(app(0, 1), 4681);
+  assert.strictEqual(app(16384, 16385), 4682);
+  assert.strictEqual(app(0, 16385), 585);
+  for (const [b, e] of [[0, 100], [16000, 17000], [1 << 20, (1 << 20) + 5], [5, 1 << 27], [123456, 9999999], [(1 << 23) - 1, (1 << 23) + 1]]) assert.strictEqual(app(b, e), reg2bin(b, e), b + '..' + e);
 });

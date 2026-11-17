@@ -192,4 +192,16 @@ function analyze(path, opts) {
   return { references, refIndex: target, name: references[target].name, length, reads, used, coverage, variants, sample };
 }
 
-module.exports = { header, analyze, scan, MAX_REF };
+// The BAM bin of the interval [beg, end) (0-based, half open): the smallest bin of the binning scheme that holds it.
+// Source: SAM/BAM Format Specification Working Group, "Sequence Alignment/Map Format Specification", section 5.3 (reg2bin); Li H et al. (2009) Bioinformatics 25:2078-2079.
+function reg2bin(beg, end) {
+  --end;
+  if (beg >> 14 === end >> 14) return ((1 << 15) - 1) / 7 + (beg >> 14);
+  if (beg >> 17 === end >> 17) return ((1 << 12) - 1) / 7 + (beg >> 17);
+  if (beg >> 20 === end >> 20) return ((1 << 9) - 1) / 7 + (beg >> 20);
+  if (beg >> 23 === end >> 23) return ((1 << 6) - 1) / 7 + (beg >> 23);
+  if (beg >> 26 === end >> 26) return ((1 << 3) - 1) / 7 + (beg >> 26);
+  return 0;
+}
+
+module.exports = { header, analyze, scan, reg2bin, MAX_REF };

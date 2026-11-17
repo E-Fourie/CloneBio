@@ -114,8 +114,15 @@
     if (f.path && tabs.some(t => t.path === f.path)) { activeId = tabs.find(t => t.path === f.path).id; return; }
     if (f.error) { refused.push(f.name); return; }                 // a file that cannot be read is not given a tab
     if (/\.(tiff?|png|jpe?g|bmp|webp)$/i.test(f.name) && f.bytes) { openGelImage({ name: f.name, bytes: f.bytes, path: f.path }); return; }       // a gel photograph
+    // a file with many records, or a big one, goes to the record picker instead of opening every record at once (core/records.js)
+    if (f.bytes && f.bytes.length > 65536 && CB.records && CB.views.askRecords && !/\.(ab1|abi|dna|bam)$/i.test(f.name)) {
+      let text = null, scan = null;
+      try { text = new TextDecoder('utf-8').decode(f.bytes); scan = CB.records.scan(text); } catch (e) { scan = null; }
+      if (scan && scan.records.length > PICK_AT) { pendingPicks.push({ f, entries: scan.records, getDoc: i => CB.records.read(text, scan.records[i], f.name) }); return; }
+    }
     let result;
     try { result = CB.formats.parse(f.name, f.bytes); } catch (e) { refused.push(f.name); return; }
+    if (result.format !== 'trace' && result.docs.length > PICK_AT && CB.views.askRecords) { pendingPicks.push({ f, entries: result.docs.map(d => ({ name: d.name || f.name, length: d.seq.length })), getDoc: i => result.docs[i] }); return; }
     if (result.format === 'trace') {
       let trace;
       try { trace = CB.abif.parse(f.bytes); } catch (e) { refused.push(f.name); return; }
@@ -147,9 +154,31 @@
     activeId = t.id;
   }
 
+  const PICK_AT = 8;                       // more records than this in one file: ask which to open
+  let pendingPicks = [];
+  async function resolvePicks() {
+    const list = pendingPicks; pendingPicks = [];
+    for (const p of list) {
+      const r = await CB.views.askRecords({ fileName: p.f.name, records: p.entries });
+      if (!r) continue;
+      let opened = 0;
+      for (const i of r.indices) {
+        try {
+          let doc = p.getDoc(i);
+          nameFromFile(doc, p.f.name, p.entries.length === 1 ? 1 : 2);
+          if (r.window && r.indices.length === 1) doc = CB.records.windowOf(doc, r.window.from, r.window.to);
+          noteFromReading(p.f.name, doc);
+          push({ name: doc.name || p.f.name, path: null, doc }, i); opened++;
+        } catch (e) { refused.push(p.entries[i].name); }
+      }
+      if (opened) say(opened === 1 ? 'Opened 1 record from "' + p.f.name + '".' : 'Opened ' + opened + ' records from "' + p.f.name + '".');
+    }
+    render();
+  }
   function addFiles(files) {
     refused = []; readingNotes = [];
     for (const f of files) addFile(f);
+    if (pendingPicks.length) setTimeout(resolvePicks, 0);
     render();
     if (readingNotes.length && !refused.length) say(readingNotes.slice(0, 2).join(' ') + (readingNotes.length > 2 ? ' (and ' + (readingNotes.length - 2) + ' more files with notes)' : ''));
     if (refused.length) say((refused.length === 1 ? '"' + refused[0] + '" is not a file CloneBio can open.' : refused.length + ' files are not ones CloneBio can open: ' + refused.slice(0, 3).map(n => '"' + n + '"').join(', ') + (refused.length > 3 ? '…' : '') + '.'));

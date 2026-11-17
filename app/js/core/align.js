@@ -438,6 +438,35 @@
     return { rows, center: null, scores: [] };
   }
 
+  // ── adding to an alignment: profile against profile ──
+  // alignProfiles(rowsA, rowsB, opts) lines up two groups of already aligned rows. Rows inside a group keep their letters and their order,
+  // gap-only columns are put in where the other group needs room, and the result is { rowsA, rowsB, rows } (rows = A then B).
+  // addToAlignment(rows, newSeqs, opts) puts each new unaligned sequence onto an alignment in turn, in the order given; the existing rows
+  // are never realigned among themselves. Both use the profile scoring of progressive() and the same gap costs.
+  const PROFILE_MAX_CELLS = 4e6;
+  function alignProfiles(rowsA, rowsB, opts) {
+    const o = options(opts);
+    for (const [name, g] of [['first', rowsA], ['second', rowsB]]) {
+      if (!Array.isArray(g) || !g.length) throw new Error('The ' + name + ' group has no sequences.');
+      if (g.some(r => typeof r !== 'string' || r.length !== g[0].length)) throw new Error('The rows of the ' + name + ' group are not all the same length, so it is not an alignment.');
+    }
+    const A = rowsA.map(r => r.toUpperCase()), B = rowsB.map(r => r.toUpperCase());
+    if (!A[0].length || !B[0].length) throw new Error('A group with no columns cannot be aligned.');
+    if ((A[0].length + 1) * (B[0].length + 1) > PROFILE_MAX_CELLS) throw new Error('These alignments are too long to join as profiles (' + A[0].length + ' by ' + B[0].length + ' columns; the limit is about ' + Math.floor(Math.sqrt(PROFILE_MAX_CELLS)) + ' by ' + Math.floor(Math.sqrt(PROFILE_MAX_CELLS)) + ').');
+    const score = o.molecule === 'protein' ? proteinScorer() : dnaScorer(o.match, o.mismatch);
+    const m = profileAlign(A, B, score, o.gapOpen, o.gapExtend);
+    return { rowsA: m.rowsA, rowsB: m.rowsB, rows: m.rowsA.concat(m.rowsB) };
+  }
+  function addToAlignment(rows, newSeqs, opts) {
+    let cur = rows.map(r => r.toUpperCase());
+    for (const s of newSeqs) {
+      const seq = String(s).toUpperCase().replace(/-/g, '');
+      if (!seq) throw new Error('A sequence to add is empty.');
+      cur = alignProfiles(cur, [seq], opts).rows;      // the new sequence joins the group, so the next one is aligned against it too
+    }
+    return { rows: cur, existing: cur.slice(0, rows.length), added: cur.slice(rows.length) };
+  }
+
   // ── several sequences: a star alignment around the centre ──
   // Every other sequence is aligned to the centre, then the pairwise alignments are merged so that a gap put into the
   // centre by one of them is kept for all (once a gap, always a gap). It is exact for a reference with reads, and
@@ -550,5 +579,5 @@
     return rev.score > fwd.score ? Object.assign(rev, { reversed: true }) : Object.assign(fwd, { reversed: false });
   }
 
-  return { pairwise, pairwiseReference, multiple, progressive, variants, consensus, readAgainstReference, MAX_CELLS };
+  return { alignProfiles, addToAlignment, pairwise, pairwiseReference, multiple, progressive, variants, consensus, readAgainstReference, MAX_CELLS };
 });

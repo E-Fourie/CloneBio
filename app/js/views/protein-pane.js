@@ -11,19 +11,11 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d) => (Number.isFinite(n) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d }) : '–');
 
-  // The DNA of a coding feature, read in its own direction.
-  function featureDna(doc, f) {
-    const n = doc.seq.length;
-    let s = '';
-    for (const l of f.locations) s += l.from <= l.to ? doc.seq.slice(l.from, l.to) : doc.seq.slice(l.from) + doc.seq.slice(0, l.to);
-    return f.strand < 0 ? dna.reverseComplement(s) : s;
-  }
-
   const cdsLength = (doc, f) => f.locations.reduce((s, l) => s + (l.from <= l.to ? l.to - l.from : doc.seq.length - l.from + l.to), 0);
 
   function createProteinPane(container, options) {
     const D = CB.defaults;
-    const state = { feature: null, host: D.get('codonHost'), window: Number(D.get('hydropathyWindow')) || 9, mode: D.get('codonMode'), seed: Number(D.get('codonSeed')) || 1, avoidText: D.get('codonAvoid'), result: null, error: '' };
+    const state = { vpos: '', vlen: 1, vbases: '', feature: null, host: D.get('codonHost'), window: Number(D.get('hydropathyWindow')) || 9, mode: D.get('codonMode'), seed: Number(D.get('codonSeed')) || 1, avoidText: D.get('codonAvoid'), result: null, error: '' };
     if (!C.list().some(t => t.id === state.host)) state.host = 'e_coli';
     container.textContent = '';
     const el = document.createElement('div');
@@ -44,8 +36,9 @@
       if (!list.length) return null;
       const f = list.find(x => x.id === state.feature) || list[0];
       state.feature = f.id;
-      const d = featureDna(doc, f);
-      return { name: f.name || doc.name, protein: dna.translate(d).replace(/\*+$/, ''), dna: d, feature: f, partial: d.length % 3 !== 0 };
+      // joins (exons), strands, codon_start and transl_table are honoured (core/gencode.js)
+      const t = CB.gencode.translateCds(doc, f);
+      return { name: f.name || doc.name, protein: t.protein.replace(/\*+$/, ''), dna: t.dna, feature: f, partial: t.partial, notes: t.notes, table: t.table, splitCodons: t.splitCodons };
     }
 
     function draw() {
@@ -57,6 +50,9 @@
         h += '<div class="cl-grid"><label>Coding feature<select class="wb-select" data-f="feature">' + cdsList().map(f => '<option value="' + f.id + '"' + (f.id === state.feature ? ' selected' : '') + '>' + esc(f.name) + ' · ' + fmt(cdsLength(doc, f)) + ' bp</option>').join('') + '</select></label>' +
           '<label>Host for codon use<select class="wb-select" data-f="host">' + C.list().map(t => '<option value="' + t.id + '"' + (t.id === state.host ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select></label></div>';
         if (src.partial) h += '<p class="bl-error">This feature is not a whole number of codons (' + src.dna.length + ' bases), so its last bases are left out of the protein.</p>';
+        if (src.table !== 1) h += '<p class="cl-note">Translated with genetic code table ' + src.table + ' (' + esc(CB.gencode.get(src.table).name) + ').</p>';
+        if (src.splitCodons.length) h += '<p class="cl-note">' + src.splitCodons.length + (src.splitCodons.length === 1 ? ' codon is' : ' codons are') + ' split across a join in this feature and read through it.</p>';
+        h += variantSection(doc, src);
       }
       h += '<div class="pp-stats">' + [
         ['Length', fmt(props.length) + ' aa'],
@@ -96,6 +92,22 @@
       el.innerHTML = h;
       el.appendChild(toolsHost);
       tools.render({ seq: src.protein, name: src.name });
+    }
+
+    // S13: what a change to the DNA does to this coding feature
+    const WORDS = { synonymous_variant: 'Silent: the same amino acid', missense_variant: 'Missense: a different amino acid', stop_gained: 'Stop gained: the protein ends early', stop_lost: 'Stop lost: the protein runs on', start_lost: 'Start lost: the first codon no longer starts translation', frameshift_variant: 'Frameshift: the reading frame changes', inframe_insertion: 'In-frame insertion', inframe_deletion: 'In-frame deletion', inframe_indel: 'In-frame replacement of a different length', intron: 'Between two parts of the feature (an intron)', spans_junction: 'Touches a join of the feature; not worked out', outside: 'Outside this feature' };
+    function variantSection(doc, src) {
+      let h = '<h3>Effect of a change</h3><p class="cl-help">Type where a change is and what replaces the bases there; the effect on this protein is worked out by rule. Leave "Bases replaced" at 0 to insert.</p>' +
+        '<div class="cl-grid"><label>At base<input class="wb-search" type="number" min="1" data-f="vpos" value="' + esc(state.vpos) + '"></label><label>Bases replaced<input class="wb-search" type="number" min="0" data-f="vlen" value="' + esc(state.vlen) + '"></label><label>New bases<input class="wb-search" data-f="vbases" value="' + esc(state.vbases) + '" placeholder="e.g. T, or leave empty to delete"></label></div>';
+      if (state.vpos === '') return h;
+      try {
+        const pos = Number(state.vpos) - 1, len = Math.max(0, Number(state.vlen) || 0);
+        const ref = doc.seq.slice(pos, pos + len).toUpperCase();
+        const e = CB.variant.effect(doc, src.feature, { pos, ref, alt: String(state.vbases || '').toUpperCase().replace(/[^ACGTN]/g, '') });
+        h += '<div class="pp-stats"><div class="pp-stat"><span>Effect</span><b>' + esc(WORDS[e.consequence] || e.consequence) + '</b></div>' + (e.hgvs ? '<div class="pp-stat"><span>Protein change</span><b>' + esc(e.hgvs) + '</b></div>' : '') + (e.refCodon && e.altCodon ? '<div class="pp-stat"><span>Codon</span><b>' + esc(e.refCodon) + ' → ' + esc(e.altCodon) + '</b></div>' : '') + (e.so ? '<div class="pp-stat"><span>Sequence Ontology term (UNVERIFIED id)</span><b>' + esc(e.so) + '</b></div>' : '') + '</div>';
+        if (e.notes.length) h += '<p class="cl-note">' + esc(e.notes.join(' ')) + '</p>';
+      } catch (err) { h += '<p class="bl-error">' + esc(err.message) + '</p>'; }
+      return h;
     }
 
     function plot(seq) {

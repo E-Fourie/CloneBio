@@ -4,8 +4,7 @@
 // Derivation: NCBI prints each table as three base rows over an amino-acid row, codon n being the nth column. Table 1 is transcribed below
 //   in that printed form; every one of the 64 codons is compared. Table 2 differs from table 1 in four codons: AGA and AGG are stops, ATA is
 //   Met, TGA is Trp.
-// Checked: 2026-11-11 by the test author. VERIFY the transcription of both tables against the NCBI page; the check of table 2 is a pending
-//   test because the app has no alternative genetic codes yet. Tolerance: exact.
+// Checked: 2026-11-11 by the test author. Table 2 is now checked through core/gencode.js (data/genetic-codes.js records how the strings were read). Tolerance: exact.
 const test = require('node:test');
 const assert = require('node:assert');
 const dna = require('../../app/js/core/dna.js');
@@ -24,7 +23,9 @@ test('W05 the standard code has 64 codons and each translates as NCBI table 1 pr
   for (const stop of ['TAA', 'TAG', 'TGA']) assert.strictEqual(dna.CODON[stop], '*');
 });
 
-test('W05 vertebrate mitochondrial code (table 2): TGA W, ATA M, AGA and AGG stop', { todo: 'the app has only the standard code so far; add this when alternative codes are implemented' }, () => {
-  const mito = Object.assign({}, dna.CODON, { AGA: '*', AGG: '*', ATA: 'M', TGA: 'W' });
-  assert.strictEqual(dna.CODON.TGA, mito.TGA);          // fails today: the standard code reads TGA as a stop
+test('W05 vertebrate mitochondrial code (table 2): TGA W, ATA M, AGA and AGG stop; table 2 differs from table 1 in exactly these four codons', () => {
+  const G = require('../../app/js/core/gencode.js');
+  const diff = [];
+  for (const codon of Object.keys(dna.CODON)) if (G.codonAa(codon, 2) !== G.codonAa(codon, 1)) diff.push(codon + '=' + G.codonAa(codon, 2));
+  assert.deepStrictEqual(diff.sort(), ['AGA=*', 'AGG=*', 'ATA=M', 'TGA=W']);
 });

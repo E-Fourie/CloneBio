@@ -475,6 +475,20 @@
       "bundled": true
     },
     {
+      "id": "genetic-codes",
+      "kind": "matrix",
+      "files": [
+        "app/js/data/genetic-codes.js"
+      ],
+      "source": "Elzanowski A, Ostell J, The Genetic Codes, NCBI Taxonomy (translation tables 1 to 6, 9 to 16 and 21 to 25), read 2026-11-17 through a summarising fetch tool and cross-checked in a test against an independent list of differences from table 1",
+      "version": "n/a",
+      "terms": "public-domain",
+      "basis": "The tables are a statement of the genetic code, a set of facts, published by a US government database. The owner's reading, not legal advice; the database's own terms were not re-read for this entry.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods",
+      "bundled": true
+    },
+    {
       "id": "mass-data",
       "kind": "matrix",
       "files": [

@@ -17,6 +17,38 @@
       '<div class="tr-form"><label class="wb-field"><span>Carry from</span><select class="wb-select" data-tr="source" aria-label="Sequence to carry annotations from"></select></label><button type="button" class="wb-btn" data-tr="go">Compare</button></div><div class="tr-out" aria-live="polite"></div>';
     const sel = box.querySelector('[data-tr="source"]'), out = box.querySelector('.tr-out');
 
+    // Annotations from a GTF, BED or VCF file (core/readers.js): the file is read here, checked, and nothing is added until the person presses the button.
+    const fbox = document.createElement('div');
+    fbox.className = 'tr-box';
+    host.appendChild(fbox);
+    fbox.innerHTML = '<h4>Add annotations from a file</h4><p class="wb-muted">Reads a GTF, BED or VCF file and adds its lines for this sequence as annotations. A line must lie inside the sequence. Positions are read as the format says (GTF and VCF count from 1, BED from 0). Nothing is added until you press the button.</p>' +
+      '<div class="tr-form"><label class="wb-field"><span>File</span><input type="file" accept=".gtf,.gff,.bed,.vcf,.txt" data-fr="file" aria-label="GTF, BED or VCF file"></label></div><div class="fr-out" aria-live="polite"></div>';
+    const fout = fbox.querySelector('.fr-out');
+    let pending = null;
+    fbox.addEventListener('change', async e => {
+      if (!e.target.matches('[data-fr="file"]')) return;
+      pending = null; fout.innerHTML = '';
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const doc = options.getDoc();
+      try {
+        if (file.size > 200 * 1024 * 1024) throw new Error('This file is over 200 MB; split it first.');
+        const text = await file.text(), R = CB.readers, ext = (file.name.split('.').pop() || '').toLowerCase();
+        const kind = ext === 'bed' ? 'bed' : ext === 'vcf' ? 'vcf' : /^##fileformat=VCF/.test(text) ? 'vcf' : 'gtf';
+        const parsed = kind === 'bed' ? R.parseBed(text) : kind === 'vcf' ? R.parseVcf(text) : R.parseGtf(text);
+        const names = [...new Set(parsed.records.map(r => r.seqid || r.chrom))];
+        const mine = names.includes(doc.name) ? doc.name : names.length === 1 ? names[0] : null;
+        if (!mine) throw new Error(names.length ? 'The file is about ' + names.length + ' sequences (' + names.slice(0, 4).join(', ') + (names.length > 4 ? '…' : '') + ') and none is named "' + doc.name + '". Rename this sequence to match, or use a file for one sequence.' : 'The file has no lines.');
+        const r = kind === 'bed' ? R.bedToFeatures(parsed.records, mine, doc.seq.length) : kind === 'vcf' ? R.vcfToFeatures(parsed.records, mine, doc.seq.length) : R.gtfToFeatures(parsed.records, mine, doc.seq.length);
+        pending = r.features;
+        fout.innerHTML = '<p>' + parsed.records.length.toLocaleString('en-US') + ' lines read' + (parsed.truncated ? ' (the first ' + parsed.records.length.toLocaleString('en-US') + ' only)' : '') + '; ' + r.features.length + ' annotation' + (r.features.length === 1 ? '' : 's') + ' fit this sequence' + (r.skipped.length ? ', ' + r.skipped.length + ' left out (outside the sequence' + (kind === 'vcf' ? ' or not a plain base change' : '') + ')' : '') + (mine !== doc.name ? '. The file calls the sequence "' + esc(mine) + '".' : '.') + '</p>' +
+          '<button type="button" class="wb-btn primary" data-fr="add"' + (r.features.length ? '' : ' disabled') + '>Add ' + r.features.length + ' annotation' + (r.features.length === 1 ? '' : 's') + '</button>';
+      } catch (err) { fout.innerHTML = '<p class="tr-warn">' + esc(err.message) + '</p>'; }
+    });
+    fbox.addEventListener('click', e => {
+      if (e.target.matches('[data-fr="add"]') && pending && pending.length) { options.addFeatures(pending); pending = null; fout.innerHTML = '<p>Added.</p>'; }
+    });
+
     function refresh() {
       const list = options.getSequences ? options.getSequences() : [];
       const keep = sel.value;
