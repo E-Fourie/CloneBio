@@ -24,6 +24,7 @@ module.exports = {
 
       await run("(() => { const h = document.querySelector('input[data-dg=enzymes]'); h.value = 'EcoRI HindIII'; h.dispatchEvent(new Event('change', { bubbles: true })); })()");
       await waitFor("document.querySelectorAll('.dg-table tbody tr').length === 2");
+      assert.ok(await run("!!document.querySelector('.dg-explain') && /How this was worked out/.test(document.querySelector('.dg-explain summary').textContent)"), 'the digest has its short explanation');
       await shot('digest-tab');
       await run("document.querySelector('[data-dg=send]').click()");
       await waitFor("document.querySelector('.gt')");

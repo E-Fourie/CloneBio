@@ -307,6 +307,13 @@
       const S = CB.orderexport.SCREENING;
       return '<div class="cl-product cl-screen"><b>Screen before you order</b><p class="cl-help">' + esc(S.notice) + '</p><ul class="cl-notes">' + S.services.map(x => '<li><a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.name) + '</a> · ' + esc(x.about) + '</li>').join('') + '</ul></div>';
     }
+    // a short "How this was worked out" block: fixed-rule sentences from core/explain.js, every number read from the result
+    function explainHtml(spec, r) {
+      try {
+        const ex = CB.explain.explainConstruct({ spec, result: r });
+        return ex && ex.sentences.length ? '<details class="cl-explain"><summary>How this was worked out</summary><p class="cl-help">' + esc(ex.text) + '</p></details>' : '';
+      } catch (_) { return ''; }
+    }
     function flash(text) {
       for (const old of resultEl.querySelectorAll('[data-flash]')) old.remove();
       const d = document.createElement('div'); d.className = 'cl-product'; d.dataset.flash = '1'; d.textContent = text;
@@ -477,7 +484,8 @@
           if (problems.length) { show(notes(problems)); return; }
           if (s.n === 1) {
             const ie = ies[0], ins0 = ins[0];
-            const r = C.restrictionClone({ vector: { doc: v.doc, enzymes: ve.names, pick: s.vPick }, insert: { doc: ins0.doc, enzymes: ie.names, pick: s.iPick } });
+            const cloneSpec = { vector: { doc: v.doc, enzymes: ve.names, pick: s.vPick }, insert: { doc: ins0.doc, enzymes: ie.names, pick: s.iPick } };
+            const r = C.restrictionClone(cloneSpec);
             s.vPick = r.vectorPick != null ? r.vectorPick : null; s.iPick = r.insertPick != null ? r.insertPick : null;
             spec = { method: 'restriction', inputs: [{ role: 'vector', doc: v.doc, tabId: s.vector }, { role: 'insert', doc: ins0.doc, tabId: s.vector }], settings: { vector: { input: 0, enzymes: ve.names, pick: r.vectorPick != null ? r.vectorPick : null }, inserts: [{ input: 1, enzymes: ie.names, pick: r.insertPick != null ? r.insertPick : null }] } };
             html += notes(derivedNotes.concat(r.notes, methWarnings(v.doc, ve.names, v.name), methWarnings(ins0.doc, ie.names, ins0.name)));
@@ -485,6 +493,7 @@
             if (r.vectorFragments.length) html += '<h3>Vector pieces</h3>' + fragTable(r.vectorFragments, 'vPick', r.vectorPick);
             if (r.insertFragments.length) html += '<h3>Insert pieces</h3>' + fragTable(r.insertFragments, 'iPick', r.insertPick);
             html += '<h3>Products</h3>' + productsHtml(r.products);
+            html += explainHtml(cloneSpec, r);
             products = r.products.map(p => p.doc);
           } else {
             // several inserts: joined vector → insert 1 → insert 2 → … in the order shown
