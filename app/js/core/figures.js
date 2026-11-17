@@ -6,6 +6,7 @@
 //   figures.mapScene(doc, { sites, palette, width, primers }) -> scene
 //   figures.rowsPages(doc, { fit: one tall page, for SVG; perRow, group, translations, complement, palette, pageWidth, pageHeight, margin }) -> { pages: [scene], info: { rows, perRow, fontSize, scaled } }
 //   figures.gelScene({ lanes, percent, stain, ladderLabels, spread, exposure }) -> scene
+//   figures.reportScene(report) -> scene     a gel or blot report as text (benchreport.build), wrapped to the page
 //   sites: [{ name, pos, count }]; palette: 'standard' | 'safe' (a11y.js)
 (/** @param {{ CloneBio?: any }} root @param {Function} factory */ function (root, factory) {
   const load = n => ((typeof module === 'object' && module.exports) ? require('./' + n + '.js') : root.CloneBio[n]);
@@ -261,5 +262,17 @@
     return { width: W, height: H, title: 'Simulated gel, ' + percent + '% agarose', description: 'Simulated agarose gel with ' + key.length + ' lanes and ' + nb + ' bands.', items };
   }
 
-  return { mapScene, rowsPages, gelScene, sector, headings };
+  // ── a report: sections of wrapped text (Wave 2 slice C, B10) ──
+  function reportScene(report) {
+    const W = 680, PAD = 28, SIZE = 11.5, LINE = 16, items = [], maxW = W - 2 * PAD;
+    let y = PAD + 18;
+    items.push({ t: 'text', x: PAD, y, s: clip(report.title, 80), size: 18, bold: true, fill: INK }); y += 26;
+    for (const sec of report.sections) {
+      y += 8; items.push({ t: 'text', x: PAD, y, s: sec.heading, size: 13, bold: true, fill: INK }); y += LINE + 2;
+      for (const line of sec.lines) for (const part of wrapText(line, maxW, SIZE)) { items.push({ t: 'text', x: PAD, y, s: part, size: SIZE, fill: INK }); y += LINE; }
+    }
+    return { width: W, height: y + PAD, title: report.title, description: 'Report of a gel or blot measurement with ' + report.sections.length + ' sections.', items };
+  }
+
+  return { mapScene, rowsPages, gelScene, reportScene, sector, headings };
 });

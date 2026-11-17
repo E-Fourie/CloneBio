@@ -34,6 +34,7 @@
     { "file": "app/js/data/license.js", "rule": "R4", "what": "not-umd", "why": "V3: generated file is not UMD", "until": "stage 1" },
     { "file": "app/js/data/enzyme-sets.js", "ident": "window", "why": "V4: assigns a window global", "until": "stage 1" },
     { "file": "app/js/data/enzyme-sets.js", "rule": "R4", "what": "not-umd", "why": "V4: not UMD, cannot load in Node", "until": "stage 1" },
+    { "file": "app/js/workers/fastq-worker.js", "edge": "app/js/core/fastqreport.js", "why": "W2C: worker glue loads the core module it runs (the worker layer may not import core); like the cell counter worker, it moves with the worker layer rules", "until": "stage 2" },
     { "file": "app/js/views/alignment-tab.js", "ident": ".cloneBioHost", "why": "V8: reads the raw bridge instead of host.js", "until": "stage 4" },
     { "file": "app/js/dialog-windows.js", "ident": ".cloneBioHost", "why": "V9: reads the raw bridge instead of host.js", "until": "stage 4" }
   ]

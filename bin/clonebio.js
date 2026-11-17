@@ -13,6 +13,7 @@ const path = require('node:path');
 const core = n => require('../app/js/core/' + n + '.js');
 const formats = core('formats'), dna = core('dna'), digestMod = core('digest'), thermo = core('thermo'), lists = core('enzymelists'), loc = core('location'), so = core('so'), coords = core('coords');
 const VERSION = require('../package.json').version;
+const api = core('scripting').create({ version: VERSION });          // the documented scripting object (docs/SCRIPTING.md): require('./bin/clonebio.js').api
 
 class CliError extends Error { constructor(code, message, exit) { super(message); this.code = code; this.exit = exit || 1; } }
 const usage = (code, message) => new CliError(code, message, 2);
@@ -26,13 +27,14 @@ const HELP = [
   '  translate <seq-or-file> [--frame 0|1|2] [--strand + | -]',
   '  convert <in> <out> [--format id]       write the file in another format; warnings say what could not be kept',
   '  formats                                the formats convert can write',
+  '  api                                    the names and arities of the scripting object (docs/SCRIPTING.md)',
   '  version',
   'Output is one JSON document. Exit code 0 done, 1 input unusable, 2 usage error.'
 ];
 
 // ── arguments ──────────────────────────────────────────────
 const FLAGS = new Set(['partial', 'help']);
-const OPTS = { info: ['record'], features: ['record'], digest: ['enzymes', 'partial', 'record'], tm: ['preset', 'primer-nm', 'mono-mm', 'mg-mm', 'dntp-mm'], translate: ['frame', 'strand', 'record'], convert: ['format', 'record'], formats: [], help: [], version: [] };
+const OPTS = { info: ['record'], features: ['record'], digest: ['enzymes', 'partial', 'record'], tm: ['preset', 'primer-nm', 'mono-mm', 'mg-mm', 'dntp-mm'], translate: ['frame', 'strand', 'record'], convert: ['format', 'record'], formats: [], api: [], help: [], version: [] };
 function parseArgs(command, argv) {
   const allowed = OPTS[command] || [], pos = [], opt = {};
   for (let i = 0; i < argv.length; i++) {
@@ -194,6 +196,7 @@ const COMMANDS = {
   formats() {
     return { result: { formats: formats.SAVE_FORMATS.map(f => ({ id: f.id, label: f.label, extensions: f.exts, nucleotideOnly: !!f.dnaOnly, proteinOnly: !!f.proteinOnly })) }, warnings: [] };
   },
+  api() { return { result: api.describe(), warnings: [] }; },
   help() { return { result: { usage: HELP }, warnings: [] }; },
   version() { return { result: { version: VERSION }, warnings: [] }; }
 };
@@ -226,4 +229,4 @@ if (require.main === module) {
   const r = main(process.argv.slice(2));
   process.stdout.write(r.out, () => process.exit(r.code));
 }
-module.exports = { main, COMMANDS };
+module.exports = { main, COMMANDS, api };

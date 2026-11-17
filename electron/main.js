@@ -274,6 +274,7 @@ function buildMenu() {
         item('Simulate Gel', 'new-gel', 'CmdOrCtrl+Shift+G'),
         item('Gel Image Editor', 'new-gelimage'),
         item('Cell Counter', 'new-cellcount'),
+        item('Plate', 'new-plate'),
         { label: 'Cloning Wizards', submenu: [
           item('Restriction cloning', 'cloning-restriction', 'CmdOrCtrl+Shift+K'),
           item('Golden Gate', 'cloning-golden'),
@@ -551,6 +552,8 @@ ipcMain.handle('folders:locate', async (_e, rootId) => {
 ipcMain.handle('folders:list', (_e, rootId, rel, cursor) => folderSvc.listDir(String(rootId), rel, cursor));
 ipcMain.handle('folders:details', (_e, rootId, rels) => folderSvc.details(String(rootId), rels));
 ipcMain.handle('folders:find', (_e, rootId, q) => folderSvc.find(String(rootId), q));
+const inventoryHost = require('./inventory-host.js').create({ folderSvc });
+ipcMain.handle('folders:inventory', (_e, rootId, opts) => inventoryHost.run(String(rootId), opts || {}));
 ipcMain.handle('folders:read', async (_e, rootId, rel) => {
   const abs = folderSvc.resolve(String(rootId), rel);
   if (!abs) return { name: path.basename(String(rel)), path: String(rel), error: 'This file is not in an open folder.' };

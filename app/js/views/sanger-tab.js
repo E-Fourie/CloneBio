@@ -14,7 +14,7 @@
   const fmt = n => Number(n).toLocaleString('en-US');
 
   function createSangerTab(host, options) {
-    const state = { picked: new Set(), added: [], ref: '', minQ: 20, minDepth: 1, both: false, assembly: null, report: null, plan: null, regionText: '', note: '' };
+    const state = { fq: { name: '', text: '', summary: null, barcodes: '', where: 'start', mm: 1, report: null, error: '', busy: false }, picked: new Set(), added: [], ref: '', minQ: 20, minDepth: 1, both: false, assembly: null, report: null, plan: null, regionText: '', note: '' };
     host.textContent = '';
     const el = document.createElement('div');
     el.className = 'pp';
@@ -54,6 +54,7 @@
       if (state.assembly) h += drawAssembly(state.assembly);
       if (state.report) h += drawReport(state.report);
       if (state.plan) h += drawPlan(state.plan);
+      h += drawFastq();
       el.innerHTML = h;
     }
 
@@ -85,6 +86,56 @@
       return h;
     }
 
+    // ── a read file: quality summary and per-barcode counts (Wave 2 slice C, Q7 and Q10); the work is done in a worker so the window stays smooth ──
+    let worker = null, nextId = 1; const waiting = new Map();
+    function ask(msg) {
+      if (!worker) {
+        worker = new Worker('js/workers/fastq-worker.js');
+        worker.onmessage = e => { const w = waiting.get(e.data.id); if (!w) return; waiting.delete(e.data.id); if (e.data.error) w.reject(Object.assign(new Error(e.data.error), { code: e.data.code, line: e.data.line })); else w.resolve(e.data.result); };
+        worker.onerror = () => { for (const w of waiting.values()) w.reject(new Error('The read file could not be processed.')); waiting.clear(); };
+      }
+      return new Promise((resolve, reject) => { const id = nextId++; waiting.set(id, { resolve, reject }); worker.postMessage(Object.assign({ id }, msg)); });
+    }
+    const pct = v => (v === null ? '–' : (100 * v).toFixed(1) + '%');
+    function drawFastq() {
+      const q = state.fq, s = q.summary;
+      let h = '<h3>Read file quality (FASTQ)</h3><p class="cl-help">Summarise a read file: counts, lengths and quality by position, and how many reads each barcode of a multiplexed run has. Nothing is mapped and no bases are called. The work runs in the background.</p>' +
+        '<div class="cl-actions"><button type="button" data-fq="open">Open a FASTQ file…</button><input type="file" data-fq="file" accept=".fastq,.fq,.txt" hidden aria-label="FASTQ file">' + (q.name ? '<span class="cl-note">' + esc(q.name) + '</span>' : '') + '</div>';
+      if (q.busy) h += '<p class="cl-note" aria-live="polite">Reading…</p>';
+      if (q.error) h += '<p class="bl-error" role="alert">' + esc(q.error) + '</p>';
+      if (s) {
+        h += '<table class="wb-table"><tbody><tr><th scope="row">Reads</th><td>' + fmt(s.reads) + '</td><th scope="row">Bases</th><td>' + fmt(s.bases) + '</td></tr><tr><th scope="row">Length (min, mean, max)</th><td>' + (s.reads ? s.minLength + ', ' + s.meanLength.toFixed(1) + ', ' + s.maxLength : '–') + '</td><th scope="row">Mean quality</th><td>' + (s.meanQuality === null ? '–' : s.meanQuality.toFixed(1)) + '</td></tr><tr><th scope="row">Bases at Q20 or more</th><td>' + pct(s.shareQ20) + '</td><th scope="row">Bases at Q30 or more</th><td>' + pct(s.shareQ30) + '</td></tr><tr><th scope="row">GC</th><td>' + pct(s.gc) + '</td><th scope="row">Reads that are all N</th><td>' + fmt(s.allNReads) + '</td></tr></tbody></table>';
+        h += '<table class="wb-table"><thead><tr><th>Read length</th><th>Reads</th></tr></thead><tbody>' + s.lengthBins.filter(b => b.count).map(b => '<tr><td>' + esc(b.label) + '</td><td>' + fmt(b.count) + '</td></tr>').join('') + '</tbody></table>';
+        if (s.perPosition.length) h += '<p class="cl-note">Mean quality by position: ' + s.perPosition.filter((_, i) => i % Math.max(1, Math.ceil(s.perPosition.length / 12)) === 0).map((v, i) => 'base ' + (i * Math.max(1, Math.ceil(s.perPosition.length / 12)) + 1) + ': ' + v.toFixed(1)).join('; ') + '.</p>';
+        h += '<p class="cl-note">' + s.notes.map(esc).join(' ') + (s.truncated ? ' Only the first reads were read: the file is larger than the limit.' : '') + '</p>';
+        h += '<div class="cl-grid"><label>Barcodes, one per line (name,sequence)<textarea class="wb-search" rows="4" data-fq="barcodes" aria-label="Barcodes, one per line, name and sequence">' + esc(q.barcodes) + '</textarea></label><label>Found at the<select class="wb-select" data-fq="where"><option value="start"' + (q.where === 'start' ? ' selected' : '') + '>start of the read</option><option value="end"' + (q.where === 'end' ? ' selected' : '') + '>end of the read</option></select></label><label>Mismatches allowed<input class="wb-search" type="number" min="0" max="3" data-fq="mm" value="' + q.mm + '"></label></div><div class="cl-actions"><button type="button" data-fq="count"' + (q.barcodes.trim() ? '' : ' disabled') + '>Count reads for each barcode</button></div>';
+        const r = q.report;
+        if (r) h += '<table class="wb-table"><thead><tr><th>Barcode</th><th>Sequence</th><th>Reads</th><th>Share</th><th>Mean length</th><th>Mean quality</th></tr></thead><tbody>' + r.rows.map(x => '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.seq) + '</td><td>' + fmt(x.reads) + '</td><td>' + pct(x.share) + '</td><td>' + (x.meanLength === null ? '–' : x.meanLength.toFixed(1)) + '</td><td>' + (x.meanQuality === null ? '–' : x.meanQuality.toFixed(1)) + '</td></tr>').join('') + '<tr><td>ambiguous</td><td></td><td>' + fmt(r.ambiguous) + '</td><td>' + pct(r.total ? r.ambiguous / r.total : 0) + '</td><td></td><td></td></tr><tr><td>unassigned</td><td></td><td>' + fmt(r.unassigned) + '</td><td>' + pct(r.total ? r.unassigned / r.total : 0) + '</td><td></td><td></td></tr></tbody></table><p class="cl-note">' + r.warnings.concat(r.notes).map(esc).join(' ') + '</p><div class="cl-actions"><button type="button" data-fq="csv">Copy the barcode table as CSV</button></div>';
+      }
+      return h;
+    }
+    el.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.fq; if (k === 'barcodes') { state.fq.barcodes = e.target.value; const b = el.querySelector('[data-fq=count]'); if (b) b.disabled = !e.target.value.trim(); } });
+    el.addEventListener('change', e => {
+      const t = e.target, k = t.dataset && t.dataset.fq; if (!k) return;
+      if (k === 'where') state.fq.where = t.value;
+      else if (k === 'mm') state.fq.mm = Math.max(0, Math.min(3, Math.floor(Number(t.value) || 0)));
+      else if (k === 'file') {
+        const file = t.files && t.files[0]; if (!file) return;
+        const q = state.fq; q.error = ''; q.summary = null; q.report = null; q.name = file.name; q.busy = true; draw();
+        file.text().then(text => { q.text = text; return ask({ type: 'summary', text }); }).then(res => { q.summary = res; q.busy = false; draw(); })
+          .catch(err => { q.busy = false; q.error = file.name + ': ' + err.message + (err.line ? ' (line ' + err.line + ')' : ''); draw(); });
+      }
+    });
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-fq]'); if (!b || b.tagName !== 'BUTTON') return;
+      const q = state.fq, k = b.dataset.fq;
+      if (k === 'open') el.querySelector('[data-fq=file]').click();
+      else if (k === 'count') {
+        let list; try { list = CB.fastqreport.parseBarcodes(q.barcodes); } catch (err) { q.error = err.message; q.report = null; draw(); return; }
+        q.error = ''; q.busy = true; draw();
+        ask({ type: 'barcodes', text: q.text, barcodes: list, options: { maxMismatch: q.mm, where: q.where } }).then(r => { q.report = r; q.busy = false; draw(); }).catch(err => { q.busy = false; q.report = null; q.error = err.message; draw(); });
+      } else if (k === 'csv' && q.report && options.copyText) options.copyText(CB.fastqreport.barcodeCsv(q.report));
+    });
     function inputs() {
       const out = prepared();
       return out;
@@ -118,7 +169,7 @@
       else if (a === 'open-contig' && state.assembly) { const c = state.assembly.contigs[Number(b.dataset.i)]; options.openDoc({ name: 'Sanger consensus ' + (Number(b.dataset.i) + 1), molecule: 'DNA', seq: c.consensus, circular: false, features: [] }); }
     });
     draw();
-    return { refresh() { draw(); }, destroy() { host.textContent = ''; } };
+    return { refresh() { draw(); }, destroy() { if (worker) worker.terminate(); host.textContent = ''; } };
   }
 
   V.createSangerTab = createSangerTab;

@@ -66,7 +66,7 @@
     return {
       roots: roots.map(r => ({ rootId: r.rootId, name: r.name, path: r.path, exists: r.exists !== false && !r.missing, missing: r.exists === false || !!r.missing })), sep: SEP,
       list: (id, rel, cursor) => native.foldersList(id, rel, cursor), details: (id, rels) => native.foldersDetails(id, rels), find: (id, q) => native.foldersFind(id, q),
-      read: (id, rel) => native.foldersRead(id, rel), locate: id => native.foldersLocate(id), remove: id => native.foldersRemove(id),
+      read: (id, rel) => native.foldersRead(id, rel), inventory: native.foldersInventory ? (id, opts) => native.foldersInventory(id, opts) : null, locate: id => native.foldersLocate(id), remove: id => native.foldersRemove(id),
       onChanged: cb => native.onFolderChanged(cb), onIndexed: cb => native.onFolderIndexed(cb)
     };
   }

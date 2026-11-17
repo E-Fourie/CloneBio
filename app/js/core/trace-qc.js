@@ -6,6 +6,7 @@
 //   Q.findBlobs(trace, opts)  -> [{ from, to }]   runs of wide, weak peaks (unincorporated dye), half-open base ranges
 //   Q.mixedPeaks(trace, opts) -> { calls: [{ index, scan, called, set, code, ratio, heights, quality }], regions: [{from,to}], spacing }
 //   Q.withAmbiguity(trace, mixed, { from, to }) -> the called bases with the ambiguity code at each mixed position
+//   Q.createEditor(trace)  -> { set, remove, insert, undo, current, original, diff, log, logText }   base-call edits with a recorded change log (Wave 2 slice C, Q6)
 //
 // A trace is what CloneBio.abif.parse returns: bases, quality, peaks (one scan position per base) and traces {A,C,G,T}.
 // Positions are 0-based base indexes; a range is half-open. Screens show 1-based numbers.
@@ -147,5 +148,67 @@
     return s;
   }
 
-  return { CODE_OF, codeFor, spacingOf, trim, applyTrim, findBlobs, mixedPeaks, withAmbiguity };
+
+  // ── editing base calls, with every change recorded (Wave 2 slice C, Q6) ──
+  // The trace that is given is never changed; the editor keeps its own copy of the called bases, their quality and their scan positions. The four
+  // channels of peaks are not touched, so an edit never claims a peak that is not there: a changed base gets quality 0 and is marked as edited, an
+  // inserted base is placed between its neighbours. The log is append-only: entries are frozen, numbered from 1, and undo adds an entry of its own.
+  // The time stamp of an entry is given by the caller (this module reads no clock).
+  function createEditor(trace) {
+    if (!trace || typeof trace.bases !== 'string') throw Object.assign(new Error('The editor needs a trace with called bases.'), { code: 'NOT_A_TRACE' });
+    const orig = { bases: trace.bases, quality: Array.from(trace.quality || []), peaks: Array.from(trace.peaks || []) };
+    if (orig.quality.length !== orig.bases.length || orig.peaks.length !== orig.bases.length) throw Object.assign(new Error('The called bases, qualities and peak positions must be the same length.'), { code: 'NOT_A_TRACE' });
+    let bases = orig.bases.split(''), quality = orig.quality.slice(), peaks = orig.peaks.slice(), edited = bases.map(() => false), from = bases.map((_, i) => i);   // from: the original index of each working base, or -1 for an inserted one
+    const log = [], stack = [], sp = spacingOf({ peaks: orig.peaks });
+    const bad = (code, msg) => { throw Object.assign(new Error(msg), { code }); };
+    const base1 = b => { const u = String(b || '').toUpperCase(); if (!/^[ACGTN]$/.test(u)) bad('BAD_BASE', 'A base is A, C, G, T or N.'); return u; };
+    const at1 = (i, max) => { if (!Number.isInteger(i) || i < 0 || i >= max) bad('BAD_INDEX', 'Base ' + (i + 1) + ' is not in the read (1 to ' + max + ').'); return i; };
+    const snap = () => ({ bases: bases.slice(), quality: quality.slice(), peaks: peaks.slice(), edited: edited.slice(), from: from.slice() });
+    const restore = st => { bases = st.bases; quality = st.quality; peaks = st.peaks; edited = st.edited; from = st.from; };
+    const add = (op, index, was, now, q, reason, when, extra) => { const e = Object.freeze(Object.assign({ n: log.length + 1, op, index: index + 1, was, now, qualityBefore: q, reason: reason == null ? '' : String(reason), at: when === undefined ? null : when }, extra || {})); log.push(e); return e; };
+    return {
+      set(index, base, reason, when) {
+        at1(index, bases.length); const b = base1(base);
+        if (bases[index] === b) bad('NO_CHANGE', 'Base ' + (index + 1) + ' is already ' + b + '.');
+        stack.push({ st: snap(), n: log.length + 1 });
+        const q = quality[index], was = bases[index]; bases[index] = b; quality[index] = 0; edited[index] = true;
+        return add('set', index, was, b, q, reason, when);
+      },
+      remove(index, reason, when) {
+        at1(index, bases.length); stack.push({ st: snap(), n: log.length + 1 });
+        const was = bases[index], q = quality[index]; bases.splice(index, 1); quality.splice(index, 1); peaks.splice(index, 1); edited.splice(index, 1); from.splice(index, 1);
+        return add('remove', index, was, '', q, reason, when);
+      },
+      insert(index, base, reason, when) {
+        if (!Number.isInteger(index) || index < 0 || index > bases.length) bad('BAD_INDEX', 'There is no place ' + (index + 1) + ' to insert before.');
+        const b = base1(base); stack.push({ st: snap(), n: log.length + 1 });
+        const left = index > 0 ? peaks[index - 1] : null, right = index < bases.length ? peaks[index] : null;
+        const pos = left !== null && right !== null ? Math.round((left + right) / 2) : left !== null ? left + sp : right !== null ? Math.max(0, right - sp) : 0;
+        bases.splice(index, 0, b); quality.splice(index, 0, 0); peaks.splice(index, 0, pos); edited.splice(index, 0, true); from.splice(index, 0, -1);
+        return add('insert', index, '', b, 0, reason, when);
+      },
+      // takes back the last change that is still in force; the history keeps both lines
+      undo(when) {
+        const last = stack.pop(); if (!last) bad('NOTHING_TO_UNDO', 'There is no change to undo.');
+        restore(last.st); return add('undo', 0, '', '', 0, 'undid change ' + last.n, when, { undoes: last.n });
+      },
+      current() { return { length: trace.length, bases: bases.join(''), quality: quality.slice(), peaks: peaks.slice(), edited: edited.slice(), origIndex: from.slice(), traces: trace.traces }; },
+      original() { return { bases: orig.bases, quality: orig.quality.slice(), peaks: orig.peaks.slice() }; },
+      diff() {
+        const out = [], seen = new Set(from.filter(i => i >= 0));
+        bases.forEach((b, i) => { if (from[i] < 0) out.push({ kind: 'inserted', index: i, was: '', now: b }); else if (b !== orig.bases[from[i]]) out.push({ kind: 'changed', index: i, was: orig.bases[from[i]], now: b }); });
+        for (let i = 0; i < orig.bases.length; i++) if (!seen.has(i)) out.push({ kind: 'removed', index: i, was: orig.bases[i], now: '' });
+        return out;
+      },
+      log() { return log.slice(); },
+      get canUndo() { return stack.length > 0; },
+      logText() {
+        const head = ['Change log for the base calls of this read', 'Read as called: ' + orig.bases.length + ' bases. Now: ' + bases.length + ' bases. Changes recorded: ' + log.filter(e => e.op !== 'undo').length + ' (' + log.filter(e => e.op === 'undo').length + ' undone).',
+          'An edited base has quality 0; the four trace channels are the instrument\'s own and are not changed.'];
+        return head.concat(log.map(e => e.n + '. ' + (e.op === 'set' ? 'base ' + e.index + ' ' + e.was + ' -> ' + e.now + ' (quality was ' + e.qualityBefore + ')' : e.op === 'remove' ? 'removed base ' + e.index + ' (' + e.was + ', quality ' + e.qualityBefore + ')' : e.op === 'insert' ? 'inserted ' + e.now + ' before base ' + e.index : 'undo of change ' + e.undoes) + (e.reason && e.op !== 'undo' ? '; reason: ' + e.reason : '') + (e.at ? ' [' + e.at + ']' : ''))).join('\n');
+      }
+    };
+  }
+
+  return { CODE_OF, codeFor, spacingOf, trim, applyTrim, findBlobs, mixedPeaks, withAmbiguity, createEditor };
 });
