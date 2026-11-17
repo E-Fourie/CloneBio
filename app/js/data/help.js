@@ -140,6 +140,8 @@
         <li><b>Overlap assembly:</b> list the pieces in order. <i>Assemble</i> joins pieces that already share a matching end; <i>Design primers</i> adds the overlapping tails needed.</li>
         <li><b>TA / blunt:</b> open the vector at one place and put the insert in.</li>
         <li><b>Ligation calculator:</b> how much insert to add for the molar ratio you want.</li>
+        <li><b>Synthesis check:</b> checks a sequence against length, GC, repeat and run limits and splits a long one into overlapping fragments. Every limit is a generic starting value marked UNVERIFIED: no supplier is named and none was checked, so edit the numbers to your supplier's current limits. Order lists are saved as plain CSV.</li>
+        <li><b>CRISPR guides:</b> finds guides next to a PAM (the table of nucleases is marked unverified), ranks them with a plain rule-based heuristic (not a measured or published model), counts near matches only in the sequence you choose (it is not a genome search), and makes the oligos that clone a guide. CloneBio does not screen sequences: before you order, screen what you order with an open screening service (the links ask before they open).</li>
       </ul>
       <p>You can also use a protein tab as a source: it is turned into DNA with the codons of the host chosen in the window (default in <b>Settings &gt; Codons and proteins</b>), avoiding the enzyme sites you list.</p>` },
 

@@ -3,9 +3,12 @@
 //   golden       Type IIS assembly of several parts (the first is the destination vector)
 //   overlap      homology (overlap) assembly, and primers with the overlapping tails it needs
 //   ends         TA or blunt insertion into a vector at a chosen place
+//   synthesis    Synthesis check: limits, a fragment splitter and order lists
+//   crispr       CRISPR guides: find, score by a stated heuristic, count off-targets in a given sequence, clone as oligos
 // Nothing here changes an open sequence: each product is offered as a new, unsaved sequence.
 //
 //   const c = CloneBio.views.createCloningTab(host, { getSequences() -> [{ tabId, name, doc }], openDoc(doc) });
+//   (options also takes saveFile(name, bytes, ext) for order lists)
 //   c.refresh();  c.destroy();
 (function (root) {
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
@@ -25,7 +28,9 @@
     ['mutagenesis', 'Mutagenesis'],
     ['library', 'Degenerate library'],
     ['primers', 'Primer design'],
-    ['diagnostic', 'Diagnostic digest']
+    ['diagnostic', 'Diagnostic digest'],
+    ['synthesis', 'Synthesis check'],
+    ['crispr', 'CRISPR guides']
   ];
   // what each wizard does, in a few words, and a small picture of it
   const SVG = body => '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
@@ -38,7 +43,9 @@
     mutagenesis: ['Change, delete or insert bases with the right method', SVG('<path d="M4 8h16M4 16h16"/><path d="M12 8v8" stroke-dasharray="2 2.4"/><circle cx="12" cy="12" r="2.2"/>')],
     library: ['Degenerate codons and how many clones to pick', SVG('<path d="M5 20V10M10 20V5M15 20V13M20 20V8"/>')],
     primers: ['Primers for a region, with masks and variants avoided', SVG('<path d="M3 8h13l-3-3M21 16H8l3 3"/>')],
-    diagnostic: ['Enzymes that tell the right clone from wrong ones', SVG('<path d="M7 3v18M12 3v18M17 3v18"/><path d="M5 8h4M10 14h4M15 6h4" />')]
+    diagnostic: ['Enzymes that tell the right clone from wrong ones', SVG('<path d="M7 3v18M12 3v18M17 3v18"/><path d="M5 8h4M10 14h4M15 6h4" />')],
+    synthesis: ['Check a sequence against synthesis limits and split it', SVG('<path d="M4 7h16M4 12h10M4 17h13"/>')],
+    crispr: ['Find guides, count off-targets, clone the oligos', SVG('<circle cx="12" cy="12" r="8"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>')]
   };
 
   function createCloningTab(host, options) {
@@ -61,7 +68,9 @@
         mutagenesis: { tab: '', type: 'substitution', from: '1', to: '3', seq: '', method: '', cdsFrom: '1', cdsTo: '', codons: '', scheme: 'NNK' },
         library: { scheme: 'NNK', custom: '', sites: 1, coverage: 95, want: '' },
         primers: { tab: '', from: '1', to: '100', pmin: 100, pmax: 1000, tmopt: 60, masks: '', variants: '', soft: false },
-        diagnostic: { tab: '', alt1: '', alt2: '' }
+        diagnostic: { tab: '', alt1: '', alt2: '' },
+        synthesis: { tab: '', profile: 'generic-gene-fragment', limits: {}, enzymes: 'BsaI BsmBI BbsI SapI' },
+        crispr: { tab: '', pam: 'spcas9', from: '', to: '', u6: true, picked: '', against: '', maxMismatch: 3, overhang: 'u6-cacc', topOv: '', botOv: '', extraG: 'auto' }
       }
     };
     let result = null;   // { html, products: [doc] } for the method on show
@@ -224,7 +233,7 @@
     }
 
     // ── design tools (Wave 1 spec 04): mutagenesis, degenerate library, primer design, diagnostic digest ──
-    const DESIGN = ['mutagenesis', 'library', 'primers', 'diagnostic'];
+    const DESIGN = ['mutagenesis', 'library', 'primers', 'diagnostic', 'synthesis', 'crispr'];
     const opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(label) + '</option>';
     const inp = (key, label, val, extra) => '<label>' + label + '<input class="wb-search" data-n="' + key + '" value="' + esc(val) + '"' + (extra || '') + '></label>';
     const range1 = text => String(text || '').split(/[\s,;]+/).filter(Boolean).map(x => { const m = /^(\d+)(?:-(\d+))?$/.exec(x); return m ? { from: Number(m[1]) - 1, to: Number(m[2] || m[1]) } : null; }).filter(Boolean);
@@ -233,6 +242,25 @@
     function designForm(m) {
       const s = D()[m];
       const help = t => '<p class="cl-help">' + t + '</p>';
+      if (m === 'synthesis') {
+        const prof = CB.synthesis.withLimits(s.profile, s.limits);
+        const NAMES = { minLength: 'Shortest allowed', maxLength: 'Longest allowed', gcMin: 'GC at least', gcMax: 'GC at most', homopolymerMax: 'Longest run of one base', repeatMin: 'Report repeats of', windowSize: 'GC window', windowGcMin: 'Window GC at least', windowGcMax: 'Window GC at most', overlap: 'Overlap between fragments' };
+        return help('Check a sequence against synthesis limits and split it into fragments that fit. <b>UNVERIFIED:</b> ' + esc(prof.basisText) + ' Edit any number to your supplier\'s current limit; an edited number is still shown as unverified here. To record a checked limit with its source and date, edit app/js/data/synthesis-profiles.js.') +
+          '<div class="cl-grid"><label>Sequence' + seqSelect('data-n="tab"', s.tab, true) + '</label><label>Profile (generic, no supplier named)<select class="wb-select" data-n="profile">' + CB.synthesis.PROFILES.map(x => opt(x.id, x.label, s.profile)).join('') + '</select></label>' + inp('enzymes', 'Also report sites of (enzymes)', s.enzymes) + '</div>' +
+          '<div class="cl-grid">' + Object.keys(prof.limits).map(k => '<label>' + esc(NAMES[k] || k) + ' (' + esc(prof.limits[k].unit) + ') · <span class="wb-flag">' + esc(prof.limits[k].status) + '</span><input class="wb-search" type="number" step="any" data-lim="' + esc(k) + '" value="' + esc(prof.limits[k].value) + '"></label>').join('') + '</div>' +
+          '<div class="cl-actions"><button type="button" class="primary" data-run="1">Check</button><button type="button" data-act="split">Split into fragments</button></div>';
+      }
+      if (m === 'crispr') {
+        const CR = CB.crispr, ov = CR.OVERHANGS.find(x => x.id === s.overhang) || CR.OVERHANGS[0];
+        return help('Find guide sequences for a nuclease from its PAM, score them by plain rules (a heuristic, not a measured or published model), count near matches in a sequence you choose, and make the oligos that clone a guide. The PAM table is <b>UNVERIFIED</b> (written from memory, with its source shown). The off-target count looks only in the sequence you pick, never in a genome.') +
+          '<div class="cl-grid"><label>Sequence to target' + seqSelect('data-n="tab"', s.tab, true) + '</label><label>Nuclease and PAM<select class="wb-select" data-n="pam">' + CR.PAMS.map(x => opt(x.id, x.nuclease + ' · ' + x.pam + (x.side === 'before' ? ' (PAM first)' : ''), s.pam)).join('') + '</select></label>' + inp('from', 'Region from base', s.from, ' type="number" min="1" placeholder="start"') + inp('to', 'to base', s.to, ' type="number" min="1" placeholder="end"') + '</div>' +
+          '<div class="cl-grid"><label>Search for near matches in' + seqSelect('data-n="against"', s.against, true) + '</label>' + inp('maxMismatch', 'Mismatches allowed (0 to 5)', s.maxMismatch, ' type="number" min="0" max="5"') +
+          '<label>Cloning overhangs<select class="wb-select" data-n="overhang">' + CR.OVERHANGS.map(x => opt(x.id, x.label, s.overhang)).join('') + '</select></label>' +
+          (s.overhang === 'custom' ? inp('topOv', 'Top oligo 5′ overhang', s.topOv, ' maxlength="12"') + inp('botOv', 'Bottom oligo 5′ overhang', s.botOv, ' maxlength="12"') : '') +
+          '<label>Extra 5′ G<select class="wb-select" data-n="extraG">' + [['auto', 'Add if the guide does not start with G'], ['always', 'Always add'], ['never', 'Never add']].map(([v, l]) => opt(v, l, s.extraG)).join('') + '</select></label></div>' +
+          '<p class="cl-help">' + esc(ov.note) + '</p>' +
+          '<div class="cl-actions"><button type="button" class="primary" data-run="1">Find guides</button></div>';
+      }
       if (m === 'library') {
         const DG = CB.degenerate, info = DG.analyse(s.scheme), ms = DG.multiSite(Array.from({ length: Math.max(1, Math.min(8, Number(s.sites) || 1)) }, () => s.scheme), { coverage: (Number(s.coverage) || 95) / 100 });
         const rows = info.aas.map(a => '<tr><td>' + esc(a) + '</td><td>' + (info.perAa[a] || 0) + '</td><td>' + (100 * info.freq[a]).toFixed(1) + '%</td></tr>').join('') + (info.stops ? '<tr><td>stop</td><td>' + info.stops + '</td><td>' + (100 * info.pStop).toFixed(1) + '%</td></tr>' : '');
@@ -268,9 +296,98 @@
     }
     const primerTable = ps => '<table class="wb-table cl-table"><thead><tr><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Length</th><th>Tm (pairing part)</th><th>Role</th></tr></thead><tbody>' + ps.map(p => '<tr><td>' + esc(p.name) + '</td><td class="mono">' + esc(p.seq) + '</td><td>' + p.length + '</td><td>' + (isFinite(p.tm) ? p.tm.toFixed(1) + ' °C' : '') + '</td><td>' + esc(p.role) + '</td></tr>').join('') + '</tbody></table>';
     let diagLast = null;       // the sequences and enzyme sets behind the table on screen, for its Show on gel buttons
+
+    // ── Wave 2 spec 02: synthesis check and CRISPR guides ──
+    const VERDICT = { pass: '✓ Pass', warn: '! Warning', fail: '✗ Fail' };
+    const cell = x => '<span' + (x === 'fail' ? ' class="wb-flag"' : '') + '>' + VERDICT[x] + '</span>';
+    let splitNow = false, pickNow = '';
+    let synLast = null, crLast = null;
+    // the notice for every place an order file is made; the links open only after the person confirms (the desktop shell asks)
+    function screeningHtml() {
+      const S = CB.orderexport.SCREENING;
+      return '<div class="cl-product cl-screen"><b>Screen before you order</b><p class="cl-help">' + esc(S.notice) + '</p><ul class="cl-notes">' + S.services.map(x => '<li><a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.name) + '</a> · ' + esc(x.about) + '</li>').join('') + '</ul></div>';
+    }
+    // a short "How this was worked out" block: fixed-rule sentences from core/explain.js, every number read from the result
+    function explainHtml(spec, r) {
+      try {
+        const ex = CB.explain.explainConstruct({ spec, result: r });
+        return ex && ex.sentences.length ? '<details class="cl-explain"><summary>How this was worked out</summary><p class="cl-help">' + esc(ex.text) + '</p></details>' : '';
+      } catch (_) { return ''; }
+    }
+    function flash(text) {
+      for (const old of resultEl.querySelectorAll('[data-flash]')) old.remove();
+      const d = document.createElement('div'); d.className = 'cl-product'; d.dataset.flash = '1'; d.textContent = text;
+      resultEl.insertBefore(d, resultEl.firstChild);
+    }
+    const cdsOf = doc => (doc.features || []).filter(f => f.type === 'CDS' && f.locations && f.locations.length === 1 && f.locations[0].from < f.locations[0].to).map(f => ({ from: f.locations[0].from, to: f.locations[0].to, strand: f.strand === -1 || f.locations[0].strand === -1 ? -1 : 1 }));
+    const saveCsv = (name, text) => { if (options.saveFile) options.saveFile(name, new TextEncoder().encode(text), 'csv'); };
+    // silent changes in every single-exon coding feature of a sequence; the result is offered as a new, unsaved sequence
+    function domesticateEntry(entry, enzymeNames) {
+      const doc = entry.doc, D8 = CB.domesticate;
+      let seq = doc.seq, changed = 0;
+      const notes = [];
+      const cds = cdsOf(doc);
+      if (!cds.length) return { notes: [entry.name + ' has no coding feature (CDS) that runs in one piece, so there is nothing to change silently.'], changed: 0 };
+      for (const c of cds) {
+        const r = D8.domesticate(seq, { enzymes: enzymeNames, cds: { from: c.from, to: c.to }, strand: c.strand, circular: !!doc.circular, host: state.codon.host });
+        seq = r.seq; changed += r.changes.length;
+      }
+      const left = D8.listSites(seq.toUpperCase(), !!doc.circular, enzymeNames.map(n => enz.byName[n]).filter(Boolean));
+      notes.push(entry.name + ': ' + changed + ' codon' + (changed === 1 ? '' : 's') + ' changed silently (the protein is unchanged).' + (left.length ? ' ' + left.length + ' site' + (left.length === 1 ? '' : 's') + ' could not be removed safely: ' + left.map(x => x.enzyme + ' at ' + (x.from + 1)).join(', ') + '.' : ' ' + enzymeNames.join(' and ') + ' now cut' + (enzymeNames.length === 1 ? 's' : '') + ' nowhere in it.') + ' Check the result for your host: a silent change can still affect expression.');
+      if (!changed) return { notes, changed };
+      const nd = Object.assign({}, doc, { name: doc.name + ' (sites removed)', seq, features: JSON.parse(JSON.stringify(doc.features || [])), primers: JSON.parse(JSON.stringify(doc.primers || [])), meta: {} });
+      return { doc: nd, notes, changed };
+    }
+    function synthesisRun() {
+      const s = D().synthesis, t = rawTab(s.tab);
+      if (!t || t.doc.molecule === 'protein') return '<p class="cl-none">Choose a DNA sequence.</p>';
+      const SY = CB.synthesis, prof = SY.withLimits(s.profile, s.limits), names = enzNames(s.enzymes).names;
+      const r = SY.check(t.doc.seq, prof, { enzymes: names });
+      const broken = r.issues.filter(i => i.severity !== 'low').length;
+      let html = '<div class="cl-product"><b>' + esc(t.name) + ' against ' + esc(prof.label) + '</b> · ' + fmt(r.stats.length) + ' bp · GC ' + (r.stats.gc || 0).toFixed(1) + '% · longest run ' + (r.stats.longestRun || 0) + '<span>' + (r.ok ? '✓ No limit is broken.' : '✗ ' + broken + ' limit' + (broken === 1 ? ' is' : 's are') + ' broken.') + '</span><span class="cl-help">' + esc(r.basisText) + '</span></div>';
+      if (r.issues.length) html += '<h3>Issues</h3><ul class="cl-notes">' + r.issues.map(i => '<li><b>' + esc(i.severity) + '</b> · ' + esc(i.message) + '</li>').join('') + '</ul>';
+      if (r.issues.some(i => i.code === 'site') && cdsOf(t.doc).length) html += '<div class="cl-product"><button type="button" data-act="dom-syn">Remove the sites silently</button><span class="cl-help">Changes only synonymous codons of coding features; the result opens as a new, unsaved sequence.</span></div>';
+      if (splitNow) {
+        const sp = SY.split(t.doc.seq, prof, {});
+        const frs = sp.fragments.map(f => ({ name: t.name + '_frag' + (f.index + 1), seq: f.seq, overlapNext: f.overlapNext, notes: f.issues.length ? f.issues.length + ' issue(s) against the limits' : '' }));
+        synLast = { frs, name: t.name };
+        const joinedOk = sp.fragments.length && SY.join(sp.fragments) === t.doc.seq.toUpperCase().replace(/\s+/g, '');
+        html += '<h3>Fragments</h3>' + notes(sp.notes) + (sp.fragments.length ? '<table class="wb-table cl-table"><thead><tr><th>#</th><th>Bases</th><th>Length</th><th>Shared with next</th><th>Issues</th></tr></thead><tbody>' + sp.fragments.map(f => '<tr><td>' + (f.index + 1) + '</td><td>' + (f.from + 1) + '–' + f.to + '</td><td>' + f.length + ' bp</td><td>' + (f.overlapNext ? f.overlapNext + ' bp' : '') + '</td><td>' + (f.issues.length ? esc(f.issues.map(i => i.message).join(' ')) : 'None') + '</td></tr>').join('') + '</tbody></table><p class="cl-help">' + (joinedOk ? '✓ Joining the fragments on their overlaps gives back the sequence exactly.' : '✗ The fragments do not rebuild the sequence.') + ' ' + esc(sp.basisText) + '</p>' + (options.saveFile ? '<div class="cl-actions"><button type="button" data-act="syn-csv">Save fragment order list (CSV)</button></div>' : '') + screeningHtml() : '');
+      } else synLast = null;
+      return html;
+    }
+    function crisprRun() {
+      const s = D().crispr, t = rawTab(s.tab);
+      if (!t || t.doc.molecule === 'protein') return '<p class="cl-none">Choose a DNA sequence.</p>';
+      const CR = CB.crispr, spec = CR.pamOf(s.pam), n = t.doc.seq.length;
+      const region = s.from !== '' || s.to !== '' ? { from: Math.max(1, parseInt(s.from, 10) || 1) - 1, to: Math.min(n, parseInt(s.to, 10) || n) } : null;
+      const guides = CR.findGuides(t.doc.seq, { pam: s.pam, circular: !!t.doc.circular, region });
+      let html = notes([CR.HEURISTIC_TEXT, spec.nuclease + ' ' + spec.pam + ': ' + spec.source + ' (UNVERIFIED: written from memory).']);
+      if (!guides.length) return html + '<p class="cl-none">No ' + esc(spec.pam) + ' site was found' + (region ? ' in that region' : '') + '.</p>';
+      html += '<h3>' + guides.length + ' guide' + (guides.length === 1 ? '' : 's') + ' (best score first' + (guides.length > 25 ? ', 25 shown' : '') + ')</h3><table class="wb-table cl-table"><thead><tr><th>Guide</th><th>Strand</th><th>Bases</th><th>Guide (5′ → 3′)</th><th>PAM</th><th>GC</th><th>Heuristic score</th><th>Why</th><th></th></tr></thead><tbody>' + guides.slice(0, 25).map(g => '<tr><td>' + esc(g.id) + '</td><td>' + (g.strand === 1 ? '+' : '−') + '</td><td>' + (g.from + 1) + '–' + g.to + '</td><td class="mono">' + esc(g.protospacer) + '</td><td class="mono">' + esc(g.pam) + '</td><td>' + g.gc.toFixed(0) + '%</td><td>' + g.score + '</td><td>' + esc(g.reasons.join('; ') || 'no rule fired') + '</td><td><button type="button" data-cr-pick="' + esc(g.id) + '">Choose</button></td></tr>').join('') + '</tbody></table>';
+      const g = guides.find(x => x.id === (pickNow || s.picked));
+      crLast = null;
+      if (g) {
+        s.picked = g.id;
+        html += '<h3>Guide ' + esc(g.id) + '</h3>';
+        const against = rawTab(s.against) || t, same = String(against.tabId) === String(t.tabId);
+        const off = CR.offTargets(g.protospacer, s.pam, against.doc.seq, { maxMismatch: Number(s.maxMismatch) || 0, circular: !!against.doc.circular, exclude: same ? { from: g.from, to: g.to, strand: g.strand } : null });
+        html += '<div class="cl-product"><b>Near matches in ' + esc(against.name) + '</b><span>' + off.counts.map((c, k) => k + ' mismatch' + (k === 1 ? '' : 'es') + ': ' + c).join(' · ') + (same ? ' (the target itself is not counted)' : '') + '</span><span class="cl-help">' + esc(off.scope) + '</span></div>';
+        if (off.sites.length) html += '<table class="wb-table cl-table"><thead><tr><th>Bases</th><th>Strand</th><th>Mismatches</th><th>At guide positions</th><th>In the seed</th><th>Site</th><th>PAM</th></tr></thead><tbody>' + off.sites.slice(0, 20).map(x => '<tr><td>' + (x.from + 1) + '–' + x.to + '</td><td>' + (x.strand === 1 ? '+' : '−') + '</td><td>' + x.mismatches + '</td><td>' + esc(x.positions.join(', ') || '') + '</td><td>' + x.seedMismatches + '</td><td class="mono">' + esc(x.site) + '</td><td class="mono">' + esc(x.pam) + '</td></tr>').join('') + '</tbody></table>';
+        try {
+          const o = CR.cloningOligos(g.protospacer, { overhang: s.overhang, extraG: s.extraG, name: 'gRNA_' + g.id.replace(/[^A-Za-z0-9]/g, ''), top: s.overhang === 'custom' ? s.topOv : null, bottom: s.overhang === 'custom' ? s.botOv : null });
+          crLast = { list: [{ name: o.topName, seq: o.top, notes: 'top oligo for ' + g.id }, { name: o.bottomName, seq: o.bottom, notes: 'bottom oligo for ' + g.id }] };
+          html += '<h3>Oligos to clone this guide</h3>' + notes(o.notes.concat(spec.side === 'before' ? ['This nuclease reads the PAM before the guide: check these overhangs against your own vector.'] : [])) + primerTable([{ name: o.topName, seq: o.top, length: o.top.length, tm: NaN, role: 'top oligo' }, { name: o.bottomName, seq: o.bottom, length: o.bottom.length, tm: NaN, role: 'bottom oligo' }]) + (options.saveFile ? '<div class="cl-actions"><button type="button" data-act="cr-csv">Save oligo order list (CSV)</button></div>' : '') + screeningHtml();
+        } catch (e) { html += notes([e.message]); }
+      }
+      return html;
+    }
+
     function designRun(m) {
       const s = D()[m], cnd = CB.thermo.loadConditions(CB.libraryStore), t = byTab(s.tab, null, []);
       if (m === 'library') return '';
+      if (m === 'synthesis') return synthesisRun();
+      if (m === 'crispr') return crisprRun();
       if (!t) return '<p class="cl-none">Choose a sequence.</p>';
       const doc = t.doc, n = doc.seq.length;
       if (m === 'mutagenesis') {
@@ -311,6 +428,7 @@
       state.overlap.pieces.forEach((p, i) => { p.tabId = valid(p.tabId, i); });
       state.ends.vector = valid(state.ends.vector, 0); state.ends.insert = valid(state.ends.insert, 1);
       const dz = state.design; dz.mutagenesis.tab = valid(dz.mutagenesis.tab, 0); dz.primers.tab = valid(dz.primers.tab, 0);
+      dz.synthesis.tab = valid(dz.synthesis.tab, 0); dz.crispr.tab = valid(dz.crispr.tab, 0); dz.crispr.against = valid(dz.crispr.against || dz.crispr.tab, 0);
       dz.diagnostic.tab = valid(dz.diagnostic.tab, 0); dz.diagnostic.alt1 = valid(dz.diagnostic.alt1, 1); dz.diagnostic.alt2 = valid(dz.diagnostic.alt2, 2);
     }
 
@@ -366,7 +484,8 @@
           if (problems.length) { show(notes(problems)); return; }
           if (s.n === 1) {
             const ie = ies[0], ins0 = ins[0];
-            const r = C.restrictionClone({ vector: { doc: v.doc, enzymes: ve.names, pick: s.vPick }, insert: { doc: ins0.doc, enzymes: ie.names, pick: s.iPick } });
+            const cloneSpec = { vector: { doc: v.doc, enzymes: ve.names, pick: s.vPick }, insert: { doc: ins0.doc, enzymes: ie.names, pick: s.iPick } };
+            const r = C.restrictionClone(cloneSpec);
             s.vPick = r.vectorPick != null ? r.vectorPick : null; s.iPick = r.insertPick != null ? r.insertPick : null;
             spec = { method: 'restriction', inputs: [{ role: 'vector', doc: v.doc, tabId: s.vector }, { role: 'insert', doc: ins0.doc, tabId: s.vector }], settings: { vector: { input: 0, enzymes: ve.names, pick: r.vectorPick != null ? r.vectorPick : null }, inserts: [{ input: 1, enzymes: ie.names, pick: r.insertPick != null ? r.insertPick : null }] } };
             html += notes(derivedNotes.concat(r.notes, methWarnings(v.doc, ve.names, v.name), methWarnings(ins0.doc, ie.names, ins0.name)));
@@ -374,6 +493,7 @@
             if (r.vectorFragments.length) html += '<h3>Vector pieces</h3>' + fragTable(r.vectorFragments, 'vPick', r.vectorPick);
             if (r.insertFragments.length) html += '<h3>Insert pieces</h3>' + fragTable(r.insertFragments, 'iPick', r.insertPick);
             html += '<h3>Products</h3>' + productsHtml(r.products);
+            html += explainHtml(cloneSpec, r);
             products = r.products.map(p => p.doc);
           } else {
             // several inserts: joined vector → insert 1 → insert 2 → … in the order shown
@@ -493,9 +613,12 @@
     // ── events ──
     function onChange(e) {
       const t = e.target, m = state.method;
+      if (t.dataset.lim) { D().synthesis.limits[t.dataset.lim] = t.value; result = null; resultEl.textContent = ''; return; }
       if (t.dataset.n) {
         const k = t.dataset.n, d = state.design[m];
         d[k] = t.type === 'checkbox' ? t.checked : t.value;
+        if (m === 'synthesis' && k === 'profile') d.limits = {};
+        if (m === 'crispr' && (k === 'tab' || k === 'pam' || k === 'from' || k === 'to')) d.picked = '';
         if (m === 'library' && k === 'custom') { const c = t.value.toUpperCase(); if (/^[ACGTRYSWKMBDHVN]{3}$/.test(c)) d.scheme = c; }
         if (m === 'library' && k === 'scheme') d.custom = '';
         draw(true); if (m !== 'library') { result = null; resultEl.textContent = ''; }
@@ -516,7 +639,15 @@
       const t = e.target.closest('button');
       if (!t) return;
       const m = state.method;
-      if (t.dataset.run) run(t.dataset.run === 'primers' ? 'primers' : 'assemble');
+      if (t.dataset.run) { splitNow = false; pickNow = ''; run(t.dataset.run === 'primers' ? 'primers' : 'assemble'); }
+      else if (t.dataset.crPick) { pickNow = t.dataset.crPick; run(); pickNow = ''; }
+      else if (t.dataset.act === 'split') { splitNow = true; run(); splitNow = false; }
+      else if (t.dataset.act === 'syn-csv' && synLast) saveCsv(synLast.name + '-fragments', CB.orderexport.fragmentsCsv(synLast.frs));
+      else if (t.dataset.act === 'cr-csv' && crLast) saveCsv('guide-oligos', CB.orderexport.oligosCsv(crLast.list));
+      else if (t.dataset.act === 'dom-syn') {
+        const s = D().synthesis, e = rawTab(s.tab);
+        if (e) { const r = domesticateEntry(e, enzNames(s.enzymes).names); if (r.doc) options.openDoc(r.doc); flash(r.notes.join(' ')); }
+      }
       else if (t.dataset.addIns) { const r = state.restriction; if (r.n < 6) { r.n++; r[insKeys(r.n - 1).tab] = valid('', r.n); r[insKeys(r.n - 1).enz] = ''; resetPicks(); draw(true); } }
       else if (t.dataset.insDel != null) { const r = state.restriction, at = Number(t.dataset.insDel); for (let i = at; i < r.n - 1; i++) { const a = insKeys(i), b = insKeys(i + 1); r[a.tab] = r[b.tab]; r[a.enz] = r[b.enz]; } const last = insKeys(r.n - 1); delete r[last.tab]; delete r[last.enz]; delete r[last.pick]; r.n--; resetPicks(); draw(true); }
       else if (t.dataset.insMove) { const r = state.restriction, [k, d] = t.dataset.insMove.split(':').map(Number), j = k + d; if (j >= 0 && j < r.n) { const a = insKeys(k), b = insKeys(j); [r[a.tab], r[b.tab]] = [r[b.tab], r[a.tab]]; [r[a.enz], r[b.enz]] = [r[b.enz], r[a.enz]]; resetPicks(); draw(true); } }
@@ -588,7 +719,7 @@
     const STEPS = {
       restriction: ['Choose the vector', 'Choose the insert', 'See the product'], ends: ['Choose the vector', 'Choose the insert', 'See the product'],
       golden: ['Choose the vector', 'Choose the parts', 'See the product'], overlap: ['Choose the pieces', 'Set the overlaps', 'See the product'], ligation: ['Enter the numbers'],
-      mutagenesis: ['Choose the change', 'See the primers'], primers: ['Choose the target', 'See the primers'], diagnostic: ['Choose the products', 'See the enzymes'], library: ['Choose the codon']
+      mutagenesis: ['Choose the change', 'See the primers'], synthesis: ['Choose the sequence', 'See the checks'], crispr: ['Choose the target', 'See the guides'], primers: ['Choose the target', 'See the primers'], diagnostic: ['Choose the products', 'See the enzymes'], library: ['Choose the codon']
     };
     let focusRole = 'vector';
     const roleOf = el => {

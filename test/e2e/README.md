@@ -23,6 +23,7 @@ temporary folders is touched. `CLONEBIO_E2E_KEEP=1` keeps the folders for a look
 | `figures-geometry` | the map has one titled shape per annotation at the angle of its bases; the keyboard moves between annotations and the table follows; Bases per line changes the rows; saved map and rows (SVG, PDF) and gel (SVG) hold real text; the gel and trace draw a sensible amount; the example bench carries annotations across with the results its guide states |
 | `provenance` | a quiet run record is skipped without a hidden folder and an identifier, made with them, valid and without sequence letters; History describes it and "Run again and compare" says the result is the same |
 | `digest-gel-home` | the Digest tab has no ladder, gel percentage, picture or save; Show on gel opens Simulate Gel with one lane for the digest, sending again does not add another, and a Diagnostic digest row puts its lanes on the gel |
+| `wave2-cloning-tools` | the Synthesis check shows every limit as UNVERIFIED and splits with the screening notice; the CRISPR guide finder lists guides with a heuristic score, off-target counts that say they are not a genome search, and the cloning oligos |
 | `upgrade` | the previous release (git revision 3e68c55) is run first and leaves its session in the browser's storage; this version then rescues it into `Documents/CloneBio/Recovered`, keeps the old keys, and a second start changes nothing |
 
 A scenario can add environment variables for each phase with `env({ base, phase })` (the portable scenario uses it).

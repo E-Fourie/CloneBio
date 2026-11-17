@@ -63,7 +63,9 @@
     const map = new Map();
     for (let i = 0; i + K <= ext.length && i < n; i++) { const w = ext.slice(i, i + K); if (/[^ACGT]/.test(w)) continue; if (!map.has(w)) map.set(w, []); map.get(w).push(i); }
     const seen = new Set();
-    for (const [w, pos] of map) {
+    for (const [w, allPos] of map) {
+      // a k-mer that occurs hundreds of times (a tandem repeat) would make the pair loop below very slow; the first 60 places are enough to report it
+      const pos = allPos.length > 60 ? allPos.slice(0, 60) : allPos;
       for (let x = 0; x < pos.length; x++) for (let y = x + 1; y < pos.length; y++) {
         const a = pos[x], b = pos[y];
         if (b - a < K) continue;

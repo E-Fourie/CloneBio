@@ -1001,6 +1001,14 @@
       }
       const lookup = new Map(enz.catalog.map(e => [e.name.toLowerCase(), e.name]));
 
+      // "How this was worked out": fixed-rule sentences (core/explain.js); not shown for a partial digest, which the rules do not cover
+      function explainBlock(r, d) {
+        if (d.partial || !r.fragments.length || !root.CloneBio.explain) return '';
+        try {
+          const ex = root.CloneBio.explain.explainDigest({ doc, result: r });
+          return ex && ex.sentences.length ? '<details class="dg-explain"><summary>How this was worked out</summary><p>' + esc(ex.text) + '</p></details>' : '';
+        } catch (_) { return ''; }
+      }
       function renderDigest() {
         const d = state.digest;
         const r = digestLib.digest(doc, d.enzymes, Object.assign({ partial: d.partial }, methOpts()));
@@ -1016,7 +1024,7 @@
           const flags = [...new Set([].concat(cutFlags.get(f.from) || [], cutFlags.get(f.to) || []))];
           h += '<tr data-frag="' + f.id + '"><td>' + f.id + '</td><td>' + fmtNum(f.length) + (f.linearised ? ' (opened circle)' : '') + '</td><td>' + (f.uncut ? 'not cut' : esc(layout.rangeText({ from: f.from, to: f.to === 0 ? n : f.to }, n))) + '</td><td>' + (f.uncut ? '' : endText(f.leftEnzyme, f.leftEnd)) + '</td><td>' + (f.uncut ? '' : endText(f.rightEnzyme, f.rightEnd)) + '</td><td>' + (flags.length ? '<span class="wb-flag" title="A cut site overlaps this methylation site">' + flags.join(', ') + '</span>' : '') + '</td></tr>';
         }
-        dgTable.innerHTML = h + '</tbody></table><div class="wb-total">' + r.fragments.length + ' fragment' + (r.fragments.length === 1 ? '' : 's') + (d.partial ? '' : ' · total ' + fmtNum(total) + ' bp') + '</div>';
+        dgTable.innerHTML = h + '</tbody></table><div class="wb-total">' + r.fragments.length + ' fragment' + (r.fragments.length === 1 ? '' : 's') + (d.partial ? '' : ' · total ' + fmtNum(total) + ' bp') + '</div>' + explainBlock(r, d);
         dgPane._result = r;
       }
       dgRender = renderDigest;
