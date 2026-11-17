@@ -3,7 +3,7 @@
 (function (root) {
   const topics = [
     { id: 'start', title: 'Getting started', html: `
-      <p>CloneBio opens each sequence as an item in the sidebar and shows it as a plasmid map and an editable sequence side by side, with a dock of tools below (cuts, digest and gel, primers, aligned reads, features, protein). Nothing needs to be installed beside it.</p>
+      <p>CloneBio opens each sequence as an item in the sidebar and shows it as a plasmid map and an editable sequence side by side, with a dock of tools below (cuts, digest, primers, aligned reads, features, protein). Nothing needs to be installed beside it.</p>
       <h3>Opening files</h3>
       <ul>
         <li>Drag files onto the window, or choose <b>File &gt; Open</b>, or double-click a file in your folder.</li>
@@ -43,7 +43,7 @@
       <p>CloneBio offers itself for <code>.gbk</code>, <code>.gb</code>, <code>.embl</code>, <code>.ddbj</code>, <code>.gff3</code>, <code>.fa</code>, <code>.fasta</code>, <code>.dna</code> and <code>.ab1</code> files. If another program already owns a type, your computer may ask which program to use the first time: choose CloneBio and tick "Always". To change it later, right-click a file, choose <b>Get Info</b> (Mac) or <b>Properties</b> (Windows) and set <b>Open with</b>. CloneBio never changes these settings by itself.</p>` },
 
     { id: 'map', title: 'The map and the sequence', html: `
-      <p>A DNA item shows the map and the sequence together; the buttons above choose <b>Map</b>, <b>Map and sequence</b> or <b>Sequence</b>, and the bar between them can be dragged. The <b>Display</b> button holds the choices for what is drawn. The tools sit in the dock along the bottom: click a name (Cuts, Digest and gel, Primers, Align, Features, Protein) to open it, and click it again to close it. Details of a selected feature, primer or enzyme float over the stage.</p>
+      <p>A DNA item shows the map and the sequence together; the buttons above choose <b>Map</b>, <b>Map and sequence</b> or <b>Sequence</b>, and the bar between them can be dragged. The <b>Display</b> button holds the choices for what is drawn. The tools sit in the dock along the bottom: click a name (Cuts, Digest, Primers, Align, Features, Protein) to open it, and click it again to close it. Details of a selected feature, primer or enzyme float over the stage.</p>
       <h3>Overview</h3>
       <ul>
         <li>Circular and linear sequences are drawn the same way: a thin backbone, thick bars for features with their names inside, enzyme sites labelled outside.</li>
@@ -77,8 +77,8 @@
       <p>The Cuts tab in the dock lists every site; type in its box to find an enzyme, tick enzymes to show them on the map and the sequence.</p>
       <h3>Methylation</h3>
       <p>Many enzymes will not cut where the DNA is methylated. In <b>Settings &gt; Enzymes</b> say whether your DNA carries Dam and Dcm methylation; sites that would be blocked are marked with an asterisk and can be treated as not cut in digests and gels.</p>
-      <h3>Digest and gel</h3>
-      <p>Pick one or several enzymes to see every fragment with its size, position and ends, and a small gel beside it. Type enzyme names and press Enter to add them as chips (each shows how many times it cuts; click × to remove one). Partial digests are available, and <b>Save picture</b> saves the gel. <b>Send to gel</b> puts the digest in a lane of the Gel tab.</p>` },
+      <h3>Digest</h3>
+      <p>Pick one or several enzymes to see every fragment with its size, position and ends, and any methylation that blocks a cut. Type enzyme names and press Enter to add them as chips (each shows how many times it cuts; click × to remove one). Partial digests are available. The gel itself is drawn in one place, <b>Simulate Gel</b>: <b>Show on gel</b> opens it with this digest in a lane (and, if you tick the box, each enzyme alone in a lane of its own), and the ladder, gel percentage, stain and <b>Save picture</b> are all set there. The digest list in the Cloning wizards' <b>Diagnostic digest</b> has the same <b>Show on gel</b> button for each set of enzymes.</p>` },
 
     { id: 'gel', title: 'Simulate Gel', html: `
       <p><b>Tools &gt; Simulate Gel</b> opens a gel simulator. The first lane holds the ladder; the other lanes can hold digests from any open sequence, PCR products or sizes you type. A gel always shows at least six lanes; <b>Clear lanes</b> leaves the ladder and empty lanes.</p>
@@ -183,10 +183,10 @@
       <p>Two example benches use a small made-up plasmid (2,657 bp) that comes with CloneBio. Open them from <b>Help &gt; Open Example</b>. Nothing is saved until you save it.</p>
       <h3>Cut and run a gel</h3>
       <ol>
-        <li>Open the <b>Digest and gel</b> tab under the map.</li>
+        <li>Open the <b>Digest</b> tab under the map.</li>
         <li>Type <b>EcoRI</b> and <b>HindIII</b> in the enzyme box. Each enzyme cuts the plasmid once, 51 bases apart.</li>
         <li>The digest makes two fragments: <b>51 bp</b> (the multiple cloning site) and <b>2,606 bp</b> (the rest of the circle). The two sizes add up to the 2,657 bases of the plasmid.</li>
-        <li>Press <b>Gel</b>. The 2,606 bp band runs a little below the 3,000 bp ladder band; the 51 bp band runs near the front, below the smallest ladder band.</li>
+        <li>Press <b>Show on gel</b>. Simulate Gel opens with the digest in a lane. The 2,606 bp band runs a little below the 3,000 bp ladder band; the 51 bp band runs near the front, below the smallest ladder band.</li>
       </ol>
       <h3>Carry annotations across</h3>
       <ol>

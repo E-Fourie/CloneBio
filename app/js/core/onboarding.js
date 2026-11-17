@@ -56,10 +56,10 @@
       {
         id: 'digest', name: 'Example: cut and run a gel', blurb: 'A small plasmid, a digest and a simulated gel.',
         steps: [
-          'Open the Digest and gel tab under the map.',
+          'Open the Digest tab under the map.',
           'Type EcoRI and HindIII in the enzyme box.',
           'The plasmid is 2,657 bp and has one site for each, 51 bases apart: the digest makes a 51 bp fragment and a 2,606 bp fragment.',
-          'Press Gel to see both bands next to a ladder.'
+          'Press Show on gel to see both bands next to a ladder in Simulate Gel.'
         ],
         items: [{ name: 'example-plasmid', doc: base }]
       },
