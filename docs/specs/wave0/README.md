@@ -19,7 +19,7 @@ Known findings still marked as to-do in the tests: the Tm model is not strictly 
 ## Decisions these specifications rely on
 
 - **Licence:** Apache License 2.0, with a notices page (`RESPONSIBILITIES.md`) shown in the app next to the licence. Applied to the whole git history. The aim is risk and legal reduction. Contributions are covered by the licence's own section 5.
-- **No code signing, ever.** A free, optional, project-signed update manifest is described in spec 05; the owner has not decided on it.
+- **No code signing, ever.** A free, optional, project-signed update manifest is described in spec 05; the owner decided not to adopt it (17 November 2026): anyone must be able to build their own version from the source with no secret key, so updates rely on the release feed and the existing download check.
 - **No AI assistant for now, no built-in structure viewer, no machine learning.**
 - **Not an ELN or LIMS, and not hosted.** Exports are welcome.
 - **Desktop only.** Users run the Mac dmg and the Windows exe (installed and portable). The browser build is a development convenience.
@@ -67,7 +67,7 @@ Items on the same row can proceed in parallel.
 
 Each specification lists its own open questions with a recommended answer. The ones most likely to change the work:
 
-1. Adopt the free signed update manifest at all (spec 05 Q1).
+1. ~~Adopt the free signed update manifest~~ Decided: no (17 November 2026); builds must not depend on a secret key.
 2. Where the index cache and drafts live, and where `Drafts` sits for untitled documents (spec 01 Q1 to Q3). Recommended: cache in the sidecar only if it already exists, drafts of existing files in app data, untitled drafts visible in `Documents/CloneBio/Drafts`.
 3. Whether the portable exe opts in to keeping its data beside itself with a marker file (spec 01 Q6). Needs a real portable build to confirm.
 4. How a dirty tab reacts when another program changes its file: always ask (recommended); clean tabs reload quietly (spec 01 Q9, Q10).
