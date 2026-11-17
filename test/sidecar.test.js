@@ -303,6 +303,8 @@ test('the sidecar never appears in a listing or in the file list events, even if
     assert.deepStrictEqual(r.entries.map(e => e.name), ['a.gb']);
     assert.deepStrictEqual(svc.entriesWithId(B), [], 'a sequence file inside the sidecar is not indexed');
     assert.strictEqual(t.host.watch(t.root, p => t.seen.push(p)), true);
+    // the system can report the set-up writes late; only what happens from here on is under test
+    await sleep(800); events.length = 0;
     t.host.addNote(loc.dir, { id: A }, '', 'from another machine');
     await waitUntil(() => t.seen.length > 0, 6000);
     await sleep(500);
