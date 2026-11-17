@@ -1126,7 +1126,16 @@
   function sendToGel(fromTab, setup) {
     firstStep('gel');
     const t = openGel();
-    if (t.bench) t.bench.addDigest(Object.assign({ tabId: fromTab.id }, setup));
+    if (t.bench) t.bench.addDigest(Object.assign({ tabId: fromTab.id }, setup, { src: 'dock:' + fromTab.id }));
+  }
+  // lanes from the Cloning wizards (a diagnostic digest: the same enzymes on the right product and the wrong ones)
+  function sendLanesToGel(lanes) {
+    const open = new Set(sequencesForGel(activeSpace).map(x => x.tabId)), ok = lanes.filter(l => open.has(l.tabId));
+    if (!ok.length) { say('Those sequences are not open on this bench.'); return false; }
+    firstStep('gel');
+    const t = openGel();
+    if (t.bench) t.bench.addDigests(ok.map(l => Object.assign({}, l, { src: 'diagnostic' })));
+    return true;
   }
 
   function showTab(t) {
@@ -1145,7 +1154,7 @@
         try { t.bench = CB.views.createAlignmentTab(t.host, { getSequences: () => sequencesForAlign(t.space), openFile: openFilesBehind, referenceTab: t.refTab, startMode: t.startMode, showOnReference: ({ tabId, reads }) => { const rt = tabs.find(x => x.id === tabId); if (rt && rt.bench && rt.bench.addAligned) { activeId = rt.id; render(); rt.bench.addAligned(reads); } }, importFiles: () => Host.openFiles(), bam: Host.bam ? { choose: () => Host.bam.choose(), analyze: q => Host.bam.analyze(q) } : null, saveFile: (name, bytes, ext) => Host.saveBinary(name, bytes, ext) }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start alignment.'; }
       } else if (t.cloning) {
-        try { t.bench = CB.views.createCloningTab(t.host, { recordRun: (tabId, run, quiet) => { const x = tabs.find(y => String(y.id) === String(tabId)); return x ? recordRunFor(x, run, quiet) : false; }, version: () => appVersion, getSequences: () => sequencesForAlign(t.space), openDoc: openDocTab, importFiles: () => Host.openFiles() }); }
+        try { t.bench = CB.views.createCloningTab(t.host, { recordRun: (tabId, run, quiet) => { const x = tabs.find(y => String(y.id) === String(tabId)); return x ? recordRunFor(x, run, quiet) : false; }, version: () => appVersion, getSequences: () => sequencesForAlign(t.space), openDoc: openDocTab, importFiles: () => Host.openFiles(), onShowOnGel: sendLanesToGel }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start cloning.'; }
       } else if (t.cellcount) {
         try { t.bench = CB.views.createCellCounter(t.host, { saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), saveCsv: (name, bytes) => Host.saveBinary(name, bytes, 'csv') }); }
@@ -1163,7 +1172,7 @@
         try { t.bench = CB.views.createGelTab(t.host, { getSequences: () => sequencesForGel(t.space), openFile: openFilesBehind, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), saveBinary: (name, bytes, ext) => Host.saveBinary(name, bytes, ext) }); }
         catch (e) { t.host.textContent = 'CloneBio could not start the gel.'; }
       } else if (t.doc) {
-        try { t.bench = CB.views.createWorkbench(t.host, t.doc, { startDirty: !!t.startDirty, getSequences: () => sequencesForGel(t.space).filter(x => x.tabId !== t.id), recordRun: (run, quiet) => recordRunFor(t, run, quiet), version: () => appVersion, onStep: firstStep, sidecar: sidecarApi(t), versions: versionsApi(t), onOpenDoc: openDocTab, onCloneFromSites: spec => openCloning(null, spec), importFiles: () => Host.openFiles(), onOpenAlignment: () => { activeId = t.id; openAlignment(); }, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), saveBinary: (name, bytes, ext) => Host.saveBinary(name, bytes, ext), onSendSizesToGel: sendSizesToGel, onSendToGel: setup => sendToGel(t, setup), onChange: info => { t.dirty = info.dirty; if (info.name) t.name = info.name; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = false; } }); }
+        try { t.bench = CB.views.createWorkbench(t.host, t.doc, { startDirty: !!t.startDirty, getSequences: () => sequencesForGel(t.space).filter(x => x.tabId !== t.id), recordRun: (run, quiet) => recordRunFor(t, run, quiet), version: () => appVersion, onStep: firstStep, sidecar: sidecarApi(t), versions: versionsApi(t), onOpenDoc: openDocTab, onCloneFromSites: spec => openCloning(null, spec), importFiles: () => Host.openFiles(), onOpenAlignment: () => { activeId = t.id; openAlignment(); }, saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), saveBinary: (name, bytes, ext) => Host.saveBinary(name, bytes, ext), onSendSizesToGel: sendSizesToGel, onOpenCloningMethod: m => openCloning(m), onSendToGel: setup => sendToGel(t, setup), onChange: info => { t.dirty = info.dirty; if (info.name) t.name = info.name; renderTabs(); renderHeader(); document.title = titleFor(activeTab()); $('btn-save').disabled = false; } }); }
         catch (e) { console.error(e); t.host.textContent = ''; t.host.appendChild(el('p', { className: 'error', textContent: 'CloneBio could not display this sequence.' })); }
       } else {
         t.host.appendChild(el('h2', { textContent: t.name }));
@@ -1468,7 +1477,7 @@
         add('Insert bases…', () => t.bench.insertBases(), { hint: MOD + ' I' });
         add('New annotation from selection', () => t.bench.newAnnotation && t.bench.newAnnotation(), { hint: MOD + ' T' });
         add('New primer from selection', () => t.bench.newPrimer && t.bench.newPrimer(), { hint: MOD + ' R' });
-        for (const [id, label] of [['enzymes', 'Cuts and enzymes'], ['digest', 'Digest and gel'], ['primers', 'Primers'], ['features', 'Features list'], ['protein', 'Protein']]) add('Show ' + label, () => t.bench.showTab(id));
+        for (const [id, label] of [['enzymes', 'Cuts and enzymes'], ['digest', 'Digest'], ['primers', 'Primers'], ['features', 'Features list'], ['protein', 'Protein']]) add('Show ' + label, () => t.bench.showTab(id));
       }
     }
     add('Show or hide the sidebar', () => setSidebar(!sidebarOpen()), { hint: MOD + ' B' });

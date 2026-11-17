@@ -154,7 +154,6 @@ main.has-doc > .doc[hidden], .doc[hidden] { display: none; }
 .dg-notes p { margin: 6px 0; font-size: 12px; color: var(--muted); }
 .dg-body { flex: 1; min-height: 0; display: flex; }
 .dg-table { flex: 1; min-width: 0; }
-.dg-gel { flex: 0 0 auto; overflow: auto; border-left: 1px solid var(--line); padding: 8px; }
 .wb-total { padding: 8px 12px; color: var(--muted); font-size: 12px; }
 .wb-muted { color: var(--muted); }
 .wb-flag { color: var(--error); font-weight: 600; }

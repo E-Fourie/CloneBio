@@ -3,7 +3,7 @@
 // to a sequence show up here.
 //
 //   const g = CloneBio.views.createGelTab(host, { getSequences() -> [{ tabId, name, doc }], saveImage(name, bytes) });
-//   g.addDigest({ tabId, enzymes, partial, label });   g.refresh();   g.destroy();
+//   g.addDigest({ tabId, enzymes, partial, singles, src, label });   g.addDigests([{ tabId, enzymes, partial, src, label }, ...]);   g.refresh();   g.destroy();
 (function (root) {
   const dna = root.CloneBio.dna, enz = root.CloneBio.enzymes, digestLib = root.CloneBio.digest, gelLib = root.CloneBio.gel, V = root.CloneBio.views;
   function methOpts() { const st = root.CloneBio.libraryStore; return st ? root.CloneBio.methylation.fromSettings((k, d) => st.getSetting(k, d)) : {}; }
@@ -214,9 +214,25 @@
         state.lanes.push(newLane('sizes', { sizes: setup.sizes.join(' '), label: setup.label || '' }));
         draw(true);
       },
+      // A digest sent from another tool (the Digest tab, the Cloning wizards). `src` names the sender: sending again from the same
+      // sender updates its lane in place instead of piling up copies. A sequence's own plain lane (no enzymes yet) is used first.
+      // `singles` also adds a lane for each enzyme alone.
       addDigest(setup) {
-        const lane = newLane('digest', { tabId: setup.tabId, enzymes: setup.enzymes.join(' '), partial: !!setup.partial, label: setup.label || '' });
-        state.lanes.push(lane);
+        const list = [{ enzymes: setup.enzymes, label: setup.label || '' }];
+        if (setup.singles && setup.enzymes.length > 1) for (const nm of setup.enzymes) list.push({ enzymes: [nm], label: '' });
+        this.addDigests(list.map(x => Object.assign({ tabId: setup.tabId, partial: !!setup.partial, src: setup.src || null }, x)));
+      },
+      addDigests(list) {
+        if (!state.lanes.length) state.lanes.push(newLane('ladder'));
+        const srcs = new Set(list.map(x => x.src).filter(Boolean)), keep = new Set();
+        list.forEach((x, slot) => {
+          const f = { tabId: x.tabId, enzymes: x.enzymes.join(' '), partial: !!x.partial, label: x.label || '' };
+          let lane = x.src ? state.lanes.find(l => l.src === x.src && l.slot === slot && l.tabId === x.tabId) : null;
+          if (!lane) lane = state.lanes.find(l => l.type === 'digest' && l.tabId === x.tabId && !l.enzymes && !l.src && !l.label);
+          if (lane) Object.assign(lane, f); else { lane = newLane('digest', f); state.lanes.push(lane); }
+          if (x.src) { lane.src = x.src; lane.slot = slot; keep.add(lane); }
+        });
+        state.lanes = state.lanes.filter(l => !(l.src && srcs.has(l.src) && !keep.has(l)));
         draw(true);
       },
       destroy() { canvas.destroy(); root_.remove(); }

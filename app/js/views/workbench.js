@@ -43,7 +43,7 @@
     // `name` is given when the sequence's own name changed (renamed, or the rename undone), so the tab can follow it
     let lastName = startDoc.name;
     const notifyChange = () => { const renamed = doc.name !== lastName; lastName = doc.name; if (options && options.onChange) options.onChange({ dirty: doc !== savedDoc, name: renamed ? doc.name : undefined }); };
-    const state = { digest: { enzymes: [], partial: false, singles: false, ladder: root.CloneBio.defaults.get('gelLadder'), percent: Number(root.CloneBio.defaults.get('gelPercent')) || 1.0, stain: root.CloneBio.defaults.get('gelStain') }, show: { enzymes: true, features: true, primers: true, alts: false, seqFeatures: true, seqPrimers: true }, selection: null, info: {}, mapAbove: false, spaced: true, tab: null, dockOpen: false, layout: 'both', filter: 'unique6', extra: new Set(), hide: new Set(), search: '', featSearch: '', translations: true, palette: 'standard', perRow: 0, mapSites: [] };
+    const state = { digest: { enzymes: [], partial: false, singles: false }, show: { enzymes: true, features: true, primers: true, alts: false, seqFeatures: true, seqPrimers: true }, selection: null, info: {}, mapAbove: false, spaced: true, tab: null, dockOpen: false, layout: 'both', filter: 'unique6', extra: new Set(), hide: new Set(), search: '', featSearch: '', translations: true, palette: 'standard', perRow: 0, mapSites: [] };
     { const pref = root.CloneBio.defaults.get('enzymeFilter'); if (pref && pref !== state.filter && EL.options(store() ? store().getSetting('hiddenLists', []) : [], store() ? store().getSetting('enzymeLists', []) : []).some(o => o[0] === pref)) state.filter = pref; }
 
     const presetSet = new Set(((root.CloneBioData.enzymeSets || []).find(s => s.id === 'common-lab') || { enzymes: [] }).enzymes);
@@ -73,7 +73,7 @@
     container.append(bar, stage, dock, status, pop);
 
     let transferPane = null;
-    const DOCK_TABS = (isDna ? [['enzymes', 'Cuts'], ['digest', 'Digest and gel'], ['primers', 'Primers'], ['align', 'Align']] : []).concat([['features', 'Features'], ['history', 'History'], ['protein', 'Protein'], ['blast', 'BLAST']]);
+    const DOCK_TABS = (isDna ? [['enzymes', 'Cuts'], ['digest', 'Digest'], ['primers', 'Primers'], ['align', 'Align']] : []).concat([['features', 'Features'], ['history', 'History'], ['protein', 'Protein'], ['blast', 'BLAST']]);
     const paneEls = {};
     for (const id of isDna ? ['map', 'sequence'] : ['sequence']) { paneEls[id] = el('section', 'wb-pane'); paneEls[id].setAttribute('role', 'region'); }
     if (isDna) stage.append(paneEls.map, divider);
@@ -978,26 +978,19 @@
     }
 
     // ── digest tab ──
-    // Pick enzymes, see the fragments they make and a small gel of the result.
+    // Pick enzymes and see the fragments they make. The picture of the gel is drawn in one place only, the Simulate Gel tool:
+    // "Show on gel" puts this digest in a lane there.
     const dgPane = paneEls.digest;
-    let dgGel = null;
     if (isDna) {
       dgPane.innerHTML =
         '<div class="wb-bar dg-bar">' + V.enzymeChipsHtml('data-dg="enzymes"', state.digest.enzymes.join(' ')) + '</div>' +
         '<div class="wb-bar dg-opts"><label class="wb-check"><input type="checkbox" data-dg="partial"> Partial digest</label>' +
-        '<label class="wb-check"><input type="checkbox" data-dg="singles"> Also show each enzyme alone</label>' +
-        '<label class="wb-check">Ladder <select class="wb-select" data-dg="ladder"></select></label>' +
-        '<label class="wb-check">Gel <select class="wb-select" data-dg="percent"></select></label>' +
-        '<button type="button" data-dg="send">Add to Gel tab</button><button type="button" data-dg="save">Save picture</button></div>' +
+        '<label class="wb-check"><input type="checkbox" data-dg="singles"> Also put each enzyme alone on the gel</label>' +
+        '<button type="button" class="primary" data-dg="send" title="Open Simulate Gel with this digest in a lane">Show on gel</button></div>' +
         '<div class="dg-notes" aria-live="polite"></div>' +
-        '<div class="dg-body"><div class="dg-table wb-table-wrap"></div><div class="dg-gel"></div></div>';
+        '<div class="dg-body"><div class="dg-table wb-table-wrap"></div></div>';
       const chipBox = dgPane.querySelector('[data-chips]'), dgNotes = dgPane.querySelector('.dg-notes');
       const dgTable = dgPane.querySelector('.dg-table');
-      dgGel = V.createGelCanvas(dgPane.querySelector('.dg-gel'));
-      const ladderSel = dgPane.querySelector('[data-dg=ladder]'), pctSel = dgPane.querySelector('[data-dg=percent]');
-      for (const l of gelLib.LADDERS) ladderSel.appendChild(new Option(l.name, l.id));
-      for (const g of gelLib.GELS) pctSel.appendChild(new Option(g.percent + '%', String(g.percent)));
-      ladderSel.value = state.digest.ladder; pctSel.value = String(state.digest.percent);
 
       // one shared list of enzyme names for every enzyme box in the app
       if (!document.getElementById('cb-enzymes')) {
@@ -1025,23 +1018,14 @@
         }
         dgTable.innerHTML = h + '</tbody></table><div class="wb-total">' + r.fragments.length + ' fragment' + (r.fragments.length === 1 ? '' : 's') + (d.partial ? '' : ' · total ' + fmtNum(total) + ' bp') + '</div>';
         dgPane._result = r;
-        // the gel: the ladder, the digest, and optionally each enzyme alone
-        const lanes = [{ label: gelLib.ladderById(d.ladder).name + ' ladder', kind: 'ladder', bands: gelLib.ladderLane(gelLib.ladderById(d.ladder)) }];
-        if (d.enzymes.length) lanes.push(sampleLane(doc.name + ' · ' + d.enzymes.join(' + ') + (d.partial ? ' (partial)' : ''), r.fragments.map(f => ({ size: f.length }))));
-        if (d.singles && d.enzymes.length > 1) for (const nm of d.enzymes) lanes.push(sampleLane(doc.name + ' · ' + nm + ' alone', digestLib.digest(doc, [nm], Object.assign({ partial: d.partial }, methOpts())).fragments.map(f => ({ size: f.length }))));
-        dgGel.setGel({ lanes, percent: d.percent, stain: d.stain, ladderLabels: true });
       }
-      function sampleLane(label, items) { return { label, kind: 'sample', bands: gelLib.withIntensity(gelLib.mergeBands(items)) }; }
       dgRender = renderDigest;
 
       dgPane.addEventListener('click', e => {
         const a = e.target.dataset && e.target.dataset.dg;
-        if (a === 'save') {
+        if (a === 'send') {
           if (!state.digest.enzymes.length) { notify('Add at least one enzyme first.'); return; }
-          dgGel.toPng().then(bytes => (options && options.saveImage ? options.saveImage(doc.name + '-digest', bytes) : null)).then(r => { if (r) notify('Saved ' + (r.name || 'the gel picture') + '.', true); }, err => notify(err.message));
-        } else if (a === 'send') {
-          if (!state.digest.enzymes.length) { notify('Add at least one enzyme first.'); return; }
-          if (options && options.onSendToGel) options.onSendToGel({ docName: doc.name, enzymes: state.digest.enzymes.slice(), partial: state.digest.partial });
+          if (options && options.onSendToGel) options.onSendToGel({ docName: doc.name, enzymes: state.digest.enzymes.slice(), partial: state.digest.partial, singles: state.digest.singles, src: 'dock' });
         } else {
           const row = e.target.closest('tr[data-frag]');
           const f = row && dgPane._result.fragments.find(x => x.id === Number(row.dataset.frag));
@@ -1053,8 +1037,6 @@
         if (a === 'enzymes') state.digest.enzymes = e.target.value.split(/\s+/).filter(Boolean);
         else if (a === 'partial') state.digest.partial = e.target.checked;
         else if (a === 'singles') state.digest.singles = e.target.checked;
-        else if (a === 'ladder') state.digest.ladder = e.target.value;
-        else if (a === 'percent') state.digest.percent = Number(e.target.value);
         else return;
         renderDigest();
       });
@@ -1158,6 +1140,7 @@
         replaceFeature: (id, feats) => commitFeatures(doc.features.filter(f => f.id !== id).concat(feats)),
         openDoc: d => { if (options && options.onOpenDoc) options.onOpenDoc(d); },
         recordRun: (run, quiet) => (options && options.recordRun ? options.recordRun(run, quiet) : false), version: () => (options && options.version ? options.version() : 'unknown'),
+        openCloning: m => { if (options && options.onOpenCloningMethod) options.onOpenCloningMethod(m); },
         sendSizes: x => { if (options && options.onSendSizesToGel) options.onSendSizesToGel(x); },
         notify: msg => notify(msg), store: root.CloneBio.libraryStore
       });
@@ -1390,7 +1373,7 @@
       addAligned,
       getDigestSetup: () => ({ enzymes: state.digest.enzymes.slice(), partial: state.digest.partial }),
       showTab,
-      destroy() { map && map.destroy(); sv.destroy(); if (dgGel) dgGel.destroy(); if (ppane) ppane.destroy(); blast.destroy(); proteinPane.destroy(); stopSettings(); container.remove(); }
+      destroy() { map && map.destroy(); sv.destroy(); if (ppane) ppane.destroy(); blast.destroy(); proteinPane.destroy(); stopSettings(); container.remove(); }
     };
     return api;
   }

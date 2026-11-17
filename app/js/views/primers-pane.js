@@ -170,7 +170,7 @@
         field('Forward primer', '<input class="mono" data-d="fwdTail" value="' + esc(d.fwdTail) + '" placeholder="e.g. GGTCTC" spellcheck="false">') +
         field('Reverse primer', '<input class="mono" data-d="revTail" value="' + esc(d.revTail) + '" placeholder="e.g. GGTCTC" spellcheck="false">') +
         '</div><p class="pp-field-help">Tails are extra bases that do not pair, such as an enzyme site. The pairing part always ends at the primer\'s 3′ end.</p></div></div>' +
-        '<div class="pp-go"><button type="button" class="primary" data-act="design">Design primers</button></div>' +
+        '<div class="pp-go"><button type="button" class="primary" data-act="design">Design primers</button>' + (api.openCloning ? ' <button type="button" data-act="more-design" title="Product size, masked regions and variant positions">More options in Cloning wizards…</button>' : '') + '</div>' +
         '<div class="pp-pairs"></div></div>';
       body.innerHTML = h;
       renderPairs();
@@ -215,7 +215,7 @@
           '<div class="pp-form pp-opts"><label>New bases <input class="wb-search mono" data-m="replacement" value="' + esc(f.replacement) + '" placeholder="e.g. GCC (empty = delete)"></label>' +
           '<label>Style <select class="wb-select" data-m="mode"><option value="back-to-back"' + (f.mode === 'back-to-back' ? ' selected' : '') + '>Back to back, non-overlapping (Q5-style)</option><option value="overlap"' + (f.mode === 'overlap' ? ' selected' : '') + '>Overlapping pair (QuikChange-style)</option></select></label>' +
           '<label>Target Tm <input type="number" step="0.5" data-d="targetTm" value="' + state.design.targetTm + '"> °C</label>' +
-          '<button type="button" class="primary" data-act="mut-design"' + (r ? '' : ' disabled') + '>Design primers</button></div><div class="pp-mut"></div>';
+          '<button type="button" class="primary" data-act="mut-design"' + (r ? '' : ' disabled') + '>Design primers</button>' + (api.openCloning ? '<button type="button" data-act="more-mut" title="Ranks the methods, handles deletions in linear DNA and saturation mutagenesis">More options in Cloning wizards…</button>' : '') + '</div><div class="pp-mut"></div>';
       }
       body.innerHTML = h + '</div>';
       renderMutResult();
@@ -430,6 +430,8 @@
       if (!act) return;
       const row = t.closest('tr, .pp-pair, .pp-card'), d = doc();
       if (act === 'new-primer') openPrimerDialog({ mode: 'new' });
+      else if (act === 'more-design') api.openCloning('primers');
+      else if (act === 'more-mut') api.openCloning('mutagenesis');
       else if (act === 'view-primer') { const p = PL.primersOf(d).find(x => x.key === row.dataset.key); if (p) openPrimerDialog({ mode: 'view', primer: p }); }
       else if (act === 'add-extra') {
         const inputs = body.querySelectorAll('[data-f=xname], [data-f=xseq]');

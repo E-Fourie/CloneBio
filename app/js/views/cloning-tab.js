@@ -256,7 +256,7 @@
           '<div class="cl-actions"><button type="button" class="primary" data-run="1">Design primers</button></div>';
       }
       if (m === 'primers') {
-        return help('Primers for a region of a sequence. The product must contain the target. Masks are regions no primer may touch (for example repeats); variants are positions that differ between individuals, kept out of the last ' + 5 + ' bases of each primer. Give them as numbers or ranges from 1, e.g. 120-140, 300.') +
+        return help('Primers for a region of a sequence. The product must contain the target. Masks are regions no primer may touch (for example repeats); variants are positions that differ between individuals, kept out of the last ' + 5 + ' bases of each primer. Give them as numbers or ranges from 1, e.g. 120-140, 300. To put a pair on the sequence as annotations, use the Design tab of its Primers tab.') +
           '<div class="cl-grid"><label>Template' + seqSelect('data-n="tab"', s.tab, true) + '</label>' + inp('from', 'Target from base', s.from, ' type="number" min="1"') + inp('to', 'to base', s.to, ' type="number" min="1"') +
           inp('pmin', 'Product at least (bp)', s.pmin, ' type="number" min="30"') + inp('pmax', 'Product at most (bp)', s.pmax, ' type="number" min="30"') + inp('tmopt', 'Primer Tm (°C)', s.tmopt, ' type="number" step="any"') +
           inp('masks', 'Masked regions', s.masks) + inp('variants', 'Variant positions', s.variants) + '<label class="wb-check"><input type="checkbox" data-n="soft"' + (s.soft ? ' checked' : '') + '> treat lower-case bases as masked</label></div>' +
@@ -267,6 +267,7 @@
         '<div class="cl-actions"><button type="button" class="primary" data-run="1">Find enzymes</button></div>';
     }
     const primerTable = ps => '<table class="wb-table cl-table"><thead><tr><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Length</th><th>Tm (pairing part)</th><th>Role</th></tr></thead><tbody>' + ps.map(p => '<tr><td>' + esc(p.name) + '</td><td class="mono">' + esc(p.seq) + '</td><td>' + p.length + '</td><td>' + (isFinite(p.tm) ? p.tm.toFixed(1) + ' °C' : '') + '</td><td>' + esc(p.role) + '</td></tr>').join('') + '</tbody></table>';
+    let diagLast = null;       // the sequences and enzyme sets behind the table on screen, for its Show on gel buttons
     function designRun(m) {
       const s = D()[m], cnd = CB.thermo.loadConditions(CB.libraryStore), t = byTab(s.tab, null, []);
       if (m === 'library') return '';
@@ -299,7 +300,8 @@
       const alts = [s.alt1, s.alt2].map(id => byTab(id, null, [])).filter(x => x && String(x.tabId) !== String(t.tabId));
       const r = CB.diagnostic.designDigest({ name: t.name, doc }, alts.map(a => ({ name: a.name, doc: a.doc })), {});
       if (!r.length) return notes(['No enzyme in the usual list cuts ' + t.name + ' one to four times.']);
-      return '<h3>Enzymes to try</h3><table class="wb-table cl-table"><thead><tr><th>Enzymes</th><th>Right clone (bp)</th>' + alts.map(a => '<th>' + esc(a.name) + '</th>').join('') + '<th>Notes</th></tr></thead><tbody>' + r.map(x => '<tr><td>' + esc(x.enzymes.join(' + ')) + '</td><td>' + x.expected.join(', ') + '</td>' + x.distinguishes.map(d => '<td>' + d.pattern.join(', ') + (d.distinct ? '' : ' <span class="wb-flag">same</span>') + '</td>').join('') + '<td>' + esc(x.notes.join('; ')) + '</td></tr>').join('') + '</tbody></table><p class="cl-help">Sizes are fragment lengths in bp. Two fragments within 10% of each other would run as one band. Methylation is not applied.</p>';
+      diagLast = { t, alts, r };
+      return '<h3>Enzymes to try</h3><table class="wb-table cl-table"><thead><tr><th>Enzymes</th><th>Right clone (bp)</th>' + alts.map(a => '<th>' + esc(a.name) + '</th>').join('') + '<th>Notes</th><th></th></tr></thead><tbody>' + r.map((x, i) => '<tr><td>' + esc(x.enzymes.join(' + ')) + '</td><td>' + x.expected.join(', ') + '</td>' + x.distinguishes.map(d => '<td>' + d.pattern.join(', ') + (d.distinct ? '' : ' <span class="wb-flag">same</span>') + '</td>').join('') + '<td>' + esc(x.notes.join('; ')) + '</td><td>' + (options.onShowOnGel ? '<button type="button" data-gel="' + i + '" title="Open Simulate Gel with these enzymes on the expected product and each wrong one">Show on gel</button>' : '') + '</td></tr>').join('') + '</tbody></table><p class="cl-help">Sizes are fragment lengths in bp. The gel is drawn in Simulate Gel. Two fragments within 10% of each other would run as one band. Methylation is not applied.</p>';
     }
 
     function fixDefaults() {
@@ -522,6 +524,13 @@
       else if (t.dataset.delPart) { state.golden.parts.splice(Number(t.dataset.delPart), 1); draw(true); }
       else if (t.dataset.addPiece) { state.overlap.pieces.push({ tabId: valid('', state.overlap.pieces.length), from: '', to: '', flip: false, mode: 'pcr', enzymes: '' }); draw(true); }
       else if (t.dataset.delPiece) { state.overlap.pieces.splice(Number(t.dataset.delPiece), 1); draw(true); }
+      else if (t.dataset.gel != null && diagLast && options.onShowOnGel) {
+        const row = diagLast.r[Number(t.dataset.gel)];
+        if (row) {
+          const seqs = [diagLast.t].concat(diagLast.alts);
+          options.onShowOnGel(seqs.map(x => ({ tabId: x.tabId, enzymes: row.enzymes.slice(), label: x.name + ' · ' + row.enzymes.join(' + ') })));
+        }
+      }
       else if (t.dataset.record) recordNow(false).then(ok => { if (!ok && options.notify) options.notify('The run was not recorded.'); });
       else if (t.dataset.open != null && result) { const d = result.products[Number(t.dataset.open)]; if (d) { recordNow(true); options.openDoc(d); } }
     }
