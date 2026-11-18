@@ -6,7 +6,7 @@
 //   clonebio.parse.sequence(name, textOrBytes) / .gtf / .bed / .vcf / .fastq
 //   clonebio.dna.reverseComplement / .translate / .gcFraction
 //   clonebio.digest.run(doc, enzymeNames, opts)       clonebio.thermo.tm(sequence, conditions)
-//   clonebio.stats.*   clonebio.plate.*   clonebio.curves.*   clonebio.image.*   clonebio.reads.*   clonebio.inventory.*
+//   clonebio.stats.*   clonebio.image.*   clonebio.reads.*   clonebio.inventory.*
 //   clonebio.describe() -> { apiVersion, namespaces: { name: { fn: declaredLength } } }       the surface, as a snapshot test reads it
 //
 // Read-mostly means: every function returns new values and changes nothing it was given, and none of them touches a file, the clock or the network. Functions take
@@ -15,7 +15,7 @@
 // declared length changes only with a new apiVersion.
 (/** @param {any} root @param {Function} factory */ function (root, factory) {
   const load = (/** @type {string} */ n) => ((typeof module === 'object' && module.exports) ? require('./' + n + '.js') : root.CloneBio[n]);
-  const api = factory(['formats', 'dna', 'digest', 'thermo', 'readers', 'cellstats', 'repstats', 'plate', 'assays', 'curves', 'imagecal', 'fastqreport', 'inventory'].reduce((/** @type {any} */ m, n) => { m[n] = load(n); return m; }, {}));
+  const api = factory(['formats', 'dna', 'digest', 'thermo', 'readers', 'cellstats', 'repstats', 'imagecal', 'fastqreport', 'inventory'].reduce((/** @type {any} */ m, n) => { m[n] = load(n); return m; }, {}));
   if (typeof module === 'object' && module.exports) module.exports = api;
   // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).scripting = api;
@@ -71,20 +71,6 @@
       viability: [(/** @type {any} */ input) => M.cellstats.viability(input), 1],
       cfu: [(/** @type {any} */ input) => M.cellstats.cfu(input), 1],
       sizeDistribution: [(/** @type {number[]} */ d, /** @type {any} */ o) => M.cellstats.sizeDistribution(d, o), 2]
-    };
-    t.plate = {
-      parsePlateText: [(/** @type {string} */ text, /** @type {any} */ o) => M.plate.parsePlateText(text, o), 2],
-      parseQpcrText: [(/** @type {string} */ text, /** @type {any} */ o) => M.plate.parseQpcrText(text, o), 2],
-      qpcrGroups: [(/** @type {any[]} */ rows) => M.plate.qpcrGroups(rows), 1],
-      wells: [(/** @type {number} */ fmt) => M.plate.wells(fmt), 1],
-      range: [(/** @type {string} */ spec, /** @type {number} */ fmt) => M.plate.range(spec, fmt), 2],
-      templates: [() => M.assays.list(), 0]
-    };
-    t.curves = {
-      fit: [(/** @type {string} */ model, /** @type {any[]} */ pts) => M.curves.fit(model, pts), 2],
-      predict: [(/** @type {any} */ fit, /** @type {number} */ x) => M.curves.predict(fit, x), 2],
-      inverse: [(/** @type {any} */ fit, /** @type {number} */ y) => M.curves.inverse(fit, y), 2],
-      quantify: [(/** @type {any} */ o) => M.curves.quantify(o), 1]
     };
     t.image = {
       readCalibration: [(/** @type {any} */ bytes) => M.imagecal.readCalibration(bytes), 1],

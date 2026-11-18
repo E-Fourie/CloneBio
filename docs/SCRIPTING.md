@@ -93,40 +93,6 @@ Every failure is an `Error` with a string `code` (for example `BAD_ARGUMENT`, `N
 ### `stats.sizeDistribution`
 `stats.sizeDistribution(diametersPx, { umPerPixel, binWidth })` describes sizes: `{ n, unit, mean, median, sd, min, max, binWidth, bins }`. The unit is micrometres only when `umPerPixel` is given.
 
-## plate
-
-### `plate.parsePlateText`
-`plate.parsePlateText(text, options)` reads a plate-reader export, as a grid or as a list with a well column: `{ layout, format, preamble, values, wells, flags, plates }`. Over-range markers and empty cells are `null` and listed in `flags`. An unknown layout or header throws (`UNKNOWN_LAYOUT`, `UNKNOWN_HEADER`) with the headers found and the headers accepted; it never guesses.
-
-### `plate.parseQpcrText`
-`plate.parseQpcrText(text, options)` reads a table of wells with a quantification-cycle column: `{ preamble, columns, rows }`, each row `{ well, sample, target, cq, undetermined }`. "Undetermined" is `cq: null`, never 0 or 40. An unknown header row throws `UNKNOWN_HEADER`.
-
-### `plate.qpcrGroups`
-`plate.qpcrGroups(rows)` groups the rows by sample and target and summarises each (through `stats.summarise`), saying how many replicates were undetermined.
-
-### `plate.wells`
-`plate.wells(96 or 384)` lists every well name, row by row.
-
-### `plate.range`
-`plate.range('A1:B3,H12', format)` lists the wells in a rectangle or a comma list, in row order.
-
-### `plate.templates`
-`plate.templates()` returns the assay templates (ELISA, Bradford, BCA) as editable copies. All are `UNVERIFIED` generic starting points.
-
-## curves
-
-### `curves.fit`
-`curves.fit(model, points)` fits `'linear'`, `'quadratic'`, `'4pl'` or `'5pl'` to `[{ x, y }]` and returns `{ model, params, rss, r2, n, form, xRange, yRange, leftOut, converged }`, or `{ error }` when there are too few points. The logistic forms are `y = d + (a - d) / (1 + (x / c)^b)` and, with an asymmetry g, `y = d + (a - d) / (1 + (x / c)^b)^g`.
-
-### `curves.predict`
-`curves.predict(fit, x)` is the fitted curve's y at x.
-
-### `curves.inverse`
-`curves.inverse(fit, y)` is the x that reads y: `{ x, outside, reason }`. `outside` is true beyond the standards; beyond an asymptote `x` is `null`.
-
-### `curves.quantify`
-`curves.quantify({ model, standards, samples, blank })` subtracts the blank (the mean of the blank wells, said in `notes`), fits the standards `[{ conc, signal }]` and reads each sample `{ name, values, dilution }`: `{ fit, blank, rows, notes }`.
-
 ## image
 
 ### `image.readCalibration`

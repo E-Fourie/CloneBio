@@ -68,9 +68,3 @@ test('G11.6 the pseudo-locale keeps placeholders, grows the text, wraps it, and 
   assert.deepStrictEqual(I.lint(en, { messages: { 'num.invalid': 'x' } }).slice(0, 1), ['placeholders differ: num.invalid']);
   assert.ok(I.lint(en, { messages: {} }).every(x => x.startsWith('missing')));
 });
-test('G11.8 a plate file with a decimal comma is read in a tab-separated file as well as a semicolon-separated one', () => {
-  const P = require('../app/js/core/plate.js');
-  const r = P.parsePlateText('Well\tOD\nA1\t0,25\nA2\t1,5\n');
-  assert.strictEqual(r.values.A1, 0.25); assert.strictEqual(r.values.A2, 1.5);
-  const s = P.parsePlateText('Well;OD\nA1;0,25\n'); assert.strictEqual(s.values.A1, 0.25);
-});

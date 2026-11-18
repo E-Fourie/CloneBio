@@ -217,7 +217,7 @@ function buildMenu() {
           return here.map(p => ({ label: path.basename(p), sublabel: path.dirname(p), click: () => deliver([p]) })).concat([{ type: 'separator' }, { label: 'Clear Menu', click: clearRecent }]);
         })() },
         { type: 'separator' },
-        item('Save', 'save', 'CmdOrCtrl+S'),
+        item('Save', 'save', 'CmdOrCtrl+Alt+S'),
         item('Save As…', 'save-as', 'CmdOrCtrl+Shift+S'),
         item('Export as FASTA…', 'export-fasta'),
         item('Save Map as PNG…', 'save-map-png'),
@@ -274,7 +274,6 @@ function buildMenu() {
         item('Simulate Gel', 'new-gel', 'CmdOrCtrl+Shift+G'),
         item('Gel Image Editor', 'new-gelimage'),
         item('Cell Counter', 'new-cellcount'),
-        item('Plate', 'new-plate'),
         { label: 'Cloning Wizards', submenu: [
           item('Restriction cloning', 'cloning-restriction', 'CmdOrCtrl+Shift+K'),
           item('Golden Gate', 'cloning-golden'),
@@ -297,7 +296,8 @@ function buildMenu() {
         item('Next Tab', 'next-tab', 'Ctrl+PageDown', { visible: false }),
         item('Previous Tab', 'prev-tab', 'Ctrl+PageUp', { visible: false }),
         item('Command Box…', 'palette', 'CmdOrCtrl+K'),
-        item('Show or Hide Sidebar', 'toggle-sidebar', 'CmdOrCtrl+B'),
+        item('Show or Hide Sidebar', 'toggle-sidebar', 'CmdOrCtrl+S'),
+        item('Show or Hide Sidebar', 'toggle-sidebar', 'CmdOrCtrl+B', { visible: false }),
         item('New Bench', 'new-bench'),
         { type: 'separator' },
         { label: 'Go to Tab', submenu: tabItems },

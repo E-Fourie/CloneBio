@@ -31,20 +31,6 @@
       "cfu": 1,
       "sizeDistribution": 2
     },
-    "plate": {
-      "parsePlateText": 2,
-      "parseQpcrText": 2,
-      "qpcrGroups": 1,
-      "wells": 1,
-      "range": 2,
-      "templates": 0
-    },
-    "curves": {
-      "fit": 2,
-      "predict": 2,
-      "inverse": 2,
-      "quantify": 1
-    },
     "image": {
       "readCalibration": 1,
       "fromKnownLength": 3,

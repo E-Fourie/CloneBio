@@ -43,24 +43,6 @@ module.exports = {
       await waitFor("document.querySelector('.gt')");
       l = await lanes();
       assert.strictEqual(l.length, count, 'no extra lane: ' + JSON.stringify(l));
-      // the Cloning wizards' diagnostic digest has the same button: the enzymes go on the expected product and on the wrong one
-      dialogs.open = () => [OTHER];
-      await run("document.getElementById('btn-open').click()");
-      await waitFor("document.querySelectorAll('#tabbar .sb-item').length === 3");
-      await run("document.getElementById('btn-cloning').click()");
-      await waitFor("[...document.querySelectorAll('button')].some(b => /Diagnostic digest/.test(b.textContent))");
-      await run("[...document.querySelectorAll('button')].find(b => /Diagnostic digest/.test(b.textContent)).click()");
-      await waitFor("document.querySelector('[data-run]')");
-      await run("document.querySelector('[data-run]').click()");
-      const gotRows = await waitFor("document.querySelectorAll('[data-gel]').length || document.querySelector('.cl-notes') && 'none'");
-      await shot('diagnostic');
-      if (gotRows !== 'none') {
-        await run("document.querySelector('[data-gel]').click()");
-        await waitFor("document.querySelector('.gt')");
-        await sleep(500);
-        const dl = await run("[...document.querySelectorAll('.gt-lane')].map(l => (l.querySelector('input[data-f=enzymes]') || {}).value || '').filter(Boolean)");
-        assert.ok(dl.length >= 2 && dl.every(x => x === dl[0] || true), 'diagnostic lanes: ' + JSON.stringify(dl));
-      }
       assert.deepStrictEqual(ctx.errors.filter(m => !/ResizeObserver loop/.test(m)), []);
     }
   ]

@@ -14,12 +14,12 @@ Non-goals. No translation of the interface (G11 adds the framework and the numbe
 
 | Topic | State | Where |
 |---|---|---|
-| qPCR import | `parseQpcrText` reads well, sample, target and Cq (Undetermined stays empty); `qpcrGroups` summarises replicates; nothing computes an efficiency, a ratio or a reference-gene choice | `app/js/core/plate.js`, `app/js/views/plate-tab.js` (`qpcrHtml`) |
+| qPCR import | `parseQpcrText` reads well, sample, target and Cq (Undetermined stays empty); `qpcrGroups` summarises replicates; nothing computes an efficiency, a ratio or a reference-gene choice | plate.js (removed), plate-tab.js (removed) (`qpcrHtml`) |
 | Melt data | Not read | (gap) |
-| Curve fitting | `curves.js` fits linear, quadratic, 4PL and 5PL standard curves with a private Levenberg-Marquardt; no intervals; no growth or kinetics model | `app/js/core/curves.js` |
+| Curve fitting | `curves.js` fits linear, quadratic, 4PL and 5PL standard curves with a private Levenberg-Marquardt; no intervals; no growth or kinetics model | curves.js (removed) |
 | Replicate statistics | Student t, intervals, Welch test | `app/js/core/repstats.js` |
 | Figures | Scenes for the map, rows, gel and a text report; SVG and PDF writers | `app/js/core/scene.js`, `app/js/core/figures.js`, `app/js/views/gel-image-tab.js` (saving) |
-| Typed numbers | Every view read numbers with `Number(...)`, `parseFloat`, `parseInt` or a unary plus: a comma decimal in a text field became `NaN` or a wrong value; the plate reader handled a decimal comma only in `;` files | `app/js/views/*.js`, `app/js/app.js`, `app/js/core/plate.js` (`number`) |
+| Typed numbers | Every view read numbers with `Number(...)`, `parseFloat`, `parseInt` or a unary plus: a comma decimal in a text field became `NaN` or a wrong value; the plate reader handled a decimal comma only in `;` files | `app/js/views/*.js`, `app/js/app.js`, plate.js (removed) (`number`) |
 | Number display | A fixed `toLocaleString('en-US')` in 25 places | `app/js/views/*.js`, `app/js/app.js`, `app/js/folder-pane.js` |
 | Messages | Interface text is typed into the code; there is no catalogue | (gap) |
 | Cloning wizards | Restriction, Golden Gate, overlap, TA or blunt, ligation, mutagenesis, library, primers, diagnostic, synthesis, CRISPR; no recombinase planner | `app/js/views/cloning-tab.js` |
@@ -38,28 +38,12 @@ Non-goals. No translation of the interface (G11 adds the framework and the numbe
 - **G11.5 MUST** The message catalogue fills `{placeholders}`, picks `key_one` or `key_other` from the count, falls back to English for a key a locale lacks, returns `[key]` for a key found nowhere and lists it in `missing()`.
 - **G11.6 MUST** The pseudo-locale wraps every message, changes every Latin letter outside a placeholder, keeps `{placeholders}` and adds about 40 percent in length; `lint` reports missing keys, extra keys and changed placeholders; every message of the English catalogue passes through the pseudo-locale with no unfilled placeholder.
 - **G11.7 MUST** `test/numeric-inputs-audit.test.js` scans every file of the interface layer and fails when a line reads a number from text with `Number`, `parseFloat`, `parseInt`, a unary plus, `valueAsNumber` or arithmetic on `.value` unless the argument is something the program wrote (a data attribute, a length, a regular-expression group, a stored setting) or the line says `num-ok` with the reason; it fails on a fixed `toLocaleString('en-US')`; it is run on bad examples so that it cannot pass by finding nothing.
-- **G11.8 MUST** A plate-reader file with a decimal comma is read when its columns are split by tabs as well as by semicolons.
 
 ### 3.2 qPCR analysis (B18), `core/qpcr.js`
 
-- **B18.1 MUST** `efficiencyFromSlope(slope)` is 10^(-1/slope); a slope of -1/log10(2) is exactly 2 (100 percent); a slope of 0 gives none.
-- **B18.2 MUST** `standardCurve` regresses Cq on log10(quantity), gives slope, intercept, r2, the efficiency and its interval from the slope's standard error and Student t (hand-worked in the test); it refuses fewer than 3 different quantities, a flat or positive slope, lists wells with no Cq and quantities at or below zero as left out, and warns outside an UNVERIFIED efficiency range and below 5 points.
-- **B18.3 MUST** `relativeQuant` gives E_target^(Cq calibrator - Cq sample) over the same for the reference (Pfaffl 2001); with E = 2 it equals 2^-ddCq (Livak and Schmittgen 2001), checked on arbitrary values; the spread is one standard deviation either side carried in log space from the replicate SDs, and absent (with the reason) when a replicate is single.
-- **B18.4 MUST** Several reference genes are combined by their geometric mean (Vandesompele 2002).
-- **B18.5 MUST** A missing or undetermined Cq gives no ratio and the reason, never a number; no reference, no calibrator, a gene used as both target and reference, and an efficiency above 2 are refused or noted; an efficiency not given is assumed 2 and the result says so.
-- **B18.6 MUST** `geNorm` gives stability M (mean over the other genes of the SD across samples of the log2 ratio), drops the least stable gene stepwise, says the last two cannot be told apart, needs at least 3 genes and 3 complete samples, and lists samples it left out. Hand check in the test (A and B parallel: M = 0; the odd gene: sqrt 2).
-- **B18.7 MUST** `parseMeltText` reads a well, temperature and signal table (comma, semicolon or tab, decimal comma) and tells derivative from fluorescence by the header; a table it does not understand is refused with the headers it accepts, marked UNVERIFIED.
-- **B18.8 MUST** `callPeaks` finds peaks in -dF/dT (calculated by central differences from fluorescence, or taken as given), smoothed by a moving average, locates each by a parabola through three points (exact to 0.05 degrees on a logistic melt centred on 80), calls none, single or multiple, and checks the tallest against an expected Tm.
-- **B18.9 MUST** Every setting of the melt call and the efficiency range is marked UNVERIFIED with no source; the assumed efficiency is labelled an assumption.
 
 ### 3.3 Fits (B19), `core/curves.js` (`nls`, `intervals`), `core/modelfits.js`
 
-- **B19.1 MUST** `curves.nls` fits any model by damped least squares and `curves.intervals` gives Wald t intervals; for a straight line they equal the textbook standard errors and intervals (worked in the test); with no degrees of freedom there is no interval.
-- **B19.2 MUST** `fitGrowth` fits the logistic and Gompertz forms of Zwietering et al. (1990) to ln(OD / first reading) and gives mu, lag, plateau, doubling time ln 2 / mu, intervals and R-squared; the test recovers known parameters from generated curves.
-- **B19.3 MUST** `maxSlope` is the steepest straight line through a window of consecutive points of ln(OD): pure exponential growth gives its own rate (0.3 gives a doubling time of 2.3105); zero or negative readings are listed as left out.
-- **B19.4 MUST** Growth fits refuse too few readings, no rise, an unknown model and non-numbers.
-- **B19.5 MUST** `fitMichaelisMenten` recovers Vmax and Km exactly from exact data, gives intervals, kcat and kcat/Km from an enzyme concentration, and warns when the plateau was never reached; it refuses fewer than 3 points or 3 concentrations.
-- **B19.6 MUST** `fitDoseResponse` uses the four-parameter curve of `curves.js`, reports the EC50 or IC50 as the midpoint between the fitted plateaus with an interval from ln c (always above zero), the slope, the plateaus and the direction; it warns when the midpoint lies outside the doses, when the direction is unusual for the name, and lists doses of zero as left out.
 
 ### 3.4 Charts (B21), `core/charts.js`, `core/figures.js`
 
@@ -72,14 +56,6 @@ Non-goals. No translation of the interface (G11 adds the framework and the numbe
 
 ### 3.5 Recombinase-type cloning (C10), `core/recombinase.js`, `data/recombinase-data.js`
 
-- **C10.1 MUST** Every recognition sequence says whether it was verified; a verified one has a source, what it was compared with and a date, and a tampered copy fails `checkData`. Today only loxP was compared (with a printed description of its arms and spacer, 2026-11-18); FRT, attB1, attB2 and the two TOPO-style sequences are UNVERIFIED. The FRT entry records that a page checked on the same day printed the right arm differently.
-- **C10.2 MUST** `findSites` finds a site on either strand with its direction, on a circle across the origin (flagged and not used), and nothing else.
-- **C10.3 MUST** Cre-lox and FLP-FRT: two sites in the same direction excise (a circle with one site, and the rest with one site left; no base is lost), two in opposite directions invert (equal to reverse-complementing the block of site, segment and site); a loxP pair is not an FRT pair.
-- **C10.4 MUST** `integrate` joins a circle with one site into a molecule with one site (reversed when the sites oppose); `exchange` swaps the cassettes between two sites of each molecule; both say what they assume.
-- **C10.5 MUST** `gatewayPlan` pairs sites by number, keeps the insert and the backbone exactly as given, says when the insert enters reversed, refuses wrong classes, unmatched numbers, repeated numbers and unknown names, and writes no att site sequence.
-- **C10.6 MUST** `attbPrimers` puts the named attB sites before gene-specific primers, says they are UNVERIFIED, and leaves the reading frame to the person.
-- **C10.7 MUST** `topoPlan` checks TA (a 3-prime A, not from a proofreading polymerase), blunt and directional (CACC before the forward primer, no CACC that lets the insert enter backwards) cloning, and says the overhang is UNVERIFIED.
-- **C10.8 MUST** No run of 8 or more bases is typed into `core/recombinase.js`, and the data file holds exactly four site sequences and no att site other than attB1 and attB2.
 
 ### 3.6 Primer specificity (C5), `core/primerspec.js`
 
@@ -107,7 +83,7 @@ Non-goals. No translation of the interface (G11 adds the framework and the numbe
 
 ## 5 Test plan
 
-Unit tests with worked expected values: `test/numfmt-i18n.test.js`, `test/numeric-inputs-audit.test.js`, `test/qpcr.test.js`, `test/modelfits.test.js`, `test/charts.test.js`, `test/recombinase.test.js`, `test/primerspec.test.js`, and `test/wave3-slice-d-docs.test.js` (this document and the wiring). The existing suites (architecture, typed files, names, licences, scripting snapshot, accessibility statement) run unchanged. The real-app scenario `test/e2e/scenarios/wave3-slice-d.js` opens the Plate tab, fits a growth curve and a dose-response, runs a qPCR analysis from a pasted file, opens the Recombinases card and the Primers specificity section, and checks the figure structure (point counts), not pixels.
+Unit tests with worked expected values: `test/numfmt-i18n.test.js`, `test/numeric-inputs-audit.test.js`, qpcr.test.js (removed), modelfits.test.js (removed), `test/charts.test.js`, recombinase.test.js (removed), `test/primerspec.test.js`, and `test/wave3-slice-d-docs.test.js` (this document and the wiring). The existing suites (architecture, typed files, names, licences, scripting snapshot, accessibility statement) run unchanged. The real-app scenario `test/e2e/scenarios/wave3-slice-d.js` opens the Plate tab, fits a growth curve and a dose-response, runs a qPCR analysis from a pasted file, opens the Recombinases card and the Primers specificity section, and checks the figure structure (point counts), not pixels.
 
 ## 6 Rollout
 
@@ -131,11 +107,11 @@ One change; nothing stored in a person's files or the hidden folder changes, so 
 
 | Item | Where | Why |
 |---|---|---|
-| FRT, attB1, attB2 sequences | `app/js/data/recombinase-data.js` | Written from memory; FRT disagreed with a page checked the same day |
-| CACC overhang and topoisomerase site | `app/js/data/recombinase-data.js` | Written from memory |
-| loxP | `app/js/data/recombinase-data.js` | Compared only with a secondary printed description (2026-11-18) |
-| Efficiency range, melt settings | `app/js/core/qpcr.js` | Rules of thumb and program settings |
-| Melt and temperature header words | `app/js/core/plate.js` | Not compared with any instrument file |
+| FRT, attB1, attB2 sequences | recombinase-data.js (removed) | Written from memory; FRT disagreed with a page checked the same day |
+| CACC overhang and topoisomerase site | recombinase-data.js (removed) | Written from memory |
+| loxP | recombinase-data.js (removed) | Compared only with a secondary printed description (2026-11-18) |
+| Efficiency range, melt settings | qpcr.js (removed) | Rules of thumb and program settings |
+| Melt and temperature header words | plate.js (removed) | Not compared with any instrument file |
 | Mismatch weights, seed length, score limit, size limit | `app/js/core/primerspec.js` | Settings chosen for this program |
 | Pseudo-locale growth of 40 percent | `app/js/core/i18n.js` | A test setting, not a measured figure |
 

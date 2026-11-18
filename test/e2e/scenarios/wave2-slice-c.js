@@ -1,5 +1,4 @@
-// Wave 2 slice C in the real window: the inventory of a folder (read from the files, location kept in the file), the Plate tool (a plate-reader grid, a template, a
-// fitted standard curve and a concentration read off it, the biological-or-technical question), and the Cell Counter's viability and colony sections.
+// Wave 2 slice C in the real window: the inventory of a folder (read from the files, location kept in the file), and the Cell Counter's viability and colony sections.
 const fs = require('node:fs');
 const path = require('node:path');
 const F = require('../../../app/js/core/formats.js');
@@ -18,16 +17,6 @@ function abifBytes() {
 const feat = (type, name, from, to) => ({ id: 1, type, name, strand: 1, locations: [{ from, to, strand: 1 }], qualifiers: {}, color: null });
 const withLocation = F.writeGenBank(F.makeDoc({ name: 'pStored', seq: 'ATGAAACCCGGGTTTTAA', circular: true, features: [feat('CDS', 'bla', 0, 18)], meta: { definition: 'plasmid in the freezer', source: { qualifiers: { clonebio_location: ['Freezer 2, box 4, B3'] }, location: '1..18', whole: true } } }));
 const plain = F.writeGenBank(F.makeDoc({ name: 'pPlain', seq: 'ATGGCCATTGTAATGGGCCGCTGA', circular: false, features: [feat('promoter', 'T7 promoter', 0, 10)], meta: { definition: 'no location' } }));
-
-// a BCA-style plate: the template puts nine standards (2 replicates) in A1:H2 and A3:A4; signal = 0.05 + 0.0004 x concentration; a sample of 600 in E5:E6
-const BCA = [2000, 1500, 1000, 750, 500, 250, 125, 25, 0];
-function plateText() {
-  const v = {};
-  BCA.forEach((c, i) => { const r = i % 8, b = Math.floor(i / 8); for (let k = 0; k < 2; k++) v[String.fromCharCode(65 + r) + (b * 2 + k + 1)] = 0.05 + 0.0004 * c; });
-  v.E5 = v.E6 = 0.05 + 0.0004 * 600;
-  const rows = ['', ...Array.from({ length: 12 }, (_, i) => i + 1)].join(',') + '\n';
-  return 'Instrument export\n' + rows + 'ABCDEFGH'.split('').map(L => L + ',' + Array.from({ length: 12 }, (_, i) => { const w = v[L + (i + 1)]; return w === undefined ? '' : Number(w.toFixed(6)); }).join(',')).join('\n') + '\n';
-}
 
 module.exports = {
   setup({ base }) {
@@ -77,35 +66,6 @@ module.exports = {
       // 18 bp x 650 g/mol = 11,700 g/mol: 1 pmol is 11.7 ng, so 1170 ng is 100 pmol
       assert.match(await run("document.querySelector('[data-side=cardtext]').textContent"), /1170 ng of pStored \(18 bp\) is 100 pmol/);
       assert.match(await run("document.querySelector('[data-side=cardtext]').textContent"), /One picomole of this construct weighs 11\.7 ng/);
-
-      // ── the Plate tool ──
-      await run("document.getElementById('btn-plate').click()");
-      await waitFor("!!document.querySelector('.pl')");
-      const text = plateText();
-      await run(`(() => { const input = document.querySelector('.pl [data-f=file]'); const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(text)}], 'bca.csv', { type: 'text/csv' })); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-      await waitFor("document.querySelector('.pl .pl-grid') && /bca\\.csv: grid of 96 wells/.test(document.querySelector('.pl').textContent)");
-      assert.match(await run("document.querySelector('.pl .cl-note').textContent"), /bca\.csv: grid of 96 wells/);
-      assert.match(await run("document.querySelector('.pl').textContent"), /Instrument export/, 'lines before the data are shown, not dropped');
-      // the template lays out the standards, UNVERIFIED and editable
-      await run("(() => { const s = document.querySelector('.pl [data-f=template]'); s.value = 'bca'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
-      await waitFor("/UNVERIFIED/.test(document.querySelector('.pl').textContent)");
-      assert.match(await run("document.querySelector('.pl').textContent"), /Generic starting point/);
-      // the sample wells
-      await run("(() => { const q = n => document.querySelector('.pl [data-f=' + n + ']'); q('wells').value = 'E5:E6'; q('role').value = 'sample'; q('sample').value = 'unk'; document.querySelector('.pl [data-act=assign]').click(); })()");
-      await run("document.querySelector('.pl [data-act=fit]').click()");
-      await waitFor("document.querySelector('.pl .cl-product')");
-      const out = await run("document.querySelector('.pl .cl-product').textContent");
-      assert.match(out, /y = a0 \+ a1 x/); assert.match(out, /R² = 1/); assert.match(out, /blank \(mean of 2 wells, 0\.05\) was subtracted/);
-      const sample = await run("[...document.querySelectorAll('.pl .cl-product tbody tr')].map(tr => [...tr.children].map(td => td.textContent))");
-      assert.strictEqual(sample[0][0], 'unk'); assert.strictEqual(Number(sample[0][3]), 600, 'the sample reads 600');
-      // replicates: no statistic until biological or technical is chosen
-      assert.match(await run("document.querySelector('.pl').textContent"), /Choose biological or technical above/);
-      await run("(() => { const s = document.querySelector('.pl [data-f=kind]'); s.value = 'technical'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
-      await waitFor("/must not be read as an interval for a biological effect/.test(document.querySelector('.pl').textContent)");
-      // a file the program does not know is refused loudly
-      await run(`(() => { const input = document.querySelector('.pl [data-f=file]'); const dt = new DataTransfer(); dt.items.add(new File(['nothing,useful\\n1,2\\n'], 'x.csv')); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-      await waitFor("document.querySelector('.pl .bl-error')");
-      assert.match(await run("document.querySelector('.pl .bl-error').textContent"), /x\.csv: .*(accepted|expected)/i);
 
       // ── editing a base call in the trace view, with the change log (Q6.4 ) ──
       const tv = await run(`(() => {

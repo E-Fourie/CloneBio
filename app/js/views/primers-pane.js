@@ -15,7 +15,7 @@
   function createPrimersPane(container, api) {
     const store = api.store;
     const state = { sub: 'list', chosen: null, extra: [], minExact: 12, maxProduct: 20000, products: null, pairs: null, mut: null,
-      design: { targetTm: 60, minLen: 18, maxLen: 30, fwdTail: '', revTail: '', exact: false }, mutForm: { replacement: '', mode: 'back-to-back' }, add: { name: '', seq: '' } };
+      design: { targetTm: 60, minLen: 18, maxLen: 30, fwdTail: '', revTail: '', exact: false, pmin: '', pmax: '', masks: '', variants: '' }, mutForm: { replacement: '', method: '', sat: false, scheme: 'NNK' }, add: { name: '', seq: '' } };
     container.innerHTML =
       '<div class="pp"><div class="pp-cond"></div><div class="pp-subtabs" role="tablist"></div><div class="pp-body"></div></div>';
     const condEl = container.querySelector('.pp-cond'), subEl = container.querySelector('.pp-subtabs'), body = container.querySelector('.pp-body');
@@ -26,7 +26,7 @@
     const cond = () => thermo.loadConditions(store);
     // The note under every table or panel that shows a Tm: the model, the conditions and the part used, with a
     // small details control (a native disclosure, so the keyboard reaches it). `sample` is a thermo.tm result shown in the details.
-    const tmTip = info => esc(thermo.tipText(cond(), info));
+    const tmTip = info => info ? esc(thermo.tipText(cond(), info)) : '';
     const tmNote = (role, sample) => thermo.noteHtml(cond(), role, sample);
     const seqHtml = (seq, tail) => (tail ? '<span class="pp-tail">' + esc(seq.slice(0, tail)) + '</span>' : '') + esc(seq.slice(tail));
     const rangeOf = (a, b) => layout.rangeText({ from: a, to: b }, doc().seq.length);
@@ -214,7 +214,12 @@
         field('Forward primer', '<input class="mono" data-d="fwdTail" value="' + esc(d.fwdTail) + '" placeholder="e.g. GGTCTC" spellcheck="false">') +
         field('Reverse primer', '<input class="mono" data-d="revTail" value="' + esc(d.revTail) + '" placeholder="e.g. GGTCTC" spellcheck="false">') +
         '</div><p class="pp-field-help">Tails are extra bases that do not pair, such as an enzyme site. The pairing part always ends at the primer\'s 3′ end.</p></div></div>' +
-        '<div class="pp-go"><button type="button" class="primary" data-act="design">Design primers</button>' + (api.openCloning ? ' <button type="button" data-act="more-design" title="Product size, masked regions and variant positions">More options in Cloning wizards…</button>' : '') + '</div>' +
+        '<details class="pp-more"' + (d.pmin !== '' || d.pmax !== '' || d.masks || d.variants ? ' open' : '') + '><summary>Product size, masked regions and variants</summary><div class="pp-grid">' +
+        field('Product size', '<span class="pp-unit"><input type="number" min="30" data-d="pmin" value="' + d.pmin + '" placeholder="any"><i>to</i><input type="number" min="30" data-d="pmax" value="' + d.pmax + '" placeholder="any"><i>bp</i></span>') +
+        field('Masked regions', '<input data-d="masks" value="' + esc(d.masks) + '" placeholder="e.g. 120-140, 300" spellcheck="false">', 'Regions no primer may touch, for example repeats.') +
+        field('Variant positions', '<input data-d="variants" value="' + esc(d.variants) + '" placeholder="e.g. 215, 400" spellcheck="false">', 'Kept out of the last bases of each primer.') +
+        '</div></details>' +
+        '<div class="pp-go"><button type="button" class="primary" data-act="design">Design primers</button></div>' +
         '<div class="pp-pairs"></div></div>';
       body.innerHTML = h;
       renderPairs();
@@ -237,59 +242,94 @@
       });
       el.innerHTML = h + '</div><p class="pp-hint">Best first. Each pair was checked for uniqueness, 3′ end strength, runs, hairpins and primer-dimers (estimates). Tm is for the pairing part; dimmed tails are not counted.</p>' + tmNote('binding', null);
     }
+    const rangesOf = text => String(text || '').split(/[\s,;]+/).filter(Boolean).map(x => { const m = /^(\d+)(?:-(\d+))?$/.exec(x); return m ? { from: Number(m[1]) - 1, to: Number(m[2] || m[1]) /* num-ok: digits only, matched by the pattern */ } : null; }).filter(Boolean);
     function runDesign() {
       const d = state.design, reg = regionOfSelection();
       if (d.minLen > d.maxLen) { state.pairs = 'The shortest length is larger than the longest.'; renderPairs(); return; }
       state.pairs = 'working'; renderPairs();
       setTimeout(() => {
-        try { state.pairs = pcr.designPair(doc(), reg, { targetTm: d.targetTm, minLen: d.minLen, maxLen: d.maxLen, slide: d.exact ? 0 : 40, fwdTail: d.fwdTail, revTail: d.revTail, conditions: cond() }); }
-        catch (e) { state.pairs = e.message; }
+        try {
+          const advanced = d.pmin !== '' || d.pmax !== '' || d.masks.trim() || d.variants.trim();
+          if (!advanced) state.pairs = pcr.designPair(doc(), reg, { targetTm: d.targetTm, minLen: d.minLen, maxLen: d.maxLen, slide: d.exact ? 0 : 40, fwdTail: d.fwdTail, revTail: d.revTail, conditions: cond() });
+          else {
+            const n = doc().seq.length, PD = CB.primerdesign, tm = d.targetTm;
+            const r = PD.designPrimers(doc().seq.toUpperCase(), { target: { from: reg.from, to: reg.to }, product: { min: CloneBio.numfmt.num(d.pmin) || Math.max(30, reg.to - reg.from), max: CloneBio.numfmt.num(d.pmax) || n }, tm: { min: tm - 3, opt: tm, max: tm + 3 }, masks: rangesOf(d.masks), variants: rangesOf(d.variants), conditions: cond() });
+            state.pairs = r.pairs.map(p => ({ size: p.size, tmDiff: Math.abs(p.fwd.tm - p.rev.tm), notes: p.fwd.notes.map(x => 'forward: ' + x).concat(p.rev.notes.map(x => 'reverse: ' + x), p.notes),
+              fwd: { full: d.fwdTail + p.fwd.seq, binding: p.fwd.seq, info: { tm: p.fwd.tm, tmInfo: null } }, rev: { full: d.revTail + p.rev.seq, binding: p.rev.seq, info: { tm: p.rev.tm, tmInfo: null } } }));
+            if (!state.pairs.length) state.pairs = r.notes.join(' ') || state.pairs;
+          }
+        } catch (e) { state.pairs = e.message; }
         if (state.sub === 'design') renderPairs();
       }, 20);
     }
 
-    // ── Mutagenesis sub-tab ──
+    // ── Mutagenesis sub-tab: the bases selected on the map or in the sequence are the ones changed ──
+    const MU = () => CB.mutagenesis;
+    const cdsAround = (d, r) => (d.features || []).find(f => f.type === 'CDS' && f.locations && f.locations.length === 1 && f.locations[0].from <= r.from && f.locations[0].to >= r.to && (f.locations[0].to - f.locations[0].from) % 3 === 0);
+    function codonsOf(f, r) {
+      const L = f.locations[0], minus = f.strand < 0, set = new Set();
+      for (let p = r.from; p < Math.max(r.to, r.from + 1); p++) set.add(minus ? Math.floor((L.to - 1 - p) / 3) + 1 : Math.floor((p - L.from) / 3) + 1);
+      return { cds: { from: L.from, to: L.to, strand: minus ? -1 : 1 }, codons: [...set].sort((x, y) => x - y) };
+    }
     function renderMut() {
       const d = doc(), r = api.getSelection(), f = state.mutForm;
       let h = '<div class="pp-section"><h3>Mutagenesis primers</h3>';
-      if (!d.circular) h += '<p class="pp-empty">Mutagenesis primers are designed for a circular plasmid; this sequence is linear. You can make it circular from the properties panel.</p>';
-      else {
-        const sel = r ? (r.from === r.to ? 'Insert at ' + layout.rangeText(r, d.seq.length) : 'Replace ' + rangeOf(r.from, r.to) + ' (' + (r.to - r.from) + ' bp)') : null;
-        h += '<p class="pp-hint">' + (sel ? '<b>' + esc(sel) + '</b>.' : 'Select the bases to change in the Sequence view (or click between two bases to insert).') + ' Type the new bases below; leave it empty to delete the selection.</p>' +
-          '<div class="pp-form pp-opts"><label>New bases <input class="wb-search mono" data-m="replacement" value="' + esc(f.replacement) + '" placeholder="e.g. GCC (empty = delete)"></label>' +
-          '<label>Style <select class="wb-select" data-m="mode"><option value="back-to-back"' + (f.mode === 'back-to-back' ? ' selected' : '') + '>Back to back, non-overlapping (Q5-style)</option><option value="overlap"' + (f.mode === 'overlap' ? ' selected' : '') + '>Overlapping pair (QuikChange-style)</option></select></label>' +
-          '<label>Target Tm <input type="number" step="0.5" data-d="targetTm" value="' + state.design.targetTm + '"> °C</label>' +
-          '<button type="button" class="primary" data-act="mut-design"' + (r ? '' : ' disabled') + '>Design primers</button>' + (api.openCloning ? '<button type="button" data-act="more-mut" title="Ranks the methods, handles deletions in linear DNA and saturation mutagenesis">More options in Cloning wizards…</button>' : '') + '</div><div class="pp-mut"></div>';
-      }
+      const sel = r ? (r.from === r.to ? 'Insert at ' + layout.rangeText(r, d.seq.length) : (f.sat ? 'Randomise codons covering ' : 'Replace ') + rangeOf(r.from, r.to) + ' (' + (r.to - r.from) + ' bp)') : null;
+      const cds = r && r.from < r.to ? cdsAround(d, r) : null;
+      h += '<p class="pp-hint">' + (sel ? '<b>' + esc(sel) + '</b>.' : 'Select the bases to change on the map or in the Sequence view (or click between two bases to insert).') + (f.sat ? '' : ' Type the new bases below; leave it empty to delete the selection.') + '</p>' +
+        '<div class="pp-form pp-opts">' +
+        (f.sat ? '<label>Degenerate codon <select class="wb-select" data-m="scheme">' + Object.keys(CB.degenerate.SCHEMES).map(k => '<option' + (k === f.scheme ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></label>'
+          : '<label>New bases <input class="wb-search mono" data-m="replacement" value="' + esc(f.replacement) + '" placeholder="e.g. GCC (empty = delete)"></label>') +
+        (cds || f.sat ? '<label class="pp-check-row"><input type="checkbox" data-m="sat"' + (f.sat ? ' checked' : '') + '> Randomise the selected codons (saturation)</label>' : '') +
+        (f.sat ? '' : '<label>Method <select class="wb-select" data-m="method"><option value="">Best for this change</option>' + MU().METHODS.map(m => '<option value="' + m + '"' + (m === f.method ? ' selected' : '') + '>' + esc(MU().LABEL[m]) + '</option>').join('') + '</select></label>') +
+        '<label>Target Tm <input type="number" step="0.5" data-d="targetTm" value="' + state.design.targetTm + '"> °C</label>' +
+        '<button type="button" class="primary" data-act="mut-design"' + (r ? '' : ' disabled') + '>Design primers</button></div><div class="pp-mut"></div>';
       body.innerHTML = h + '</div>';
       renderMutResult();
     }
+    const mutTable = (primers) => '<table class="wb-table pp-table"><thead><tr><th>Primer</th><th>Sequence 5′→3′</th><th>Length</th><th>Tm (pairing part)</th><th>Role</th></tr></thead><tbody>' +
+      primers.map(p => '<tr><td>' + esc(p.name) + '</td><td class="mono pp-seq">' + esc(p.seq) + '</td><td>' + p.length + '</td><td>' + deg(p.tm) + '</td><td>' + esc(p.role) + '</td></tr>').join('') + '</tbody></table>';
     function renderMutResult() {
       const el = body.querySelector('.pp-mut');
       if (!el) return;
       const m = state.mut;
       if (!m) { el.innerHTML = ''; return; }
       if (typeof m === 'string') { el.innerHTML = '<p class="wb-flag">' + esc(m) + '</p>'; return; }
-      // back-to-back primers pair with the template by their annealing part; overlap-mode primers pair with each other
-      // along their whole length and with the template by the two flanks, so those get their own labelled numbers
-      const ov = m.mode === 'overlap';
-      let h = '<table class="wb-table pp-table"><thead><tr><th>Primer</th><th>Sequence 5′→3′</th><th>Length</th>' + (ov ? '<th>Tm (whole primer, paired with the other primer)</th><th>Tm (flanks that pair with the template, left / right)</th>' : '<th>Tm (pairing part)</th>') + '<th>Role</th></tr></thead><tbody>';
-      for (const p of m.primers) h += '<tr><td>' + esc(p.name) + '</td><td class="mono pp-seq">' + esc(p.seq) + '</td><td>' + p.length + '</td><td>' + deg(p.tm) + '</td>' + (ov ? '<td>' + deg(p.tmLeft) + ' / ' + deg(p.tmRight) + '</td>' : '') + '<td>' + esc(p.role) + '</td></tr>';
-      h += '</tbody></table>' + tmNote(ov ? 'full' : 'binding', null) + (ov ? '<p class="pp-hint">The whole-primer figure is high because the two primers are complementary to each other; the flank figures are what to compare with your annealing step.</p>' : '');
-      if (m.warnings.length) h += '<ul class="pp-warn">' + m.warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>';
-      h += '<p class="pp-hint">' + (m.mode === 'overlap' ? 'Use both primers in a PCR on the plasmid, then remove the original (methylated) template with DpnI before transforming.' : 'Amplify the whole plasmid with these two primers, then ligate the ends (a kinase, ligase and DpnI step) before transforming. The new bases are on the 5′ end of the forward primer.') + ' The sequence will change by ' + (m.delta >= 0 ? '+' : '') + m.delta + ' bp.</p>' +
-        '<div class="pp-actions"><button type="button" data-act="mut-open">Open the changed sequence</button></div>';
+      let h = '';
+      if (m.saturation) {
+        const r = m.saturation;
+        h += (r.notes.length ? '<ul class="pp-warn">' + r.notes.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>' : '') + '<p class="pp-hint">' + esc(r.info.name) + ': ' + r.info.codons + ' codons, ' + r.info.nAA + ' amino acids. Pick about ' + num(r.library.clonesDna) + ' clones for 95% coverage of each DNA variant.</p>';
+        for (const p of r.positions) for (const x of p.designs) h += '<h4>Codon ' + p.codonNumber + ' (' + esc(p.wildType) + ', ' + esc(p.wildTypeAa) + ')' + (p.designs.length > 1 ? ' · ' + esc(x.codon) + ' (ratio ' + x.ratio + ')' : '') + '</h4>' + mutTable(x.primers.map(q => Object.assign({}, q, { name: q.name + '_' + p.codonNumber })));
+        el.innerHTML = h + tmNote('binding', null); return;
+      }
+      const d = m.design;
+      h += '<table class="wb-table pp-table"><thead><tr><th>Method</th><th>Fit (rule of thumb)</th><th>Why</th></tr></thead><tbody>' + m.rank.map(x => '<tr><td>' + esc(x.label) + (x.method === d.method ? ' · <b>used</b>' : '') + '</td><td>' + x.score + '</td><td>' + esc(x.reasons.concat(x.cautions).join(' ')) + '</td></tr>').join('') + '</tbody></table>' +
+        '<h4>Primers · ' + esc(d.label) + '</h4>' + mutTable(d.primers) + tmNote('binding', null);
+      const w = d.warnings.concat(d.notes);
+      if (w.length) h += '<ul class="pp-warn">' + w.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+      h += '<p class="pp-hint">Product ' + num(d.productLength) + ' bp (' + (d.delta >= 0 ? '+' : '') + d.delta + ' bp).</p><div class="pp-actions"><button type="button" data-act="mut-open">Open the changed sequence</button></div>';
       el.innerHTML = h;
     }
     function runMut() {
-      const r = api.getSelection(), f = state.mutForm;
+      const r = api.getSelection(), f = state.mutForm, dc = doc();
       if (!r) return;
-      const rep = PL.cleanSeq(f.replacement);
-      if (rep.length !== f.replacement.replace(/\s/g, '').length) { state.mut = 'The new bases can only use A, C, G, T and ambiguity codes.'; renderMutResult(); return; }
-      if (r.from === r.to && !rep) { state.mut = 'Click between two bases and type the bases to insert.'; renderMutResult(); return; }
       if (r.from > r.to) { state.mut = 'Choose bases that do not cross the start of the sequence.'; renderMutResult(); return; }
-      try { state.mut = pcr.designMutagenesis(doc(), { from: r.from, to: r.to, replacement: rep }, { mode: f.mode, targetTm: state.design.targetTm, conditions: cond() }); state.mut.change = { from: r.from, to: r.to, replacement: rep }; }
-      catch (e) { state.mut = e.message; }
+      const o = { conditions: cond(), targetTm: state.design.targetTm };
+      try {
+        if (f.sat) {
+          const cds = cdsAround(dc, r);
+          if (!cds) { state.mut = 'Select bases inside one coding feature (CDS) to randomise its codons.'; renderMutResult(); return; }
+          const c = codonsOf(cds, r);
+          if (c.codons.length > 20) { state.mut = 'That covers ' + c.codons.length + ' codons; select 20 or fewer.'; renderMutResult(); return; }
+          state.mut = { saturation: MU().saturation(dc, { cds: c.cds, codons: c.codons, scheme: f.scheme, method: 'overlapping', options: o }) };
+        } else {
+          const rep = PL.cleanSeq(f.replacement);
+          if (rep.length !== f.replacement.replace(/\s/g, '').length) { state.mut = 'The new bases can only use A, C, G, T and ambiguity codes.'; renderMutResult(); return; }
+          if (r.from === r.to && !rep) { state.mut = 'Click between two bases and type the bases to insert.'; renderMutResult(); return; }
+          const ch = r.from === r.to ? { type: 'insertion', at: r.from, insert: rep } : rep ? { type: 'substitution', from: r.from, to: r.to, replacement: rep } : { type: 'deletion', from: r.from, to: r.to };
+          state.mut = { rank: MU().chooseMethod(ch, { circular: !!dc.circular }), design: MU().design(dc, ch, Object.assign({ method: f.method || null }, o)), change: { from: r.from, to: r.to, replacement: rep } };
+        }
+      } catch (e) { state.mut = e.message; }
       renderMutResult();
     }
 
@@ -474,8 +514,6 @@
       if (!act) return;
       const row = t.closest('tr, .pp-pair, .pp-card'), d = doc();
       if (act === 'new-primer') openPrimerDialog({ mode: 'new' });
-      else if (act === 'more-design') api.openCloning('primers');
-      else if (act === 'more-mut') api.openCloning('mutagenesis');
       else if (act === 'view-primer') { const p = PL.primersOf(d).find(x => x.key === row.dataset.key); if (p) openPrimerDialog({ mode: 'view', primer: p }); }
       else if (act === 'add-extra') {
         const inputs = body.querySelectorAll('[data-f=xname], [data-f=xseq]');
@@ -519,7 +557,7 @@
       if (t.dataset.opt) { state[t.dataset.opt] = CloneBio.numfmt.fromInput(t) || state[t.dataset.opt]; renderProducts(); }
       else if (t.dataset.d && state.sub === 'design') {
         const k = t.dataset.d;
-        state.design[k] = t.type === 'checkbox' ? t.checked : (k === 'fwdTail' || k === 'revTail') ? PL.cleanSeq(t.value) : CloneBio.numfmt.fromInput(t);
+        state.design[k] = t.type === 'checkbox' ? t.checked : (k === 'fwdTail' || k === 'revTail') ? PL.cleanSeq(t.value) : (k === 'masks' || k === 'variants') ? t.value : (k === 'pmin' || k === 'pmax') ? (t.value.trim() === '' ? '' : CloneBio.numfmt.fromInput(t)) : CloneBio.numfmt.fromInput(t);
       } else if (t.dataset.d === 'targetTm') state.design.targetTm = CloneBio.numfmt.fromInput(t);
       else if (t.dataset.m === 'replacement') state.mutForm.replacement = t.value;
     });
@@ -530,7 +568,9 @@
         if (t.checked) keys.add(t.dataset.key); else keys.delete(t.dataset.key);
         state.chosen = keys;
         renderProducts();
-      } else if (t.dataset.m === 'mode') state.mutForm.mode = t.value;
+      } else if (t.dataset.m === 'method') state.mutForm.method = t.value;
+      else if (t.dataset.m === 'scheme') state.mutForm.scheme = t.value;
+      else if (t.dataset.m === 'sat') { state.mutForm.sat = t.checked; state.mut = null; renderMut(); }
       else if (t.dataset.d === 'exact') state.design.exact = t.checked;
     });
 
@@ -555,6 +595,7 @@
       newPrimer(cfg) { state.sub = 'list'; render(); openPrimerDialog(Object.assign({ mode: 'new' }, cfg || {})); },
       refresh(opts) { if (!(opts && opts.keep)) { state.pairs = null; state.mut = null; } state.products = null; render(); },
       show() { render(); },
+      showSub(sub) { state.sub = sub; render(); },
       selectionChanged() { if (state.sub === 'design' || state.sub === 'mut') renderBody(); },
       destroy() { stop(); container.textContent = ''; }
     };

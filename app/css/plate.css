@@ -1,6 +1,0 @@
-/* The Plate tool: the grid of readings, in the same table style as the rest of the app. */
-.pl-grid { max-height: 360px; }
-.pl-grid .wb-table { font-size: 11px; }
-.pl-grid td, .pl-grid th { padding: 2px 4px; text-align: center; min-width: 34px; font-variant-numeric: tabular-nums; }
-.pl-role { display: block; color: var(--muted); font-size: 9px; line-height: 1.1; }
-.pl h3 { margin: 18px 0 6px; font-size: 14px; }

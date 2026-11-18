@@ -1,8 +1,4 @@
-// Diagnostic digests and a "what could go wrong" list for an assembly.
-//
-// designDigest ranks enzyme choices (one enzyme, or two together) by how many wrong products they tell apart from the right one on a gel,
-// keeping every fragment inside a size window and neighbouring bands apart. Two fragments are taken to be one band when their lengths differ
-// by less than `bandRatio` (10 % by default, a rule of thumb for an agarose gel).
+// A "what could go wrong" list for an assembly.
 //
 // assemblyRisks reads a finished design and lists, in plain words, what might go wrong at the bench. The thresholds are in LIMITS, are rules of
 // thumb, and are open to change by the owner (spec 04 section 8).
@@ -19,42 +15,6 @@
   const LIMITS = { bandRatio: 0.1, minFragment: 100, maxFragment: 12000, maxFragments: 6, maxSitesPerEnzyme: 4, repeatLength: 20, gcWindow: 100, gcLow: 25, gcHigh: 75, smallPiece: 100, manyParts: 6, bigProduct: 15000, weakOverlapTm: 45, shortOverlap: 15 };
   // enzymes most benches own; used unless the caller gives a list
   const COMMON = ['EcoRI', 'BamHI', 'HindIII', 'XhoI', 'XbaI', 'SalI', 'PstI', 'KpnI', 'SacI', 'NcoI', 'NdeI', 'NotI', 'SpeI', 'EcoRV', 'SmaI', 'ApaI', 'BglII', 'ClaI', 'MluI', 'NheI', 'AvrII', 'PvuI', 'PvuII', 'ScaI', 'SphI', 'XmaI', 'AflII', 'AgeI', 'DraI', 'BstBI', 'SacII', 'StuI', 'NruI', 'HpaI', 'BspHI', 'AseI', 'NsiI', 'BsrGI', 'PciI', 'AatII'];
-
-  const lengthsOf = (doc, names) => dig.digest(doc, names, {}).fragments.map(f => f.length).sort((a, b) => b - a);
-  const sameBand = (a, b) => Math.abs(a - b) <= LIMITS.bandRatio * Math.max(a, b);
-  // two patterns look the same on a gel when they have the same number of bands and every band matches in order
-  function samePattern(p, q) { return p.length === q.length && p.every((x, i) => sameBand(x, q[i])); }
-  // bands that would run as one
-  function mergedBands(p) { const out = []; for (let i = 1; i < p.length; i++) if (sameBand(p[i - 1], p[i])) out.push([p[i - 1], p[i]]); return out; }
-
-  // expected: { name, doc } or a doc; alternatives: [{ name, doc }] (the wrong products: the empty vector, the insert the other way round, ...).
-  // opts: { enzymes: [names] (default COMMON), maxEnzymes (2), top (5), minFragment, maxFragment }.
-  // Returns [{ enzymes, expected: [lengths], distinguishes: [{ name, pattern, distinct }], distinguished, total, resolvable, notes, score }], best first.
-  function designDigest(expected, alternatives, opts) {
-    const o = Object.assign({ enzymes: COMMON, maxEnzymes: 2, top: 5, minFragment: LIMITS.minFragment, maxFragment: LIMITS.maxFragment }, opts || {});
-    const exp = expected.doc || expected, alts = (alternatives || []).map((a, i) => ({ name: a.name || 'alternative ' + (i + 1), doc: a.doc || a }));
-    const pool = o.enzymes.filter(n => enz.byName[n]);
-    const cutters = pool.filter(n => { const k = enz.findSites(exp.seq, !!exp.circular, enz.byName[n]).length; return k >= 1 && k <= LIMITS.maxSitesPerEnzyme; });
-    const combos = cutters.map(n => [n]);
-    if (o.maxEnzymes >= 2) for (let i = 0; i < cutters.length; i++) for (let j = i + 1; j < cutters.length; j++) combos.push([cutters[i], cutters[j]]);
-    const results = [];
-    for (const names of combos) {
-      const pat = lengthsOf(exp, names);
-      if (!pat.length) continue;
-      const notes = [];
-      let resolvable = true;
-      if (pat.some(l => l < o.minFragment)) { resolvable = false; notes.push('a fragment under ' + o.minFragment + ' bp is hard to see'); }
-      if (pat.some(l => l > o.maxFragment)) { resolvable = false; notes.push('a fragment over ' + o.maxFragment + ' bp runs poorly on a standard gel'); }
-      const merged = mergedBands(pat);
-      if (merged.length) { resolvable = false; notes.push('fragments of ' + merged.map(m => m[0] + ' and ' + m[1]).join(', ') + ' bp would run as one band'); }
-      const distinguishes = alts.map(a => { const p = lengthsOf(a.doc, names); return { name: a.name, pattern: p, distinct: !samePattern(pat, p) }; });
-      const got = distinguishes.filter(d => d.distinct).length;
-      const score = (alts.length ? 100 * got / alts.length : 50) + (resolvable ? 20 : 0) - 3 * Math.max(0, pat.length - LIMITS.maxFragments) - 5 * (names.length - 1) - (pat.length === 1 ? 1 : 0);
-      results.push({ enzymes: names, expected: pat, distinguishes, distinguished: got, total: alts.length, resolvable, notes, score });
-    }
-    results.sort((a, b) => b.score - a.score || a.enzymes.length - b.enzymes.length || (a.enzymes.join() < b.enzymes.join() ? -1 : 1));
-    return results.slice(0, o.top);
-  }
 
   // Repeated stretches of at least `k` bases in a sequence (direct, and inverted when `inverted`): [{ a, b, length, inverted }], longest first, at most `max`.
   function repeats(seq, circular, k, max) {
@@ -137,5 +97,5 @@
     return risks;
   }
 
-  return { LIMITS, COMMON, designDigest, assemblyRisks, repeats, samePattern, mergedBands };
+  return { LIMITS, COMMON, assemblyRisks, repeats };
 });

@@ -16,16 +16,16 @@ test('every file the slice C specification names exists, or is a file this chang
 });
 test('the new core modules are in index.html (or the worker) and in the typed-files list, and the specification names them', () => {
   const html = read('app/index.html'), typed = JSON.parse(read('types/typed-files.json')).files;
-  for (const f of ['repstats', 'benchreport', 'imagecal', 'curves', 'assays', 'plate', 'inventory', 'protocol', 'fastqreport', 'scripting']) {
+  for (const f of ['repstats', 'benchreport', 'imagecal', 'inventory', 'protocol', 'fastqreport', 'scripting']) {
     assert.ok(html.includes('js/core/' + f + '.js'), f + ' in index.html'); assert.ok(typed.includes('app/js/core/' + f + '.js'), f + ' typed');
     assert.ok(spec.includes('`core/' + f + '.js`') || spec.includes('`' + f + '.js`'), f + ' in the specification');
   }
-  for (const v of ['plate-tab', 'inventory-dialog']) assert.ok(html.includes('js/views/' + v + '.js'), v);
+  for (const v of ['inventory-dialog']) assert.ok(html.includes('js/views/' + v + '.js'), v);
   assert.ok(fs.existsSync(path.join(root, 'app/js/workers/fastq-worker.js')));
 });
 test('every requirement heading of the specification is a MUST with an identifier, unique, and each has a test with that identifier in its name', () => {
   const reqs = [...spec.matchAll(/^- \*\*([A-Z]\d+\.\d+) MUST\*\*/gm)].map(m => m[1]);
-  assert.ok(reqs.length >= 50, 'found ' + reqs.length); assert.strictEqual(new Set(reqs).size, reqs.length);
+  assert.ok(reqs.length >= 40, 'found ' + reqs.length); assert.strictEqual(new Set(reqs).size, reqs.length);
   const tests = fs.readdirSync(__dirname).filter(f => f.endsWith('.js')).map(f => read('test/' + f)).join('\n') + read('test/e2e/scenarios/wave2-slice-c.js') + read('test/e2e/scenarios/a11y-audit.js');
   const missing = reqs.filter(id => !new RegExp("(test|it)\\('" + id.replace('.', '\\.') + "[ ,.]").test(tests) && !tests.includes("'" + id + " ") && !tests.includes(id + ' '));
   assert.deepStrictEqual(missing, [], 'requirements with no test named for them');
@@ -39,10 +39,10 @@ test('G7.1 and G7.3 the accessibility statement exists, names every rule the aud
   const known = [...read('test/e2e/scenarios/a11y-audit.js').matchAll(/^\s+'([A-Z]\d [^']+)',?/gm)].map(m => m[1]);
   assert.ok(known.length >= 1); for (const k of known) assert.ok(doc.includes(k.split(' ')[0]), k);
 });
-test('the unverified rule: assay templates, the countable range and protocol cards are marked, and the specification lists them', () => {
-  const A = require('../app/js/core/assays.js'), P = require('../app/js/core/protocol.js'), C = require('../app/js/core/cellstats.js');
-  assert.deepStrictEqual(A.check(), []); assert.strictEqual(C.COUNTABLE_RANGE.status, 'UNVERIFIED'); for (const c of P.CARDS) assert.strictEqual(c.status, 'UNVERIFIED');
-  for (const w of ['ELISA, Bradford and BCA templates', 'Countable colony range', 'Protocol card amounts', 'Header synonyms']) assert.ok(spec.includes(w), w);
+test('the unverified rule: the countable range and protocol cards are marked, and the specification lists them', () => {
+  const P = require('../app/js/core/protocol.js'), C = require('../app/js/core/cellstats.js');
+  assert.strictEqual(C.COUNTABLE_RANGE.status, 'UNVERIFIED'); for (const c of P.CARDS) assert.strictEqual(c.status, 'UNVERIFIED');
+  for (const w of ['Countable colony range', 'Protocol card amounts', 'Header synonyms']) assert.ok(spec.includes(w), w);
 });
 test('L5.4 inventory host: lists a folder once, reads each file, caps the scan, counts what could not be read, writes nothing', async () => {
   const F = require('../app/js/core/formats.js'), host = require('../electron/inventory-host.js');

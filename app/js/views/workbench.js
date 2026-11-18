@@ -177,7 +177,7 @@
       if (!fe && !ce) {
         items.push({ label: 'Paste', hint: MODKEY + ' V', onClick: () => { sv.focus(); if (!document.execCommand('paste')) notify('Press Ctrl or Cmd V to paste.'); } });
         items.push({ separator: true }, { label: hasSel() ? 'New annotation from selection…' : 'New annotation…', hint: MODKEY + ' T', onClick: () => api.newAnnotation() });
-        if (isDna) items.push({ label: hasSel() ? 'New primer from selection…' : 'New primer…', onClick: () => api.newPrimer() });
+        if (isDna) items.push({ label: hasSel() ? 'New primer from selection…' : 'New primer…', onClick: () => api.newPrimer() }, { label: 'Mutagenesis primers for selection…', onClick: () => api.mutate() });
         items.push({ separator: true }, { label: 'Insert bases…', hint: MODKEY + ' I', onClick: () => api.insertBases() }, { label: 'Select all', hint: MODKEY + ' A', onClick: () => select({ from: 0, to: n }, {}) }, { label: 'Find…', hint: MODKEY + ' F', onClick: () => showFind() });
         if (isDna) items.push({ label: 'Find known features', onClick: () => api.detectFeatures() });
         items.push({ separator: true }, { label: 'Undo', hint: MODKEY + ' Z', disabled: !history.canUndo || !history.canUndo(), onClick: () => api.undo() }, { label: 'Redo', onClick: () => api.redo() });
@@ -1166,7 +1166,6 @@
         replaceFeature: (id, feats) => commitFeatures(doc.features.filter(f => f.id !== id).concat(feats)),
         openDoc: d => { if (options && options.onOpenDoc) options.onOpenDoc(d); },
         recordRun: (run, quiet) => (options && options.recordRun ? options.recordRun(run, quiet) : false), version: () => (options && options.version ? options.version() : 'unknown'),
-        openCloning: m => { if (options && options.onOpenCloningMethod) options.onOpenCloningMethod(m); },
         sendSizes: x => { if (options && options.onSendSizesToGel) options.onSendSizesToGel(x); },
         notify: msg => notify(msg), store: root.CloneBio.libraryStore
       });
@@ -1351,6 +1350,7 @@
       },
       focusSequence() { showTab('sequence'); sv.focus(); },
       selectAll() { select({ from: 0, to: n }, {}); },
+      mutate() { if (!ppane) return; showTab('primers'); ppane.showSub('mut'); },
       newPrimer() {
         if (!ppane) return;      // the dialog opens over whatever tab is showing, so the person stays where they were
         // a highlighted stretch of DNA becomes the primer, to be used as a forward or a reverse primer
