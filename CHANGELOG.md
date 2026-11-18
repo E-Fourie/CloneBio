@@ -1,8 +1,8 @@
 # What changed in CloneBio
 
-Each version lists what is new, what works better and what was fixed, in plain words. Older versions are shorter because their notes were written afterwards from the project's own record; where that record did not say, nothing is claimed. Release notes for a download page are made from this file with `node scripts/release-notes.js 0.4.0`.
+Each version lists what is new, what works better and what was fixed, in plain words. Older versions are shorter because their notes were written afterwards from the project's own record; where that record did not say, nothing is claimed. Release notes for a download page are made from this file with `node scripts/release-notes.js 0.5.0`.
 
-## Unreleased
+## Version 0.5.0 (2026-11-18)
 
 ### New
 - Plate tool: read a plate-reader file, lay out a plate map for 96 or 384 wells, fit a standard curve (straight line, quadratic, or a four- or five-parameter S-shaped curve), read sample concentrations off it, and summarise replicates after being asked whether they are biological or technical. The ELISA, Bradford and BCA templates are generic starting points that you edit; they are marked unverified.
@@ -13,14 +13,25 @@ Each version lists what is new, what works better and what was fixed, in plain w
 - Protocol cards in the History tab: a digest, a ligation or a template amount, with the amounts worked out from the sequence you have open, saved as a note beside the file.
 - Sequencing traces: change a base call and see every change in a log you can copy and undo.
 - Sanger tab: a quality summary of a read file (FASTQ) and a count of reads for each barcode of a multiplexed run.
+- Open a file with many records one record at a time, or just a stretch of a very long one.
+- Read GTF, BED, VCF and FASTQ files, and see what a change does to a gene (silent, amino acid change, stop gained or lost, frameshift).
+- All of the standard genetic codes, and translation that follows splices and the minus strand correctly.
+- Alignment: keep codons together, add sequences to an existing alignment, draw a tree, draw a logo, and compare the features of two sequences.
+- Protein stretches found by simple rules (low complexity, coiled coil, modification motifs), each labelled as a rule of thumb.
+- Synthesis check: length, GC, repeats and enzyme sites against limits you edit, a splitter for long pieces, a button to remove a site with silent changes, and a plain order list.
+- CRISPR guides: find guides with a transparent score, count off-targets in a sequence you choose, and make the cloning oligos.
+- A short "How this was worked out" under a digest and under a restriction clone.
 - A documented scripting object for the command line and Node (`docs/SCRIPTING.md`).
 - An accessibility statement and checklist (`docs/ACCESSIBILITY.md`), and a check of the running program against it.
 
 ### Better
+- One home for the gel: the Digest tab keeps the enzymes and fragment table and a Show on gel button sends them to Simulate Gel; a Diagnostic digest row can be sent there too.
+- The Primers tab points to the wizards that have more options.
 - The command line has an `api` command that lists the scripting object.
 
 ### Fixed
-- Nothing recorded yet for this version.
+- Protein translation of spliced and minus-strand features was wrong before; it now follows the joins.
+- Eleven unnamed controls in the Gel Image Editor and two search boxes now have names for screen readers.
 
 ## Version 0.4.0 (2026-11-16)
 
