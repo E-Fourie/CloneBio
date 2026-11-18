@@ -63,8 +63,8 @@
     el.addEventListener('change', e => {
       const t = e.target;
       if (t.dataset.orfs) { state.orfs = t.checked; if (state.results) { detect(); } draw(); }
-      else if (t.dataset.min) state.minCodons = Math.max(30, Number(t.value) || 100);
-      else if (t.hasAttribute('data-pct')) state.identity = Number(t.value) || 95;
+      else if (t.dataset.min) state.minCodons = Math.max(30, CloneBio.numfmt.fromInput(t) || 100);
+      else if (t.hasAttribute('data-pct')) state.identity = CloneBio.numfmt.fromInput(t) || 95;
       else if (t.dataset.i != null) { if (t.checked) state.picked.add(Number(t.dataset.i)); else state.picked.delete(Number(t.dataset.i)); draw(); }
     });
     draw();

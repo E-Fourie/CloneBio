@@ -14,7 +14,7 @@
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
   const A = CB.align, dna = CB.dna;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = n => Number(n).toLocaleString('en-US');
+  const fmt = n => CloneBio.numfmt.format(n);
   const MODES = [['reads', 'Against a reference', 'Reads or sequences compared with one reference'], ['global', 'Whole sequences', 'Every sequence aligned end to end'], ['local', 'Best matching part', 'The best stretch two sequences share'], ['bam', 'BAM file', 'The reads of a BAM file shown against the reference']];
   const BARS = '▁▂▃▄▅▆▇█';
 
@@ -347,14 +347,14 @@
       if (t.hasAttribute('data-refsel')) { state.ref = t.value; drawForm(); }
       else if (t.hasAttribute('data-how')) { state.mode = state.seqMode = t.value; state.result = null; state.error = ''; drawForm(); drawOut(); }
       else if (t.dataset.pick) { if (t.checked) state.picked.add(t.dataset.pick); else state.picked.delete(t.dataset.pick); drawForm(); }
-      else if (t.dataset.sc) state.scoring[t.dataset.sc] = Number(t.value);
+      else if (t.dataset.sc) state.scoring[t.dataset.sc] = CloneBio.numfmt.fromInput(t);
       else if (t.hasAttribute('data-codon')) { state.codon = t.checked; drawForm(); }
-      else if (t.hasAttribute('data-table')) state.table = Number(t.value);
+      else if (t.hasAttribute('data-table')) state.table = CloneBio.numfmt.fromInput(t);
       else if (t.hasAttribute('data-model')) { state.model = t.value; state.figure = null; drawOut(); }
       else if (t.hasAttribute('data-dots')) { state.dots = t.checked; drawOut(); }
       else if (t.hasAttribute('data-colour')) { state.colour = t.checked; drawOut(); }
     });
-    el.addEventListener('input', e => { if (e.target.hasAttribute && e.target.hasAttribute('data-size')) { state.size = Number(e.target.value) || 13; const sc = out.scrollTop; drawOut(); out.scrollTop = sc; } });
+    el.addEventListener('input', e => { if (e.target.hasAttribute && e.target.hasAttribute('data-size')) { state.size = CloneBio.numfmt.fromInput(e.target) || 13; const sc = out.scrollTop; drawOut(); out.scrollTop = sc; } });
 
     // scroll the alignment to a column and flash the block it is in
     function jumpTo(col) {

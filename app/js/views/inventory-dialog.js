@@ -6,7 +6,7 @@
 (function (root) {
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = n => Number(n).toLocaleString('en-US');
+  const fmt = n => CloneBio.numfmt.format(n);
 
   function openInventory(o) {
     const dlg = document.createElement('dialog');

@@ -10,7 +10,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function createGelTab(host, options) {
-    const state = { lanes: [], percent: Number(root.CloneBio.defaults.get('gelPercent')) || 1.0, stain: root.CloneBio.defaults.get('gelStain'), ladderLabels: true, spread: 1, exposure: 1, nextId: 1 };
+    const state = { lanes: [], percent: CloneBio.numfmt.num(root.CloneBio.defaults.get('gelPercent')) || 1.0, stain: root.CloneBio.defaults.get('gelStain'), ladderLabels: true, spread: 1, exposure: 1, nextId: 1 };
     const lookup = new Map(enz.catalog.map(e => [e.name.toLowerCase(), e.name]));
     // one shared list of enzyme names for every enzyme box in the app
     if (!document.getElementById('cb-enzymes')) {
@@ -84,7 +84,7 @@
     function seqOptions(selected) {
       const list = seqs();
       if (!list.length) return '<option value="">(no sequences open)</option>';
-      return list.map(s => '<option value="' + s.tabId + '"' + (s.tabId === selected ? ' selected' : '') + '>' + esc(s.name) + ' · ' + s.doc.seq.length.toLocaleString('en-US') + ' bp</option>').join('');
+      return list.map(s => '<option value="' + s.tabId + '"' + (s.tabId === selected ? ' selected' : '') + '>' + esc(s.name) + ' · ' + CloneBio.numfmt.format(s.doc.seq.length) + ' bp</option>').join('');
     }
 
     function laneHtml(l, i, resolved, heading) {
@@ -172,11 +172,11 @@
       }
       if (t.dataset && t.dataset.pick !== undefined) return;
       if (t.dataset.g) {
-        if (t.dataset.g === 'percent') state.percent = Number(t.value);
+        if (t.dataset.g === 'percent') state.percent = CloneBio.numfmt.fromInput(t) || state.percent;
         else if (t.dataset.g === 'stain') state.stain = t.value;
         else if (t.dataset.g === 'labels') state.ladderLabels = t.checked;
-        else if (t.dataset.g === 'spread') state.spread = Number(t.value) || 1;
-        else if (t.dataset.g === 'exposure') state.exposure = Number(t.value) || 1;
+        else if (t.dataset.g === 'spread') state.spread = CloneBio.numfmt.fromInput(t) || 1;
+        else if (t.dataset.g === 'exposure') state.exposure = CloneBio.numfmt.fromInput(t) || 1;
         draw(false);
         return;
       }
@@ -184,7 +184,7 @@
       if (!l) return;
       const f = t.dataset.f;
       if (f === 'partial') l.partial = t.checked;
-      else if (f === 'tabId') l.tabId = Number(t.value);
+      else if (f === 'tabId') l.tabId = CloneBio.numfmt.fromInput(t);
       else l[f] = t.value;
       // the last custom ladder typed is kept, and starts the next one
       if (f === 'customSizes' && root.CloneBio.libraryStore && root.CloneBio.libraryStore.setSetting) root.CloneBio.libraryStore.setSetting('gelCustomLadder', t.value);

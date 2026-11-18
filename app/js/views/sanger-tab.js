@@ -11,7 +11,7 @@
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
   const QC = CB.traceqc, C = CB.contig;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = n => Number(n).toLocaleString('en-US');
+  const fmt = n => CloneBio.numfmt.format(n);
 
   function createSangerTab(host, options) {
     const state = { fq: { name: '', text: '', summary: null, barcodes: '', where: 'start', mm: 1, report: null, error: '', busy: false }, picked: new Set(), added: [], ref: '', minQ: 20, minDepth: 1, both: false, assembly: null, report: null, plan: null, regionText: '', note: '' };
@@ -118,7 +118,7 @@
     el.addEventListener('change', e => {
       const t = e.target, k = t.dataset && t.dataset.fq; if (!k) return;
       if (k === 'where') state.fq.where = t.value;
-      else if (k === 'mm') state.fq.mm = Math.max(0, Math.min(3, Math.floor(Number(t.value) || 0)));
+      else if (k === 'mm') state.fq.mm = Math.max(0, Math.min(3, Math.floor(CloneBio.numfmt.fromInput(t) || 0)));
       else if (k === 'file') {
         const file = t.files && t.files[0]; if (!file) return;
         const q = state.fq; q.error = ''; q.summary = null; q.report = null; q.name = file.name; q.busy = true; draw();
@@ -144,7 +144,7 @@
       const t = e.target;
       if (t.dataset.pick) { t.checked ? state.picked.add(t.dataset.pick) : state.picked.delete(t.dataset.pick); state.assembly = state.report = state.plan = null; draw(); return; }
       const f = t.dataset.f; if (!f) return;
-      if (f === 'minQ' || f === 'minDepth') state[f] = Math.max(1, Number(t.value) || 1);
+      if (f === 'minQ' || f === 'minDepth') state[f] = Math.max(1, CloneBio.numfmt.fromInput(t) || 1);
       else if (f === 'both') state.both = t.checked; else state[f] = t.value;
       state.report = state.plan = null; if (f === 'minQ') state.assembly = null; draw();
     });

@@ -7,7 +7,7 @@
 (function (root) {
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = n => Number(n).toLocaleString('en-US');
+  const fmt = n => CloneBio.numfmt.format(n);
 
   function createBlastPane(container, options) {
     const Host = root.CloneBioHost;
@@ -54,7 +54,7 @@
         '<table class="wb-table bl-table"><thead><tr><th>Match</th><th>Organism</th><th>Cover</th><th>Identity</th><th>E value</th><th>Score</th><th>Accession</th></tr></thead><tbody>';
       r.hits.forEach((x, i) => {
         const s = x.hsps[0] || {}, cover = s.queryFrom ? Math.round(((s.queryTo - s.queryFrom + 1) / qlen) * 100) : 0, ident = s.length ? Math.round((s.identity / s.length) * 1000) / 10 : 0;
-        h += '<tr class="bl-hit" data-hit="' + i + '"><td>' + esc(x.title) + '</td><td>' + esc(x.organism) + '</td><td>' + cover + '%</td><td>' + ident + '%</td><td>' + (s.evalue != null ? Number(s.evalue).toExponential(1) : '') + '</td><td>' + (s.bits != null ? Math.round(s.bits) : '') + '</td><td class="mono">' + esc(x.accession) + '</td></tr>' +
+        h += '<tr class="bl-hit" data-hit="' + i + '"><td>' + esc(x.title) + '</td><td>' + esc(x.organism) + '</td><td>' + cover + '%</td><td>' + ident + '%</td><td>' + (s.evalue != null ? CloneBio.numfmt.num(s.evalue).toExponential(1) : '') + '</td><td>' + (s.bits != null ? Math.round(s.bits) : '') + '</td><td class="mono">' + esc(x.accession) + '</td></tr>' +
           '<tr class="bl-aln" data-aln="' + i + '" hidden><td colspan="7">' + x.hsps.slice(0, 3).map(alnHtml).join('') + '</td></tr>';
       });
       return h + '</tbody></table>';

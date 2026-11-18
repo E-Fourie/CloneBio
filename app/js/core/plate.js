@@ -33,7 +33,9 @@
     sample: ['sample', 'sample name', 'sample id', 'name', 'content'],
     conc: ['concentration', 'conc', 'conc.'],
     target: ['target', 'target name', 'detector', 'gene', 'assay'],
-    cq: ['cq', 'ct', 'cp', 'c(t)', 'cycle threshold', 'quantification cycle']
+    cq: ['cq', 'ct', 'cp', 'c(t)', 'cycle threshold', 'quantification cycle'],
+    temperature: ['temperature', 'temp', 'temp.', 'temperature (c)', 'temperature (°c)', 't (c)', 't (°c)', 'temp (c)', 'temp (°c)'],
+    melt: ['-d(rfu)/dt', '-dfluorescence/dt', '-df/dt', '-d(f)/dt', 'derivative', 'fluorescence', 'rfu', 'signal', 'value', 'df/dt']
   };
   P.LIMITS = { maxChars: 5000000, maxLineLength: 100000 };
 
@@ -151,7 +153,7 @@
     let t = raw.trim();
     if (t === '') return { v: null, flag: 'empty' };
     if (OVER.test(t)) return { v: null, flag: 'overflow' };
-    if (d === ';' && /^-?\d+,\d+$/.test(t)) t = t.replace(',', '.');
+    if ((d === ';' || d === '\t') && /^-?\d+,\d+$/.test(t)) t = t.replace(',', '.');   // a decimal comma in a file whose columns are not split by commas
     if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t)) fail('BAD_VALUE', '"' + raw.trim().slice(0, 30) + '" at ' + where + ' is not a number.', line);
     return { v: Number(t), flag: null };
   }
@@ -243,5 +245,7 @@
     for (const r of rows) { const k = r.sample + '␟' + r.target; const e = g[k] = g[k] || { sample: r.sample, target: r.target, wells: [], values: [], undetermined: 0 }; e.wells.push(r.well); if (r.cq === null) e.undetermined++; else e.values.push(r.cq); }
     return Object.keys(g).map(k => Object.assign(g[k], { summary: rs.summarise(g[k].values), note: g[k].undetermined ? g[k].undetermined + ' of ' + g[k].wells.length + ' replicate' + (g[k].wells.length === 1 ? '' : 's') + ' undetermined and left out of the mean' : null }));
   };
+  /** the reading helpers, shared with core/qpcr.js (melt data) so that there is one set of rules for delimiters, numbers and refusals */
+  P.textTools = { lines, delimiterOf, splitLine, number, wellAt, norm, idx, accepted };
   return P;
 });

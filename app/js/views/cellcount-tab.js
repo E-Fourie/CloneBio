@@ -8,7 +8,7 @@
 (function (root) {
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = n => Number(n).toLocaleString('en-US');
+  const fmt = n => CloneBio.numfmt.format(n);
 
   // What is being counted sets the way the picture is read and the starting values of the sliders.
   const PRESETS = [
@@ -339,18 +339,18 @@
       const via = g('.cc-m-via');
       if (more.live === '' && more.dead === '') via.textContent = '';
       else {
-        const v = CS.viability({ live: Number(more.live || 0), dead: Number(more.dead || 0), chamber: conc.chamber, squares: conc.squares, dilution: conc.dilution, depthMm: conc.depth, sideMm: conc.chamber === 'custom' ? conc.side : undefined });
+        const v = CS.viability({ live: CloneBio.numfmt.num(more.live || 0), dead: CloneBio.numfmt.num(more.dead || 0), chamber: conc.chamber, squares: conc.squares, dilution: conc.dilution, depthMm: conc.depth, sideMm: conc.chamber === 'custom' ? conc.side : undefined });
         via.innerHTML = v.error ? '<div class="cc-hint">' + esc(v.error) + '</div>' : '<div><b>' + pc(v.viability) + '</b> viable</div><div class="cc-hint">' + Math.round(v.level * 100) + '% interval ' + pc(v.lo) + ' to ' + pc(v.hi) + ' (' + v.live + ' of ' + v.total + ')</div>' + (v.liveConc ? '<div><b>' + fmt(Math.round(v.liveConc.perMl)) + '</b> live cells per mL, ' + fmt(Math.round(v.totalConc.perMl)) + ' in all</div>' : '<div class="cc-hint">' + (v.concentrationError ? 'Cells per mL: ' + esc(v.concentrationError.error) : 'Fill in the chamber, squares and dilution above for cells per mL.') + '</div>') + v.notes.map(n => '<div class="cc-hint">' + esc(n) + '</div>').join('');
       }
       // colonies
       const cf = g('.cc-m-cfu');
       if (more.colonies === '' && more.vol === '' && more.cfudil === '') cf.textContent = '';
       else {
-        const r = CS.cfu({ colonies: String(more.colonies).split(/[,;\s]+/).filter(Boolean).map(Number), volumePlatedMl: Number(more.vol), dilutionFactor: more.cfudil === '' ? NaN : Number(more.cfudil) });
+        const r = CS.cfu({ colonies: String(more.colonies).split(/[,;\s]+/).filter(Boolean).map(CloneBio.numfmt.num), volumePlatedMl: CloneBio.numfmt.num(more.vol), dilutionFactor: more.cfudil === '' ? NaN : CloneBio.numfmt.num(more.cfudil) });
         cf.innerHTML = r.error ? '<div class="cc-hint">' + esc(r.error) + '</div>' : '<div><b>' + (r.upperLimitOnly ? 'below ' + num(r.hiPerMl) : num(r.cfuPerMl)) + '</b> CFU per mL</div><div class="cc-hint">' + Math.round(r.level * 100) + '% interval ' + num(r.loPerMl) + ' to ' + num(r.hiPerMl) + ' (' + r.total + ' colonies on ' + r.plates + ' plate' + (r.plates === 1 ? '' : 's') + ')</div>' + r.notes.map(n => '<div class="cc-hint">' + esc(n) + '</div>').join('');
       }
       // coverage and sizes of the cells counted in this picture
-      const cov = g('.cc-m-cov'), f = files[cur], um = Number(more.um) > 0 ? Number(more.um) : 0;
+      const cov = g('.cc-m-cov'), f = files[cur], um = CloneBio.numfmt.num(more.um) > 0 ? CloneBio.numfmt.num(more.um) : 0;
       if (!f || !f.result) cov.textContent = '';
       else {
         const cells = finalCells(f).filter(c => c.d > 0), box = f.roi ? (f.roi.x1 - f.roi.x0) * (f.roi.y1 - f.roi.y0) : pic ? pic.width * pic.height : 0;
@@ -362,7 +362,7 @@
       g('.cc-m-cite').innerHTML = [CS.METHODS.wilson, CS.METHODS.garwood, CS.METHODS.trypan, CS.METHODS.cfu, CS.METHODS.confluence, 'Scale: PNG pHYs, TIFF resolution tags or JFIF density, as the file records them (core/imagecal.js); otherwise typed or measured from a known length.'].map(esc).join('<br>');
     }
     // the volume counted, in microlitres, from the chamber's side and depth as entered (0 when something is missing)
-    function volUl() { const n = Number(conc.squares || 0), side = conc.chamber === 'custom' ? Number(conc.side) : ((CHAMBERS.find(c => c.id === conc.chamber) || {}).sideMm), d = Number(conc.depth); return n > 0 && side > 0 && d > 0 ? n * CB.cellstats.squareVolumeUl(side, d) : 0; }
+    function volUl() { const n = CloneBio.numfmt.num(conc.squares || 0), side = conc.chamber === 'custom' ? CloneBio.numfmt.num(conc.side) : ((CHAMBERS.find(c => c.id === conc.chamber) || {}).sideMm), d = CloneBio.numfmt.num(conc.depth); return n > 0 && side > 0 && d > 0 ? n * CB.cellstats.squareVolumeUl(side, d) : 0; }
     function concOf(n) { return CB.cellstats.concentration({ count: n, squares: conc.squares, dilution: conc.dilution, chamber: conc.chamber, depthMm: conc.depth, sideMm: conc.chamber === 'custom' ? conc.side : undefined }); }
     function showConc(t) {
       const out = $('.cc-conc'), plan = $('.cc-plan'); plan.textContent = ''; lastPerMl = 0;
@@ -371,14 +371,14 @@
       if (r.error) { out.innerHTML = '<div class="cc-hint">' + esc(r.error) + '</div>'; return; }
       lastPerMl = r.perMl;
       let h = '<div><b>' + num(r.perMl) + '</b> ' + what + ' per mL</div><div class="cc-hint">' + Math.round(r.level * 100) + '% interval ' + num(r.loPerMl) + ' to ' + num(r.hiPerMl) + ' per mL</div>';
-      const s = Number(conc.susp); if (s > 0) h += '<div><b>' + num(r.perMl * s) + '</b> ' + what + ' in ' + s + ' mL</div>';
+      const s = CloneBio.numfmt.num(conc.susp); if (s > 0) h += '<div><b>' + num(r.perMl * s) + '</b> ' + what + ' in ' + s + ' mL</div>';
       if (t.live != null) h += '<div class="cc-hint">' + num(concOf(t.n).perMl) + ' cells per mL in all</div>';
       for (const note of r.notes) h += '<div class="cc-hint">' + esc(note) + '</div>';
       const counts = files.filter(f => f.result).map(f => { const x = totals(f); return x.live != null ? x.live : x.n; });
       if (counts.length >= 2) { const d = CB.cellstats.dispersion(counts); if (d.note) h += '<div class="cc-hint">' + esc(d.note) + '</div>'; }
       out.innerHTML = h;
-      if (Number(conc.area) > 0 && Number(conc.density) > 0 && Number(conc.finalml) > 0) {
-        try { const p = CB.calc.seeding({ areaCm2: Number(conc.area), densityPerCm2: Number(conc.density), stock: r.perMl, finalVolumeMl: Number(conc.finalml) }); plan.innerHTML = '<div><b>' + num(p.cells) + '</b> cells: <b>' + Number(p.stockMl.toPrecision(3)) + ' mL</b> of suspension and <b>' + Number(p.mediumMl.toPrecision(3)) + ' mL</b> of medium</div>' + p.warnings.map(w => '<div class="cc-hint">' + esc(w) + '</div>').join(''); }
+      if (CloneBio.numfmt.num(conc.area) > 0 && CloneBio.numfmt.num(conc.density) > 0 && CloneBio.numfmt.num(conc.finalml) > 0) {
+        try { const p = CB.calc.seeding({ areaCm2: CloneBio.numfmt.num(conc.area), densityPerCm2: CloneBio.numfmt.num(conc.density), stock: r.perMl, finalVolumeMl: CloneBio.numfmt.num(conc.finalml) }); plan.innerHTML = '<div><b>' + num(p.cells) + '</b> cells: <b>' + Number(p.stockMl.toPrecision(3)) + ' mL</b> of suspension and <b>' + Number(p.mediumMl.toPrecision(3)) + ' mL</b> of medium</div>' + p.warnings.map(w => '<div class="cc-hint">' + esc(w) + '</div>').join(''); }
         catch (err) { plan.innerHTML = '<div class="cc-hint">' + esc(err.message) + '</div>'; }
       }
     }
@@ -444,7 +444,7 @@
       const f = files[cur], w = Math.abs(drag.x1 - drag.x0), h = Math.abs(drag.y1 - drag.y0);
       if (more.measuring) {                                       // the width of the dragged box, over the known length, is the scale
         more.measuring = false; drag = null;
-        const r = CB.imagecal.fromKnownLength(w, Number(more.known), 'um');
+        const r = CB.imagecal.fromKnownLength(w, CloneBio.numfmt.num(more.known), 'um');
         if (r.error) $('.cc-m-scale').textContent = r.error; else { more.um = String(Number(r.umPerPixel.toPrecision(5))); mv('um').value = more.um; $('.cc-m-scale').textContent = 'Measured: ' + more.um + ' µm per pixel (' + Math.round(w) + ' pixels over ' + more.known + ' µm).'; }
         draw(); showMore(); return;
       }
@@ -464,9 +464,9 @@
     // ── everything in the side panel and the bar ──
     el.addEventListener('input', e => {
       const t = e.target;
-      if (t.dataset.l) { lv[t.dataset.l] = Number(t.value); if (lv.white <= lv.black) { if (t.dataset.l === 'black') lv.black = lv.white - 1; else lv.white = lv.black + 1; } syncLevels(); levelsChanged(); }
-      else if (t.dataset.k && t.type === 'range') { st[t.dataset.k] = Number(t.value); $('[data-v=' + t.dataset.k + ']').textContent = valueText(t.dataset.k); persist(); schedule(); }
-      else if (t.dataset.c && t.tagName === 'INPUT') { conc[t.dataset.c] = t.value === '' ? '' : Number(t.value); persist(); showCount(); }
+      if (t.dataset.l) { lv[t.dataset.l] = CloneBio.numfmt.fromInput(t); if (lv.white <= lv.black) { if (t.dataset.l === 'black') lv.black = lv.white - 1; else lv.white = lv.black + 1; } syncLevels(); levelsChanged(); }
+      else if (t.dataset.k && t.type === 'range') { st[t.dataset.k] = CloneBio.numfmt.fromInput(t); $('[data-v=' + t.dataset.k + ']').textContent = valueText(t.dataset.k); persist(); schedule(); }
+      else if (t.dataset.c && t.tagName === 'INPUT') { conc[t.dataset.c] = t.value === '' ? '' : CloneBio.numfmt.fromInput(t); persist(); showCount(); }
       else if (t.dataset.m) { more[t.dataset.m] = t.value; showMore(); }
     });
     el.addEventListener('click', async e => {
@@ -478,7 +478,7 @@
         showMore();
       } else if (b.dataset.mAct === 'scale-draw') {
         if (!f || !pic) { say2('Open a picture first.'); return; }
-        if (!(Number(more.known) > 0)) { say2('Type the known length in micrometres first, then drag a line over it on the picture.'); return; }
+        if (!(CloneBio.numfmt.num(more.known) > 0)) { say2('Type the known length in micrometres first, then drag a line over it on the picture.'); return; }
         more.measuring = true; say2('Drag across the known length on the picture, left to right; the width of the box is used.');
       }
     });

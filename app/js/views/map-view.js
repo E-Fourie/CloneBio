@@ -14,7 +14,7 @@
   const safeColour = c => (/^#[0-9a-f]{3,8}$|^[a-z]+$/i.test(String(c || '')) ? c : '#b8bec6');      // a colour from a file goes into a style, so only plain colours pass
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clip = (s, k) => (s.length > k ? s.slice(0, k - 1) + '…' : s);
-  const fmtNum = n => n.toLocaleString('en-US');
+  const fmtNum = n => CloneBio.numfmt.format(n);
   const f1 = v => Math.round(v * 10) / 10;
 
   // Where a feature's arrow points: the end of its last part in reading order.
@@ -415,7 +415,7 @@
       setDoc(doc) { state.doc = doc; state.selection = null; draw(); },
       // bigger than the window, scrolling: 1 fits the window, 2 is twice the size
       setZoom(z) {
-        const k = Math.max(1, Math.min(4, Number(z) || 1));
+        const k = Math.max(1, Math.min(4, CloneBio.numfmt.num(z) || 1));
         svg.style.width = svg.style.height = (k * 100) + '%';
         // keep the middle of the map in view rather than the top-left corner
         container.scrollLeft = (container.scrollWidth - container.clientWidth) / 2;

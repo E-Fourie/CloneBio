@@ -8,7 +8,7 @@
   const dna = root.CloneBio.dna, clip = root.CloneBio.clip, enz = root.CloneBio.enzymes, edit = root.CloneBio.edit, finder = root.CloneBio.find, digestLib = root.CloneBio.digest, gelLib = root.CloneBio.gel, layout = root.CloneBio.layout, V = root.CloneBio.views;
   const safeColour = c => (/^#[0-9a-f]{3,8}$|^[a-z]+$/i.test(String(c || '')) ? c : '#b8bec6');      // a colour from a file goes into a style, so only plain colours pass
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmtNum = n => n.toLocaleString('en-US');
+  const fmtNum = n => CloneBio.numfmt.format(n);
 
   const EL = root.CloneBio.enzymelists;
   const GG_ENZYMES = EL.GG;
@@ -462,7 +462,7 @@
       const card = PR.CARDS.find(c => c.id === sel.value), box = sideEl('cardfields'), pre = sideEl('cardtext'), btns = sideEl('cardbtns');
       if (!card) { box.textContent = ''; pre.hidden = true; btns.hidden = true; cardText = ''; return; }
       if (box.dataset.card !== card.id) { box.dataset.card = card.id; box.innerHTML = card.inputs.map(i => '<label class="tv-zoom">' + esc(i.label) + (i.unit ? ' (' + esc(i.unit) + ')' : '') + ' <input class="wb-search" data-cf="' + i.key + '" ' + (i.type === 'number' ? 'type="number" min="0" step="any"' : 'type="text"') + ' aria-label="' + esc(i.label) + '"></label>').join(''); }
-      const vals = {}; for (const i of box.querySelectorAll('input')) if (i.value.trim() !== '') vals[i.dataset.cf] = i.type === 'number' ? Number(i.value) : i.value.trim();
+      const vals = {}; for (const i of box.querySelectorAll('input')) if (i.value.trim() !== '') vals[i.dataset.cf] = i.type === 'number' ? CloneBio.numfmt.fromInput(i) : i.value.trim();
       pre.hidden = false;
       try { const r = PR.render(card, PR.context(doc, vals)); cardText = r.text; pre.textContent = r.text; btns.hidden = false; }
       catch (e) { cardText = ''; btns.hidden = true; pre.textContent = e.code === 'MISSING_FIELD' ? 'Fill in the boxes above: this card needs "' + e.field + '".' : e.message; }
@@ -1180,13 +1180,13 @@
       hits = []; hitAt = -1; findCount.textContent = '';
       if (!q) return;
       if (/^\d+$/.test(q)) {                       // a number goes to that base
-        const k = Number(q);
+        const k = CloneBio.numfmt.num(q);
         if (k >= 1 && k <= n) { select({ from: k - 1, to: k }, {}); sv.scrollTo(k - 1); findCount.textContent = 'base ' + k; } else findCount.textContent = 'outside 1–' + n;
         return;
       }
       const both = findBar.querySelector('.wb-find-both');
       const mis = findBar.querySelector('.wb-find-mis');
-      hits = finder.findAll(doc, q, { bothStrands: both ? both.checked : false, mismatches: mis ? Number(mis.value) || 0 : 0 });
+      hits = finder.findAll(doc, q, { bothStrands: both ? both.checked : false, mismatches: mis ? CloneBio.numfmt.fromInput(mis) || 0 : 0 });
       if (!hits.length) { findCount.textContent = 'no matches'; return; }
       const from = fromSelection && state.selection ? state.selection.to : 0;
       hitAt = hits.findIndex(h => h.from >= from);
@@ -1277,7 +1277,7 @@
     grip.addEventListener('pointerdown', ev => {
       ev.preventDefault(); grip.setPointerCapture(ev.pointerId);
       const move = e => { const r = container.getBoundingClientRect(); const h = Math.max(160, Math.min(r.height - 220, r.bottom - e.clientY - 28)); dock.style.setProperty('--dock-h', Math.round(h) + 'px'); };
-      const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); LS.set('clonebio.dockH', parseInt(dock.style.getPropertyValue('--dock-h'), 10)); if (map) map.refit(); sv.refresh(); };
+      const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); LS.set('clonebio.dockH', parseInt(dock.style.getPropertyValue('--dock-h'), 10) /* num-ok: a CSS length, not typed text */); if (map) map.refit(); sv.refresh(); };
       grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up);
     });
 

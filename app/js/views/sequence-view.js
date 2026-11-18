@@ -152,7 +152,7 @@
       }
       if (f.strand < 0) tp.reverse();
       // a coding feature that starts part-way into a codon says so in codon_start (1, 2 or 3)
-      const cs = parseInt(((f.qualifiers && f.qualifiers.codon_start) || ['1'])[0], 10);
+      const cs = CloneBio.numfmt.int(((f.qualifiers && f.qualifiers.codon_start) || ['1'])[0]);
       if (cs === 2 || cs === 3) tp = tp.slice(cs - 1);
       const out = [];
       for (let j = 0; j + 3 <= tp.length; j += 3) {

@@ -139,7 +139,7 @@
       } else if (t.dataset.set) { const k = t.dataset.set, v = t.value.trim(); later(() => store.setSetting(k, v)); }
       else if (t.dataset.cond || t.dataset.condadd) {
         // one place writes the conditions: thermo.saveConditions; editing a number makes the preset 'custom'
-        const patch = t.dataset.cond ? { [t.dataset.cond]: Number(t.value) } : { additives: { [t.dataset.condadd]: Number(t.value) } };
+        const patch = t.dataset.cond ? { [t.dataset.cond]: CloneBio.numfmt.fromInput(t) } : { additives: { [t.dataset.condadd]: CloneBio.numfmt.fromInput(t) } };
         const next = CB.thermo.applyChange(CB.thermo.loadConditions(store), patch);
         CB.thermo.saveConditions(store, next);
         const sel = body.querySelector('[data-condsel=preset]'); if (sel) sel.value = next.preset;
@@ -154,7 +154,7 @@
         const key = t.dataset.def, d = D.list().find(x => x.key === key);
         if (d && d.kind === 'number') {
           // a typed number is held to the box's own limits, and the box shows what was kept
-          let v = t.value.trim() === '' ? NaN : Number(t.value);
+          let v = t.value.trim() === '' ? NaN : CloneBio.numfmt.fromInput(t);
           if (!Number.isFinite(v)) v = D.DEFAULTS[key];
           if (d.min != null) v = Math.max(d.min, v);
           if (d.max != null) v = Math.min(d.max, v);

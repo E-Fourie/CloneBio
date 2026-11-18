@@ -1111,3 +1111,10 @@ The terms column uses CloneBio's own vocabulary: public-domain (a published tabl
     source: PAM sequences (facts) with the citation of the paper that reports each, written from memory and marked unverified: Jinek et al. Science 337:816, 2012; Hsu et al. Nat Biotechnol 31:827, 2013; Nishimasu et al. Science 361:1259, 2018; Walton et al. Science 368:290, 2020; Kleinstiver et al. Nature 523:481, 2015 and Nat Biotechnol 33:1293, 2015; Ran et al. Nature 520:186, 2015; Zetsche et al. Cell 163:759, 2015.
     terms: public-domain
     basis: A PAM sequence is a fact reported in a paper; no table, text or coefficient is copied. The owner's reading, not legal advice.
+- messages-en [data] app/js/data/messages-en.js
+    source: Written for CloneBio (the message catalogue of the localisation framework)
+    terms: author-own
+- recombinase-sites [data] app/js/data/recombinase-data.js
+    source: Recognition-site sequences (facts) with the paper that reports each; only the loxP site was compared with a printed description, the rest are written from memory and marked UNVERIFIED: Hoess et al. Proc Natl Acad Sci USA 79:3398, 1982; Senecoff et al. Proc Natl Acad Sci USA 82:7270, 1985; Hartley et al. Genome Res 10:1788, 2000; Shuman. J Biol Chem 266:1796, 1991.
+    terms: public-domain
+    basis: A recognition sequence is a fact reported in a paper; no table or text is copied. The owner's reading, not legal advice.

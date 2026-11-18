@@ -8,7 +8,7 @@
 (function (root) {
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = (n, d) => (Number.isFinite(n) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d }) : '–');
+  const fmt = (n, d) => (Number.isFinite(n) ? CloneBio.numfmt.format(n, { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d }) : '–');
   const tag = s => (s === 'verified' ? '' : ' <b>UNVERIFIED</b>');
 
   function createProteinTools(container, options) {
@@ -38,7 +38,7 @@
         (st.ss === 'n' ? field('Disulfide bonds', 'ssN', 'number', 'min="0" max="' + e.maxCystines + '"') : '') +
         field('A280 reading', 'a', 'number', 'step="any" min="0"') + field('Path length (cm)', 'path', 'number', 'step="any" min="0.01"') + field('Dilution factor', 'dil', 'number', 'step="any" min="1"') + field('Baseline (A340)', 'base', 'number', 'step="any"') + '</div>';
       h += '<div class="pp-stats"><div class="pp-stat"><span>Extinction at 280 nm</span><b>' + fmt(e.epsilon) + ' M⁻¹cm⁻¹</b></div><div class="pp-stat"><span>Trp · Tyr · cystines</span><b>' + e.W + ' · ' + e.Y + ' · ' + e.cystines + '</b></div><div class="pp-stat"><span>A280 of 1 mg/mL</span><b>' + fmt(e.abs01, 3) + '</b></div>';
-      if (st.a !== '' && Number.isFinite(Number(st.a))) { const c = K.concentration({ absorbance: Number(st.a), baseline: Number(st.base) || 0, extinction: e.epsilon, pathLength: Number(st.path) || 1, dilution: Number(st.dil) || 1, mass: e.mass }); h += '<div class="pp-stat"><span>Concentration</span><b>' + fmt(c.mgPerMl, 3) + ' mg/mL · ' + fmt(c.micromolar, 2) + ' µM</b></div>'; }
+      if (st.a !== '' && Number.isFinite(CloneBio.numfmt.num(st.a))) { const c = K.concentration({ absorbance: CloneBio.numfmt.num(st.a), baseline: CloneBio.numfmt.num(st.base) || 0, extinction: e.epsilon, pathLength: CloneBio.numfmt.num(st.path) || 1, dilution: CloneBio.numfmt.num(st.dil) || 1, mass: e.mass }); h += '<div class="pp-stat"><span>Concentration</span><b>' + fmt(c.mgPerMl, 3) + ' mg/mL · ' + fmt(c.micromolar, 2) + ' µM</b></div>'; }
       h += '</div><p class="cl-note">' + esc(e.caveat) + ' Method: ' + esc(e.source) + '.' + (e.notes.length ? ' ' + esc(e.notes.join(' ')) : '') + '</p>';
       return h;
     }
@@ -54,15 +54,15 @@
       c.series.forEach(s => { svg += '<polyline class="pp-line" style="' + (s.status === 'verified' ? '' : 'stroke-dasharray:4 3;opacity:.7;') + '" points="' + s.charge.map((q, i) => X(c.pH[i]).toFixed(1) + ',' + Y(q).toFixed(1)).join(' ') + '"><title>' + esc(s.name) + '</title></polyline>'; });
       svg += '</svg>';
       let h = '<h3>Charge against pH</h3><p>Isoelectric point <b>' + (Number.isFinite(r.min) ? fmt(r.min, 2) + (r.spread > 0.005 ? ' to ' + fmt(r.max, 2) : '') : '–') + '</b>' + (r.spread > 0.005 ? ' (a spread of ' + fmt(r.spread, 2) + ' pH units across the sets below)' : '') + '</p>' + svg +
-        '<div class="cl-grid">' + field('pH', 'ph', 'number', 'step="0.1" min="0" max="14"') + '</div><table class="wb-table"><thead><tr><th>pK set</th><th>pI</th><th>Charge at pH ' + fmt(Number(st.ph), 1) + '</th><th>Source</th></tr></thead><tbody>' +
-        H.sets().map((s, i) => '<tr><td>' + esc(s.name) + tag(s.status) + '</td><td>' + fmt(r.perSet[i].pI, 2) + '</td><td>' + fmt(H.charge(cur.seq, Number(st.ph), s.id, { disulfides: bonds }), 2) + '</td><td class="cl-note">' + esc(s.source) + '</td></tr>').join('') + '</tbody></table>' +
+        '<div class="cl-grid">' + field('pH', 'ph', 'number', 'step="0.1" min="0" max="14"') + '</div><table class="wb-table"><thead><tr><th>pK set</th><th>pI</th><th>Charge at pH ' + fmt(CloneBio.numfmt.num(st.ph), 1) + '</th><th>Source</th></tr></thead><tbody>' +
+        H.sets().map((s, i) => '<tr><td>' + esc(s.name) + tag(s.status) + '</td><td>' + fmt(r.perSet[i].pI, 2) + '</td><td>' + fmt(H.charge(cur.seq, CloneBio.numfmt.num(st.ph), s.id, { disulfides: bonds }), 2) + '</td><td class="cl-note">' + esc(s.source) + '</td></tr>').join('') + '</tbody></table>' +
         '<p class="cl-note">Published pK sets disagree, so the pI is shown as a range. Sets marked UNVERIFIED were not checked against their source. Cysteines in disulfides (chosen above) carry no charge.</p>';
       return h;
     }
 
     function wheel() {
-      const w = K.wheel(cur.seq.slice(0, 40), { angle: Number(st.angle), scale: st.scale }), m = K.moment(cur.seq, { angle: Number(st.angle), scale: st.scale, from: 0, to: Math.min(cur.seq.length, st.win) });
-      const scan = K.momentScan(cur.seq, { window: Math.min(st.win, cur.seq.length), angle: Number(st.angle), scale: st.scale });
+      const w = K.wheel(cur.seq.slice(0, 40), { angle: CloneBio.numfmt.num(st.angle), scale: st.scale }), m = K.moment(cur.seq, { angle: CloneBio.numfmt.num(st.angle), scale: st.scale, from: 0, to: Math.min(cur.seq.length, st.win) });
+      const scan = K.momentScan(cur.seq, { window: Math.min(st.win, cur.seq.length), angle: CloneBio.numfmt.num(st.angle), scale: st.scale });
       const best = scan.reduce((b, x) => (!b || x.perResidue > b.perResidue ? x : b), null), sc = K.SCALES[st.scale];
       const S = 220, R = 82, cx = S / 2, cy = S / 2;
       let svg = '<svg viewBox="0 0 ' + S + ' ' + S + '" class="pp-svg" style="max-width:260px" role="img" aria-label="Helical wheel of the first residues"><circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" class="pp-zero"/>';
@@ -101,7 +101,7 @@
     }
 
     function gel() {
-      const pm = parseMods(st.mods), r = G.estimate(cur.seq, { mods: pm.mods, glycanMass: Number(st.glycan) || 2500, reduced: st.reduced, removeMet: st.rmMet });
+      const pm = parseMods(st.mods), r = G.estimate(cur.seq, { mods: pm.mods, glycanMass: CloneBio.numfmt.num(st.glycan) || 2500, reduced: st.reduced, removeMet: st.rmMet });
       return '<h3>Size on an SDS gel</h3><div class="cl-grid">' + field('Mass added per glycan (Da)', 'glycan', 'number', 'min="0" step="100"') + '<label class="wb-check"><input type="checkbox" data-t="reduced"' + (st.reduced ? ' checked' : '') + '> Sample reduced</label></div>' +
         '<p>Mass of the chain with the modifications entered above: <b>' + fmt(r.withMods / 1000, 2) + ' kDa</b>' + (r.range.high > r.range.low ? ' (up to ' + fmt(r.range.high / 1000, 2) + ' kDa if all ' + r.glycoSites.length + ' possible glycosylation sites carry a glycan)' : '') + '. This is the size the band would have if SDS bound evenly; a band can run elsewhere.</p>' +
         (r.flags.length ? '<table class="wb-table"><thead><tr><th>Expect</th><th>Why</th><th>Rule</th></tr></thead><tbody>' + r.flags.map(f => '<tr><td>' + ({ slower: 'runs larger', faster: 'runs smaller', smear: 'smear or several bands', either: 'shifts either way', note: 'note' }[f.direction]) + ' (' + f.strength + ')</td><td>' + esc(f.text) + '</td><td class="cl-note">' + esc(f.basis) + '</td></tr>').join('') + '</tbody></table>' : '<p class="cl-note">No known reason for this protein to run away from its mass.</p>') +
@@ -144,8 +144,8 @@
     el.addEventListener('change', e => {
       const t = e.target, k = t.dataset.t;
       if (!k) return;
-      st[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? '' : Number(t.value)) : t.value;
-      if (k === 'missed') st.missed = Math.max(0, Math.min(5, Number(t.value) || 0));
+      st[k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? '' : CloneBio.numfmt.fromInput(t)) : t.value;
+      if (k === 'missed') st.missed = Math.max(0, Math.min(5, CloneBio.numfmt.fromInput(t) || 0));
       if (k === 'paste' || k === 'acc') return;
       render();
     });

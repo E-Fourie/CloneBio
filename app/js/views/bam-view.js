@@ -9,7 +9,7 @@
 (function (root) {
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = n => Number(n).toLocaleString('en-US');
+  const fmt = n => CloneBio.numfmt.format(n);
   const BASE_COLOR = { A: '#5fb878', C: '#6c9bd8', G: '#e0b050', T: '#e07a73', N: '#999' };
   const RULER = 24, COVER = 72, VARS = 16, REFROW = 18, ROW = 7;
 
@@ -304,8 +304,8 @@
     });
     bar.addEventListener('change', e => {
       const t = e.target;
-      if (t.dataset.f === 'ref') state.refIndex = Number(t.value);
-      else if (t.dataset.f === 'bq') state.minBq = Math.max(0, Math.min(60, Number(t.value) || 0));
+      if (t.dataset.f === 'ref') state.refIndex = CloneBio.numfmt.fromInput(t);
+      else if (t.dataset.f === 'bq') state.minBq = Math.max(0, Math.min(60, CloneBio.numfmt.fromInput(t) || 0));
       load();
     });
     varsEl.addEventListener('click', e => { if (e.target.closest('[data-act=allvars]')) { state.showAll = true; drawVars(); return; } const tr = e.target.closest('.bv-var'); if (tr) goTo(Number(tr.dataset.pos)); });

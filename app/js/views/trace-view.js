@@ -56,7 +56,7 @@
 
     function drawHeader() {
       const r = region(), n = cur.bases.length;
-      head.innerHTML = '<b>' + esc(options.name || base.name || 'Trace') + '</b> · ' + n.toLocaleString('en-US') + ' bases · ' + base.length.toLocaleString('en-US') + ' scan points' +
+      head.innerHTML = '<b>' + esc(options.name || base.name || 'Trace') + '</b> · ' + CloneBio.numfmt.format(n) + ' bases · ' + CloneBio.numfmt.format(base.length) + ' scan points' +
         (base.instrument ? ' · ' + esc(base.instrument) : '') + ' · ' + (r.manual ? 'your window' : 'reliable part') + ': bases ' + (r.to > r.from ? (r.from + 1) + '–' + r.to + ' (' + (r.to - r.from) + ')' : 'none at Q' + state.minQ) + (state.mask && state.blobs.length ? ' · ' + state.blobs.length + ' dye blob' + (state.blobs.length === 1 ? '' : 's') + ' hidden' : '') + (state.mixed ? ' · ' + state.mixed.calls.length + ' mixed position' + (state.mixed.calls.length === 1 ? '' : 's') : '');
     }
     function drawBar() {
@@ -113,10 +113,10 @@
       if (state.ref < 0 || !state.refs[state.ref]) { diffsEl.textContent = ''; return; }
       let h = state.refNote ? '<p class="fd-note">' + esc(state.refNote) + '</p>' : '';
       if (state.diffs.length) {
-        h += '<p class="fd-note">' + state.diffs.length + ' difference' + (state.diffs.length === 1 ? '' : 's') + ' from ' + esc(state.refs[state.ref].label) + (state.cover ? ' over its bases ' + state.cover[0].toLocaleString('en-US') + '–' + state.cover[1].toLocaleString('en-US') : '') + '. A difference at low quality is more likely a miscall than a real change.</p>' +
+        h += '<p class="fd-note">' + state.diffs.length + ' difference' + (state.diffs.length === 1 ? '' : 's') + ' from ' + esc(state.refs[state.ref].label) + (state.cover ? ' over its bases ' + CloneBio.numfmt.format(state.cover[0]) + '–' + CloneBio.numfmt.format(state.cover[1]) : '') + '. A difference at low quality is more likely a miscall than a real change.</p>' +
           '<table class="wb-table"><thead><tr><th>Read base</th><th>Reference</th><th>Difference</th><th>Quality</th></tr></thead><tbody>' + state.diffs.map(d => {
             const q = cur.quality[d.k] || 0;
-            return '<tr class="tv-diff' + (q < state.minQ ? ' fd-have' : '') + '" data-k="' + d.k + '" tabindex="0"><td>' + (d.k + 1) + '</td><td>' + (d.refPos + 1).toLocaleString('en-US') + '</td><td>' +
+            return '<tr class="tv-diff' + (q < state.minQ ? ' fd-have' : '') + '" data-k="' + d.k + '" tabindex="0"><td>' + (d.k + 1) + '</td><td>' + CloneBio.numfmt.format((d.refPos + 1)) + '</td><td>' +
               (d.type === 'mismatch' ? esc(d.ref) + ' → ' + esc(d.base) : d.type === 'insertion' ? 'extra ' + esc(d.base) : 'missing ' + esc(d.ref)) + '</td><td>' + q + (q < state.minQ ? ' (low)' : '') + '</td></tr>';
           }).join('') + '</tbody></table>';
       }
@@ -265,18 +265,18 @@
     });
     bar.addEventListener('input', e => {
       const t = e.target;
-      if (t.hasAttribute('data-zoom')) { const mid = (scroller.scrollLeft + state.w / 2) / state.scale; state.scale = Number(t.value); size(); scroller.scrollLeft = mid * state.scale - state.w / 2; paint(); }
-      else if (t.hasAttribute('data-minq')) { state.minQ = Math.max(1, Math.min(60, Number(t.value) || 20)); drawHeader(); drawMixed(); paint(); }
+      if (t.hasAttribute('data-zoom')) { const mid = (scroller.scrollLeft + state.w / 2) / state.scale; state.scale = CloneBio.numfmt.fromInput(t); size(); scroller.scrollLeft = mid * state.scale - state.w / 2; paint(); }
+      else if (t.hasAttribute('data-minq')) { state.minQ = Math.max(1, Math.min(60, CloneBio.numfmt.fromInput(t) || 20)); drawHeader(); drawMixed(); paint(); }
     });
     bar.addEventListener('change', e => {
       const t = e.target;
       if (t.dataset.ch) { state.channels[t.dataset.ch] = t.checked; paint(); }
       else if (t.hasAttribute('data-rev')) { state.reverse = t.checked; state.selected = -1; drawBar(); redraw(); scroller.scrollLeft = 0; select(-1); }
       else if (t.hasAttribute('data-q')) { state.showQ = t.checked; paint(); }
-      else if (t.hasAttribute('data-ref')) { state.ref = Number(t.value); redraw(); }
+      else if (t.hasAttribute('data-ref')) { state.ref = CloneBio.numfmt.fromInput(t); redraw(); }
       else if (t.hasAttribute('data-winfrom') || t.hasAttribute('data-winto')) {
         const r = region(), f = bar.querySelector('[data-winfrom]'), e2 = bar.querySelector('[data-winto]');
-        const a = Number(f.value), b = Number(e2.value);
+        const a = CloneBio.numfmt.fromInput(f), b = CloneBio.numfmt.fromInput(e2);
         setWindow(Number.isFinite(a) ? a - 1 : r.from, Number.isFinite(b) ? b : r.to);
         drawBar(); drawHeader(); drawMixed(); paint();
       }

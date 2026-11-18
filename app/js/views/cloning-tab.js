@@ -5,6 +5,7 @@
 //   ends         TA or blunt insertion into a vector at a chosen place
 //   synthesis    Synthesis check: limits, a fragment splitter and order lists
 //   crispr       CRISPR guides: find, score by a stated heuristic, count off-targets in a given sequence, clone as oligos
+//   recombinase  Cre-lox and FLP-FRT products, Gateway-style site pairing, attB primers, TOPO-style ends (core/recombinase.js); site sequences marked UNVERIFIED where not checked
 // Nothing here changes an open sequence: each product is offered as a new, unsaved sequence.
 //
 //   const c = CloneBio.views.createCloningTab(host, { getSequences() -> [{ tabId, name, doc }], openDoc(doc) });
@@ -14,7 +15,7 @@
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
   const dna = CB.dna, enz = CB.enzymes, A = CB.assembly, C = CB.cloning, K = CB.codon, M = CB.methylation;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = n => Number(n).toLocaleString('en-US');
+  const fmt = n => CloneBio.numfmt.format(n);
   // The options for designing overlap primers. The melting-temperature conditions come from Settings (through
   // thermo.loadConditions, the one place that reads them), so cloning no longer falls back to built-in defaults.
   function primerOptions(overlap, store) { return { overlap, conditions: CB.thermo.loadConditions(store) }; }
@@ -30,7 +31,8 @@
     ['primers', 'Primer design'],
     ['diagnostic', 'Diagnostic digest'],
     ['synthesis', 'Synthesis check'],
-    ['crispr', 'CRISPR guides']
+    ['crispr', 'CRISPR guides'],
+    ['recombinase', 'Recombinases']
   ];
   // what each wizard does, in a few words, and a small picture of it
   const SVG = body => '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
@@ -45,7 +47,8 @@
     primers: ['Primers for a region, with masks and variants avoided', SVG('<path d="M3 8h13l-3-3M21 16H8l3 3"/>')],
     diagnostic: ['Enzymes that tell the right clone from wrong ones', SVG('<path d="M7 3v18M12 3v18M17 3v18"/><path d="M5 8h4M10 14h4M15 6h4" />')],
     synthesis: ['Check a sequence against synthesis limits and split it', SVG('<path d="M4 7h16M4 12h10M4 17h13"/>')],
-    crispr: ['Find guides, count off-targets, clone the oligos', SVG('<circle cx="12" cy="12" r="8"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>')]
+    crispr: ['Find guides, count off-targets, clone the oligos', SVG('<circle cx="12" cy="12" r="8"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>')],
+    recombinase: ['Cre-lox, FLP-FRT, Gateway-style and TOPO-style planning', SVG('<path d="M4 8h6l4 8h6"/><path d="M4 16h6l4-8h6"/>')]
   };
 
   function createCloningTab(host, options) {
@@ -70,6 +73,7 @@
         primers: { tab: '', from: '1', to: '100', pmin: 100, pmax: 1000, tmopt: 60, masks: '', variants: '', soft: false },
         diagnostic: { tab: '', alt1: '', alt2: '' },
         synthesis: { tab: '', profile: 'generic-gene-fragment', limits: {}, enzymes: 'BsaI BsmBI BbsI SapI' },
+        recombinase: { kind: 'cre', action: 'plan', tab: '', tab2: '', gw: 'LR', sitesA: '', sitesB: '', fwd: '', rev: '', topo: 'ta', polymerase: 'proofreading' },
         crispr: { tab: '', pam: 'spcas9', from: '', to: '', u6: true, picked: '', against: '', maxMismatch: 3, overhang: 'u6-cacc', topOv: '', botOv: '', extraG: 'auto' }
       }
     };
@@ -101,7 +105,7 @@
     // The DNA made for a protein tab, wrapped for the method that will use it (`wrap(cds)` -> { dna, warnings }).
     function derive(entry, wrap, avoid) {
       const c = state.codon;
-      const r = K.backTranslate(entry.doc.seq, { table: c.host, mode: c.mode, seed: Number(c.seed) || 1, avoid: avoidNames(avoid), stop: true });
+      const r = K.backTranslate(entry.doc.seq, { table: c.host, mode: c.mode, seed: CloneBio.numfmt.num(c.seed) || 1, avoid: avoidNames(avoid), stop: true });
       const w = wrap ? wrap(r.dna) : { dna: r.dna, warnings: [] };
       const doc = { name: entry.name + ' (' + K.table(c.host).name.split(' ').slice(0, 2).join(' ') + ' codons)', molecule: 'DNA', circular: false, seq: w.dna, primers: [], meta: {},
         features: [{ id: 1, type: 'CDS', name: entry.name, strand: 1, locations: [{ from: w.dna.indexOf(r.dna), to: w.dna.indexOf(r.dna) + r.dna.length, strand: 1 }], qualifiers: {}, color: CB.formats.colorForType('CDS') }] };
@@ -162,7 +166,7 @@
     function formHtml() {
       const m = state.method;
       if (m === 'ligation') {
-        const s = state.ligation, r = C.ligation({ vectorBp: Number(s.vectorBp), vectorNg: Number(s.vectorNg), insertBp: Number(s.insertBp), ratio: Number(s.ratio) });
+        const s = state.ligation, r = C.ligation({ vectorBp: CloneBio.numfmt.num(s.vectorBp), vectorNg: CloneBio.numfmt.num(s.vectorNg), insertBp: CloneBio.numfmt.num(s.insertBp), ratio: CloneBio.numfmt.num(s.ratio) });
         return '<p class="cl-help">How much insert to add to a ligation for the molar ratio you want (1 bp of double-stranded DNA is taken as 650 g/mol).</p>' +
           '<div class="cl-grid"><label>Vector length (bp)<input class="wb-search" type="number" min="1" data-l="vectorBp" value="' + esc(s.vectorBp) + '"></label><label>Vector amount (ng)<input class="wb-search" type="number" min="0" step="any" data-l="vectorNg" value="' + esc(s.vectorNg) + '"></label>' +
           '<label>Insert length (bp)<input class="wb-search" type="number" min="1" data-l="insertBp" value="' + esc(s.insertBp) + '"></label><label>Insert : vector molar ratio<input class="wb-search" type="number" min="0" step="any" data-l="ratio" value="' + esc(s.ratio) + '"></label></div>' +
@@ -233,15 +237,16 @@
     }
 
     // ── design tools (Wave 1 spec 04): mutagenesis, degenerate library, primer design, diagnostic digest ──
-    const DESIGN = ['mutagenesis', 'library', 'primers', 'diagnostic', 'synthesis', 'crispr'];
+    const DESIGN = ['mutagenesis', 'library', 'primers', 'diagnostic', 'synthesis', 'crispr', 'recombinase'];
     const opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(label) + '</option>';
     const inp = (key, label, val, extra) => '<label>' + label + '<input class="wb-search" data-n="' + key + '" value="' + esc(val) + '"' + (extra || '') + '></label>';
-    const range1 = text => String(text || '').split(/[\s,;]+/).filter(Boolean).map(x => { const m = /^(\d+)(?:-(\d+))?$/.exec(x); return m ? { from: Number(m[1]) - 1, to: Number(m[2] || m[1]) } : null; }).filter(Boolean);
+    const range1 = text => String(text || '').split(/[\s,;]+/).filter(Boolean).map(x => { const m = /^(\d+)(?:-(\d+))?$/.exec(x); return m ? { from: Number(m[1]) - 1, to: CloneBio.numfmt.num(m[2] || m[1]) } : null; }).filter(Boolean);
     const riskHtml = list => list && list.length ? '<h3>What could go wrong</h3><ul class="cl-notes">' + list.map(r => '<li><b>' + esc(r.severity) + '</b> · ' + esc(r.message) + '</li>').join('') + '</ul>' : '';
     const D = () => state.design;
     function designForm(m) {
       const s = D()[m];
       const help = t => '<p class="cl-help">' + t + '</p>';
+      if (m === 'recombinase') return recombinaseForm(s, help);
       if (m === 'synthesis') {
         const prof = CB.synthesis.withLimits(s.profile, s.limits);
         const NAMES = { minLength: 'Shortest allowed', maxLength: 'Longest allowed', gcMin: 'GC at least', gcMax: 'GC at most', homopolymerMax: 'Longest run of one base', repeatMin: 'Report repeats of', windowSize: 'GC window', windowGcMin: 'Window GC at least', windowGcMax: 'Window GC at most', overlap: 'Overlap between fragments' };
@@ -262,7 +267,7 @@
           '<div class="cl-actions"><button type="button" class="primary" data-run="1">Find guides</button></div>';
       }
       if (m === 'library') {
-        const DG = CB.degenerate, info = DG.analyse(s.scheme), ms = DG.multiSite(Array.from({ length: Math.max(1, Math.min(8, Number(s.sites) || 1)) }, () => s.scheme), { coverage: (Number(s.coverage) || 95) / 100 });
+        const DG = CB.degenerate, info = DG.analyse(s.scheme), ms = DG.multiSite(Array.from({ length: Math.max(1, Math.min(8, CloneBio.numfmt.num(s.sites) || 1)) }, () => s.scheme), { coverage: (CloneBio.numfmt.num(s.coverage) || 95) / 100 });
         const rows = info.aas.map(a => '<tr><td>' + esc(a) + '</td><td>' + (info.perAa[a] || 0) + '</td><td>' + (100 * info.freq[a]).toFixed(1) + '%</td></tr>').join('') + (info.stops ? '<tr><td>stop</td><td>' + info.stops + '</td><td>' + (100 * info.pStop).toFixed(1) + '%</td></tr>' : '');
         return help('What a degenerate codon encodes, and how many clones to pick so that a given variant is likely to be in the library. Clones needed = ln(1 − P) / ln(1 − 1/N) for N equally likely variants (Bosley and Ostermeier 2005).') +
           '<div class="cl-grid"><label>Scheme<select class="wb-select" data-n="scheme">' + Object.keys(DG.SCHEMES).map(k => opt(k, k, s.scheme)).join('') + '</select></label>' +
@@ -356,11 +361,68 @@
       } else synLast = null;
       return html;
     }
+
+    // ── Wave 3 slice D (C10): recombinase-type cloning ──
+    const SITE_RE = /(att[BPLR]\d+)\s*[:=]?\s*(\d+)\s*[-–]\s*(\d+)/g;
+    const parseAttSites = text => { const out = []; let m; SITE_RE.lastIndex = 0; while ((m = SITE_RE.exec(String(text || '')))) out.push({ name: m[1], from: Number(m[2]) - 1, to: Number(m[3]) }); return out; };
+    function recombinaseForm(s, help) {
+      const RC = CB.recombinase, sys = s.kind === 'cre' || s.kind === 'flp';
+      const status = id => { const st = RC.siteStatus(id); return id + ': ' + (st.verified ? 'checked (' + esc(st.checkedAgainst) + ', ' + esc(st.dateChecked) + ')' : '<b>UNVERIFIED</b> (written from memory)'); };
+      let h = help('Plan recombinase-type cloning. Cre-lox and FLP-FRT: the products are written out from the sites found in your sequences. Gateway-style: which sites react and what each product holds; the att site sequences formed at the junctions are not written. TOPO-style: what the ends must look like. Recognition sequences are shown as checked or <b>UNVERIFIED</b> (' + status('loxP') + '; ' + status('FRT') + '; ' + status('attB1') + '; ' + status('attB2') + ').') +
+        '<div class="cl-grid"><label>System<select class="wb-select" data-n="kind">' + [['cre', 'Cre-lox'], ['flp', 'FLP-FRT'], ['gateway', 'Gateway-style'], ['topo', 'TOPO-style ends']].map(([v, l]) => opt(v, l, s.kind)).join('') + '</select></label>';
+      if (sys) h += '<label>Sequence' + seqSelect('data-n="tab"', s.tab, true) + '</label><label>What to plan<select class="wb-select" data-n="action">' + [['plan', 'Excision or inversion on this sequence'], ['integrate', 'Join a circle that has one site into this sequence'], ['exchange', 'Swap the cassettes between two sites of each']].map(([v, l]) => opt(v, l, s.action)).join('') + '</select></label>' + (s.action !== 'plan' ? '<label>Second sequence' + seqSelect('data-n="tab2"', s.tab2, true) + '</label>' : '');
+      else if (s.kind === 'gateway') {
+        h += '<label>Reaction<select class="wb-select" data-n="gw">' + [['LR', 'LR: entry clone with a destination vector'], ['BP', 'BP: attB product with a donor vector'], ['primers', 'attB primers for a gene']].map(([v, l]) => opt(v, l, s.gw)).join('') + '</select></label>';
+        if (s.gw === 'primers') h += inp('fwd', 'Gene-specific forward primer', s.fwd) + inp('rev', 'Gene-specific reverse primer', s.rev);
+        else h += '<label>' + (s.gw === 'LR' ? 'Entry clone' : 'attB product') + seqSelect('data-n="tab"', s.tab, true) + '</label>' + inp('sitesA', 'Its sites (name and bases from 1)', s.sitesA, ' placeholder="' + (s.gw === 'LR' ? 'attL1 401-500, attL2 1201-1300' : 'attB1 1-25, attB2 976-1000') + '"') +
+          '<label>' + (s.gw === 'LR' ? 'Destination vector' : 'Donor vector') + seqSelect('data-n="tab2"', s.tab2, true) + '</label>' + inp('sitesB', 'Its sites', s.sitesB, ' placeholder="' + (s.gw === 'LR' ? 'attR1 1001-1100, attR2 2001-2100' : 'attP1 1001-1200, attP2 2001-2200') + '"');
+      } else {
+        h += '<label>Kind<select class="wb-select" data-n="topo">' + [['ta', 'TA'], ['blunt', 'Blunt'], ['directional', 'Directional']].map(([v, l]) => opt(v, l, s.topo)).join('') + '</select></label><label>Polymerase<select class="wb-select" data-n="polymerase">' + [['proofreading', 'Proofreading (blunt ends)'], ['taq', 'Not proofreading (3′ A)']].map(([v, l]) => opt(v, l, s.polymerase)).join('') + '</select></label>' +
+          '<label>Insert (PCR product)' + seqSelect('data-n="tab"', s.tab, true) + '</label>' + inp('fwd', 'Forward primer, optional', s.fwd) + inp('rev', 'Reverse primer, optional', s.rev);
+      }
+      return h + '</div><div class="cl-actions"><button type="button" class="primary" data-run="1">Plan</button></div>';
+    }
+    function recombinaseRun() {
+      const s = D().recombinase, RC = CB.recombinase, t = rawTab(s.tab), docs = [];
+      const mk = (name, seq, circular) => { docs.push({ name, molecule: 'DNA', circular: !!circular, seq, features: [], primers: [], meta: {} }); return docs.length - 1; };
+      const prod = p => { const i = mk(p.name, p.seq, p.circular); return '<div class="cl-product"><div class="cl-ptitle"><b>' + esc(p.name) + '</b> · ' + fmt(p.seq.length) + ' bp · ' + (p.circular ? 'circular' : 'linear') + '</div>' + (p.note ? '<p class="cl-note">' + esc(p.note) + '</p>' : '') + '<button type="button" data-open="' + i + '">Open as a new sequence</button></div>'; };
+      const err = m => ({ html: '<p class="bl-error" role="alert">' + esc(m) + '</p>', docs });
+      if (s.kind === 'cre' || s.kind === 'flp') {
+        if (!t || t.doc.molecule === 'protein') return { html: '<p class="cl-none">Choose a DNA sequence.</p>', docs };
+        const t2 = rawTab(s.tab2);
+        if (s.action === 'plan') {
+          const r = RC.recombinePlan(t.doc.seq, { system: s.kind, circular: !!t.doc.circular });
+          const evs = r.events.map(e => '<h3>' + (e.type === 'excision' ? 'Excision' : 'Inversion') + ' between sites ' + (e.a + 1) + ' and ' + (e.b + 1) + '</h3>' + e.products.map(prod).join('')).join('');
+          return { html: '<div class="cl-product"><b>' + esc(t.name) + '</b> · ' + r.sites.length + ' ' + esc(r.site) + ' site' + (r.sites.length === 1 ? '' : 's') + (r.sites.length ? ' at ' + r.sites.map(x => (x.from + 1) + '–' + x.to + (x.strand > 0 ? ' (forward)' : ' (reverse)')).join(', ') : '') + '</div>' + evs + notes(r.notes), docs };
+        }
+        if (!t2 || t2.doc.molecule === 'protein') return { html: '<p class="cl-none">Choose the second DNA sequence.</p>', docs };
+        const r = s.action === 'integrate' ? RC.integrate({ seq: t.doc.seq, circular: !!t.doc.circular }, { seq: t2.doc.seq }, { system: s.kind }) : RC.exchange({ seq: t.doc.seq, circular: !!t.doc.circular }, { seq: t2.doc.seq, circular: !!t2.doc.circular }, { system: s.kind });
+        if (r.error) return err(r.error);
+        return { html: r.products.map(prod).join('') + notes(r.notes), docs };
+      }
+      if (s.kind === 'gateway') {
+        if (s.gw === 'primers') {
+          const r = RC.attbPrimers({ fwd: s.fwd, rev: s.rev });
+          if (r.error) return err(r.error);
+          return { html: '<div class="cl-product"><div class="cl-ptitle"><b>Primers with attB tails</b></div><table class="wb-table cl-table"><tbody><tr><th scope="row">Forward</th><td class="mono">' + esc(r.fwd) + '</td></tr><tr><th scope="row">Reverse</th><td class="mono">' + esc(r.rev) + '</td></tr></tbody></table></div>' + notes(r.notes), docs };
+        }
+        const t2 = rawTab(s.tab2);
+        if (!t || !t2) return { html: '<p class="cl-none">Choose both sequences.</p>', docs };
+        const r = RC.gatewayPlan({ reaction: s.gw, a: { name: t.name, seq: t.doc.seq, circular: !!t.doc.circular, sites: parseAttSites(s.sitesA) }, b: { name: t2.name, seq: t2.doc.seq, circular: !!t2.doc.circular, sites: parseAttSites(s.sitesB) } });
+        if (!r.ok) return err(r.errors.join(' '));
+        return { html: r.products.map(p => '<div class="cl-product"><div class="cl-ptitle"><b>' + esc(p.name) + '</b></div><p class="mono">' + esc(p.layout) + '</p><p class="cl-note">' + esc(p.note) + '</p>' + (p.parts.insert ? '<p class="cl-note">The insert is ' + fmt(p.parts.insert.seq.length) + ' bp' + (p.parts.insert.reversed ? ', reversed' : '') + ': ' + esc(p.parts.insert.label) + '.</p>' : '') + '</div>').join('') + notes(r.notes), docs };
+      }
+      if (!t || t.doc.molecule === 'protein') return { html: '<p class="cl-none">Choose a DNA sequence.</p>', docs };
+      const r = RC.topoPlan({ kind: s.topo, seq: t.doc.seq, fwd: s.fwd, rev: s.rev, polymerase: s.polymerase });
+      if (!r.ok) return err(r.error);
+      return { html: '<div class="cl-product"><b>' + esc(t.name) + '</b> · ' + esc(s.topo) + ' topoisomerase-type cloning</div>' + (r.warnings.length ? '<h3>Check</h3>' + notes(r.warnings) : '') + '<h3>Steps</h3>' + notes(r.steps) + (r.primers.fwd ? '<p class="cl-note">Forward primer: <span class="mono">' + esc(r.primers.fwd) + '</span></p>' : ''), docs };
+    }
+
     function crisprRun() {
       const s = D().crispr, t = rawTab(s.tab);
       if (!t || t.doc.molecule === 'protein') return '<p class="cl-none">Choose a DNA sequence.</p>';
       const CR = CB.crispr, spec = CR.pamOf(s.pam), n = t.doc.seq.length;
-      const region = s.from !== '' || s.to !== '' ? { from: Math.max(1, parseInt(s.from, 10) || 1) - 1, to: Math.min(n, parseInt(s.to, 10) || n) } : null;
+      const region = s.from !== '' || s.to !== '' ? { from: Math.max(1, CloneBio.numfmt.int(s.from) || 1) - 1, to: Math.min(n, CloneBio.numfmt.int(s.to) || n) } : null;
       const guides = CR.findGuides(t.doc.seq, { pam: s.pam, circular: !!t.doc.circular, region });
       let html = notes([CR.HEURISTIC_TEXT, spec.nuclease + ' ' + spec.pam + ': ' + spec.source + ' (UNVERIFIED: written from memory).']);
       if (!guides.length) return html + '<p class="cl-none">No ' + esc(spec.pam) + ' site was found' + (region ? ' in that region' : '') + '.</p>';
@@ -371,7 +433,7 @@
         s.picked = g.id;
         html += '<h3>Guide ' + esc(g.id) + '</h3>';
         const against = rawTab(s.against) || t, same = String(against.tabId) === String(t.tabId);
-        const off = CR.offTargets(g.protospacer, s.pam, against.doc.seq, { maxMismatch: Number(s.maxMismatch) || 0, circular: !!against.doc.circular, exclude: same ? { from: g.from, to: g.to, strand: g.strand } : null });
+        const off = CR.offTargets(g.protospacer, s.pam, against.doc.seq, { maxMismatch: CloneBio.numfmt.num(s.maxMismatch) || 0, circular: !!against.doc.circular, exclude: same ? { from: g.from, to: g.to, strand: g.strand } : null });
         html += '<div class="cl-product"><b>Near matches in ' + esc(against.name) + '</b><span>' + off.counts.map((c, k) => k + ' mismatch' + (k === 1 ? '' : 'es') + ': ' + c).join(' · ') + (same ? ' (the target itself is not counted)' : '') + '</span><span class="cl-help">' + esc(off.scope) + '</span></div>';
         if (off.sites.length) html += '<table class="wb-table cl-table"><thead><tr><th>Bases</th><th>Strand</th><th>Mismatches</th><th>At guide positions</th><th>In the seed</th><th>Site</th><th>PAM</th></tr></thead><tbody>' + off.sites.slice(0, 20).map(x => '<tr><td>' + (x.from + 1) + '–' + x.to + '</td><td>' + (x.strand === 1 ? '+' : '−') + '</td><td>' + x.mismatches + '</td><td>' + esc(x.positions.join(', ') || '') + '</td><td>' + x.seedMismatches + '</td><td class="mono">' + esc(x.site) + '</td><td class="mono">' + esc(x.pam) + '</td></tr>').join('') + '</tbody></table>';
         try {
@@ -394,22 +456,22 @@
         const MU = CB.mutagenesis, o = { method: s.method || null, conditions: cnd };
         let html = '';
         if (s.type === 'saturation') {
-          const codons = String(s.codons).split(/[\s,;]+/).filter(Boolean).map(Number);
+          const codons = String(s.codons).split(/[\s,;]+/).filter(Boolean).map(CloneBio.numfmt.num);
           if (!codons.length || codons.some(c => !(c >= 1))) return notes(['Enter the codon numbers to randomise, such as 12 15 20.']);
-          const r = MU.saturation(doc, { cds: { from: Math.max(1, Number(s.cdsFrom)) - 1, to: Number(s.cdsTo) }, codons, scheme: s.scheme, method: s.method || 'overlapping', options: { conditions: cnd } });
+          const r = MU.saturation(doc, { cds: { from: Math.max(1, CloneBio.numfmt.num(s.cdsFrom)) - 1, to: CloneBio.numfmt.num(s.cdsTo) }, codons, scheme: s.scheme, method: s.method || 'overlapping', options: { conditions: cnd } });
           html += notes(r.notes) + '<div class="cl-product">' + esc(r.info.name) + ': ' + r.info.codons + ' codons, ' + r.info.nAA + ' amino acids. ' + codons.length + ' site' + (codons.length === 1 ? '' : 's') + ': pick about ' + fmt(r.library.clonesDna) + ' clones for 95% coverage of each DNA variant.</div>';
           for (const p of r.positions) for (const d of p.designs) html += '<h3>Codon ' + p.codonNumber + ' (' + esc(p.wildType) + ', ' + esc(p.wildTypeAa) + ')' + (p.designs.length > 1 ? ' · ' + esc(d.codon) + ' (ratio ' + d.ratio + ')' : '') + '</h3>' + notes(d.warnings.concat(d.notes)) + primerTable(d.primers.map(x => Object.assign({}, x, { name: x.name + '_' + p.codonNumber })));
           return html;
         }
-        const ch = s.type === 'insertion' ? { type: 'insertion', at: Math.max(0, Number(s.from) || 0), insert: s.seq } : s.type === 'deletion' ? { type: 'deletion', from: Math.max(1, Number(s.from)) - 1, to: Number(s.to) } : { type: 'substitution', from: Math.max(1, Number(s.from)) - 1, to: Number(s.to), replacement: s.seq };
+        const ch = s.type === 'insertion' ? { type: 'insertion', at: Math.max(0, CloneBio.numfmt.num(s.from) || 0), insert: s.seq } : s.type === 'deletion' ? { type: 'deletion', from: Math.max(1, CloneBio.numfmt.num(s.from)) - 1, to: CloneBio.numfmt.num(s.to) } : { type: 'substitution', from: Math.max(1, CloneBio.numfmt.num(s.from)) - 1, to: CloneBio.numfmt.num(s.to), replacement: s.seq };
         const rank = MU.chooseMethod(ch, { circular: !!doc.circular }), d = MU.design(doc, ch, o);
         html += '<h3>Methods for this change</h3><table class="wb-table cl-table"><thead><tr><th>Method</th><th>Fit (rule of thumb)</th><th>Why</th></tr></thead><tbody>' + rank.map(x => '<tr><td>' + esc(x.label) + (x.method === d.method ? ' · <b>used below</b>' : '') + '</td><td>' + x.score + '</td><td>' + esc(x.reasons.concat(x.cautions).join(' ')) + '</td></tr>').join('') + '</tbody></table>';
         html += '<h3>Primers · ' + esc(d.label) + '</h3>' + notes(d.warnings.concat(d.notes)) + primerTable(d.primers) + '<div class="cl-product">Product: ' + fmt(d.productLength) + ' bp (' + (d.delta >= 0 ? '+' : '') + d.delta + ' bp).</div>' + CB.thermo.noteHtml(cnd, 'binding');
         return html;
       }
       if (m === 'primers') {
-        const PD = CB.primerdesign, from = Math.max(1, Number(s.from) || 1) - 1, to = Math.min(n, Number(s.to) || n);
-        const r = PD.designPrimers(s.soft ? doc.seq : doc.seq.toUpperCase(), { target: { from, to }, product: { min: Number(s.pmin) || 100, max: Number(s.pmax) || 1000 }, tm: { min: (Number(s.tmopt) || 60) - 3, opt: Number(s.tmopt) || 60, max: (Number(s.tmopt) || 60) + 3 }, masks: range1(s.masks), variants: range1(s.variants).map(x => ({ from: x.from, to: x.to })), softMask: !!s.soft, conditions: cnd });
+        const PD = CB.primerdesign, from = Math.max(1, CloneBio.numfmt.num(s.from) || 1) - 1, to = Math.min(n, CloneBio.numfmt.num(s.to) || n);
+        const r = PD.designPrimers(s.soft ? doc.seq : doc.seq.toUpperCase(), { target: { from, to }, product: { min: CloneBio.numfmt.num(s.pmin) || 100, max: CloneBio.numfmt.num(s.pmax) || 1000 }, tm: { min: (CloneBio.numfmt.num(s.tmopt) || 60) - 3, opt: CloneBio.numfmt.num(s.tmopt) || 60, max: (CloneBio.numfmt.num(s.tmopt) || 60) + 3 }, masks: range1(s.masks), variants: range1(s.variants).map(x => ({ from: x.from, to: x.to })), softMask: !!s.soft, conditions: cnd });
         let html = notes(r.notes);
         if (r.pairs.length) html += '<h3>Primer pairs</h3><table class="wb-table cl-table"><thead><tr><th>#</th><th>Product</th><th>Forward (5′ → 3′)</th><th>Reverse (5′ → 3′)</th><th>Tm (pairing part)</th><th>Notes</th></tr></thead><tbody>' + r.pairs.map((p, i) => '<tr><td>' + (i + 1) + '</td><td>' + p.size + ' bp (' + (p.fwd.from + 1) + '–' + p.rev.to + ')</td><td class="mono">' + esc(p.fwd.seq) + '</td><td class="mono">' + esc(p.rev.seq) + '</td><td>' + p.fwd.tm.toFixed(1) + ' / ' + p.rev.tm.toFixed(1) + ' °C</td><td>' + esc(p.fwd.notes.map(x => 'forward: ' + x).concat(p.rev.notes.map(x => 'reverse: ' + x), p.notes).join('; ') + ' · 3′ stability ' + p.fwd.threePrime.toFixed(1) + ' / ' + p.rev.threePrime.toFixed(1) + ' kcal/mol') + '</td></tr>').join('') + '</tbody></table>' + CB.thermo.noteHtml(cnd, 'binding');
         return html;
@@ -428,7 +490,7 @@
       state.overlap.pieces.forEach((p, i) => { p.tabId = valid(p.tabId, i); });
       state.ends.vector = valid(state.ends.vector, 0); state.ends.insert = valid(state.ends.insert, 1);
       const dz = state.design; dz.mutagenesis.tab = valid(dz.mutagenesis.tab, 0); dz.primers.tab = valid(dz.primers.tab, 0);
-      dz.synthesis.tab = valid(dz.synthesis.tab, 0); dz.crispr.tab = valid(dz.crispr.tab, 0); dz.crispr.against = valid(dz.crispr.against || dz.crispr.tab, 0);
+      dz.synthesis.tab = valid(dz.synthesis.tab, 0); dz.crispr.tab = valid(dz.crispr.tab, 0); dz.recombinase.tab = valid(dz.recombinase.tab, 0); dz.recombinase.tab2 = valid(dz.recombinase.tab2, 1);  dz.crispr.against = valid(dz.crispr.against || dz.crispr.tab, 0);
       dz.diagnostic.tab = valid(dz.diagnostic.tab, 0); dz.diagnostic.alt1 = valid(dz.diagnostic.alt1, 1); dz.diagnostic.alt2 = valid(dz.diagnostic.alt2, 2);
     }
 
@@ -472,6 +534,7 @@
       let html = '', products = [], spec = null;
       derivedNotes = [];
       try {
+        if (m === 'recombinase') { const r = recombinaseRun(); show(r.html, r.docs); return; }
         if (DESIGN.includes(m)) { show(designRun(m)); return; }
         if (m === 'restriction') {
           const s = state.restriction, ve = enzNames(s.vEnz);
@@ -543,14 +606,14 @@
               if (frags.length > 1) digestNotes.push('Piece ' + (i + 1) + ': ' + frags.length + ' fragments result from the digest; the largest (' + fmt(big.length) + ' bp) is used.');
               return { doc: d.doc, from: big.from, to: big.to, flip: !!p.flip, mode: 'fixed', ring: true, name: d.name + ' (' + e.names.join(' + ') + ' fragment)' };
             }
-            const n = d.doc.seq.length, from = p.from === '' ? 0 : Math.max(0, parseInt(p.from, 10) - 1), to = p.to === '' ? n : Math.min(n, parseInt(p.to, 10));
+            const n = d.doc.seq.length, from = p.from === '' ? 0 : Math.max(0, CloneBio.numfmt.int(p.from) - 1), to = p.to === '' ? n : Math.min(n, CloneBio.numfmt.int(p.to));
             return { doc: d.doc, from, to, flip: !!p.flip, mode: p.mode, name: d.name + (p.from !== '' || p.to !== '' ? ' ' + (from + 1) + '..' + to : '') };
           });
           if (digestNotes.length && pieces.some(p => !p)) { show(notes(digestNotes)); return; }
           if (pieces.some(p => !p || !(p.ring || p.to > p.from))) { show(notes(['Check the piece ranges: each needs a start before its end.'])); return; }
           if (kind === 'primers') {
-            const r = C.designOverlapPrimers(pieces, primerOptions(Number(s.overlap) || 30, CB.libraryStore)), cnd = CB.thermo.loadConditions(CB.libraryStore);
-            spec = { method: 'overlap-primers', inputs: pieces.map((p, k) => ({ role: 'piece ' + (k + 1), doc: p.doc, tabId: s.pieces[0].tabId })), settings: { overlap: Number(s.overlap) || 30, conditions: JSON.parse(JSON.stringify(cnd || null)), pieces: pieces.map((p, k) => ({ input: k, from: p.from, to: p.to, flip: !!p.flip, mode: p.mode, ring: !!p.ring, name: p.name })) } };
+            const r = C.designOverlapPrimers(pieces, primerOptions(CloneBio.numfmt.num(s.overlap) || 30, CB.libraryStore)), cnd = CB.thermo.loadConditions(CB.libraryStore);
+            spec = { method: 'overlap-primers', inputs: pieces.map((p, k) => ({ role: 'piece ' + (k + 1), doc: p.doc, tabId: s.pieces[0].tabId })), settings: { overlap: CloneBio.numfmt.num(s.overlap) || 30, conditions: JSON.parse(JSON.stringify(cnd || null)), pieces: pieces.map((p, k) => ({ input: k, from: p.from, to: p.to, flip: !!p.flip, mode: p.mode, ring: !!p.ring, name: p.name })) } };
             html += notes(derivedNotes.concat(digestNotes, r.notes));
             html += '<h3>Primers</h3><table class="wb-table cl-table"><thead><tr><th>Piece</th><th>Primer</th><th>Sequence (5′ → 3′)</th><th>Tail</th><th>Binds</th><th>Tm (pairing part)</th></tr></thead><tbody>' + r.pieces.map(p => p.fwd ? [['fwd', p.fwd], ['rev', p.rev]].map(([k, x]) => '<tr><td>' + esc(p.name) + '</td><td>' + esc(x.name) + '</td><td class="mono">' + esc(x.seq) + '</td><td class="mono cl-tail">' + esc(x.tail) + '</td><td class="mono">' + esc(x.binding) + '</td><td>' + (isFinite(x.tm) ? x.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') : '<tr><td>' + esc(p.name) + '</td><td colspan="5">' + (p.mode === 'fixed' ? 'used as it is, no primers' : 'no primers could be made') + '</td></tr>').join('') + '</tbody></table>' + CB.thermo.noteHtml(cnd, 'binding');
             html += '<h3>Joints</h3><table class="wb-table cl-table"><thead><tr><th>Between</th><th>Shared overlap</th><th>Tm (shared overlap)</th></tr></thead><tbody>' + r.junctions.map(j => '<tr><td>' + (j.between[0] + 1) + ' → ' + (j.between[1] + 1) + '</td><td class="mono">' + esc(j.overlap || '') + (j.note ? ' <span class="cl-note">' + esc(j.note) + '</span>' : '') + '</td><td>' + (isFinite(j.tm) ? j.tm.toFixed(1) + ' °C' : '') + '</td></tr>').join('') + '</tbody></table>' + CB.thermo.noteHtml(cnd, 'overlap');
@@ -563,11 +626,11 @@
             }
           } else {
             const frags = pieces.map(p => { const f = A.bluntFragment(p.doc, p.from, p.to, p.name); return p.flip ? A.flip(f) : f; });
-            const rings = C.overlapAssemble(frags, { minOverlap: Number(s.minOverlap) || 15 });
-            spec = { method: 'overlap-assemble', inputs: pieces.map((p, k) => ({ role: 'piece ' + (k + 1), doc: p.doc, tabId: s.pieces[0].tabId })), settings: { minOverlap: Number(s.minOverlap) || 15, pieces: pieces.map((p, k) => ({ input: k, from: p.from, to: p.to, flip: !!p.flip, name: p.name })) } };
+            const rings = C.overlapAssemble(frags, { minOverlap: CloneBio.numfmt.num(s.minOverlap) || 15 });
+            spec = { method: 'overlap-assemble', inputs: pieces.map((p, k) => ({ role: 'piece ' + (k + 1), doc: p.doc, tabId: s.pieces[0].tabId })), settings: { minOverlap: CloneBio.numfmt.num(s.minOverlap) || 15, pieces: pieces.map((p, k) => ({ input: k, from: p.from, to: p.to, flip: !!p.flip, name: p.name })) } };
             const out = rings.map((r, i) => ({ doc: A.buildDoc(r, 'Overlap assembly' + (rings.length > 1 ? ' ' + (i + 1) : '')), seq: r.seq, notes: ['Overlaps (bases): ' + r.overlaps.join(', ')] }));
             html += notes(derivedNotes.concat(digestNotes));
-            html += rings.length ? '' : notes(['These pieces do not form a ring: each needs an end of at least ' + (Number(s.minOverlap) || 15) + ' bases matching the start of the next. Use Design primers to add the overlaps.']);
+            html += rings.length ? '' : notes(['These pieces do not form a ring: each needs an end of at least ' + (CloneBio.numfmt.num(s.minOverlap) || 15) + ' bases matching the start of the next. Use Design primers to add the overlaps.']);
             html += '<h3>Products</h3>' + productsHtml(out);
             if (out[0]) html += riskHtml(CB.diagnostic.assemblyRisks({ method: 'overlap', product: { seq: out[0].seq, circular: true } }));
             products = out.map(p => p.doc);
@@ -576,7 +639,7 @@
           const s = state.ends, v = byTab(s.vector), ins = byTab(s.insert, null, []);
           if (!v || !ins) { show('<p class="cl-none">Choose a vector and an insert.</p>'); return; }
           const n = v.doc.seq.length;
-          let pos = Math.min(Math.max(0, parseInt(s.pos, 10) || 0), n), rem = Math.min(Math.max(0, parseInt(s.remove, 10) || 0), n - 1);
+          let pos = Math.min(Math.max(0, CloneBio.numfmt.int(s.pos) || 0), n), rem = Math.min(Math.max(0, CloneBio.numfmt.int(s.remove) || 0), n - 1);
           const endNotes = [];
           if (enzNames(s.enzyme).names.length) {
             // an enzyme opens the vector where it cuts, instead of a typed position; one that cuts once, leaving nothing out
@@ -625,7 +688,7 @@
         return;
       }
       if (t.dataset.f) { const s = state[m]; s[t.dataset.f] = t.value; if (m === 'restriction') { resetPicks(); draw(true); return; } }
-      else if (t.dataset.c) { state.codon[t.dataset.c] = t.dataset.c === 'seed' ? Number(t.value) || 1 : t.value; if (t.dataset.c === 'mode') draw(true); }
+      else if (t.dataset.c) { state.codon[t.dataset.c] = t.dataset.c === 'seed' ? CloneBio.numfmt.fromInput(t) || 1 : t.value; if (t.dataset.c === 'mode') draw(true); }
       else if (t.dataset.pf3) state.golden.parts[Number(t.dataset.part)].enzyme = t.value;
       else if (t.dataset.pf2) state.golden.parts[Number(t.dataset.part)][t.dataset.pf2] = t.value.toUpperCase();
       else if (t.dataset.part != null) { state.golden.parts[Number(t.dataset.part)].tabId = t.value; draw(true); }
@@ -633,7 +696,7 @@
       else if (t.dataset.o) state.overlap[t.dataset.o] = t.value;
       else if (t.dataset.l) { state.ligation[t.dataset.l] = t.value; draw(true); }
       else if (t.dataset.e) { state.ends[t.dataset.e] = t.value; if (t.dataset.e === 'insert') draw(true); }
-      else if (t.dataset.pick) { state.restriction[t.dataset.pick] = Number(t.value); run(); }
+      else if (t.dataset.pick) { state.restriction[t.dataset.pick] = CloneBio.numfmt.fromInput(t); run(); }
     }
     function onClick(e) {
       const t = e.target.closest('button');
@@ -719,7 +782,7 @@
     const STEPS = {
       restriction: ['Choose the vector', 'Choose the insert', 'See the product'], ends: ['Choose the vector', 'Choose the insert', 'See the product'],
       golden: ['Choose the vector', 'Choose the parts', 'See the product'], overlap: ['Choose the pieces', 'Set the overlaps', 'See the product'], ligation: ['Enter the numbers'],
-      mutagenesis: ['Choose the change', 'See the primers'], synthesis: ['Choose the sequence', 'See the checks'], crispr: ['Choose the target', 'See the guides'], primers: ['Choose the target', 'See the primers'], diagnostic: ['Choose the products', 'See the enzymes'], library: ['Choose the codon']
+      mutagenesis: ['Choose the change', 'See the primers'], synthesis: ['Choose the sequence', 'See the checks'], crispr: ['Choose the target', 'See the guides'], recombinase: ['Choose the sequences', 'See the plan'], primers: ['Choose the target', 'See the primers'], diagnostic: ['Choose the products', 'See the enzymes'], library: ['Choose the codon']
     };
     let focusRole = 'vector';
     const roleOf = el => {

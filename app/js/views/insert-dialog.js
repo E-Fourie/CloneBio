@@ -21,7 +21,7 @@
     text.placeholder = protein ? 'MKTAYIAK… (one-letter amino acid codes; spaces and numbers are ignored)' : 'ATGC… (any DNA letters, spaces and numbers are ignored)';
     const mode = () => dlg.querySelector('input[name=ins-mode]:checked').value;
     const bases = () => {
-      if (!protein && mode() === 'n') return 'N'.repeat(Math.max(0, Math.min(100000, Math.floor(Number(n.value)) || 0)));
+      if (!protein && mode() === 'n') return 'N'.repeat(Math.max(0, Math.min(100000, Math.floor(CloneBio.numfmt.fromInput(n)) || 0)));
       let t = plain(text.value, protein);
       if (!protein && rc.checked) t = dna.reverseComplement(t);
       return t;
@@ -30,7 +30,7 @@
       const b = bases(), unit = protein ? 'aa' : 'bp';
       text.disabled = !protein && mode() === 'n'; n.disabled = protein || mode() !== 'n';
       banner.className = 'ins-banner' + (b.length ? ' ok' : '');
-      banner.textContent = b.length ? b.length.toLocaleString('en-US') + ' ' + unit + ' will be inserted' + (o.facts && !protein && mode() === 'seq' ? ' · ' + o.facts(b) : '') : 'Nothing to insert yet';
+      banner.textContent = b.length ? CloneBio.numfmt.format(b.length) + ' ' + unit + ' will be inserted' + (o.facts && !protein && mode() === 'seq' ? ' · ' + o.facts(b) : '') : 'Nothing to insert yet';
       apply.disabled = !b.length;
     };
     return new Promise(resolve => {
