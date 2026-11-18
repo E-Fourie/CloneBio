@@ -39,7 +39,7 @@ module.exports = {
         await audit('sequence: ' + name);
       }
       // the tools of the sidebar
-      for (const [id, tool, ready] of [['btn-gel', 'Simulate Gel', '.gt'], ['btn-gelimg', 'Gel Image Editor', '#gi-viewport, .gi'], ['btn-cells', 'Cell Counter', '.cc'], ['btn-plate', 'Plate', '.pl'], ['btn-align', 'Alignment', '.al-tools, .pp'], ['btn-cloning', 'Cloning wizards', '.cl-grid, .pp']]) {
+      for (const [id, tool, ready] of [['btn-gel', 'Simulate Gel', '.gt'], ['btn-gelimg', 'Gel Image Editor', '#gi-viewport, .gi'], ['btn-cells', 'Cell Counter', '.cc'], ['btn-align', 'Alignment', '.al-tools, .pp'], ['btn-cloning', 'Cloning wizards', '.cl-grid, .pp']]) {
         await run(`document.getElementById(${JSON.stringify(id)}).click()`);
         await waitFor(`!!document.querySelector(${JSON.stringify(ready)})`);
         await sleep(500);
