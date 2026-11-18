@@ -1,8 +1,12 @@
 # What changed in CloneBio
 
-Each version lists what is new, what works better and what was fixed, in plain words. Older versions are shorter because their notes were written afterwards from the project's own record; where that record did not say, nothing is claimed. Release notes for a download page are made from this file with `node scripts/release-notes.js 0.5.0`.
+Each version lists what is new, what works better and what was fixed, in plain words. Older versions are shorter because their notes were written afterwards from the project's own record; where that record did not say, nothing is claimed. Release notes for a download page are made from this file with `node scripts/release-notes.js 0.6.0`.
 
 ## Unreleased
+
+Nothing yet.
+
+## Version 0.6.0 (2026-11-18)
 
 ### New
 - qPCR analysis in the Plate tool: work out the efficiency of a gene from a dilution series, then relative expression that uses that efficiency (with 2 assumed, and said so, when none is given). Choose the calibrator and the reference genes, and rank candidate reference genes by how stable they are across your samples. A well with no Cq never becomes a number.

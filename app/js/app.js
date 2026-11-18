@@ -54,7 +54,7 @@
   async function openSettings(page) {
     let version = '';
     try { version = (await Host.info()).version || ''; } catch (_) { /* the version is a nicety */ }
-    const cite = 'Fourie E (' + new Date().getFullYear() + '). CloneBio (version ' + (version || '0.5.0') + ') [Computer software]. https://github.com/E-Fourie/CloneBio';
+    const cite = 'Fourie E (' + new Date().getFullYear() + '). CloneBio (version ' + (version || '0.6.0') + ') [Computer software]. https://github.com/E-Fourie/CloneBio';
     CB.views.openSettings({ store: CB.libraryStore, theme: { get: () => themeMode, set: setTheme }, showLicense, checkUpdates: () => checkUpdates(true), version, cite, page: typeof page === 'string' ? page : undefined });
   }
 
