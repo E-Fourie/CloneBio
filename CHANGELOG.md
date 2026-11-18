@@ -4,6 +4,10 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+Nothing yet.
+
+## Version 0.7.0 (2026-11-18)
+
 - Removed the Plate tool (and its qPCR, curve-fit and assay code and scripting calls), the Synthesis check, CRISPR guides and Recombinases cards, and the Diagnostic digest card. Simulate Gel is the one gel view.
 - Mutagenesis and primer design now work from the bases selected on the map or in the sequence (ranked methods, saturation of the selected codons, product size, masked regions and variants); the matching wizards cards are gone.
 - The sidebar now hides and shows with Cmd/Ctrl+S (Cmd/Ctrl+B still works). Save moved to Cmd/Ctrl+Alt+S.
