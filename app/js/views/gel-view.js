@@ -11,7 +11,7 @@
 // goes in a key under the gel, so nothing is rotated, overlapped or cut off. Hovering a band shows its size.
 (function (root) {
   const gel = root.CloneBio.gel;
-  const fmtNum = n => Number(n).toLocaleString('en-US');
+  const fmtNum = n => CloneBio.numfmt.format(n);
 
   const STAINS = {
     white: { bg: ['#14171c', '#0b0d10'], well: '#050607', band: [236, 240, 245], glow: true },

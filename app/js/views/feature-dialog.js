@@ -29,11 +29,11 @@
     const rowsEl = body.querySelector('#fe-segrows');
     const size = g => (g.from <= g.to ? g.to - g.from + 1 : o.length - g.from + 1 + g.to);
     function drawSegs() {
-      rowsEl.innerHTML = segs.map((g, i) => '<div class="fe-seg" data-i="' + i + '"><span class="fe-seg-n">' + (i + 1) + '</span><input type="number" data-k="from" min="1" max="' + o.length + '" value="' + g.from + '" aria-label="Part ' + (i + 1) + ' starts at base"><span>to</span><input type="number" data-k="to" min="1" max="' + o.length + '" value="' + g.to + '" aria-label="Part ' + (i + 1) + ' ends at base"><span class="fe-seg-size">' + (size(g) >= 0 ? size(g).toLocaleString('en-US') + ' bp' : '') + '</span><button type="button" data-act="split" title="Split this part in two"' + (size(g) < 2 ? ' disabled' : '') + '>Split</button><button type="button" data-act="del" title="Remove this part"' + (segs.length < 2 ? ' disabled' : '') + '>×</button></div>').join('');
+      rowsEl.innerHTML = segs.map((g, i) => '<div class="fe-seg" data-i="' + i + '"><span class="fe-seg-n">' + (i + 1) + '</span><input type="number" data-k="from" min="1" max="' + o.length + '" value="' + g.from + '" aria-label="Part ' + (i + 1) + ' starts at base"><span>to</span><input type="number" data-k="to" min="1" max="' + o.length + '" value="' + g.to + '" aria-label="Part ' + (i + 1) + ' ends at base"><span class="fe-seg-size">' + (size(g) >= 0 ? sizeCloneBio.numfmt.format((g)) + ' bp' : '') + '</span><button type="button" data-act="split" title="Split this part in two"' + (size(g) < 2 ? ' disabled' : '') + '>Split</button><button type="button" data-act="del" title="Remove this part"' + (segs.length < 2 ? ' disabled' : '') + '>×</button></div>').join('');
       const tot = segs.reduce((t, g) => t + Math.max(0, size(g)), 0);
-      body.querySelector('#fe-total').textContent = segs.length > 1 ? segs.length + ' parts, ' + tot.toLocaleString('en-US') + ' bp in all' : '';
+      body.querySelector('#fe-total').textContent = segs.length > 1 ? segs.length + ' parts, ' + CloneBio.numfmt.format(tot) + ' bp in all' : '';
     }
-    rowsEl.addEventListener('change', e => { const row = e.target.closest('.fe-seg'); if (!row) return; const v = parseInt(e.target.value, 10); if (v >= 1) segs[Number(row.dataset.i)][e.target.dataset.k] = Math.min(o.length, v); drawSegs(); });
+    rowsEl.addEventListener('change', e => { const row = e.target.closest('.fe-seg'); if (!row) return; const v = CloneBio.numfmt.intFromInput(e.target); if (v >= 1) segs[Number(row.dataset.i)][e.target.dataset.k] = Math.min(o.length, v); drawSegs(); });
     rowsEl.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       const i = Number(b.closest('.fe-seg').dataset.i), g = segs[i];
@@ -53,10 +53,10 @@
     const cancel = e => { if (e) e.preventDefault(); finish(); };
     const commit = () => {
       // a position typed but not yet confirmed (Enter pressed straight away) counts too
-      rowsEl.querySelectorAll('.fe-seg').forEach(row => row.querySelectorAll('input[data-k]').forEach(inp => { const v = parseInt(inp.value, 10); if (v >= 1 && segs[Number(row.dataset.i)]) segs[Number(row.dataset.i)][inp.dataset.k] = Math.min(o.length, v); }));
+      rowsEl.querySelectorAll('.fe-seg').forEach(row => row.querySelectorAll('input[data-k]').forEach(inp => { const v = CloneBio.numfmt.intFromInput(inp); if (v >= 1 && segs[Number(row.dataset.i)]) segs[Number(row.dataset.i)][inp.dataset.k] = Math.min(o.length, v); }));
       const name = body.querySelector('#fe-name').value.trim();
       if (!name) { err.textContent = 'Give it a name.'; return; }
-      const out = { name, type: body.querySelector('#fe-type').value, strand: Number(body.querySelector('#fe-strand').value), color: body.querySelector('#fe-color').dataset.touched ? body.querySelector('#fe-color').value : (f.color || body.querySelector('#fe-color').value), note: body.querySelector('#fe-note').value.trim() };
+      const out = { name, type: body.querySelector('#fe-type').value, strand: CloneBio.numfmt.fromInput(body.querySelector('#fe-strand')), color: body.querySelector('#fe-color').dataset.touched ? body.querySelector('#fe-color').value : (f.color || body.querySelector('#fe-color').value), note: body.querySelector('#fe-note').value.trim() };
       const locs = [];
       for (const g of segs) {
         if (!(g.from >= 1 && g.to >= 1 && g.from <= o.length && g.to <= o.length)) { err.textContent = 'The positions must be between 1 and ' + o.length + '.'; return; }

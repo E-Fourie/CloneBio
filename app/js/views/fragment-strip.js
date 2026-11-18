@@ -7,7 +7,7 @@
 (function (root) {
   const V = (root.CloneBio.views = root.CloneBio.views || {});
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = n => Number(n).toLocaleString('en-US');
+  const fmt = n => CloneBio.numfmt.format(n);
 
   function fragmentStrip(spec) {
     const W = 640, X0 = 20, SPAN = W - 40, BAR_Y = 52, BAR_H = 22, n = spec.length;

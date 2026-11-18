@@ -285,7 +285,7 @@
   const ITEM_ICON = t => (t.gel ? 'gel' : t.cellcount ? 'cells' : t.plate ? 'plate' : t.gelimage ? 'gelimg' : t.alignment ? 'align' : t.cloning ? 'cloning' : t.sanger || t.trace ? 'trace' : t.doc && t.doc.molecule === 'protein' ? 'protein' : t.doc && t.doc.circular ? 'ring' : 'bar');
   const metaOf = t => {
     const d = t.doc ? (t.bench && t.bench.getDoc ? t.bench.getDoc() : t.doc) : t.callDoc;       // the open copy, so the length follows your edits
-    if (d) return d.seq.length.toLocaleString('en-US') + (d.molecule === 'protein' ? ' aa' : ' bp');
+    if (d) return CloneBio.numfmt.format(d.seq.length) + (d.molecule === 'protein' ? ' aa' : ' bp');
     return t.gelimage && t.meta ? t.meta : t.gel ? 'simulation' : t.cellcount ? 'counter' : t.plate ? 'plate' : t.gelimage ? 'gel image' : t.alignment ? 'alignment' : t.cloning ? 'cloning' : t.sanger ? 'sanger reads' : '';
   };
   // Several tabs can be picked (Shift-click for a stretch, Cmd/Ctrl-click one at a time) to move or close them together.
@@ -1195,7 +1195,7 @@
         try { t.bench = CB.views.createCloningTab(t.host, { recordRun: (tabId, run, quiet) => { const x = tabs.find(y => String(y.id) === String(tabId)); return x ? recordRunFor(x, run, quiet) : false; }, version: () => appVersion, getSequences: () => sequencesForAlign(t.space), openDoc: openDocTab, importFiles: () => Host.openFiles(), onShowOnGel: sendLanesToGel, saveFile: (name, bytes, ext) => Host.saveBinary(name, bytes, ext) }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start cloning.'; }
       } else if (t.plate) {
-        try { t.bench = CB.views.createPlateTab(t.host, { saveText: (name, text, ext) => Host.saveBinary(name, new TextEncoder().encode(text), ext) }); }
+        try { t.bench = CB.views.createPlateTab(t.host, { saveText: (name, text, ext) => Host.saveBinary(name, new TextEncoder().encode(text), ext), saveBytes: (name, bytes, ext) => Host.saveBinary(name, bytes, ext) }); }
         catch (e) { console.error(e); t.host.textContent = 'CloneBio could not start the plate tool.'; }
       } else if (t.cellcount) {
         try { t.bench = CB.views.createCellCounter(t.host, { saveImage: (name, bytes) => Host.saveBinary(name, bytes, 'png'), saveCsv: (name, bytes) => Host.saveBinary(name, bytes, 'csv') }); }
@@ -1243,7 +1243,7 @@
   function renderHeader() {
     const t = activeTab(), d = t && (t.bench && t.doc ? t.bench.getDoc() : t && (t.doc || t.callDoc));
     $('tb-name').textContent = t ? t.name : '';
-    $('tb-meta').textContent = t ? [d ? d.seq.length.toLocaleString('en-US') + (d.molecule === 'protein' ? ' aa' : ' bp') : metaOf(t), d && d.molecule !== 'protein' ? (d.circular ? 'circular' : 'linear') : ''].filter(Boolean).join(' · ') : '';
+    $('tb-meta').textContent = t ? [d ? CloneBio.numfmt.format(d.seq.length) + (d.molecule === 'protein' ? ' aa' : ' bp') : metaOf(t), d && d.molecule !== 'protein' ? (d.circular ? 'circular' : 'linear') : ''].filter(Boolean).join(' · ') : '';
   }
 
   function titleFor(t) { return t ? (t.dirty ? '● ' : '') + t.name + ' — CloneBio' : 'CloneBio'; }

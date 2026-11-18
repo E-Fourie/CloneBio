@@ -41,7 +41,7 @@
         if (!mine) throw new Error(names.length ? 'The file is about ' + names.length + ' sequences (' + names.slice(0, 4).join(', ') + (names.length > 4 ? '…' : '') + ') and none is named "' + doc.name + '". Rename this sequence to match, or use a file for one sequence.' : 'The file has no lines.');
         const r = kind === 'bed' ? R.bedToFeatures(parsed.records, mine, doc.seq.length) : kind === 'vcf' ? R.vcfToFeatures(parsed.records, mine, doc.seq.length) : R.gtfToFeatures(parsed.records, mine, doc.seq.length);
         pending = r.features;
-        fout.innerHTML = '<p>' + parsed.records.length.toLocaleString('en-US') + ' lines read' + (parsed.truncated ? ' (the first ' + parsed.records.length.toLocaleString('en-US') + ' only)' : '') + '; ' + r.features.length + ' annotation' + (r.features.length === 1 ? '' : 's') + ' fit this sequence' + (r.skipped.length ? ', ' + r.skipped.length + ' left out (outside the sequence' + (kind === 'vcf' ? ' or not a plain base change' : '') + ')' : '') + (mine !== doc.name ? '. The file calls the sequence "' + esc(mine) + '".' : '.') + '</p>' +
+        fout.innerHTML = '<p>' + CloneBio.numfmt.format(parsed.records.length) + ' lines read' + (parsed.truncated ? ' (the first ' + CloneBio.numfmt.format(parsed.records.length) + ' only)' : '') + '; ' + r.features.length + ' annotation' + (r.features.length === 1 ? '' : 's') + ' fit this sequence' + (r.skipped.length ? ', ' + r.skipped.length + ' left out (outside the sequence' + (kind === 'vcf' ? ' or not a plain base change' : '') + ')' : '') + (mine !== doc.name ? '. The file calls the sequence "' + esc(mine) + '".' : '.') + '</p>' +
           '<button type="button" class="wb-btn primary" data-fr="add"' + (r.features.length ? '' : ' disabled') + '>Add ' + r.features.length + ' annotation' + (r.features.length === 1 ? '' : 's') + '</button>';
       } catch (err) { fout.innerHTML = '<p class="tr-warn">' + esc(err.message) + '</p>'; }
     });
@@ -59,7 +59,7 @@
     function show() {
       const r = state.result;
       if (!r) { out.innerHTML = ''; return; }
-      const head = '<p>' + (r.orientation === 'reverse' ? 'The other sequence lines up as its reverse complement, so strands are flipped. ' : '') + 'Identity ' + (r.identity * 100).toFixed(1) + '% over ' + r.aligned.toLocaleString('en-US') + ' bases. ' +
+      const head = '<p>' + (r.orientation === 'reverse' ? 'The other sequence lines up as its reverse complement, so strands are flipped. ' : '') + 'Identity ' + (r.identity * 100).toFixed(1) + '% over ' + CloneBio.numfmt.format(r.aligned) + ' bases. ' +
         (r.weak ? '<b class="tr-warn">⚠ These two sequences are not very alike; check the results carefully.</b> ' : '') +
         r.counts.identical + ' whole, ' + r.counts.mutated + ' changed, ' + r.counts.truncated + ' cut short, ' + r.counts.lost + ' not found.</p>';
       if (!r.features.length) { out.innerHTML = head + '<p class="wb-muted">The other sequence has no annotations to carry.</p>'; return; }

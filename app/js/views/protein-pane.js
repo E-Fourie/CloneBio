@@ -9,7 +9,7 @@
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
   const P = CB.protein, C = CB.codon, dna = CB.dna;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = (n, d) => (Number.isFinite(n) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d }) : '–');
+  const fmt = (n, d) => (Number.isFinite(n) ? CloneBio.numfmt.format(n, { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d }) : '–');
 
   const cdsLength = (doc, f) => f.locations.reduce((s, l) => s + (l.from <= l.to ? l.to - l.from : doc.seq.length - l.from + l.to), 0);
 
@@ -101,7 +101,7 @@
         '<div class="cl-grid"><label>At base<input class="wb-search" type="number" min="1" data-f="vpos" value="' + esc(state.vpos) + '"></label><label>Bases replaced<input class="wb-search" type="number" min="0" data-f="vlen" value="' + esc(state.vlen) + '"></label><label>New bases<input class="wb-search" data-f="vbases" value="' + esc(state.vbases) + '" placeholder="e.g. T, or leave empty to delete"></label></div>';
       if (state.vpos === '') return h;
       try {
-        const pos = Number(state.vpos) - 1, len = Math.max(0, Number(state.vlen) || 0);
+        const pos = CloneBio.numfmt.num(state.vpos) - 1, len = Math.max(0, CloneBio.numfmt.num(state.vlen) || 0);
         const ref = doc.seq.slice(pos, pos + len).toUpperCase();
         const e = CB.variant.effect(doc, src.feature, { pos, ref, alt: String(state.vbases || '').toUpperCase().replace(/[^ACGTN]/g, '') });
         h += '<div class="pp-stats"><div class="pp-stat"><span>Effect</span><b>' + esc(WORDS[e.consequence] || e.consequence) + '</b></div>' + (e.hgvs ? '<div class="pp-stat"><span>Protein change</span><b>' + esc(e.hgvs) + '</b></div>' : '') + (e.refCodon && e.altCodon ? '<div class="pp-stat"><span>Codon</span><b>' + esc(e.refCodon) + ' → ' + esc(e.altCodon) + '</b></div>' : '') + (e.so ? '<div class="pp-stat"><span>Sequence Ontology term (UNVERIFIED id)</span><b>' + esc(e.so) + '</b></div>' : '') + '</div>';
@@ -129,16 +129,16 @@
       const names = String(state.avoidText || '').split(/[\s,;]+/).filter(Boolean);
       const bad = names.filter(n => !CB.enzymes.byName[n]);
       if (bad.length) { state.error = 'Not an enzyme: ' + bad.join(', '); return; }
-      try { state.result = C.backTranslate(src.protein, { table: state.host, mode: state.mode, seed: Number(state.seed) || 1, avoid: names, stop: true }); }
+      try { state.result = C.backTranslate(src.protein, { table: state.host, mode: state.mode, seed: CloneBio.numfmt.num(state.seed) || 1, avoid: names, stop: true }); }
       catch (e) { state.error = e.message; }
     }
 
     el.addEventListener('change', e => {
       const f = e.target.dataset.f;
       if (!f) return;
-      state[f === 'avoid' ? 'avoidText' : f] = f === 'feature' ? Number(e.target.value) : e.target.value;
+      state[f === 'avoid' ? 'avoidText' : f] = f === 'feature' ? CloneBio.numfmt.fromInput(e.target) : e.target.value;
       if (f === 'feature') state.result = null;
-      if (f === 'window') state.window = Math.max(3, Math.min(41, Number(e.target.value) || 9));
+      if (f === 'window') state.window = Math.max(3, Math.min(41, CloneBio.numfmt.fromInput(e.target) || 9));
       draw();
     });
     el.addEventListener('click', e => {

@@ -17,6 +17,13 @@
     const el = document.createElement('div'); el.className = 'pp pl'; host.appendChild(el);
     const csvq = v => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
 
+    const analysis = V.createPlateAnalysis({
+      state: () => S, redraw: () => draw(), saveText: options.saveText,
+      saveBytes: options.saveBytes || ((name, bytes, ext) => options.saveText(name, new TextDecoder().decode(bytes), ext)),
+      replicateGroups: () => (S.kind ? groups('sample').concat(groups('control')).map(g => ({ name: g.sample || g.wells[0], values: g.values })) : []),
+      interval: () => (S.kind === 'biological' ? 'ci' : 'none'),
+      standards: () => { const out = []; for (const g of groups('standard')) if (g.conc !== null) for (const v of g.values) out.push({ x: g.conc, y: v }); return out; }
+    });
     const wellsOf = () => P.wells(S.format);
     function gridHtml() {
       const f = P.FORMATS[S.format], head = '<tr><th></th>' + Array.from({ length: f.cols }, (_, c) => '<th scope="col">' + (c + 1) + '</th>').join('') + '</tr>';
@@ -55,7 +62,9 @@
       // replicates
       h += '<h3>Replicates</h3><p class="cl-help">' + esc(RS.PROMPT) + '</p><div class="cl-actions"><label>These are<select class="wb-select" data-f="kind" aria-label="Biological or technical replicates"><option value="">choose…</option><option value="biological"' + (S.kind === 'biological' ? ' selected' : '') + '>biological replicates</option><option value="technical"' + (S.kind === 'technical' ? ' selected' : '') + '>technical replicates</option></select></label></div>';
       h += repHtml();
+      h += analysis.chartButtonsHtml();
       if (S.qpcr) h += qpcrHtml();
+      h += analysis.qpcrHtml() + analysis.fitsHtml();
       el.innerHTML = h;
     }
 
@@ -99,11 +108,13 @@
       for (const g of P.replicateGroups(S.map, S.values)) {
         if (g.role === 'standard') { if (g.conc === null) { S.result = { error: 'A standard needs a concentration; set it in the map.' }; return; } g.values.forEach(v => std.push({ conc: g.conc, signal: v })); }
         else if (g.role === 'blank') blank.push(...g.values);
-        else if (g.role === 'sample') samples.push({ name: g.sample || g.wells[0], values: g.values, dilution: S.dilution === '' ? undefined : Number(S.dilution) });
+        else if (g.role === 'sample') samples.push({ name: g.sample || g.wells[0], values: g.values, dilution: S.dilution === '' ? undefined : CloneBio.numfmt.num(S.dilution) });
       }
       S.result = K.quantify({ model: S.model, standards: std, samples, blank });
     }
 
+    el.addEventListener('click', e => { const b = e.target.closest('[data-qa],[data-fa],[data-da]'); if (b) analysis.click(null, b); });
+    el.addEventListener('input', e => { analysis.input(e); });
     el.addEventListener('click', async e => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       const f = n => el.querySelector('[data-f=' + n + ']'), act = b.dataset.act;
@@ -120,13 +131,14 @@
     });
     el.addEventListener('change', e => {
       const t = e.target;
+      if (t.dataset.q || t.dataset.fit) { analysis.input(e); return; }
       if (t.dataset.f === 'file' || t.dataset.f === 'mapfile') {
         const file = t.files && t.files[0]; if (!file) return;
         const rd = new FileReader();
         rd.onload = () => { if (t.dataset.f === 'file') loadText(file.name, String(rd.result)); else { try { S.map = P.mapFromCsv(String(rd.result), S.format); S.format = S.map.format; S.error = ''; } catch (er) { S.error = file.name + ': ' + er.message; } draw(); } };
         rd.onerror = () => { S.error = file.name + ' could not be read.'; draw(); };
         rd.readAsText(file); t.value = '';
-      } else if (t.dataset.f === 'format') { S.format = Number(t.value); S.values = {}; S.flags = []; S.map = P.createMap(S.format); S.result = null; draw(); }
+      } else if (t.dataset.f === 'format') { S.format = CloneBio.numfmt.fromInput(t); S.values = {}; S.flags = []; S.map = P.createMap(S.format); S.result = null; draw(); }
       else if (t.dataset.f === 'template') {
         S.template = t.value ? AS.get(t.value) : null;
         if (S.template) { S.model = S.template.model; try { let m = P.createMap(S.format); for (const a of AS.layout(S.template, S.format)) m = P.assign(m, a.well, { role: a.role, sample: a.sample, conc: a.conc }); S.map = m; S.error = ''; } catch (er) { S.error = er.message; } }

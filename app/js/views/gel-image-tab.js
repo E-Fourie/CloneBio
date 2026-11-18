@@ -368,7 +368,7 @@ const mcv = document.createElement('canvas'), mctx = mcv.getContext('2d');
 
 /* ---------- helpers ---------- */
 function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms || 2600); }
-function hexToRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function hexToRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); /* num-ok: a hexadecimal colour code, not typed text */ return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function rgbToHex(r, g, b) { return '#' + [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join(''); }
 function lum(hex) { const [r, g, b] = hexToRgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
 function contrastOf(hex) { return lum(hex) > 0.55 ? '#000000' : '#ffffff'; }
@@ -501,7 +501,7 @@ function logOp(op, params) { if (!S.log) return; try { S.log.append(op, params |
 function renderOrig() {
   if (!$('orig-note')) return;
   const p = S.prov;
-  $('orig-note').textContent = p ? 'Original kept: ' + p.bytes.toLocaleString() + ' bytes, SHA-256 ' + p.sha256.slice(0, 12) + '…' : (S.img ? 'The original file was not recorded for this picture.' : '');
+  $('orig-note').textContent = p ? 'Original kept: ' + CloneBio.numfmt.format(p.bytes) + ' bytes, SHA-256 ' + p.sha256.slice(0, 12) + '…' : (S.img ? 'The original file was not recorded for this picture.' : '');
   $('orig-note').title = p ? 'SHA-256 ' + p.sha256 : '';
   const es = S.log ? S.log.entries() : [];
   const info = es.length ? CB.blot.integrity(es, { black: S.black, white: S.white, gamma: S.gamma, invert: S.invert }) : null;
@@ -809,7 +809,7 @@ function defaultLaneY() { if (S.lanes.length) return [S.lanes[0].y0, S.lanes[0].
 function medianLaneW() { return S.lanes.length ? Math.round(A.median(S.lanes.map(l => l.w))) : Math.round(S.img.w / 14); }
 function detectLanesAction() {
   if (!S.img) return;
-  const N = parseInt($('n-lanes').value) || 0; S.pol = $('sel-pol').value;
+  const N = CloneBio.numfmt.intFromInput($('n-lanes')) || 0; S.pol = $('sel-pol').value;
   pushUndo(); logOp('detect-lanes', { count: N });
   let res; try { res = A.detectLanesRobust(gray(), S.img.w, S.img.h, S.pol, N); } catch (err) { console.error(err); undoStack.pop(); updateUndoBtns(); toast('Lane detection failed: ' + err.message, 6000); return; }
   if (!res.lanes.length) { undoStack.pop(); updateUndoBtns(); toast('No lanes found — add them manually with double-click, or set the lane count'); return; }
@@ -1208,14 +1208,14 @@ new ResizeObserver(() => { schedule(); positionEditor(); }).observe(vpEl);
 /* ---------- levels UI ---------- */
 function levelsChanged() { dispDirty = true; syncLevelUI(); drawHist(); schedule(); markDirty(); }
 $('s-black').addEventListener('change', () => logOp('black', { value: S.black })); $('s-white').addEventListener('change', () => logOp('white', { value: S.white })); $('s-gamma').addEventListener('change', () => logOp('gamma', { value: S.gamma }));
-$('s-black').addEventListener('input', e => { S.black = Math.min(+e.target.value / 1000, S.white - 0.005); levelsChanged(); });
-$('s-white').addEventListener('input', e => { S.white = Math.max(+e.target.value / 1000, S.black + 0.005); levelsChanged(); });
-$('s-gamma').addEventListener('input', e => { S.gamma = +e.target.value / 100; levelsChanged(); });
+$('s-black').addEventListener('input', e => { S.black = Math.min(CloneBio.numfmt.fromInput(e.target) / 1000, S.white - 0.005); levelsChanged(); });
+$('s-white').addEventListener('input', e => { S.white = Math.max(CloneBio.numfmt.fromInput(e.target) / 1000, S.black + 0.005); levelsChanged(); });
+$('s-gamma').addEventListener('input', e => { S.gamma = CloneBio.numfmt.fromInput(e.target) / 100; levelsChanged(); });
 $('b-invert').addEventListener('click', () => { S.invert = !S.invert; logOp('invert', { on: S.invert }); levelsChanged(); });
 $('auto-levels').addEventListener('click', () => { if (S.img) { autoLevels(); levelsChanged(); } });
 $('b-reset-levels').addEventListener('click', () => { S.black = 0; S.white = 1; S.gamma = 1; S.invert = false; S.showSat = false; levelsChanged(); });
 $('b-rotl').addEventListener('click', () => rotate90(false)); $('b-rotr').addEventListener('click', () => rotate90(true));
-$('s-angle').addEventListener('input', e => { S.angle = +e.target.value / 10; updateAngleUI(); schedule(); });
+$('s-angle').addEventListener('input', e => { S.angle = CloneBio.numfmt.fromInput(e.target) / 10; updateAngleUI(); schedule(); });
 $('b-angle-apply').addEventListener('click', applyStraighten);
 $('b-revert').addEventListener('click', revertImage);
 
@@ -1235,8 +1235,8 @@ $('c-showlanes').addEventListener('change', e => { S.showLanes = e.target.checke
 $('c-showlabels').addEventListener('change', e => { S.showLabels = e.target.checked; schedule(); });
 $('c-showbands').addEventListener('change', e => { S.showBands = e.target.checked; schedule(); });
 $('c-group').addEventListener('change', e => S.group = e.target.checked); $('c-linkw').addEventListener('change', e => S.linkW = e.target.checked);
-$('s-sens').addEventListener('input', e => { S.sens = +e.target.value; $('v-sens').textContent = S.sens; });
-$('s-base').addEventListener('input', e => { S.basePct = +e.target.value / 100; S.doBase = S.basePct > 0;       // 0 means no background subtraction
+$('s-sens').addEventListener('input', e => { S.sens = CloneBio.numfmt.fromInput(e.target); $('v-sens').textContent = S.sens; });
+$('s-base').addEventListener('input', e => { S.basePct = CloneBio.numfmt.fromInput(e.target) / 100; S.doBase = S.basePct > 0;       // 0 means no background subtraction
    $('v-base').textContent = e.target.value + '%'; invalidateProfiles(); laneChanged(S.lanes.map(l => l.id)); renderBandTable(); drawProfile(); schedule(); });
 $('c-base').addEventListener('change', e => { S.doBase = e.target.checked; invalidateProfiles(); laneChanged(S.lanes.map(l => l.id)); renderBandTable(); drawProfile(); schedule(); });
 $('b-bands').addEventListener('click', detectBandsAction);
@@ -1271,7 +1271,7 @@ function syncLaneFields() {
 let laneFieldT = 0;
 ['ln-x', 'ln-w', 'ln-y0', 'ln-y1'].forEach(id => $(id).addEventListener('input', () => {
   const l = S.lanes.find(q => q.id === S.laneSel); if (!l || !S.img) return; if (Date.now() - laneFieldT > 800) pushUndo(); laneFieldT = Date.now();
-  const v = parseFloat($(id).value); if (isNaN(v)) return;
+  const v = CloneBio.numfmt.fromInput($(id)); if (isNaN(v)) return;
   if (id === 'ln-x') l.x = clamp(v, 0, S.img.w - l.w); else if (id === 'ln-w') l.w = clamp(v, 3, S.img.w - l.x); else if (id === 'ln-y0') S.lanes.forEach(q => q.y0 = clamp(v, 0, q.y1 - 10)); else S.lanes.forEach(q => q.y1 = clamp(v, q.y0 + 10, S.img.h));
   laneChanged(S.lanes.map(q => q.id)); schedule(); renderBandTable();
 }));
@@ -1281,8 +1281,8 @@ $('b-quick').addEventListener('click', () => {
 });
 $('t-quick').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('b-quick').click(); });
 function syncLaneStyleUI() { const ls = laneLabelStyle(); $('sel-lrot').value = String(S.laneStyle.rot); $('n-lsize').value = ls.size; if (S.img) $('c-lcol').value = ls.color; }
-$('sel-lrot').addEventListener('change', e => { S.laneStyle.rot = +e.target.value; schedule(); });
-$('n-lsize').addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0) { S.laneStyle.size = v; schedule(); } });
+$('sel-lrot').addEventListener('change', e => { S.laneStyle.rot = CloneBio.numfmt.fromInput(e.target); schedule(); });
+$('n-lsize').addEventListener('input', e => { const v = CloneBio.numfmt.fromInput(e.target); if (v > 0) { S.laneStyle.size = v; schedule(); } });
 $('c-lcol').addEventListener('input', e => { S.laneStyle.color = e.target.value; schedule(); });
 $('b-lauto').addEventListener('click', () => { S.laneStyle.color = null; if (S.img) $('c-lcol').value = inkAuto(); schedule(); });
 
@@ -1355,8 +1355,8 @@ function bgChanged() {
   S.bands.forEach(recomputeBand); updatePcts(); renderBandTable(); schedule();
 }
 $('sel-bg').addEventListener('change', e => { S.bgMethod = e.target.value; logOp('background', { method: S.bgMethod, value: S.bgValue }); bgChanged(); });
-$('n-bgval').addEventListener('input', e => { S.bgValue = Number(e.target.value) || 0; if (S.bgMethod === 'constant') bgChanged(); });
-$('sel-bits').addEventListener('change', e => { S.camBits = Number(e.target.value); bgChanged(); });
+$('n-bgval').addEventListener('input', e => { S.bgValue = CloneBio.numfmt.fromInput(e.target) || 0; if (S.bgMethod === 'constant') bgChanged(); });
+$('sel-bits').addEventListener('change', e => { S.camBits = CloneBio.numfmt.fromInput(e.target); bgChanged(); });
 $('b-sens').addEventListener('click', () => {
   const box = $('sens'), b = S.bands.find(q => q.id === S.bandSel) || S.bands[0], l = b && S.lanes.find(q => q.id === b.laneId);
   if (!b || !CB.blot) { box.classList.remove('hidden'); box.textContent = 'Detect bands first.'; return; }
@@ -1367,7 +1367,7 @@ $('b-sens').addEventListener('click', () => {
   box.innerHTML = '<table class="bt"><thead><tr><th>Method</th><th>Net signal</th><th>vs median</th></tr></thead><tbody>' + r.rows.map(x => '<tr><td>' + esc(x.method) + '</td><td>' + (isFinite(x.net) ? fmtInt(x.net) : esc(x.error || '–')) + '</td><td>' + (isFinite(x.ratio) ? x.ratio.toFixed(2) : '') + '</td></tr>').join('') + '</tbody></table><p class="note">' + (r.unstable ? 'The number moves by ' + (isFinite(r.spread) ? Math.round(r.spread * 100) + '%' : 'more than its own size') + ' with the method: say which one you used.' : 'The number moves by ' + Math.round(r.spread * 100) + '% across these methods.') + ' Band ' + (S.bands.filter(q => q.laneId === l.id).sort((a, c) => a.yc - c.yc).indexOf(b) + 1) + ' of lane ' + laneIndex(l) + '.</p>';
 });
 function normChanged() {
-  const N = S.norm; N.mode = $('sel-nmode').value; N.target = Math.max(1, parseInt($('n-ntarget').value) || 1); N.control = Math.max(1, parseInt($('n-nctl').value) || 2);
+  const N = S.norm; N.mode = $('sel-nmode').value; N.target = Math.max(1, CloneBio.numfmt.intFromInput($('n-ntarget')) || 1); N.control = Math.max(1, CloneBio.numfmt.intFromInput($('n-nctl')) || 2);
   N.ref = $('sel-nref').value; N.calib = $('n-ncal').value; N.loads = $('t-nloads').value; $('nctl-box').classList.toggle('hidden', N.mode !== 'control'); renderBandTable();
 }
 ['sel-nmode', 'n-ntarget', 'n-nctl', 'sel-nref', 'n-ncal', 't-nloads'].forEach(id => $(id).addEventListener(id.startsWith('sel') ? 'change' : 'input', normChanged));
@@ -1392,7 +1392,7 @@ function computeNorm() {
     });
     const ref = N.ref && order.some(l => String(l.id) === String(N.ref)) ? N.ref : (order[0] && order[0].id), res = Q.normalise(lanes, { reference: ref });
     out.warnings.push(...res.warnings);
-    const cal = Number(N.calib) > 0 ? Q.calibrate([{ id: 'first', calibratorId: 'c', values: [{ id: 'c', value: Number(N.calib) }] }, { id: 'this', calibratorId: ref, values: res.rows.map(r => ({ id: r.id, value: r.normalised })) }]) : null;
+    const cal = CloneBio.numfmt.num(N.calib) > 0 ? Q.calibrate([{ id: 'first', calibratorId: 'c', values: [{ id: 'c', value: CloneBio.numfmt.num(N.calib) }] }, { id: 'this', calibratorId: ref, values: res.rows.map(r => ({ id: r.id, value: r.normalised })) }]) : null;
     if (cal && cal.left.length) out.warnings.push('Blots not compared: ' + cal.left.map(x => x.reason).join(' '));
     const scaled = cal && cal.blots.find(b => b.id === 'this');
     res.rows.forEach((r, i) => {
@@ -1401,7 +1401,7 @@ function computeNorm() {
       r.warnings.forEach(w => out.warnings.push('Lane ' + laneIndex(S.lanes.find(q => q.id === r.id)) + ': ' + w));
     });
   }
-  const loads = String(N.loads || '').split(/[\s,;]+/).filter(Boolean).map(Number);
+  const loads = String(N.loads || '').split(/[\s,;]+/).filter(Boolean).map(CloneBio.numfmt.num);
   if (loads.length >= 3) {
     if (loads.length !== order.length) out.warnings.push('There are ' + loads.length + ' loads but ' + order.length + ' lanes.');
     else {
@@ -1449,7 +1449,7 @@ function drawProfile() {
   const X = i => L + i / (n - 1) * pw, Y = v => T + ph - (v - lo) / (mx - lo || 1) * ph;
   { const cs = getComputedStyle(document.documentElement); g.strokeStyle = cs.getPropertyValue('--line').trim() || '#e2e8f0'; g.fillStyle = cs.getPropertyValue('--muted').trim() || '#64748b'; } g.lineWidth = 1; g.font = '10px ' + FONTS.mono; g.textAlign = 'center';
   for (let k = 0; k <= 10; k++) { const x = L + k / 10 * pw; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText((k / 10).toFixed(1), x, H - 7); }
-  g.textAlign = 'right'; for (let k = 0; k <= 4; k++) { const v = lo + (mx - lo) * k / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillText(Math.round(v * 65535).toLocaleString(), L - 4, y + 3); }
+  g.textAlign = 'right'; for (let k = 0; k <= 4; k++) { const v = lo + (mx - lo) * k / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillText(CloneBio.numfmt.format(Math.round(v * 65535)), L - 4, y + 3); }
   for (const b of S.bands.filter(q => q.laneId === l.id)) { const a = X(clamp(b.y0 - p.y0, 0, n - 1)), e = X(clamp(b.y1 - p.y0, 0, n - 1)); g.fillStyle = b.id === S.bandSel ? 'rgba(232,89,12,.30)' : 'rgba(232,89,12,.14)'; g.fillRect(a, T, Math.max(1, e - a), ph); }
   if (S.doBase) { g.strokeStyle = '#94a3b8'; g.setLineDash([4, 3]); g.beginPath(); for (let i = 0; i < n; i++) { const x = X(i), y = Y(p.base[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]); }
   g.strokeStyle = ACCENT_D; g.lineWidth = 1.8; g.beginPath(); for (let i = 0; i < n; i++) { const x = X(i), y = Y(p.raw[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
@@ -1518,18 +1518,18 @@ function applyProp(k, v) {
   if (k === 'color' && !a) S.style.color = v;
   syncMarkupUI(); renderObjList(); positionEditor(); schedule();
 }
-$('s-sw').addEventListener('input', e => applyProp('width', +e.target.value));
+$('s-sw').addEventListener('input', e => applyProp('width', CloneBio.numfmt.fromInput(e.target)));
 $('c-dash').addEventListener('change', e => applyProp('dash', e.target.checked));
 ui.querySelectorAll('#gi-seg-head button').forEach(b => b.addEventListener('click', () => applyProp('head', b.dataset.v)));
 $('c-fill').addEventListener('change', e => applyProp('fill', e.target.checked ? $('c-fillcol').value : null));
 $('c-fillcol').addEventListener('input', e => { $('c-fill').checked = true; applyProp('fill', e.target.value); });
-$('s-fa').addEventListener('input', e => applyProp('fillAlpha', +e.target.value / 100));
+$('s-fa').addEventListener('input', e => applyProp('fillAlpha', CloneBio.numfmt.fromInput(e.target) / 100));
 $('sel-font').addEventListener('change', e => applyProp('font', e.target.value));
-$('n-size').addEventListener('input', e => { const v = parseFloat(e.target.value); if (v >= 4) applyProp('size', v); });
+$('n-size').addEventListener('input', e => { const v = CloneBio.numfmt.fromInput(e.target); if (v >= 4) applyProp('size', v); });
 ui.querySelectorAll('#gi-seg-style button').forEach(b => b.addEventListener('click', () => { const a = getAnno(S.sel), cur = a ? a[b.dataset.k] : S.style[b.dataset.k]; applyProp(b.dataset.k, !cur); }));
 ui.querySelectorAll('#gi-seg-align button').forEach(b => b.addEventListener('click', () => applyProp('align', b.dataset.v)));
 ui.querySelectorAll('#gi-seg-tbg button').forEach(b => b.addEventListener('click', () => applyProp('tbg', b.dataset.v)));
-$('s-rot').addEventListener('input', e => applyProp('rot', +e.target.value));
+$('s-rot').addEventListener('input', e => applyProp('rot', CloneBio.numfmt.fromInput(e.target)));
 ui.querySelectorAll('[data-rot]').forEach(b => b.addEventListener('click', () => applyProp('rot', +b.dataset.rot)));
 function dupAnno() { const a = getAnno(S.sel); if (!a) return; pushUndo(); const c = cloneJ(a); c.id = nid(); const o = 14 * S.unit; if (c.type === 'line' || c.type === 'arrow') { c.x1 += o; c.x2 += o; c.y1 += o; c.y2 += o; } else { c.x += o; c.y += o; } S.annos.push(c); selectAnno(c.id); }
 function delAnno() { const a = getAnno(S.sel); if (!a) return; pushUndo(); S.annos = S.annos.filter(q => q.id !== a.id); S.sel = null; syncMarkupUI(); renderObjList(); schedule(); }
@@ -1606,7 +1606,7 @@ function encodeTiff(w, h, spp, bits, px, dpi, alpha) {
   return new Blob([buf], { type: 'image/tiff' });
 }
 function exportOpts() {
-  return { fmt: $('x-fmt').value, tmode: $('x-tmode').value, scale: +$('x-scale').value, q: +$('x-q').value / 100, dpi: Math.max(36, +$('x-dpi').value || 300), ann: $('x-ann').checked, lanesUI: $('x-lanes').checked, margin: Math.max(0, +$('x-margin').value || 0), bg: $('x-bg').value };
+  return { fmt: $('x-fmt').value, tmode: $('x-tmode').value, scale: CloneBio.numfmt.fromInput($('x-scale')), q: CloneBio.numfmt.fromInput($('x-q')) / 100, dpi: Math.max(36, CloneBio.numfmt.fromInput($('x-dpi')) || 300), ann: $('x-ann').checked, lanesUI: $('x-lanes').checked, margin: Math.max(0, CloneBio.numfmt.fromInput($('x-margin')) || 0), bg: $('x-bg').value };
 }
 function renderExportCanvas(o) {
   ensureDisplay(); const w = S.img.w, h = S.img.h; let x0 = 0, y0 = 0, x1 = w, y1 = h;

@@ -23,7 +23,7 @@
     const rootOf = id => model && model.roots.find(r => r.rootId === id);
     const pathOf = (r, rel) => r.path + (rel ? model.sep + rel.split('/').join(model.sep) : '');
     const entryOf = (rootId, e) => ({ rootId, rel: e.rel, name: e.name, path: pathOf(rootOf(rootId), e.rel), kind: e.kind || 'file' });
-    const label = e => { const d = info.get(K(e.rootId, e.rel)); return d && d.len != null ? e.rel + ' · ' + d.len.toLocaleString('en-US') + (d.mol === 'protein' ? ' aa' : ' bp') : e.rel; };
+    const label = e => { const d = info.get(K(e.rootId, e.rel)); return d && d.len != null ? e.rel + ' · ' + CloneBio.numfmt.format(d.len) + (d.mol === 'protein' ? ' aa' : ' bp') : e.rel; };
 
     async function load(rootId, rel, more) {
       const key = K(rootId, rel);

@@ -6,6 +6,8 @@
 //   K.predict(fit, x)               the curve's y at x
 //   K.inverse(fit, y)               -> { x, outside, reason } the concentration that reads y
 //   K.quantify({ model, standards, samples, blank })   blank subtraction, fit, and a concentration for each sample
+//   K.nls(f, p0, points, opts)      any model y = f(p, x) by damped least squares -> { p, rss, df, sigma2, cov, se, converged } (Wave 3: growth, kinetics, dose-response)
+//   K.intervals(nlsResult, level)   Wald t intervals of the parameters: p +/- t(1 - alpha/2, n - np) * se, se from sigma2 (J'J)^-1 (Bates and Watts 1988, ch. 2)
 //
 // Forms (x is the concentration, y the signal):
 //   linear      y = a0 + a1 x
@@ -128,6 +130,46 @@
     }
     const fit = { model, params, rss, r2: sst > 0 ? 1 - rss / sst : 1, n, form: K.FORMS[model], xRange, yRange, leftOut, converged, status: converged ? 'ok' : 'poor fit: the curve explains little of the spread' };
     return fit;
+  };
+
+
+  /**
+   * A general damped least-squares fit (Levenberg 1944, Marquardt 1963) with a numerical Jacobian. f(p, x) is the model; p0 the start.
+   * The covariance of the parameters is sigma2 (J'J)^-1 with sigma2 = rss / (n - np), the usual linearised estimate (Bates and Watts 1988); it is an
+   * approximation that is poor for few points or strongly curved models, and the callers say so.
+   * @param {(p: number[], x: number) => number} f @param {number[]} p0 @param {{x:number,y:number}[]} pts @param {any} [opts] @returns {any}
+   */
+  K.nls = function (f, p0, pts, opts) {
+    const np = p0.length, n = pts.length, maxIter = (opts && opts.maxIter) || 400;
+    const rssOfP = (/** @type {number[]} */ p) => { let s = 0; for (const q of pts) { const e = q.y - f(p, q.x); s += e * e; } return Number.isFinite(s) ? s : Infinity; };
+    let p = p0.slice(), best = rssOfP(p), lambda = 1e-3, iterations = 0;
+    const jac = (/** @type {number[]} */ pp) => pts.map(q => { const row = []; for (let k = 0; k < np; k++) { const h = 1e-6 * Math.max(1, Math.abs(pp[k])), a = pp.slice(), b = pp.slice(); a[k] += h; b[k] -= h; row.push((f(a, q.x) - f(b, q.x)) / (2 * h)); } return row; });
+    for (; iterations < maxIter; iterations++) {
+      const J = jac(p), r = pts.map(q => q.y - f(p, q.x));
+      const JTJ = Array.from({ length: np }, (_, i) => Array.from({ length: np }, (_, j) => J.reduce((s, row) => s + row[i] * row[j], 0)));
+      const JTr = Array.from({ length: np }, (_, i) => J.reduce((s, row, k) => s + row[i] * r[k], 0));
+      let improved = false, done = false;
+      for (let tries = 0; tries < 30; tries++) {
+        const A = JTJ.map((row, i) => row.map((v, j) => v + (i === j ? lambda * Math.max(v, 1e-12) : 0))), step = solve(A, JTr);
+        if (step) { const cand = p.map((v, i) => v + step[i]), s = rssOfP(cand); if (s < best) { const gain = best - s; p = cand; best = s; lambda = Math.max(lambda / 5, 1e-15); improved = true; if (gain < 1e-18 * (1 + best)) done = true; break; } }
+        lambda *= 5;
+      }
+      if (!improved || done) break;
+    }
+    const df = n - np, sigma2 = df > 0 ? best / df : null;
+    const J = jac(p), JTJ = Array.from({ length: np }, (_, i) => Array.from({ length: np }, (_, j) => J.reduce((s, row) => s + row[i] * row[j], 0)));
+    /** @type {number[][]|null} */ let cov = null;
+    if (sigma2 !== null) {
+      const cols = Array.from({ length: np }, (_, k) => solve(JTJ, Array.from({ length: np }, (_, i) => (i === k ? 1 : 0))));
+      if (cols.every(c => c)) cov = Array.from({ length: np }, (_, i) => Array.from({ length: np }, (_, j) => /** @type {number[]} */ (cols[j])[i] * sigma2));
+    }
+    const se = cov ? cov.map((row, i) => Math.sqrt(Math.max(row[i], 0))) : null;
+    return { p, rss: best, n, df, sigma2, cov, se, iterations, converged: Number.isFinite(best) };
+  };
+  K.intervals = function (/** @type {any} */ r, /** @type {number} */ level) {
+    if (!r.se || r.df <= 0) return null;
+    const lv = level || 0.95, t = rs.tQuantile(1 - (1 - lv) / 2, r.df);
+    return r.p.map((/** @type {number} */ v, /** @type {number} */ i) => ({ lo: v - t * r.se[i], hi: v + t * r.se[i], se: r.se[i], level: lv, df: r.df }));
   };
 
   K.predict = function (/** @type {any} */ fit, /** @type {number} */ x) {

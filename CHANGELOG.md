@@ -2,6 +2,23 @@
 
 Each version lists what is new, what works better and what was fixed, in plain words. Older versions are shorter because their notes were written afterwards from the project's own record; where that record did not say, nothing is claimed. Release notes for a download page are made from this file with `node scripts/release-notes.js 0.5.0`.
 
+## Unreleased
+
+### New
+- qPCR analysis in the Plate tool: work out the efficiency of a gene from a dilution series, then relative expression that uses that efficiency (with 2 assumed, and said so, when none is given). Choose the calibrator and the reference genes, and rank candidate reference genes by how stable they are across your samples. A well with no Cq never becomes a number.
+- Melt curves: open the text export of a melt run and see how many peaks each well has and where, with the settings shown (they are unchecked choices, marked unverified).
+- Fits in the Plate tool: growth curves (logistic or Gompertz form, with the growth rate, doubling time and lag), enzyme kinetics (Michaelis-Menten with intervals) and dose-response curves (EC50 or IC50 with an interval). The intervals are approximate and say so.
+- Charts for papers: a dot plot that shows every single value with the mean and an interval, and a plot of a fit that shows every point. Both save as SVG or PDF with real text.
+- Numbers you type can use a decimal comma or a decimal point everywhere in the program; one check now stops any screen from reading typed numbers any other way. A message catalogue and a test language are in place for a later translation; the interface itself is not translated yet.
+- Recombinases card in the Cloning wizards: Cre-lox and FLP-FRT (excision, inversion, joining a circle, swapping cassettes, with the products written out), Gateway-style site pairing and attB primers, and TOPO-style end checks. Each site sequence is marked checked or unverified. The sequences formed at Gateway junctions are not written.
+- Primers tab: a check of where else the chosen primers could bind in the sequences you give, with mismatches near the 3-prime end counted most. It is not a genome search and says so.
+
+### Better
+- Plate files with a decimal comma are read when the columns are split by tabs as well as by semicolons.
+
+### Fixed
+- Nothing recorded yet for this version.
+
 ## Version 0.5.0 (2026-11-18)
 
 ### New

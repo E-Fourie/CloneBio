@@ -8,7 +8,7 @@
 (function (root) {
   const CB = root.CloneBio, dna = CB.dna, pr = CB.primers, thermo = CB.thermo, pcr = CB.pcr, PL = CB.primerlist, layout = CB.layout, edit = CB.edit, fmt = CB.formats;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const num = n => Number(n).toLocaleString('en-US');
+  const num = n => CloneBio.numfmt.format(n);
   const deg = v => (Number.isFinite(v) ? v.toFixed(1) + ' °C' : '—');
   const degSite = s => (s.upperBound && Number.isFinite(s.tm) ? 'up to ' : '') + deg(s.tm);   // an imperfect site's Tm is an upper bound
 
@@ -106,9 +106,53 @@
       h += '<div class="pp-form"><input class="wb-search" data-f="xname" placeholder="Name"><input class="wb-search pp-wide mono" data-f="xseq" placeholder="Type another primer 5′→3′"><button type="button" data-act="add-extra">Use this primer</button></div>' +
         '<div class="pp-form pp-opts"><label>Pairs at least <input type="number" min="6" max="30" data-opt="minExact" value="' + state.minExact + '"> matching bases at the 3′ end</label><label>Largest product <input type="number" min="100" step="100" data-opt="maxProduct" value="' + state.maxProduct + '"> bp</label></div></div>';
       h += '<div class="pp-section"><h3>Products</h3><div class="pp-products"></div></div>';
+      h += specHtml();
       body.innerHTML = h;
       renderProducts();
     }
+
+    // ── Wave 3 slice D (C5): where else the chosen primers could bind, in sequences you give (not genome-wide) ──
+    const PS = CB.primerspec;
+    state.spec = { text: '', includeThis: true, result: null, error: '' };
+    const siteText = x => esc(x.target) + ' ' + (x.strand > 0 ? '+' : '−') + ' ' + num(x.from + 1) + '–' + num(x.to);
+    function specHtml() {
+      const sp = state.spec;
+      let h = '<div class="pp-section"><h3>Check specificity</h3><p class="pp-note">' + esc(PS.SCOPE_TEXT) + '</p>' +
+        '<div class="pp-form"><label class="pp-check"><input type="checkbox" data-spec="include"' + (sp.includeThis ? ' checked' : '') + '><span class="pp-check-name">Look in this sequence</span></label></div>' +
+        '<div class="pp-form"><textarea class="wb-search pp-wide mono" rows="4" data-spec="text" aria-label="More sequences to look in, FASTA or plain" placeholder="More sequences to look in (FASTA, or one plain sequence)">' + esc(sp.text) + '</textarea></div>' +
+        '<div class="pp-go"><button type="button" class="primary" data-act="spec-check">Check the chosen primers</button></div>';
+      if (sp.error) h += '<p class="pp-warn" role="alert">' + esc(sp.error) + '</p>';
+      if (sp.result) {
+        const r = sp.result;
+        h += '<p class="pp-note" role="status">Looked in ' + r.scope.targets + ' sequence' + (r.scope.targets === 1 ? '' : 's') + ', ' + num(r.scope.bases) + ' bases, for sites that match the last ' + r.scope.k + ' bases of a primer exactly. Not genome-wide.</p>';
+        for (const p of r.primers) {
+          h += '<div class="pp-card"><header class="pp-card-head"><b>' + esc(p.name) + '</b></header>' + (p.error ? '<p class="pp-warn">' + esc(p.error) + '</p>' : '<p>' + esc(p.verdict) + '</p>' + (p.sites.length ? '<table class="wb-table" aria-label="Binding sites of ' + esc(p.name) + '"><thead><tr><th scope="col">Where</th><th scope="col">Mismatches</th><th scope="col">Exact bases at 3′ end</th><th scope="col">Score (lower is tighter)</th></tr></thead><tbody>' + p.sites.slice(0, 12).map(x => '<tr><td>' + siteText(x) + '</td><td>' + x.mismatches + (x.mismatchFrom3.length ? ' (' + x.mismatchFrom3.join(', ') + ' from the 3′ end)' : '') + '</td><td>' + x.exact3 + '</td><td>' + Number(x.score.toFixed(2)) + '</td></tr>').join('') + '</tbody></table>' + (p.sites.length > 12 ? '<p class="pp-note">' + (p.sites.length - 12) + ' more not shown.</p>' : '') : '')) + '</div>';
+        }
+        h += r.products.length ? '<h4>Products these primers could make here</h4><table class="wb-table" aria-label="Products these primers could make"><thead><tr><th scope="col">Where</th><th scope="col">Size</th><th scope="col">Forward</th><th scope="col">Reverse</th><th scope="col">Intended</th></tr></thead><tbody>' + r.products.slice(0, 12).map(x => '<tr><td>' + esc(x.target) + ' ' + num(x.from + 1) + '–' + num(x.to) + '</td><td>' + num(x.size) + ' bp</td><td>' + esc(x.fwd) + '</td><td>' + esc(x.rev) + '</td><td>' + (x.intended ? 'both perfect' : 'imperfect') + '</td></tr>').join('') + '</tbody></table>' : '<p class="pp-note">No pair of sites faces each other within ' + num(PS.LIMITS.maxProduct.value) + ' bases.</p>';
+      }
+      return h + '</div>';
+    }
+    function specTargets() {
+      const out = [];
+      if (state.spec.includeThis && doc().molecule !== 'protein') out.push({ name: doc().name || 'this sequence', seq: doc().seq, circular: !!doc().circular });
+      const blocks = String(state.spec.text || '').split(/^>/m).filter(b => b.trim());
+      blocks.forEach((b, i) => {
+        const lines = b.split(/\r?\n/), fasta = /^[^\s]/.test(b) && !/^[ACGTNacgtn\s]+$/.test(lines[0]);
+        const seq = (fasta ? lines.slice(1) : lines).join('').replace(/[^A-Za-z]/g, '');
+        if (seq) out.push({ name: fasta ? lines[0].trim().split(/\s+/)[0] : 'pasted sequence ' + (i + 1), seq, circular: false });
+      });
+      return out;
+    }
+    function specCheck() {
+      const all = entries(), keys = chosenKeys(all), ps = all.filter(e => keys.has(e.key)).map(e => ({ name: e.name, seq: e.seq, tail: e.tail || 0 }));
+      state.spec.error = ''; state.spec.result = null;
+      if (!ps.length) { state.spec.error = 'Choose at least one primer above first.'; return; }
+      const r = PS.check(ps, specTargets());
+      if (r.error) state.spec.error = r.error; else state.spec.result = r;
+    }
+    container.addEventListener('click', e => { const b = e.target.closest('[data-act=spec-check]'); if (b) { specCheck(); renderPcr(); } });
+    container.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.spec === 'text') state.spec.text = t.value; });
+    container.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.spec === 'include') state.spec.includeThis = t.checked; });
 
     // A PCR is kept as a run record: the primers, the settings, the version of CloneBio and the products (as fingerprints, never the letters).
     // Taking a product forward (Open or Gel) records it quietly when the sequence already keeps records; the button records it on request.
@@ -472,11 +516,11 @@
 
     container.addEventListener('input', e => {
       const t = e.target;
-      if (t.dataset.opt) { state[t.dataset.opt] = Number(t.value) || state[t.dataset.opt]; renderProducts(); }
+      if (t.dataset.opt) { state[t.dataset.opt] = CloneBio.numfmt.fromInput(t) || state[t.dataset.opt]; renderProducts(); }
       else if (t.dataset.d && state.sub === 'design') {
         const k = t.dataset.d;
-        state.design[k] = t.type === 'checkbox' ? t.checked : (k === 'fwdTail' || k === 'revTail') ? PL.cleanSeq(t.value) : Number(t.value);
-      } else if (t.dataset.d === 'targetTm') state.design.targetTm = Number(t.value);
+        state.design[k] = t.type === 'checkbox' ? t.checked : (k === 'fwdTail' || k === 'revTail') ? PL.cleanSeq(t.value) : CloneBio.numfmt.fromInput(t);
+      } else if (t.dataset.d === 'targetTm') state.design.targetTm = CloneBio.numfmt.fromInput(t);
       else if (t.dataset.m === 'replacement') state.mutForm.replacement = t.value;
     });
     container.addEventListener('change', e => {

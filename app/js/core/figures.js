@@ -7,14 +7,15 @@
 //   figures.rowsPages(doc, { fit: one tall page, for SVG; perRow, group, translations, complement, palette, pageWidth, pageHeight, margin }) -> { pages: [scene], info: { rows, perRow, fontSize, scaled } }
 //   figures.gelScene({ lanes, percent, stain, ladderLabels, spread, exposure }) -> scene
 //   figures.reportScene(report) -> scene     a gel or blot report as text (benchreport.build), wrapped to the page
+//   figures.dotPlotScene(spec) / figures.curveScene(spec) -> scene   charts that show every point (see charts.js)
 //   sites: [{ name, pos, count }]; palette: 'standard' | 'safe' (a11y.js)
 (/** @param {{ CloneBio?: any }} root @param {Function} factory */ function (root, factory) {
   const load = n => ((typeof module === 'object' && module.exports) ? require('./' + n + '.js') : root.CloneBio[n]);
-  const api = factory(load('dna'), load('layout'), load('scene'), load('rows'), load('a11y'), load('gel'));
+  const api = factory(load('dna'), load('layout'), load('scene'), load('rows'), load('a11y'), load('gel'), load('charts'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).figures = api;
-})(typeof self !== 'undefined' ? self : this, function (dna, layout, S, rows, a11y, gel) {
+})(typeof self !== 'undefined' ? self : this, function (dna, layout, S, rows, a11y, gel, charts) {
   const TAU = Math.PI * 2;
   const INK = '#1c2430', MUTED = '#5d6877', LINE = '#98a2b0', OUTLINE = '#4a5565', PRIMER = '#3f7d3a';
   const fmt = v => Number(v).toLocaleString('en-US');
@@ -274,5 +275,7 @@
     return { width: W, height: y + PAD, title: report.title, description: 'Report of a gel or blot measurement with ' + report.sections.length + ' sections.', items };
   }
 
-  return { mapScene, rowsPages, gelScene, reportScene, sector, headings };
+  // charts for papers (core/charts.js): every value drawn as a point
+  const dotPlotScene = spec => charts.dotPlot(spec), curveScene = spec => charts.curvePlot(spec);
+  return { mapScene, rowsPages, gelScene, reportScene, dotPlotScene, curveScene, sector, headings };
 });

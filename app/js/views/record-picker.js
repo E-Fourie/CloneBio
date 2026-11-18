@@ -8,7 +8,7 @@
 (function (root) {
   const V = (root.CloneBio.views = root.CloneBio.views || {});
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = n => Number(n).toLocaleString('en-US');
+  const fmt = n => CloneBio.numfmt.format(n);
   const LONG = 1000000;
 
   function askRecords(o) {
@@ -57,7 +57,7 @@
           const indices = [...ticked].sort((x, y) => x - y);
           let window = null;
           if (!win.hidden && q('[data-f=usewin]').checked) {
-            const one = recs[indices[0]], from = Math.floor(Number(q('[data-f=from]').value)), to = Math.floor(Number(q('[data-f=to]').value));
+            const one = recs[indices[0]], from = Math.floor(CloneBio.numfmt.fromInput(q('[data-f=from]'))), to = Math.floor(CloneBio.numfmt.fromInput(q('[data-f=to]')));
             if (from >= 1 && to >= from && to <= one.length) window = { from: from - 1, to };
             else { count.textContent = 'The stretch must lie between base 1 and base ' + fmt(one.length) + ', with the end not before the start.'; return; }
           }

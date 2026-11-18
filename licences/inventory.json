@@ -585,6 +585,33 @@
       "checked": null,
       "attribution": "NOTICE.md#methods",
       "bundled": true
+    },
+    {
+      "id": "messages-en",
+      "kind": "data",
+      "files": [
+        "app/js/data/messages-en.js"
+      ],
+      "source": "Written for CloneBio (the message catalogue of the localisation framework)",
+      "terms": "author-own",
+      "bundled": true,
+      "version": "n/a",
+      "checked": null,
+      "attribution": "NOTICE.md"
+    },
+    {
+      "id": "recombinase-sites",
+      "kind": "data",
+      "files": [
+        "app/js/data/recombinase-data.js"
+      ],
+      "source": "Recognition-site sequences (facts) with the paper that reports each; only the loxP site was compared with a printed description, the rest are written from memory and marked UNVERIFIED: Hoess et al. Proc Natl Acad Sci USA 79:3398, 1982; Senecoff et al. Proc Natl Acad Sci USA 82:7270, 1985; Hartley et al. Genome Res 10:1788, 2000; Shuman. J Biol Chem 266:1796, 1991.",
+      "version": "n/a",
+      "terms": "public-domain",
+      "basis": "A recognition sequence is a fact reported in a paper; no table or text is copied. The owner's reading, not legal advice.",
+      "checked": null,
+      "attribution": "NOTICE.md#methods",
+      "bundled": true
     }
   ]
 }
