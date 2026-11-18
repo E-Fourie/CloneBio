@@ -65,3 +65,15 @@
 .cc-conc { display: grid; gap: 2px; }
 .cc-conc:empty { display: none; }
 .cc-conc b { font-size: 18px; font-variant-numeric: tabular-nums; }
+
+/* Count button, the out-of-date mark, and the several-pictures summary */
+.cc-count { min-width: 96px; height: 32px; }
+.cc-big.cc-old { opacity: .45; text-decoration: line-through; text-decoration-thickness: 2px; }
+.cc-oldtag { font-style: normal; font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 4px; }
+.cc-basis:not(:empty) { font-weight: 600; }
+.cc-sumtab { width: 100%; font-size: 12px; }
+.cc-sumtab td:first-child { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-sumtab td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.cc-sumtab tr.on td { font-weight: 600; }
+.cc-mean { font-size: 14px; }
+.cc-mean b { font-size: 16px; font-variant-numeric: tabular-nums; }

@@ -111,6 +111,27 @@ module.exports = {
       await type('colonies', '40, 60'); await type('vol', '0.1'); await type('cfudil', '10000');
       assert.match(await run("document.querySelector('.cc-m-cfu').textContent"), /5000000 CFU per mL/);
       assert.match(await run("document.querySelector('.cc-m-cite').textContent"), /Wilson/);
+      // ── several pictures: nothing counts by itself, Count and Count all do, and the mean of the counts is shown ──
+      await run(`(async () => {
+        const mk = async (name, n) => { const c = document.createElement('canvas'); c.width = 240; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#f4f4f4'; x.fillRect(0, 0, 240, 160); x.fillStyle = '#10b030';
+          for (let i = 0; i < n; i++) { x.beginPath(); x.arc(30 + (i % 4) * 55, 40 + Math.floor(i / 4) * 60, 14, 0, 7); x.fill(); } return new File([await new Promise(r => c.toBlob(r, 'image/png'))], name, { type: 'image/png' }); };
+        const dt = new DataTransfer(); dt.items.add(await mk('one.png', 4)); dt.items.add(await mk('two.png', 6));
+        const i = document.querySelector('.cc-root input[type=file]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await waitFor("document.querySelectorAll('.cc-file').length === 2 && !document.querySelector('[data-a=count]').disabled");
+      await new Promise(r => setTimeout(r, 600));
+      assert.strictEqual(await run("document.querySelector('.cc-big').textContent"), '–', 'opening a picture does not count it');
+      await run("document.querySelector('[data-k=minD]').value = 10; document.querySelector('[data-k=minD]').dispatchEvent(new Event('input', { bubbles: true }))");
+      await new Promise(r => setTimeout(r, 300));
+      assert.strictEqual(await run("document.querySelector('.cc-big').textContent"), '–', 'a setting does not count either');
+      await run("document.querySelector('[data-a=count]').click()");
+      await waitFor("document.querySelector('.cc-big').textContent !== '–'");
+      await run("document.querySelector('[data-k=minD]').value = 9; document.querySelector('[data-k=minD]').dispatchEvent(new Event('input', { bubbles: true }))");
+      assert.match(await run("document.querySelector('.cc-sub').textContent"), /Settings changed, press Count/);
+      await run("document.querySelector('.cc-strip [data-a=all]').click()");
+      await waitFor("/Mean/.test(document.querySelector('.cc-sumbody').textContent) && !/not counted/.test(document.querySelector('.cc-sumtab').textContent)");
+      const sum = await run("document.querySelector('.cc-sumbody').textContent");
+      assert.match(sum, /n = 2/); assert.match(sum, /one\.png/); assert.match(sum, /two\.png/);
       const errors = ctx.errors.filter(e => !/Autofill|DevTools/.test(e));
       assert.deepStrictEqual(errors, [], 'no console errors: ' + errors.join(' | '));
     }

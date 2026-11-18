@@ -1,6 +1,7 @@
-// The Cell Counter: count cells, nuclei or protoplasts in pictures. Open or drop one picture or many; pick what is in them; the count updates as you
-// change a setting, and a click on the picture adds a missed cell or removes a wrong one. Draw a counting area to count one square of a counting
-// chamber, then turn the count into cells per mL. Several pictures are counted in turn and exported as one table. Everything runs on this computer.
+// The Cell Counter: count cells, nuclei or protoplasts in pictures. Open or drop one picture or many; pick what is in them; press Count (changing a
+// setting never counts by itself, it only marks the count as out of date), and a click on the picture adds a missed cell or removes a wrong one. Draw a
+// counting area to count one square of a counting chamber, then turn the count into cells per mL. Several pictures are counted one after another
+// (Count all) and the mean of their counts, with its spread, can be the count used for cells per mL; all are exported as one table. Everything runs on this computer.
 // The counting itself is core/cellcount.js, run in a worker (core/cellcount-worker.js) so the page stays smooth.
 //
 //   const t = CloneBio.views.createCellCounter(host, { saveImage(name, bytes) -> Promise, saveCsv(name, bytes) -> Promise });
@@ -31,15 +32,22 @@
       <h3>Count</h3>
       <div class="cc-big" aria-live="polite">–</div>
       <div class="cc-sub"></div>
+      <div class="cc-row"><button type="button" class="primary cc-count" data-a="count" disabled title="Count the cells in this picture with the settings below">Count</button><button type="button" class="cc-countall" data-a="all" hidden title="Count every picture, one after another">Count all</button></div>
       <div class="cc-conc" aria-live="polite"></div>
       <div class="cc-row"><button type="button" data-a="area">Draw counting area</button><button type="button" data-a="clear-area" hidden>Use the whole picture</button></div>
       <div class="cc-row"><button type="button" data-a="undo" disabled>Undo edit</button><button type="button" data-a="reset" disabled>Reset edits</button></div>
+    </section>
+    <section class="cc-sec cc-summary" hidden>
+      <h3>Several pictures</h3>
+      <div class="cc-sumbody" aria-live="polite"></div>
+      <label class="cc-field">Cells per mL is worked out from<select class="wb-select" data-k="basis" aria-label="Basis of the concentration"><option value="mean">The mean of the counted pictures</option><option value="single">This picture only</option></select></label>
     </section>
     <section class="cc-sec">
       <h3>What are you counting?</h3>
       <select class="wb-select" data-k="preset" aria-label="What are you counting?"></select>
       <label class="cc-field cc-chan" hidden>Colour channel<select class="wb-select" data-k="channel"><option value="blue">Blue</option><option value="green">Green</option><option value="red">Red</option><option value="gray">All colours</option></select></label>
       <p class="cc-hint cc-preset-hint"></p>
+      <label class="wb-check cc-own" hidden title="Otherwise this picture follows the settings shared by all pictures"><input type="checkbox" data-own> These settings for this picture only</label>
     </section>
     <section class="cc-sec cc-levels">
       <h3>Brightness <span class="cc-lvbtns"><button type="button" data-a="lv-auto" title="Stretch the picture from its darkest to its brightest parts">Auto</button><button type="button" data-a="lv-reset">Reset</button></span></h3>
@@ -157,7 +165,7 @@
       load(image) { img = image; if (worker) worker.postMessage({ type: 'load', width: image.width, height: image.height, data: image.data.slice().buffer }); },
       analyse(options) {
         return new Promise((resolve, reject) => {
-          const here = () => { try { resolve(CB.cellcount.analyse(img, options)); } catch (e) { reject(e); } };
+          const image = img, here = () => { try { resolve(CB.cellcount.analyse(image, options)); } catch (e) { reject(e); } };
           if (!worker) { setTimeout(here, 0); return; }
           const id = nextId++; waiting.set(id, { resolve, reject, fallback: here });
           worker.postMessage({ type: 'run', id, options });
@@ -179,12 +187,15 @@
     const lv = { black: 0, white: 255, gamma: 1 };
     const shows = () => ({ marks: st.show !== 'none', nums: st.show === 'numbers', rej: st.show === 'all' || st.show === 'numbers' });
     const conc = Object.assign({ chamber: 'neubauer', squares: 1, depth: 0.1, side: 1, dilution: '', susp: 5, area: '', density: '', finalml: '' }, saved.v === 2 ? saved.conc || {} : {});
-    let lastPerMl = 0;
-    const files = []; let cur = -1, pic = null, view = { zoom: 1, fit: true }, areaMode = false, drag = null, runId = 0, timer = 0, busy = false;
+    let lastPerMl = 0, basis = 'mean';
+    const files = []; let cur = -1, pic = null, view = { zoom: 1, fit: true }, areaMode = false, drag = null, runId = 0, busy = false, batch = false;
+    // The settings shared by every picture; a picture may carry its own (f.own) instead. st and lv always hold those of the picture on show.
+    const shared = { st: Object.assign({}, st), lv: Object.assign({}, lv) };
+    const cfgOf = f => (f && f.own) || shared;
     const persist = () => { try { window.CloneBio.libraryStore.setCellcount({ v: 2, st, conc }); } catch (_) { /* the settings are only a convenience */ } };
 
     // ── settings ──
-    const preset = () => PRESETS.find(p => p.id === st.preset) || PRESETS[0];
+    const presetOf = s => PRESETS.find(p => p.id === s.preset) || PRESETS[0], preset = () => presetOf(st);
     $('[data-k=preset]').innerHTML = PRESETS.map(p => '<option value="' + p.id + '">' + esc(p.label) + '</option>').join('');
     $('[data-c=chamber]').innerHTML = CHAMBERS.map(c => '<option value="' + c.id + '">' + esc(c.label) + '</option>').join('');
     function applyPreset(id, keepSliders) {
@@ -197,7 +208,7 @@
       $('[data-k=preset]').value = p.id; $('.cc-preset-hint').textContent = p.hint;
       $('.cc-chan').hidden = p.family !== 'fluor'; $('[data-k=channel]').value = st.channel;
       for (const k of ['sens', 'minD', 'maxD', 'bg', 'smooth', 'split']) { const i = $('input[data-k=' + k + ']'); i.value = st[k]; $('[data-v=' + k + ']').textContent = valueText(k); }
-      $('[data-k=show]').value = st.show; $('[data-k=pale]').checked = st.pale; $('[data-pale]').hidden = p.mode !== 'green'; $('[data-k=shape]').value = st.shape; syncLevels();
+      $('[data-k=basis]').value = basis; $('[data-k=show]').value = st.show; $('[data-k=pale]').checked = st.pale; $('[data-pale]').hidden = p.mode !== 'green'; $('[data-k=shape]').value = st.shape; syncLevels();
       $('[data-c=chamber]').value = conc.chamber; $('[data-c=squares]').value = conc.squares; $('[data-c=depth]').value = conc.depth; $('[data-c=side]').value = conc.side; $('[data-c=dilution]').value = conc.dilution; $('[data-c=susp]').value = conc.susp; for (const k of ['area', 'density', 'finalml']) $('[data-c=' + k + ']').value = conc[k];
       const ch = CHAMBERS.find(c => c.id === conc.chamber); $('.cc-rule').textContent = ch ? ch.rule : '';
       $('.cc-ulbox').hidden = conc.chamber !== 'custom';
@@ -212,30 +223,58 @@
       return String(v);
     }
     // the options for the counting engine; the sliders speak of diameters, the engine of areas
-    function engineOptions() {
-      const p = preset(), r = d => Math.PI * (d / 2) * (d / 2);
-      return { mode: p.family === 'livedead' ? 'livedead' : p.family === 'fluor' ? 'fluor-' + st.channel : p.mode, bg: st.bg, smooth: st.smooth, sens: -st.sens, minArea: r(st.minD), maxArea: st.maxD ? r(st.maxD) : 0, split: st.split, shape: st.shape, pale: st.pale, levels: lv };
+    // (for the picture on show the live st and lv; for another picture, the settings it follows or carries)
+    function engineOptions(f) {
+      const c = f && f !== files[cur] ? cfgOf(f) : { st, lv }, s = c.st, p = presetOf(s), r = d => Math.PI * (d / 2) * (d / 2);
+      return { mode: p.family === 'livedead' ? 'livedead' : p.family === 'fluor' ? 'fluor-' + s.channel : p.mode, bg: s.bg, smooth: s.smooth, sens: -s.sens, minArea: r(s.minD), maxArea: s.maxD ? r(s.maxD) : 0, split: s.split, shape: s.shape, pale: s.pale, levels: c.lv };
+    }
+    const sigOf = f => JSON.stringify(engineOptions(f));
+    const isStale = f => !!(f && f.result && f.sig !== sigOf(f));
+    // Any change to a setting lands here: it is kept (for the picture, or for all that follow the shared settings) and the count is only marked out of date.
+    function settingsChanged() {
+      const f = files[cur];
+      if (f && f.own) f.own = { st: Object.assign({}, st), lv: Object.assign({}, lv) };
+      else { shared.st = Object.assign({}, st); shared.lv = Object.assign({}, lv); }
+      persist(); staleChanged();
+    }
+    function staleChanged() {
+      let ch = false;
+      for (const f of files) { const x = isStale(f); if (x !== !!f.stale) { f.stale = x; ch = true; } }
+      const f = files[cur], stale = !!(f && f.stale);
+      $('.cc-big').classList.toggle('cc-old', stale);
+      const sub = $('.cc-sub'); if (stale && !busy && !batch && !sub.dataset.say) sub.textContent = 'Settings changed, press Count.';
+      updateButtons(); if (ch) { listFiles(); showSummary(); }
+    }
+    function updateButtons() {
+      const off = busy || batch;
+      const b = $('[data-a=count]'); b.disabled = !pic || off; b.textContent = busy ? 'Counting…' : 'Count';
+      for (const a of $$('[data-a=all]')) a.disabled = off || !files.length;
+      $('.cc-countall').hidden = files.length < 2;
+      $('.cc-own').hidden = files.length < 2;
+      $('[data-own]').checked = !!(files[cur] && files[cur].own);
     }
 
     // ── the pictures ──
     const cleanName = n => String(n).replace(/\.[A-Za-z0-9]+$/, '');
     function listFiles() {
-      $('.cc-files').innerHTML = files.map((f, i) => '<div class="cc-file' + (i === cur ? ' on' : '') + '" data-i="' + i + '" tabindex="0" role="button"><span class="cc-fname" title="' + esc(f.name) + '">' + esc(f.name) + '</span><b>' + (f.n == null ? '' : fmt(f.n)) + '</b><button type="button" data-rm="' + i + '" aria-label="Remove ' + esc(f.name) + '">×</button></div>').join('');
+      $('.cc-files').innerHTML = files.map((f, i) => '<div class="cc-file' + (i === cur ? ' on' : '') + '" data-i="' + i + '" tabindex="0" role="button"><span class="cc-fname" title="' + esc(f.name) + '">' + esc(f.name) + '</span><b>' + (f.result ? fmt(f.n) + (f.stale ? ' <i class="cc-oldtag" title="Settings changed since this was counted">old</i>' : '') : '–') + '</b><button type="button" data-rm="' + i + '" aria-label="Remove ' + esc(f.name) + '">×</button></div>').join('');
       $('.cc-strip').hidden = files.length < 2;
       $('.cc-name').textContent = cur >= 0 ? files[cur].name + (files.length > 1 ? '  (' + (cur + 1) + ' of ' + files.length + ')' : '') : '';
-      $('.cc-empty').hidden = cur >= 0;
+      $('.cc-empty').hidden = cur >= 0; updateButtons();
     }
     async function loadFiles(list) {
       const add = [...list].filter(f => f && /\.(tiff?|png|jpe?g|bmp|webp|gif)$/i.test(f.name || ''));
       if (!add.length) { say('Choose picture files (TIFF, PNG, JPEG, BMP, WebP or GIF).'); return; }
-      for (const f of add) files.push({ name: f.name, file: f, n: null, edits: { add: [], remove: [], accept: [], undo: [] }, roi: null });
-      listFiles();
+      for (const f of add) files.push({ name: f.name, file: f, n: null, own: null, edits: { add: [], remove: [], accept: [], undo: [] }, roi: null });
+      listFiles(); showCount();
       if (cur < 0) await show(files.length - add.length);
     }
     let showId = 0;
     async function show(i) {
       if (i < 0 || i >= files.length) return;
-      cur = i; const my = ++showId; listFiles(); say('Reading ' + files[i].name + '…');
+      cur = i; const my = ++showId;
+      { const c = cfgOf(files[i]), keep = st.show; Object.assign(st, c.st, { show: keep }); Object.assign(lv, c.lv); syncControls(); }
+      listFiles(); say('Reading ' + files[i].name + '…');
       let got;
       try { pic = null; got = await decode(files[i].file); }
       catch (e) { if (my !== showId) return; pic = null; say('Could not read ' + files[i].name + ': ' + (e && e.message ? e.message : 'unknown error')); draw(); return; }
@@ -243,7 +282,7 @@
       pic = got;
       pic.canvas = document.createElement('canvas'); pic.canvas.width = pic.width; pic.canvas.height = pic.height;
       pic.hist = histogram(pic); paintPicture(); drawHist(); counter.load(pic); view.fit = true; areaMode = false; say('');
-      fitView(); await run();
+      fitView(); say(''); draw(); staleChanged(); showCount();      // nothing is counted until Count is pressed
     }
     function say(t) { const e = $('.cc-sub'); e.dataset.say = t; if (t) e.textContent = t; }
 
@@ -276,7 +315,7 @@
       $('[data-a=lv-reset]').disabled = identity(); drawHist();
     }
     let paintTimer = 0;
-    function levelsChanged() { cancelAnimationFrame(paintTimer); paintTimer = requestAnimationFrame(() => { paintPicture(); draw(); }); schedule(); }
+    function levelsChanged() { cancelAnimationFrame(paintTimer); paintTimer = requestAnimationFrame(() => { paintPicture(); draw(); }); settingsChanged(); }
     function autoLevels() {        // black and white points where the darkest and brightest 0.5% of the pixels begin
       if (!pic || !pic.hist) return;
       const total = pic.hist.reduce((a, b) => a + b, 0), cut = total * 0.005; let acc = 0, lo = 0, hi = 63;
@@ -286,16 +325,16 @@
     }
 
     // ── counting ──
-    function schedule() { clearTimeout(timer); timer = setTimeout(run, 70); }
+    // Counting happens only when asked for (the Count button, or Count all); it runs in the worker, so the page stays free while it works.
     async function run() {
       if (!pic) { draw(); showCount(); return; }
-      const id = ++runId, f = files[cur]; busy = true;
+      if (busy) return;
+      const f = files[cur], opts2 = engineOptions(f), sig = JSON.stringify(opts2); busy = true; updateButtons(); showCount();
       try {
-        const res = await counter.analyse(engineOptions());
-        if (id !== runId) return;                  // a newer setting has been asked for since
-        f.result = res; f.sig = JSON.stringify(engineOptions());
-      } catch (e) { if (id === runId) say('The count failed: ' + (e && e.message ? e.message : 'unknown error')); }
-      busy = false; f.n = finalCells(f).length; listFiles(); draw(); showCount();
+        const res = await counter.analyse(opts2);
+        f.result = res; f.sig = sig; f.family = presetOf(cfgOf(f).st).family; f.n = finalCells(f).length;
+      } catch (e) { say('The count failed: ' + (e && e.message ? e.message : 'unknown error')); }
+      busy = false; staleChanged(); listFiles(); if (f === files[cur]) { draw(); showCount(); } else showSummary();
     }
     // the cells that count: those found, less the ones taken away, plus the ones added, inside the counting area
     function finalCells(f) {
@@ -313,22 +352,35 @@
     const REASONS = { small: 'fragments', faint: 'faint', elongated: 'fibres', irregular: 'odd shapes', broken: 'broken', debris: 'debris', large: 'clumps' };
     function totals(f) {
       const cells = finalCells(f);
-      if (preset().family === 'livedead') { const live = cells.filter(c => c.kind === 'live').length, dead = cells.filter(c => c.kind === 'dead').length; return { n: live + dead, live, dead }; }
+      if ((f.family || preset().family) === 'livedead') { const live = cells.filter(c => c.kind === 'live').length, dead = cells.filter(c => c.kind === 'dead').length; return { n: live + dead, live, dead }; }
       return { n: cells.length };
     }
     function showCount() {
       const f = files[cur], t = f && f.result ? totals(f) : null;
       $('.cc-big').textContent = t ? fmt(t.n) : '–';
       const sub = $('.cc-sub');
-      if (!sub.dataset.say) sub.textContent = !f ? 'Open a picture to count.' : !t ? 'Counting…' : t.live != null
+      if (busy) sub.textContent = 'Counting…';
+      else if (!sub.dataset.say) sub.textContent = !f ? 'Open a picture to count.' : !t ? 'Press Count to count the cells in this picture.' : f.stale ? 'Settings changed, press Count.' : t.live != null
         ? fmt(t.live) + ' live, ' + fmt(t.dead) + ' dead' + (t.n ? ' · ' + (100 * t.live / t.n).toFixed(1) + '% viable' : '') + (f.roi ? ' · inside the counting area' : '')
         : (f.roi ? 'cells inside the counting area' : 'cells in the picture');
       const lo = leftOut(f);
-      if (t && !sub.dataset.say && lo.length) { const by = {}; for (const c of lo) by[c.reason] = (by[c.reason] || 0) + 1; sub.textContent += ' · ' + fmt(lo.length) + ' left out (' + Object.entries(by).map(([r, n]) => n + ' ' + (REASONS[r] || r)).join(', ') + ')'; }
+      if (t && !busy && !f.stale && !sub.dataset.say && lo.length) { const by = {}; for (const c of lo) by[c.reason] = (by[c.reason] || 0) + 1; sub.textContent += ' · ' + fmt(lo.length) + ' left out (' + Object.entries(by).map(([r, n]) => n + ' ' + (REASONS[r] || r)).join(', ') + ')'; }
       else if (t) sub.dataset.say = '';
+      $('.cc-big').classList.toggle('cc-old', !!(f && f.stale));
       $('[data-a=undo]').disabled = !f || !f.edits.undo.length; $('[data-a=reset]').disabled = !f || !(f.edits.add.length || f.edits.remove.length || f.edits.accept.length);
       $('[data-a=clear-area]').hidden = !(f && f.roi); $('[data-a=area]').textContent = areaMode ? 'Drag on the picture…' : f && f.roi ? 'Redraw counting area' : 'Draw counting area';
-      showConc(t); showMore();
+      showConc(t); showSummary(); showMore(); updateButtons();
+    }
+    // The pictures side by side, and the mean of their counts (shown with two or more pictures)
+    function showSummary() {
+      const box = $('.cc-summary'); box.hidden = files.length < 2; if (files.length < 2) return;
+      const agg = aggregate(), rows = files.map((f, i) => '<tr' + (i === cur ? ' class="on"' : '') + '><td title="' + esc(f.name) + '">' + esc(f.name) + '</td><td>' + (f.result ? fmt(headline(f)) + (f.stale ? ' (old)' : '') : 'not counted') + '</td></tr>').join('');
+      const r2 = v => fmt(Math.round(v * 100) / 100);
+      let h = '<table class="wb-table cc-sumtab"><thead><tr><th>Picture</th><th>Count</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      h += agg.n ? '<div class="cc-mean"><b>Mean ' + r2(agg.mean) + '</b> per picture</div><div class="cc-hint">' + (agg.sd === null ? 'n = 1 (no spread with one picture)' : 'SD ' + r2(agg.sd) + ', SEM ' + r2(agg.sem) + ', n = ' + agg.n) + '</div>' : '<div class="cc-hint">No picture counted yet, so there is no mean.</div>';
+      if (agg.excluded.length) h += '<div class="cc-hint">Not counted yet, so left out of the mean: ' + agg.excluded.map(esc).join(', ') + '. Press Count all.</div>';
+      if (agg.stale.length) h += '<div class="cc-hint">Counted with other settings than now (press Count all to refresh): ' + agg.stale.map(esc).join(', ') + '.</div>';
+      $('.cc-sumbody').innerHTML = h;
     }
     // ── viability, colonies, coverage and sizes (Wave 2 slice C, B13 and B15): typed counts and the cells in the picture; nothing here changes the count ──
     const more = { um: '', known: '', live: '', dead: '', colonies: '', vol: '', cfudil: '', measuring: false };
@@ -363,19 +415,27 @@
     }
     // the volume counted, in microlitres, from the chamber's side and depth as entered (0 when something is missing)
     function volUl() { const n = CloneBio.numfmt.num(conc.squares || 0), side = conc.chamber === 'custom' ? CloneBio.numfmt.num(conc.side) : ((CHAMBERS.find(c => c.id === conc.chamber) || {}).sideMm), d = CloneBio.numfmt.num(conc.depth); return n > 0 && side > 0 && d > 0 ? n * CB.cellstats.squareVolumeUl(side, d) : 0; }
-    function concOf(n) { return CB.cellstats.concentration({ count: n, squares: conc.squares, dilution: conc.dilution, chamber: conc.chamber, depthMm: conc.depth, sideMm: conc.chamber === 'custom' ? conc.side : undefined }); }
+    const concArgs = () => ({ squares: conc.squares, dilution: conc.dilution, chamber: conc.chamber, depthMm: conc.depth, sideMm: conc.chamber === 'custom' ? conc.side : undefined });
+    function concOf(n) { return CB.cellstats.concentration(Object.assign({ count: n }, concArgs())); }
+    // the headline count of a picture: live cells when live and dead are counted, otherwise all
+    const headline = f => { const x = totals(f); return x.live != null ? x.live : x.n; };
+    // the mean of the counts of the pictures counted so far (the ones not counted are left out and named)
+    const aggregate = () => CB.cellstats.aggregate(files.map(f => ({ name: f.name, count: f.result ? headline(f) : null, stale: isStale(f) })));
     function showConc(t) {
       const out = $('.cc-conc'), plan = $('.cc-plan'); plan.textContent = ''; lastPerMl = 0;
-      if (!t) { out.textContent = ''; return; }
-      const num = v => fmt(Math.round(v)), what = t.live != null ? 'live cells' : 'cells', n = t.live != null ? t.live : t.n, r = concOf(n);
-      if (r.error) { out.innerHTML = '<div class="cc-hint">' + esc(r.error) + '</div>'; return; }
+      const agg = aggregate(), useMean = basis === 'mean' && agg.n >= 2;
+      if (!t && !useMean) { out.textContent = ''; return; }
+      const num = v => fmt(Math.round(v)), liveMode = useMean ? files.some(f => f.result && totals(f).live != null) : t.live != null, what = liveMode ? 'live cells' : 'cells';
+      const r = useMean ? CB.cellstats.concentrationOfMean(agg, concArgs()) : concOf(liveMode ? t.live : t.n);
+      if (r.error) { out.innerHTML = '<div class="cc-hint cc-basis">' + (useMean ? 'Mean of ' + agg.n + ' pictures. ' : '') + esc(r.error) + '</div>'; return; }
       lastPerMl = r.perMl;
-      let h = '<div><b>' + num(r.perMl) + '</b> ' + what + ' per mL</div><div class="cc-hint">' + Math.round(r.level * 100) + '% interval ' + num(r.loPerMl) + ' to ' + num(r.hiPerMl) + ' per mL</div>';
+      let h = '<div class="cc-hint cc-basis">' + (useMean ? 'Based on the mean count of ' + agg.n + ' pictures (' + fmt(Math.round(agg.mean * 100) / 100) + ' per picture), not on this picture alone' : files.length > 1 ? 'Based on this picture alone' : '') + '</div>';
+      h += '<div><b>' + num(r.perMl) + '</b> ' + what + ' per mL</div><div class="cc-hint">' + Math.round(r.level * 100) + '% interval ' + num(r.loPerMl) + ' to ' + num(r.hiPerMl) + ' per mL</div>';
       const s = CloneBio.numfmt.num(conc.susp); if (s > 0) h += '<div><b>' + num(r.perMl * s) + '</b> ' + what + ' in ' + s + ' mL</div>';
-      if (t.live != null) h += '<div class="cc-hint">' + num(concOf(t.n).perMl) + ' cells per mL in all</div>';
+      if (!useMean && t.live != null) h += '<div class="cc-hint">' + num(concOf(t.n).perMl) + ' cells per mL in all</div>';
+      if (useMean && agg.excluded.length) h += '<div class="cc-hint">' + agg.excluded.length + ' picture' + (agg.excluded.length === 1 ? ' is' : 's are') + ' not counted yet and left out of the mean.</div>';
       for (const note of r.notes) h += '<div class="cc-hint">' + esc(note) + '</div>';
-      const counts = files.filter(f => f.result).map(f => { const x = totals(f); return x.live != null ? x.live : x.n; });
-      if (counts.length >= 2) { const d = CB.cellstats.dispersion(counts); if (d.note) h += '<div class="cc-hint">' + esc(d.note) + '</div>'; }
+      if (agg.counts.length >= 2) { const d = CB.cellstats.dispersion(agg.counts); if (d.note) h += '<div class="cc-hint">' + esc(d.note) + '</div>'; }
       out.innerHTML = h;
       if (CloneBio.numfmt.num(conc.area) > 0 && CloneBio.numfmt.num(conc.density) > 0 && CloneBio.numfmt.num(conc.finalml) > 0) {
         try { const p = CB.calc.seeding({ areaCm2: CloneBio.numfmt.num(conc.area), densityPerCm2: CloneBio.numfmt.num(conc.density), stock: r.perMl, finalVolumeMl: CloneBio.numfmt.num(conc.finalml) }); plan.innerHTML = '<div><b>' + num(p.cells) + '</b> cells: <b>' + Number(p.stockMl.toPrecision(3)) + ' mL</b> of suspension and <b>' + Number(p.mediumMl.toPrecision(3)) + ' mL</b> of medium</div>' + p.warnings.map(w => '<div class="cc-hint">' + esc(w) + '</div>').join(''); }
@@ -465,7 +525,7 @@
     el.addEventListener('input', e => {
       const t = e.target;
       if (t.dataset.l) { lv[t.dataset.l] = CloneBio.numfmt.fromInput(t); if (lv.white <= lv.black) { if (t.dataset.l === 'black') lv.black = lv.white - 1; else lv.white = lv.black + 1; } syncLevels(); levelsChanged(); }
-      else if (t.dataset.k && t.type === 'range') { st[t.dataset.k] = CloneBio.numfmt.fromInput(t); $('[data-v=' + t.dataset.k + ']').textContent = valueText(t.dataset.k); persist(); schedule(); }
+      else if (t.dataset.k && t.type === 'range') { st[t.dataset.k] = CloneBio.numfmt.fromInput(t); $('[data-v=' + t.dataset.k + ']').textContent = valueText(t.dataset.k); settingsChanged(); }
       else if (t.dataset.c && t.tagName === 'INPUT') { conc[t.dataset.c] = t.value === '' ? '' : CloneBio.numfmt.fromInput(t); persist(); showCount(); }
       else if (t.dataset.m) { more[t.dataset.m] = t.value; showMore(); }
     });
@@ -484,10 +544,17 @@
     });
     el.addEventListener('change', e => {
       const t = e.target;
-      if (t.dataset.k === 'preset') { applyPreset(t.value); persist(); run(); }
-      else if (t.dataset.k === 'channel') { st.channel = t.value; persist(); run(); }
-      else if (t.dataset.k === 'shape') { st.shape = t.value; persist(); run(); }
-      else if (t.dataset.k === 'pale') { st.pale = t.checked; persist(); run(); }
+      if (t.dataset.k === 'preset') { applyPreset(t.value); settingsChanged(); }
+      else if (t.dataset.k === 'channel') { st.channel = t.value; settingsChanged(); }
+      else if (t.dataset.k === 'shape') { st.shape = t.value; settingsChanged(); }
+      else if (t.dataset.k === 'pale') { st.pale = t.checked; settingsChanged(); }
+      else if (t.dataset.k === 'basis') { basis = t.value; showCount(); }
+      else if (t.dataset.own !== undefined) {              // this picture carries its own settings, or goes back to the shared ones
+        const f = files[cur]; if (!f) return;
+        if (t.checked) f.own = { st: Object.assign({}, st), lv: Object.assign({}, lv) };
+        else { f.own = null; Object.assign(st, shared.st, { show: st.show }); Object.assign(lv, shared.lv); syncControls(); }
+        staleChanged(); showCount();
+      }
       else if (t.dataset.k === 'show') { st.show = t.value; persist(); draw(); }
       else if (t.dataset.c === 'chamber') { conc.chamber = t.value; const c = CHAMBERS.find(x => x.id === t.value); conc.depth = c && c.depthMm ? c.depthMm : ''; if (c && c.sideMm) conc.side = c.sideMm; syncControls(); persist(); showCount(); }
     });
@@ -502,6 +569,7 @@
       else if (a === 'next') await show((cur + 1) % files.length);
       else if (a === 'zoom-fit') { fitView(); draw(); }
       else if (a === 'zoom-in' || a === 'zoom-out') { view.fit = false; view.zoom = Math.max(0.02, Math.min(8, view.zoom * (a === 'zoom-in' ? 1.4 : 1 / 1.4))); draw(); }
+      else if (a === 'count') await run();
       else if (a === 'area') { areaMode = !areaMode; showCount(); }
       else if (a === 'clear-area') { const f = files[cur]; if (f) { f.roi = null; f.n = finalCells(f).length; listFiles(); draw(); showCount(); } }
       else if (a === 'lv-auto') autoLevels();
@@ -518,7 +586,7 @@
       files.splice(i, 1);
       if (!files.length) { cur = -1; pic = null; draw(); listFiles(); showCount(); return; }
       if (i < cur) cur--; else if (i === cur) { cur = Math.min(cur, files.length - 1); show(cur); return; }
-      listFiles();
+      listFiles(); showCount();
     }
     // choosing files
     const input = document.createElement('input'); input.type = 'file'; input.multiple = true; input.accept = 'image/*,.tif,.tiff'; input.hidden = true; el.appendChild(input);
@@ -530,29 +598,41 @@
     stage.addEventListener('click', e => { if (e.target.closest('.cc-empty')) pick(); });
 
     // ── a whole set of pictures, and what leaves ──
+    // Counts every picture, one after another, so the page is never held up for long; the picture on show is counted by the same path as the Count button.
     async function countAll() {
-      const keep = cur, prog = $('.cc-prog');
+      if (busy || batch || !files.length) return;
+      batch = true; updateButtons(); const prog = $('.cc-prog'); let failed = 0;
       for (let i = 0; i < files.length; i++) {
-        prog.textContent = 'Counting ' + (i + 1) + ' of ' + files.length + '…';
-        if (i !== cur) {
-          let img; try { img = await decode(files[i].file); } catch (_) { files[i].n = null; continue; }
+        const f = files[i]; prog.textContent = 'Counting ' + (i + 1) + ' of ' + files.length + '…';
+        if (f === files[cur] && pic) { await run(); if (!f.result || f.stale) failed++; }
+        else {
+          let img; try { img = await decode(f.file); } catch (_) { failed++; continue; }
           const tmp = makeCounter(); tmp.load(img);
-          try { files[i].result = await tmp.analyse(engineOptions()); files[i].sig = JSON.stringify(engineOptions()); files[i].n = finalCells(files[i]).length; } catch (_) { files[i].n = null; }
+          try { const o = engineOptions(f), sig = JSON.stringify(o); f.result = await tmp.analyse(o); f.sig = sig; f.family = presetOf(cfgOf(f).st).family; f.n = finalCells(f).length; } catch (_) { failed++; }
           tmp.destroy();
-        } else { await run(); }
-        listFiles();
+        }
+        staleChanged(); listFiles(); showCount(); await new Promise(r => setTimeout(r, 0));
       }
-      prog.textContent = 'Done.'; setTimeout(() => { prog.textContent = ''; }, 3000);
-      if (cur !== keep) await show(keep);
+      batch = false; updateButtons();
+      prog.textContent = failed ? 'Done; ' + failed + ' could not be counted.' : 'Done.'; setTimeout(() => { prog.textContent = ''; }, 4000);
     }
+    // The table: one row for each picture (with whether it was counted), then the mean, SD and n of the counted ones and the cells per mL from that mean.
+    // Nothing is counted for the export; a picture not counted yet is a row that says so.
     async function exportCsv() {
-      if (files.some(f => f.n == null || (f.sig && f.sig !== JSON.stringify(engineOptions())))) await countAll();
-      const ul = volUl(), q = s => '"' + String(s).replace(/"/g, '""') + '"';
-      const rows = [['picture', 'count', 'left_out', 'live', 'dead', 'viable_percent', 'dilution', 'squares', 'volume_ul', 'cells_per_ml'].join(',')];
+      const ul = volUl(), q = s2 => '"' + String(s2).replace(/"/g, '""') + '"', agg = aggregate();
+      const rows = [['picture', 'status', 'count', 'left_out', 'live', 'dead', 'viable_percent', 'dilution', 'squares', 'volume_ul', 'cells_per_ml'].join(',')];
       for (const f of files) {
+        if (!f.result) { rows.push([q(f.name), 'not counted', '', '', '', '', '', conc.dilution, conc.squares, ul > 0 ? ul : '', ''].join(',')); continue; }
         const t = totals(f), live = t.live != null ? t.live : '', dead = t.dead != null ? t.dead : '';
         const cr = concOf(t.live != null ? t.live : t.n), cm = cr.error ? '' : Math.round(cr.perMl);
-        rows.push([q(f.name), t.n, leftOut(f).length, live, dead, t.live != null && t.n ? (100 * t.live / t.n).toFixed(1) : '', conc.dilution, conc.squares, ul > 0 ? ul : '', cm].join(','));
+        rows.push([q(f.name), f.stale ? 'counted with other settings' : 'counted', t.n, leftOut(f).length, live, dead, t.live != null && t.n ? (100 * t.live / t.n).toFixed(1) : '', conc.dilution, conc.squares, ul > 0 ? ul : '', cm].join(','));
+      }
+      if (agg.n) {
+        const mr = CB.cellstats.concentrationOfMean(agg, concArgs()), r2 = v => Math.round(v * 100) / 100, mc = mr.error ? '' : Math.round(mr.perMl);
+        rows.push([q('mean of ' + agg.n + ' counted pictures'), 'mean', r2(agg.mean), '', '', '', '', conc.dilution, conc.squares, ul > 0 ? ul : '', mc].join(','));
+        rows.push([q('standard deviation'), 'sd', agg.sd === null ? '' : r2(agg.sd), '', '', '', '', '', '', '', ''].join(','));
+        rows.push([q('pictures counted'), 'n', agg.n, '', '', '', '', '', '', '', ''].join(','));
+        if (agg.excluded.length) rows.push([q('not counted: ' + agg.excluded.join('; ')), 'excluded', agg.excluded.length, '', '', '', '', '', '', '', ''].join(','));
       }
       const bytes = new TextEncoder().encode(rows.join('\n') + '\n');
       if (opts && opts.saveCsv) { const r = await opts.saveCsv('cell-counts', bytes); if (r) say('Saved ' + (r.name || 'the table') + '.'); }
@@ -569,7 +649,7 @@
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (el.isConnected && el.offsetParent && pic && view.fit) { fitView(); draw(); } }) : null;
     if (ro) ro.observe(stage);
     applyPreset(st.preset, true); listFiles(); showCount(); draw();
-    return { loadFiles, hasImage: () => !!pic, refresh() { if (pic && view.fit) { fitView(); draw(); } }, destroy() { counter.destroy(); if (ro) ro.disconnect(); clearTimeout(timer); host.textContent = ''; } };
+    return { loadFiles, hasImage: () => !!pic, refresh() { if (pic && view.fit) { fitView(); draw(); } }, destroy() { counter.destroy(); if (ro) ro.disconnect(); host.textContent = ''; } };
   }
 
   V.createCellCounter = createCellCounter;

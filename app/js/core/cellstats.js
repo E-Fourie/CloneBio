@@ -5,6 +5,8 @@
 //   cellstats.chambers                                                         the chamber list the interface reads
 //   cellstats.concentration({ count, squares, dilution, chamber, depthMm, sideMm, level }) -> { perMl, loPerMl, hiPerMl, ... } or { error, field }
 //   cellstats.dispersion(counts, { alpha = 0.05 }) -> { n, mean, variance, index, chi2, df, p, overdispersed }
+//   cellstats.aggregate(items, opts) -> { n, mean, sd, sem, total, counts, excluded, stale, ... }   mean of the counts of several pictures
+//   cellstats.concentrationOfMean(aggregate, { squares, ... }) -> same as concentration, for the mean count of the pictures
 //
 // The interval is the one of Garwood (1951), "Fiducial limits for the Poisson distribution", Biometrika 38:437-442: the lower limit is the mean for which a count
 // of k or more has probability alpha/2, the upper limit the mean for which a count of k or fewer has probability alpha/2. It is found here by solving those tail
@@ -107,6 +109,34 @@
     const over = p < alpha;
     return { n, mean, variance, index: variance / mean, chi2, df: n - 1, p, overdispersed: over,
       note: over ? 'The counts differ more than counting chance explains (index of dispersion ' + (variance / mean).toFixed(2) + ', p = ' + p.toPrecision(2) + '): mix the sample again, or count more squares, before trusting the interval.' : null };
+  };
+
+  /* ---- several pictures of the same sample: the mean of their counts ---- */
+  // items: [{ name, count, stale? }]. A picture whose count is null, undefined or not a number has not been counted and is left out of the mean (and named in
+  // `excluded`); a picture counted with settings that have since changed stays in, and is named in `stale`. A count of zero is a count and stays in.
+  // sd is the sample standard deviation (n - 1), null for one picture; sem = sd / sqrt(n).
+  C.aggregate = function (items) {
+    items = items || [];
+    const used = items.filter(it => it && typeof it.count === 'number' && Number.isFinite(it.count) && it.count >= 0);
+    const excluded = items.filter(it => !used.includes(it)).map(it => (it && it.name) || '');
+    const stale = used.filter(it => it.stale).map(it => it.name || '');
+    const counts = used.map(it => it.count), n = counts.length, total = counts.reduce((a, b) => a + b, 0);
+    if (!n) return { n: 0, mean: null, sd: null, sem: null, total: 0, counts, excluded, stale, error: 'No picture has been counted yet.' };
+    const mean = total / n, sd = n > 1 ? Math.sqrt(counts.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (n - 1)) : null;
+    return { n, mean, sd, sem: sd === null ? null : sd / Math.sqrt(n), total, counts, excluded, stale };
+  };
+  // Cells per mL from the mean count of n pictures, each of the same `squares` counted. The mean over n pictures of count / volume equals the sum of the counts over
+  // n times the volume, so the interval is the exact one for the summed count over n times the squares (counting scatter only; the scatter between pictures is the sd above).
+  C.concentrationOfMean = function (agg, inp) {
+    if (!agg || !agg.n) return { error: 'No picture has been counted yet.', field: 'count' };
+    inp = inp || {};
+    const sq = inp.squares === '' || inp.squares === null || inp.squares === undefined ? NaN : Number(inp.squares);
+    if (!Number.isInteger(agg.total)) return { error: 'The counts must be whole numbers of cells.', field: 'count' };
+    const r = C.concentration(Object.assign({}, inp, { count: agg.total, squares: sq * agg.n }));
+    if (r.error) return r;
+    r.pictures = agg.n; r.squaresPerPicture = sq; r.meanCount = agg.mean;
+    r.notes.unshift('Mean of ' + agg.n + ' picture' + (agg.n === 1 ? '' : 's') + ', each taken as ' + sq + ' square' + (sq === 1 ? '' : 's') + '.');
+    return r;
   };
 
   /* ---- Wave 2 slice C (B13): viability, colony counting, confluence, size distribution ---- */
