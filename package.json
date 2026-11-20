@@ -1,7 +1,7 @@
 {
   "name": "clonebio",
   "productName": "CloneBio",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": "Sequence viewing, virtual digests, gels, primers and alignments for the molecular biology bench.",
   "author": "Elliott Fourie",
   "license": "Apache-2.0",
