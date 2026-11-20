@@ -55,7 +55,9 @@
     let version = '';
     try { version = (await Host.info()).version || ''; } catch (_) { /* the version is a nicety */ }
     const cite = 'Fourie E (' + new Date().getFullYear() + '). CloneBio (version ' + (version || '0.7.2') + ') [Computer software]. https://github.com/E-Fourie/CloneBio';
-    CB.views.openSettings({ store: CB.libraryStore, theme: { get: () => themeMode, set: setTheme }, showLicense, checkUpdates: () => checkUpdates(true), version, cite, page: typeof page === 'string' ? page : undefined });
+    let oldData = null;
+    try { if (Host.legacy && Host.legacy.cleanup) oldData = await Host.legacy.cleanup.info(); } catch (_) { /* the cleanup section is simply not shown */ }
+    CB.views.openSettings({ oldData, cleanupOld: () => Host.legacy.cleanup.run(), store: CB.libraryStore, theme: { get: () => themeMode, set: setTheme }, showLicense, checkUpdates: () => checkUpdates(true), version, cite, page: typeof page === 'string' ? page : undefined });
   }
 
   // icons for every top-bar button that names one

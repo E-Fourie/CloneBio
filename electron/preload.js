@@ -67,6 +67,8 @@ contextBridge.exposeInMainWorld('cloneBioHost', {
   reportSavedAll: left => ipcRenderer.send('app:saved-all', left),
   reportFlushed: () => ipcRenderer.send('app:flushed', true),
   legacyImport: snapshot => ipcRenderer.invoke('legacy:import', snapshot),
+  legacyCleanupInfo: () => ipcRenderer.invoke('legacy:cleanup-info'),
+  legacyCleanup: () => ipcRenderer.invoke('legacy:cleanup'),
   themeInfo: () => ipcRenderer.invoke('app:info'),
   reopenFile: p => ipcRenderer.invoke('file:reopen', p),
   // Files opened by double-click or "Open with" arrive here as [{ name, path, bytes | error }].

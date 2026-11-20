@@ -4,7 +4,7 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
-Nothing yet.
+- Settings, General has a section for the previous version's data (shown only when something is left): it lists the documents that were rescued into your Documents folder, then lets you delete the old safety copy and the old browser entries after one more question. The rescued documents and your own files are never touched.
 
 ## Version 0.7.2 (2026-11-20)
 

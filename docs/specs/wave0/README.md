@@ -8,7 +8,7 @@ Built, merged and tested on a Mac (unit tests, a real-file round trip over the o
 
 | Spec | Built | Not built or pending |
 |---|---|---|
-| 01 storage | Steps 1 to 9: session safety, safe saving, device state, folders at scale, drafts and recovery, migration, IDs in files, sidecar folder, portable mode | Step 10 (cleanup release that deletes the old browser keys). Everything Windows-specific is unverified on a real Windows machine, including the portable exe |
+| 01 storage | Steps 1 to 10: session safety, safe saving, device state, folders at scale, drafts and recovery, migration, IDs in files, sidecar folder, portable mode, and the cleanup of the old copy (Settings, General, after a confirmation; the recovered files are listed first) | Everything Windows-specific is unverified on a real Windows machine, including the portable exe |
 | 02 formats | Steps 1 to 9 | The Wave 0 warnings now show as notes when a file opens or saves; no dialog asks DNA or protein for very short input (it is said in a note) |
 | 03 tests and guardrails | Layer map, budgets, type checking, golden corpus, worked examples, property tests, fuzzing, regression corpus, name guard, CI workflows | Packaged-app smoke tests for the Windows installer and portable exe (the unpacked app is checked by `test/e2e/smoke.js`, passed on a Mac 2026-11-20, not yet run on Windows), the differential-tool job, the store-layer code moves (violations stay on the reviewed allow-list) |
 | 04 Tm model | Steps 1 to 7 | Step 8 (default model change) waits for the owner's decision. The alternative salt model stays switched off until its coefficients are checked against the papers |

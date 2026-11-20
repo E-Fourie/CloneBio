@@ -114,6 +114,9 @@
     try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^clonebio\./.test(k)) keys[k] = localStorage.getItem(k); } } catch (_) { /* no storage: nothing to rescue */ }
     return keys;
   }
+  // the old keys that nothing reads or writes any more (the others, such as the layout and first-steps keys, are still in use and stay)
+  const OLD_ONLY = /^clonebio\.(session|spaces|pinned|clean|sidebar|theme|setting\..+|pcrConditions|cellcount)$/;
+  function oldOnlyKeys() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (OLD_ONLY.test(k)) out.push(k); } } catch (_) { /* no storage */ } return out; }
   function readOldSession() { try { return JSON.parse(localStorage.getItem('clonebio.session') || 'null'); } catch (_) { return null; } }
 
   // The app's own small files (device-state.json, settings.json). In a plain browser they live in memory only (development use).
@@ -125,7 +128,11 @@
   window.CloneBioHost = {
     stateFiles,
     // the one-time rescue of the old browser-storage session (desktop only)
-    legacy: native && native.legacyImport ? { import: () => native.legacyImport(readOldKeys()), session: readOldSession } : null,
+    legacy: native && native.legacyImport ? { import: () => native.legacyImport(readOldKeys()), session: readOldSession, cleanup: {
+      // what is left of the old version's data: the old browser entries (only the ones nothing uses any more) and the safety-copy folder
+      info: async () => { const i = native.legacyCleanupInfo ? await native.legacyCleanupInfo() : { done: false, folder: null, recovered: [] }; return Object.assign({}, i, { oldKeys: oldOnlyKeys().length }); },
+      run: async () => { const r = await native.legacyCleanup(); if (r && r.deleted) oldOnlyKeys().forEach(k => { try { localStorage.removeItem(k); } catch (_) { /* nothing more to do */ } }); return r; }
+    } } : null,
     // unsaved work kept as files (desktop only; in a plain browser nothing is kept)
     drafts: native && native.draftsWrite ? { write: a => native.draftsWrite(a), discard: p => native.draftsDiscard(p), folder: () => native.draftsFolder() } : null,
     recovery: native && native.recoveryWrite ? { write: a => native.recoveryWrite(a), clear: p => native.recoveryClear(p), shelve: p => native.recoveryShelve(p), scan: () => native.recoveryScan() } : null,

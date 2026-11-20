@@ -11,6 +11,7 @@ const stateFiles = require('./statefiles.js');
 const rootsLib = require('./roots.js');
 const draftsLib = require('./drafts-host.js');
 const legacyImport = require('./legacy-import.js');
+const legacyCleanup = require('./legacy-cleanup.js');
 const idpatch = require('../app/js/core/idpatch.js');
 const identityLib = require('./identity-host.js');
 const sidecarLib = require('./sidecar-host.js');
@@ -515,6 +516,18 @@ ipcMain.handle('legacy:import', (_e, snapshot) => {
     if (r.state === 'done') loadSavedTheme();
     return r;
   } catch (err) { return { state: 'failed', error: 'The old documents could not be rescued: ' + (err && err.message ? err.message : err) + ' Nothing of yours was changed.' }; }
+});
+// Cleanup of the old copy once the rescue is done (Wave 0 spec 01, step 10): what is there, and a confirmed removal of the app-data `legacy` folder.
+ipcMain.handle('legacy:cleanup-info', () => { try { return legacyCleanup.info(app.getPath('userData')); } catch (_) { return { done: false, folder: null, bytes: 0, files: 0, recovered: [] }; } });
+ipcMain.handle('legacy:cleanup', async () => {
+  try {
+    const i = legacyCleanup.info(app.getPath('userData'));
+    const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', noLink: true, buttons: ['Delete the old copy', 'Keep it'], defaultId: 1, cancelId: 1,
+      message: 'Delete the old copy of your previous data?',
+      detail: 'This removes the safety copy that was made when CloneBio first moved your old documents out of the browser store' + (i.files ? ' (' + i.files + ' file' + (i.files === 1 ? '' : 's') + ')' : '') + ', and the old browser entries. ' + (i.recovered.length ? 'The ' + i.recovered.length + ' recovered document' + (i.recovered.length === 1 ? '' : 's') + ' in your Documents folder stay where they are. ' : '') + 'This cannot be undone.' });
+    if (r.response !== 0) return { deleted: false, cancelled: true };
+    return legacyCleanup.remove(app.getPath('userData'));
+  } catch (err) { return { deleted: false, reason: 'The old copy could not be removed: ' + (err && err.message ? err.message : err) }; }
 });
 // ── folders as the library: listed a page at a time, read header-only, indexed, watched ──
 const foldersLib = require('./folders.js');

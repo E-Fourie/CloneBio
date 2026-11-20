@@ -70,6 +70,21 @@ module.exports = {
       assert.deepStrictEqual(recovered(dirs).map(f => fs.readFileSync(f, 'utf8')), before);
       assert.strictEqual(fs.readdirSync(path.join(dirs.userData, 'legacy')).length, 1);
       assert.strictEqual(await run("document.querySelectorAll('#tabbar .dirty-dot').length"), 1);
+    },
+    // the cleanup step: the old copy is described, the recovered files stay, and the removal (answered Delete) takes the old copy and only that
+    async ctx => {
+      const { run, waitFor, assert, dirs } = ctx;
+      await waitFor("document.querySelectorAll('#tabbar .sb-item').length === 2");
+      const info = await run("window.CloneBioHost.legacy.cleanup.info().then(i => ({ done: i.done, files: i.files, recovered: i.recovered.length, oldKeys: i.oldKeys }))");
+      assert.strictEqual(info.done, true); assert.strictEqual(info.files, 1); assert.ok(info.recovered >= 1, 'the recovered files are listed'); assert.ok(info.oldKeys >= 1, 'the old browser entries are still there');
+      const before = recovered(dirs).map(f => fs.readFileSync(f, 'utf8'));
+      const r = await run("window.CloneBioHost.legacy.cleanup.run()");
+      assert.strictEqual(r.deleted, true);
+      assert.ok(!fs.existsSync(path.join(dirs.userData, 'legacy')), 'the safety copy is gone');
+      assert.deepStrictEqual(recovered(dirs).map(f => fs.readFileSync(f, 'utf8')), before, 'the recovered files are untouched');
+      assert.ok(fs.existsSync(path.join(dirs.userData, 'device-state.json')) && fs.existsSync(path.join(dirs.userData, 'migrations.json')));
+      assert.strictEqual(await run("window.CloneBioHost.legacy.cleanup.info().then(i => i.oldKeys)"), 0, 'the old browser entries are gone');
+      assert.ok(await run("!!document.querySelector('#tabbar')"), 'the app still works');
     }
   ]
 };

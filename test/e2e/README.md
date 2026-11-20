@@ -26,7 +26,7 @@ temporary folders is touched. `CLONEBIO_E2E_KEEP=1` keeps the folders for a look
 | `wave2-slice-c` | the inventory of a folder (location read from the file, filter, CSV, nothing written in the folder), a protocol card in the History tab, trace editing with its change log, a FASTQ file and barcodes in the Sanger tab, the cell counter's viability and colony sections |
 | `wave3-slice-d` | the specificity section of the Primers tab (one perfect site, a statement that it is not a genome-wide check) |
 | `a11y-audit` | every tool is opened and checked by the rules of `docs/ACCESSIBILITY.md` (names, roles, dialogs, ids, tables); a finding that is not on the reviewed list fails, and a fixed one must be removed from it |
-| `upgrade` | the previous release (git revision 3e68c55) is run first and leaves its session in the browser's storage; this version then rescues it into `Documents/CloneBio/Recovered`, keeps the old keys, and a second start changes nothing |
+| `upgrade` | the previous release (git revision 3e68c55) is run first and leaves its session in the browser's storage; this version then rescues it into `Documents/CloneBio/Recovered`, keeps the old keys, and a second start changes nothing; the cleanup then describes the old copy, deletes only it (and the unused old browser entries), and leaves the recovered files alone |
 
 A scenario can add environment variables for each phase with `env({ base, phase })` (the portable scenario uses it).
 

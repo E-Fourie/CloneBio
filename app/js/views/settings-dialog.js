@@ -45,11 +45,18 @@
       }).join('') + '</div><button type="button" data-act="reset-group" data-group="' + esc(group) + '">Revert Settings</button>';
     }
 
+    // the old copy of the previous version's data (Wave 0 spec 01, step 10): the recovered files are listed first, the deletion asks again
+    function oldCopyHtml() {
+      const o = api.oldData;
+      if (!o || !o.done || (!o.folder && !o.oldKeys)) return '';
+      const list = o.recovered && o.recovered.length ? '<p class="st-help">Documents that were rescued from the old store are saved in your Documents folder:</p><ul class="st-help">' + o.recovered.slice(0, 12).map(r => '<li>' + esc(r.name) + ' <small>' + esc(r.file) + '</small></li>').join('') + (o.recovered.length > 12 ? '<li>and ' + (o.recovered.length - 12) + ' more</li>' : '') + '</ul>' : '<p class="st-help">Nothing needed rescuing from the old store.</p>';
+      return '<section><h3>Previous version\u2019s data</h3>' + list + '<p class="st-help">A safety copy of the old data is still kept in the app-data folder' + (o.files ? ' (' + o.files + ' file' + (o.files === 1 ? '' : 's') + ', ' + Math.max(1, Math.round((o.bytes || 0) / 1024)) + ' KB)' : '') + '. You can delete it once you have looked at the documents above.</p><div class="st-row"><button type="button" data-act="delete-old">Delete the old copy\u2026</button><span id="st-old-done" class="st-help" role="status"></span></div></section>';
+    }
     const sections = {
       general() {
         const theme = api.theme.get();
         return '<section><h3>Appearance</h3><div class="st-row">' + [['system', 'Follow my computer'], ['light', 'Light'], ['dark', 'Dark']].map(([v, label]) => '<label class="st-radio"><input type="radio" name="st-theme" value="' + v + '"' + (theme === v ? ' checked' : '') + '> ' + label + '</label>').join('') + '</div></section>' +
-          '<section><h3>Updates</h3>' + check('checkUpdates', 'Look for a newer CloneBio when it starts (about once a day)', 'Asks GitHub for the latest release. Nothing about you or your files is sent, only an ordinary web request. On the Mac and in the installed Windows app, Update now downloads and installs it (the app checks the download before installing); the portable Windows file offers a download instead. Desktop app only.') + '<button type="button" data-act="check-updates">Check now</button></section>';
+          '<section><h3>Updates</h3>' + check('checkUpdates', 'Look for a newer CloneBio when it starts (about once a day)', 'Asks GitHub for the latest release. Nothing about you or your files is sent, only an ordinary web request. On the Mac and in the installed Windows app, Update now downloads and installs it (the app checks the download before installing); the portable Windows file offers a download instead. Desktop app only.') + '<button type="button" data-act="check-updates">Check now</button></section>' + oldCopyHtml();
       },
       enzymes() {
         const off = new Set(hidden());
@@ -122,6 +129,12 @@
       else if (a === 'reset-group') { for (const d of D.list().filter(x => x.group === e.target.dataset.group)) store.setSetting(d.key, D.DEFAULTS[d.key]); render(); }
       else if (a === 'reset-all') { for (const k of Object.keys(D.DEFAULTS)) store.setSetting(k, D.DEFAULTS[k]); render(); }
       else if (a === 'check-updates') { if (api.checkUpdates) api.checkUpdates(); }
+      else if (a === 'delete-old') {
+        Promise.resolve(api.cleanupOld ? api.cleanupOld() : null).then(r => {
+          if (r && r.deleted) { api.oldData = null; render(); }
+          else { const s = body.querySelector('#st-old-done'); if (s && r && !r.cancelled) s.textContent = r.reason || 'Nothing was deleted.'; }
+        }).catch(() => { const s = body.querySelector('#st-old-done'); if (s) s.textContent = 'Nothing was deleted.'; });
+      }
     };
     // typing in a list's boxes saves it without redrawing, so the cursor stays where it is
     // saves a moment after the last keystroke, so every key does not redraw every open document
