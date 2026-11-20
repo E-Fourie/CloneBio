@@ -4,7 +4,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
-Nothing yet.
+- The default salt correction for melting temperatures is now Owczarzy 2004/2008 (it was SantaLucia 1998 with von Ahsen 2001). In a typical PCR buffer (50 mM salt, 1.5 mM magnesium, 0.8 mM dNTP) a 17-mer's Tm drops from 58.0 to 56.9 °C. A one-time notice says so, and the earlier correction is still a choice under Settings. The program's own reference checks use the earlier correction explicitly.
+- A packaged-app smoke test starts the built app and checks it opens a bundled example (macOS tested; Windows not yet).
 
 ## Version 0.7.1 (2026-11-20)
 

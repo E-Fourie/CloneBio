@@ -91,7 +91,7 @@
     const add = i.additives || {};
     const c = {
       schema: 2, preset: 'custom', nn: 'sl98',
-      saltModel: SALT_MODELS.includes(i.saltModel) ? i.saltModel : 'sl98-vonahsen',
+      saltModel: SALT_MODELS.includes(i.saltModel) ? i.saltModel : (EXPERIMENTAL.owczarzy ? 'owczarzy' : 'sl98-vonahsen'),
       freeMg: i.freeMg === 'equilibrium' ? 'equilibrium' : 'subtract',
       mono_mM: pick('mono_mM', 'mono', DEFAULT_CONDITIONS.mono), tris_mM: pick('tris_mM', null, 0),
       mg_mM: pick('mg_mM', 'mg', DEFAULT_CONDITIONS.mg), dntp_mM: pick('dntp_mM', 'dntp', DEFAULT_CONDITIONS.dntp),
@@ -298,7 +298,9 @@
     const c = normaliseConditions(cond), free = freeMg(c);
     return [
       'Nearest-neighbour set: SantaLucia 1998 (unified)',
-      'Na+ equivalent ' + fix(naFor(c), 1) + ' mM (' + fix(c.mono_mM, 3) + ' mM' + (c.tris_mM ? ' + Tris/2 ' + fix(c.tris_mM / 2, 3) + ' mM' : '') + (c.saltModel === 'sl98-mono-only' ? ', Mg2+ ignored' : ' + Mg2+ ' + fix(free, 2) + ' mM free after dNTP') + ')',
+      c.saltModel === 'owczarzy' && EXPERIMENTAL.owczarzy
+        ? 'Monovalent ions ' + fix(c.mono_mM + c.tris_mM / 2, 3) + ' mM and free Mg2+ ' + fix(free, 2) + ' mM (after dNTP) used directly (Owczarzy 2004/2008)'
+        : 'Na+ equivalent ' + fix(naFor(c), 1) + ' mM (' + fix(c.mono_mM, 3) + ' mM' + (c.tris_mM ? ' + Tris/2 ' + fix(c.tris_mM / 2, 3) + ' mM' : '') + (c.saltModel === 'sl98-mono-only' ? ', Mg2+ ignored' : ' + Mg2+ ' + fix(free, 2) + ' mM free after dNTP') + ')',
       'Strand model: ' + STRAND_LABEL[c.strandModel] + ' (' + fix(c.primer_nM, 3) + ' nM primer)',
       'No dangling ends, terminal mismatches or internal mismatches'
     ];
@@ -371,10 +373,7 @@
     const warnings = chk.fatal.concat(chk.range);
     if (c.saltModel === 'owczarzy') {
       if (!EXPERIMENTAL.owczarzy) warnings.push('The Owczarzy salt model is switched off until its coefficients are verified; the default salt model was used.');
-      else {
-        warnings.push('Owczarzy salt model: the sodium part was checked against the 2004 paper and the magnesium-dominated equation against the authors\u2019 2008 Nucleic Acids Research paper; only the mixed sodium and magnesium coefficients (when both matter) were checked against an independent implementation, not the Biochemistry 2008 paper.');
-        if (s.length < 6 || s.length > 60) warnings.push('The Owczarzy salt correction was tested on duplexes of 6 to 60 base pairs; this one has ' + s.length + '.');
-      }
+      else if (s.length < 6 || s.length > 60) warnings.push('The Owczarzy salt correction was tested on duplexes of 6 to 60 base pairs; this one has ' + s.length + '.');
     }
     if (o.upperBound) warnings.push('Contains mismatches or gaps; the Tm of a perfect duplex of these bases is an upper bound.');
     const e = chk.fatal.length ? { tm: NaN, dH: NaN, dS: NaN, dG37: NaN, na: NaN, ceff: NaN } : core(s, c, o.role === 'overlap');

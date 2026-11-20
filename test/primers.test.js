@@ -8,7 +8,7 @@ test('melting temperature agrees with Primer3 (reference values produced by Prim
   const cases = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'primer3-tm.json'), 'utf8'));
   assert.ok(cases.length >= 60);
   let worst = 0;
-  for (const c of cases) worst = Math.max(worst, Math.abs(P.tm(c.seq, c.cond) - c.tm));
+  for (const c of cases) worst = Math.max(worst, Math.abs(P.tm(c.seq, Object.assign({ saltModel: 'sl98-vonahsen' }, c.cond)) - c.tm));   // Primer3 uses this salt correction, so it is chosen here
   assert.ok(worst < 0.01, 'worst difference ' + worst + ' °C');
 });
 

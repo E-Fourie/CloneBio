@@ -8,8 +8,8 @@ const { randomSeq, doc } = require('./helpers/tm-pins.js');
 
 test('a result carries the model, assumptions, warnings, parts and conditions', () => {
   const r = thermo.tm('GTAAAACGACGGCCAGT');
-  assert.ok(Math.abs(r.tm - 58.00) < 0.01);
-  assert.strictEqual(r.model, 'sl98+vonahsen');
+  assert.ok(Math.abs(r.tm - 56.86) < 0.01);
+  assert.strictEqual(r.model, 'sl98+owczarzy');
   assert.ok(r.assumptions.length >= 3 && r.assumptions.some(a => /SantaLucia 1998/.test(a)) && r.assumptions.some(a => /dangling/.test(a)));
   assert.deepStrictEqual(r.warnings, []);
   assert.deepStrictEqual([r.parts.role, r.parts.seq, r.upperBound, r.additiveShift], ['full', 'GTAAAACGACGGCCAGT', false, null]);

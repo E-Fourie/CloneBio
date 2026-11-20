@@ -1676,6 +1676,14 @@
     }
   }
   function say(t) { const bar = $('update-bar'); bar.hidden = false; $('update-get').hidden = true; $('update-text').textContent = t; $('update-later').textContent = 'OK'; $('update-later').onclick = () => { bar.hidden = true; $('update-get').hidden = false; $('update-later').textContent = 'Later'; }; }
+  // one-time notice that the default salt correction for melting temperatures changed (Wave 0 spec 04, step 8)
+  try {
+    const L = obLocal();
+    if (L.get('clonebio.tmDefaultNotice', '0') !== '1') {
+      L.set('clonebio.tmDefaultNotice', '1');
+      setTimeout(() => say('Melting temperatures now use the Owczarzy 2004/2008 salt correction (about 1 \u00b0C lower in a typical PCR buffer than before). The older correction is still a choice under Settings.'), 2500);
+    }
+  } catch (_) { /* a notice that cannot be shown is skipped */ }
   const dayMs = 86400000;
   setTimeout(() => {
     const st = CB.libraryStore;
