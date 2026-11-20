@@ -118,8 +118,8 @@ test('P4 every protease rule names a source and a status; none is marked verifie
     } else assert.match(p.source, /NOT VERIFIED/, p.id + ' unverified rules say why');
   }
   // what was checked on 2026-11-18, and what could not be
-  assert.deepStrictEqual(list.filter(p => p.status === 'UNVERIFIED').map(p => p.id).sort(), ['gluc-phos', 'prescission']);
-  assert.strictEqual(list.filter(p => p.status === 'verified').length, list.length - 2);
+  assert.deepStrictEqual(list.filter(p => p.status === 'UNVERIFIED').map(p => p.id).sort(), ['prescission']);
+  assert.strictEqual(list.filter(p => p.status === 'verified').length, list.length - 1);
 });
 
 test('P4 rules follow the PeptideCutter table: trypsin exceptions, chymotrypsin W/M/H exceptions, enterokinase before Pro', () => {

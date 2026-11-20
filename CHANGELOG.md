@@ -4,7 +4,7 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
-Nothing yet.
+- The Glu-C (phosphate) cleavage rule is now checked against the maker's sheet, which says it cuts after both Asp and Glu in phosphate buffer.
 
 ## Version 0.7.3 (2026-11-20)
 
