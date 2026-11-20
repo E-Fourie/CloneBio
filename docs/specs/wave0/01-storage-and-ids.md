@@ -648,16 +648,16 @@ Each step is shippable and leaves the app working.
 
 ## 13 Open questions for the owner (with a recommended answer)
 
-1. **Where the index cache lives.** The owner asked for the sidecar. Recommended (as designed): in `.clonebio/cache/` when that folder already exists and is writable, otherwise in app data, so that merely viewing a folder never creates a folder in it (R-4).
-2. **Do drafts of existing-file edits go in app data (recommended) or in the sidecar?** App data keeps them out of sync folders and git, and they are only crash-recovery copies; the visible `Drafts` folder is used only for untitled documents.
-3. **Where is `Drafts`?** Recommended: `Documents/CloneBio/Drafts`, visible; alternative: inside the first space's folder.
+1. **Where the index cache lives.** The owner asked for the sidecar. Recommended (as designed): in `.clonebio/cache/` when that folder already exists and is writable, otherwise in app data, so that merely viewing a folder never creates a folder in it (R-4). Decided 2026-11-21: recommended answer.
+2. **Do drafts of existing-file edits go in app data (recommended) or in the sidecar?** App data keeps them out of sync folders and git, and they are only crash-recovery copies; the visible `Drafts` folder is used only for untitled documents. Decided 2026-11-21: recommended answer.
+3. **Where is `Drafts`?** Recommended: `Documents/CloneBio/Drafts`, visible; alternative: inside the first space's folder. Decided 2026-11-21: recommended answer.
 4. **FASTA and text identity.** Recommended: weak identity only, nothing written into the file. Alternative: an opt-in header token `clonebio_id=<uuid>`.
 5. **Feature identity.** Recommended: not in Wave 0; written lazily (`/clonebio_uid`) only when something refers to a feature.
-6. **Portable exe.** Recommended: opt in with `CloneBio.portable`; fall back to documenting `%APPDATA%` if the real-build verification fails.
+6. **Portable exe.** Recommended: opt in with `CloneBio.portable`; fall back to documenting `%APPDATA%` if the real-build verification fails. Decided 2026-11-21: recommended answer. Built; still to be verified on a real portable build.
 7. **User-made lists and ladders.** Recommended: keep in `settings.json` with five rolling copies and an export. Alternative: store them as visible JSON in `Documents/CloneBio/Settings`.
 8. **Backup defaults.** Recommended: 10 versions, 90 days, 1 GiB, files up to 64 MiB. Adjustable later.
-9. **"Take theirs" for a dirty tab.** Recommended: keep the edits as a recovery draft for 30 days.
-10. **Auto-reload of a clean tab changed by another program.** Recommended: yes, after the file is stable for 500 ms, with a quiet message; dirty tabs always ask.
+9. **"Take theirs" for a dirty tab.** Recommended: keep the edits as a recovery draft for 30 days. Decided 2026-11-21: recommended answer.
+10. **Auto-reload of a clean tab changed by another program.** Recommended: yes, after the file is stable for 500 ms, with a quiet message; dirty tabs always ask. Decided 2026-11-21: recommended answer.
 11. **ID in the GFF3 comment.** Recommended: yes (`# clonebio_id=<uuid>`); revisit when spec 02 decides GFF3's future.
 12. **Qualifier names.** `clonebio_id`, `clonebio_parent`, `clonebio_history`: confirm against the current INSDC feature table document, including the 20-character limit, before step 7.
 13. **Two roots with sidecars in one space.** Recommended: independent sidecars; a future "merge sidecars" tool.

@@ -4,7 +4,7 @@
 // The presets are GENERIC parameter sets (a length range and a melting-temperature target for the overlap). They are not any
 // manufacturer's protocol and make no claim to match one. Every number in them is a starting value that the owner has not yet compared
 // with the published range (`rangeChecked: false`, spec 04 section 5.2); each carries the citation of the method paper it belongs to
-// (`citationChecked: false`: the citations were written from memory and have not been looked up).
+// (`citationChecked`: true where authors, journal, volume and pages match the Europe PMC record on 2026-11-21; the HiFi entry cites the Gibson paper as a related chemistry and stays false).
 (function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const thermo = (typeof module === 'object' && module.exports) ? require('./thermo.js') : root.CloneBio.thermo;
@@ -27,6 +27,13 @@
     user: { id: 'user', label: 'USER', minOverlap: 8, maxOverlap: 14, targetTm: 35, citation: 'Geu-Flores F et al. Nucleic Acids Res 2007;35:e55', about: 'A uracil in the primer is cut out to leave a short 3′ overhang; the overlap is short, so its Tm is low. Replace one T inside the overlap with U in the primer.' }
   };
   for (const p of Object.values(PRESETS)) { p.status = 'generic'; p.rangeChecked = false; p.citationChecked = false; p.note = 'Generic starting values, not a manufacturer protocol: check the instructions of the reagent you use.'; }
+  // What was read on 2026-11-21 (Europe PMC records and full text). No range is marked checked: each range below is wider than, or not stated by, the text read.
+  // The manufacturers' pages for Gibson, HiFi and In-Fusion refused automated reading (HTTP 403) and were not bypassed; only search-result snippets were seen, which are not a source.
+  const CITED = { gibson: 1, infusion: 1, slic: 1, cpec: 1, user: 1 };
+  for (const id of Object.keys(CITED)) PRESETS[id].citationChecked = true; // authors, journal, volume and pages match the Europe PMC record
+  PRESETS.cpec.evidence = 'Quan and Tian 2009 (PLoS ONE 4:e6441, PMC2713398, read in full text): overlap Tm "typically 55-70 C" (also "between 60-70 C" for the examples), supports the target Tm of 60; no overlap length range is stated, so 20-35 is not confirmed.';
+  PRESETS.user.evidence = 'Geu-Flores et al. 2007 (Nucleic Acids Res 35:e55, PMC1874642, read in full text): overhangs of 7-9 nt were used and longer ones are "expected to work"; about 8 nt is the design. The 8-14 range and the Tm of 35 are not stated, so they are not confirmed.';
+  for (const id of ['gibson', 'hifi', 'infusion', 'slic']) PRESETS[id].evidence = 'No source with this range could be read (manufacturer pages blocked; the method paper is not open access).';
 
   const gcOf = s => (s.length ? (100 * (s.match(/[GC]/g) || []).length) / s.length : 0);
   const presetOf = p => (typeof p === 'string' ? PRESETS[p] : p);

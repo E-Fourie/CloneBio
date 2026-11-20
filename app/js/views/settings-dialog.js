@@ -33,6 +33,13 @@
     const hidden = () => store.getSetting('hiddenLists', []);
     const check = (key, label, help) => '<label class="st-check"><input type="checkbox" data-st="' + key + '"' + (store.getSetting(key, true) ? ' checked' : '') + '> ' + label + (help ? '<span class="st-help">' + help + '</span>' : '') + '</label>';
 
+    // the privacy statement (app/js/data/privacy.js, a short form of PRIVACY.md that a test keeps in step with it)
+    function privacyHtml() {
+      const P = root.CloneBioData && root.CloneBioData.privacy;
+      if (!P) return '';
+      return '<section id="st-privacy"><h3>' + esc(P.title) + '</h3><p class="st-help">' + esc(P.summary) + '</p><ul class="st-help">' + P.points.map(x => '<li>' + esc(x.text) + '</li>').join('') + '</ul><p class="st-help">' + esc(P.full) + '</p></section>';
+    }
+
     // the default choices that belong to a page
     function defaultsHtml(group) {
       const defs = D.list().filter(d => d.group === group);
@@ -102,6 +109,7 @@
         return '<section><div class="st-about-head"><span class="logo logo-lg" aria-hidden="true">' + (window.CloneBioIcons ? window.CloneBioIcons.logo : '') + '</span><div><h3>CloneBio ' + esc(api.version ? 'v' + api.version : '') + '</h3><p class="st-help">Free software for molecular biologists. Copyright © Elliott Fourie.</p></div></div>' +
           '<div class="st-row"><button type="button" data-act="updates">Check for updates</button></div></section>' +
           '<section><h3>Licence</h3><p class="st-help">CloneBio is free software under the Apache License, version ' + esc((window.CloneBioLicense && window.CloneBioLicense.version) || '') + '. It comes with no warranty and is for research and teaching. The notices and responsibilities are shown with the licence.</p><button type="button" data-act="license">Read the licence</button></section>' +
+          privacyHtml() +
           '<section><h3>How to cite</h3><p class="st-help">If you use CloneBio in work you publish or present, please cite it:</p><p class="st-cite">' + cite + '</p><div class="st-row"><button type="button" data-act="cite">Copy citation</button><span class="st-help" id="st-cite-done"></span></div>' +
           '<p class="st-help">Please also cite the sources behind what you used: REBASE (enzymes), SantaLucia 1998 (melting temperatures), and NCBI BLAST if you used it. Open data credits and references are in the NOTICE file that comes with CloneBio.</p></section>' +
           '<section><h3>Revert settings</h3><p class="st-help">Puts every default choice (on every page) back to how CloneBio ships. Your enzyme lists, primers and files are not touched.</p><button type="button" data-act="reset-all">Revert all settings</button></section>';

@@ -158,8 +158,13 @@ Counts from the lock file: 16 production packages (all reachable only through `e
 - G3-2. Electron/Chromium licence files not confirmed in installers; Electron missing from a production-closure SBOM.
 - G3-3. The Apache-2.0 text for the pdf.js-derived decoder is not reproduced.
 - G3-4. REBASE terms unconfirmed.
-- G3-5. `argparse` (PSF licence) and the other 15 runtime packages need their notices carried in a generated third-party notices file; today `NOTICE.md` lists only names and SPDX ids for four components.
-- G3-6. `NOTICE.md` is hand-edited and drifts (it lists four "software components"; the shipped tree has 16 production packages plus Electron).
+- G3-5. `NOTICE.md` names four components, not the shipped tree (16 production packages plus Electron); it is hand-edited and drifts, and `argparse` (PSF licence) and the other runtime packages need their notices carried in a generated third-party notices file.
+- G3-6. Codon usage database terms not recorded.
+- G3-7. UniProt data is CC BY 4.0: the attribution must carry the licence name and link.
+- G3-8. `MPL-2.0` (resvg) is a dev-only dependency and must stay out of the installer.
+- G3-9. `NOTICE.md`, `RESPONSIBILITIES.md` and `LICENSE` must stay consistent with each other.
+
+(The G3 numbers here are the same as the ids in the table in section 9.2.)
 
 ---
 
@@ -786,7 +791,7 @@ Published as `PRIVACY.md` in the repository root (implemented, checked against t
 | Sandbox, context isolation, no Node in the page | `main.js:93-99`; pop-ups `main.js:112` | Static test on the `webPreferences` object |
 | Files read only after a user choice | `file:open` dialog `main.js:407`; `folder:read` limited to chosen folder roots `main.js:394-405`; `bam:*` limited to a chosen or dropped `.bam` | Review of every handler (table 11.3) |
 | Files written only where chosen or back to an opened file | `file:save` `main.js:427-454`; `image:write` `main.js:476-482`; `file:save-binary` `main.js:486-493` | Tests of the guard sets |
-| Stored items (today) | `recent.json` and `theme.json` in userData (`main.js:35`, `499`); `localStorage` keys `clonebio.*` (`library-store.js`, `app.js:12,60,66,312`); session size cap 4 MB (`app.js:312`) | Inspect a profile after a run |
+| Stored items | `device-state.json`, `settings.json`, `roots.json`, `recent.json`, `theme.json` and `migrations.json` in userData (`electron/main.js`, `electron/legacy-import.js`); the old `localStorage` keys `clonebio.*` are read once by the one-time import and then left alone; recovery drafts under `recovery/` and the visible `Documents/CloneBio/Drafts` folder (`electron/drafts-host.js`) | Inspect a profile after a run |
 | Library is the user's own `.gb`/`.gbk` files in folders (after spec 01) | The `store` layer (pure, spec 03) over host-layer file access (Node `fs` only in `electron/`); no sequence database | Spec 01 tests; layer test (spec 03 R2) |
 | Licence and notices shown in the app | `scripts/gen-license.js` builds `app/js/data/license.js` from `RESPONSIBILITIES.md` then `LICENSE` | Run the generator and compare |
 | Other formats are read, never written | `app/js/core/formats.js` header: reads GenBank, EMBL, GFF3, FASTA, plain text and the legacy binary `.dna`; writes only open formats | `formats` tests |

@@ -14,10 +14,10 @@ test('every result is labelled HEURISTIC, cites its method, and marks its parame
   assert.strictEqual(H.coiledCoil('A').params.status, 'UNVERIFIED'); assert.strictEqual(H.disorder('A').params.status, 'UNVERIFIED');
   const lcp = H.lowComplexity('A').params; assert.strictEqual(lcp.status, 'verified'); assert.match(lcp.checkedOn, /^\d{4}-\d{2}-\d{2}$/); assert.ok(lcp.source);
   const ver = H.CATALOGUE.filter(m => m.status === 'verified').map(m => m.id).sort();
-  assert.deepStrictEqual(ver, ['ck2', 'pka']);   // compared with PROSITE PS00006 and PS00004 on 2026-11-18
+  assert.deepStrictEqual(ver, ['14-3-3', 'ck2', 'n-glyc', 'n-myr', 'pka']);   // PROSITE PS00006, PS00004, PS00001, PS00008 and the Yaffe 1997 abstract
   for (const m of H.CATALOGUE) {
     assert.ok(['verified', 'UNVERIFIED'].includes(m.status)); assert.match(m.source, /\b(19|20)\d\d\b/, m.id + ' cites a year');
-    if (m.status === 'verified') { assert.match(m.checkedOn || '', /^\d{4}-\d{2}-\d{2}$/, m.id + ' verified needs a date'); assert.match(m.checkedHow || '', /PROSITE/, m.id + ' verified needs how'); }
+    if (m.status === 'verified') { assert.match(m.checkedOn || '', /^\d{4}-\d{2}-\d{2}$/, m.id + ' verified needs a date'); assert.match(m.checkedHow || '', /PROSITE|Europe PMC/, m.id + ' verified needs how'); }
     else assert.ok(m.note, m.id + ' unverified says why');
   }
 });
@@ -93,10 +93,11 @@ test('disorder: a charged, polar stretch is on the unfolded side of the boundary
 test('modification motifs: N-X-S/T finds NAS and NGT but not NPS; a match reports the site and says it proves nothing', () => {
   const r = H.modifications('MNASKNPSLNGTQ');
   const g = r.motifs.filter(m => m.id === 'n-glyc');
-  assert.deepStrictEqual(g.map(m => [m.from, m.to, m.match, m.site]), [[1, 4, 'NAS', 1], [9, 12, 'NGT', 9]]);
+  assert.deepStrictEqual(g.map(m => [m.from, m.to, m.match, m.site]), [[1, 5, 'NASK', 1], [9, 13, 'NGTQ', 9]]);
+  assert.deepStrictEqual(H.modifications('NGTP').motifs.filter(m => m.id === 'n-glyc'), []);   // PROSITE: no Pro after the S/T either
   assert.match(g[0].note, /does not show the site is modified/);
   assert.strictEqual(r.motifs.every(m => m.status === H.CATALOGUE.find(c => c.id === m.id).status), true);
-  assert.strictEqual(g.every(m => m.status === 'UNVERIFIED'), true);
+  assert.strictEqual(g.every(m => m.status === 'verified'), true);
 });
 
 test('modification motifs: the other consensus patterns, one worked example each, and the N-terminal one only at the start', () => {
@@ -105,13 +106,14 @@ test('modification motifs: the other consensus patterns, one worked example each
   assert.deepStrictEqual(one('GGRKASGG', 'pka'), [[2, 'RKAS', 5]]);            // R-K-x-S: the S is the site
   assert.deepStrictEqual(one('GRSASAPG', '14-3-3'), [[1, 'RSASAP', 4]]);        // R-S-x-S-x-P: the second S is the site
   assert.deepStrictEqual(one('GIKAEG', 'sumo'), [[1, 'IKAE', 2]]);              // hydrophobic-K-x-E: K is the site
-  assert.deepStrictEqual(one('MGAAA', 'n-myr'), [[0, 'MG', 1]]);
-  assert.deepStrictEqual(one('AMGAAA', 'n-myr'), []);
+  assert.deepStrictEqual(one('MGAAASA', 'n-myr'), [[1, 'GAAASA', 1]]);   // PROSITE G-{EDRKHPFYW}-x(2)-[STAGCN]-{P}, anywhere in the chain
+  assert.deepStrictEqual(one('MGAAASP', 'n-myr'), []);
+  assert.deepStrictEqual(one('MGEAASA', 'n-myr'), []);
   assert.deepStrictEqual(H.modifications('').motifs, []);
   assert.deepStrictEqual(H.modifications('N').motifs, []);
 });
 
 test('inputs are cleaned the same way for every rule: case, spaces and digits do not matter', () => {
-  assert.deepStrictEqual(H.modifications('m n a s').motifs.map(m => m.match), ['NAS']);
+  assert.deepStrictEqual(H.modifications('m n a s k').motifs.map(m => m.match), ['NASK']);
   assert.strictEqual(H.lowComplexity('aaaa aaaa aaaa 12').regions.length, 1);
 });

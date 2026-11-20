@@ -95,7 +95,7 @@ test('the first attachment or note makes the folder with its README, info file, 
     const dir = path.join(t.root, '.clonebio');
     assert.deepStrictEqual(hidden, [path.join(fs.realpathSync(t.root), '.clonebio')], 'the hidden attribute is asked for when the folder is made');
     assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['.gitignore', 'README.txt', 'objects', 'records', 'sidecar.json', 'tmp']);
-    assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'records')).sort(), ['anchor', 'attachment', 'note', 'run', 'version']);
+    assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'records')).sort(), ['anchor', 'attachment', 'history', 'note', 'run', 'version']);
     assert.strictEqual(fs.readFileSync(path.join(dir, '.gitignore'), 'utf8'), 'cache/\ntmp/\n');
     assert.match(fs.readFileSync(path.join(dir, 'README.txt'), 'utf8'), /What is safe to delete/);
     const info = SC.parseStrict(fs.readFileSync(path.join(dir, 'sidecar.json'), 'utf8'));
@@ -249,7 +249,7 @@ test('the report counts what is inside, lists items whose sequence is gone, and 
     const gone = t.host.addNote(loc.dir, { id: B }, 'lonely', 'its sequence was deleted');
     fs.writeFileSync(path.join(loc.dir, 'records', 'note', 'stray.json'), '{}');
     const rep = t.host.report(loc, owner => owner.id === A);
-    assert.deepStrictEqual(rep.counts, { attachment: 0, note: 2, run: 0, anchor: 0, version: 0 });
+    assert.deepStrictEqual(rep.counts, { attachment: 0, note: 2, run: 0, anchor: 0, version: 0, history: 0 });
     assert.deepStrictEqual(rep.orphans.map(o => o.file), ['note/' + gone.id + '.json']);
     assert.ok(rep.lines.some(l => /^2 notes/.test(l)) && rep.lines.some(l => /1 item whose sequence is gone/.test(l)) && rep.lines.some(l => /1 file that is not a record/.test(l)));
     const trashed = [];

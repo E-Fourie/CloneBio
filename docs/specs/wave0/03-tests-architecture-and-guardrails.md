@@ -706,8 +706,8 @@ Steps 1 to 4 can ship in one week; every step is independently releasable.
 ## 18 Open questions for the owner (recommended answer)
 
 1. Is the repository public or private (changes macOS minute cost and attestation)? Recommended: treat it as private for budgeting.
-2. Accept TypeScript as a dev-only dependency? Recommended: yes; it is not shipped.
-3. Accept hashed name list stored in `ci/`? Recommended: yes.
+2. Accept TypeScript as a dev-only dependency? Recommended: yes; it is not shipped. Decided 2026-11-21: recommended answer.
+3. Accept hashed name list stored in `ci/`? Recommended: yes. Decided 2026-11-21: recommended answer.
 4. Should the three factual categories (search service, enzyme database, fixture tool names) stay in shipped text? Recommended: keep the first two; reword the third in code comments and rename fixtures to neutral names (`align-reference.json`) with the source in the header.
 5. May the 100 kb full-catalogue digest (1.5 s) be optimised in Wave 1? Recommended: yes, make it the first user of the worker rule, and tighten its fail budget afterwards.
 6. Run packaged-app smoke on every pull request or only on tags? Recommended: tags and manual at first.

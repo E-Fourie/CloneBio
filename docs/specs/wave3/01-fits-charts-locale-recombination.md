@@ -97,11 +97,11 @@ One change; nothing stored in a person's files or the hidden folder changes, so 
 
 ## 8 Open questions for the owner
 
-1. Should text fields that hold a number show the person's decimal mark back (formatting what they typed), or keep what they typed? Recommended: keep what they typed.
+1. Should text fields that hold a number show the person's decimal mark back (formatting what they typed), or keep what they typed? Recommended: keep what they typed. Decided 2026-11-21: recommended answer (nothing writes a formatted number back into a field the person is typing in).
 2. Which source should the FRT, attB1, attB2, CACC and topoisomerase sequences be checked against before they are marked verified (the original papers, or a supplier manual)? Recommended: the original papers; the vendor manual only for the directional overhang.
-3. Should the melt-call settings and the efficiency range be fixed from a named guideline, or stay editable and unverified? Recommended: stay editable until a guideline is chosen.
-4. Is a 5000000-base cap on the specificity check right, or should it be lower so that nobody pastes a chromosome? Recommended: keep it; the text already says it is not genome-wide.
-5. Should the Recombinases card also take the att sites from feature annotations instead of typed positions? Recommended: yes, in a later change.
+3. Should the melt-call settings and the efficiency range be fixed from a named guideline, or stay editable and unverified? Recommended: stay editable until a guideline is chosen. Decided 2026-11-21: recommended answer (editable and listed as unverified; the real-time PCR module is currently removed, so nothing changes in the program).
+4. Is a 5000000-base cap on the specificity check right, or should it be lower so that nobody pastes a chromosome? Recommended: keep it; the text already says it is not genome-wide. Decided 2026-11-21: recommended answer (the 5000000-base cap stays in `primerspec.js`).
+5. Should the Recombinases card also take the att sites from feature annotations instead of typed positions? Recommended: yes, in a later change. Decided 2026-11-21: recommended answer; being handled in a separate change, not here.
 
 ## 9 Unverified, listed
 

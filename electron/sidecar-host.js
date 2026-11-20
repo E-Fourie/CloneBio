@@ -2,7 +2,7 @@
 //
 //   <folder the person chose>/.clonebio/
 //     README.txt  sidecar.json  .gitignore
-//     records/attachment|note|run|anchor|version/<uuid>.json      one small file per item
+//     records/attachment|note|run|anchor|version|history/<uuid>.json      one small file per item
 //     objects/<aa>/<sha256>                                the bytes of each attachment, stored once
 //     cache/  tmp/                                         can always be deleted
 //
@@ -208,6 +208,26 @@ function create(o) {
     const note = v.note ? String(v.note).slice(0, SC.LIMITS.note) : undefined;
     return putRecord(dir, SC.newVersion({ id: o.mintId(), owner, name, note, format: 'genbank', size: bytes.length, sha256, length: Number(v.length) || 0, features: Number(v.features) || 0, created: nowIso() }));
   }
+  // The operation log of a sequence, kept only when the person asks for it. One record per sequence: saving again replaces the steps in the
+  // same record (the same file name), so there is never a pile of old copies. `ops` and `at` come from oplog's snapshot().
+  function saveHistory(dir, owner, h) {
+    if (!writable(dir)) { const e = new Error('This folder was made by a newer CloneBio, so it is read but not changed.'); e.reason = 'newer'; throw e; }
+    const ops = Array.isArray(h && h.ops) ? h.ops : [];
+    if (!ops.length) throw new Error('There are no steps to keep yet.');
+    if (ops.length > SC.LIMITS.historyOps) throw new Error('There are more than ' + SC.LIMITS.historyOps + ' steps; the oldest are folded away as you keep editing.');
+    const have = list(dir).records.find(x => !x.record.newer && x.record.kind === 'history' && SC.ownerMatches(x.record.owner, owner.id ? { id: owner.id } : { id: null, sha256: owner.sha256 }));
+    const now = nowIso();
+    const rec = SC.newHistory({ id: have ? have.record.id : o.mintId(), owner, ops, at: Number(h.at), seqSha256: h.seqSha256, created: have ? have.record.created : now, modified: now });
+    const bad = SC.validate(rec);
+    if (bad.length) throw new Error('The history could not be kept: ' + bad[0] + '.');
+    return putRecord(dir, rec);
+  }
+  // the saved history of a sequence, or null
+  function loadHistory(dir, who) {
+    const l = list(dir);
+    const mine = l.records.filter(x => !x.record.newer && x.record.kind === 'history' && SC.ownerMatches(x.record.owner, who)).map(x => x.record).sort((a, b) => String(b.modified).localeCompare(String(a.modified)));
+    return mine[0] || null;
+  }
   // the text of a named version, only if it still matches its hash
   function readVersion(dir, id) {
     const r = SC.readRecord(fs.readFileSync(L(path.join(dir, SC.recordRel('version', id))), 'utf8'), 'version');
@@ -279,7 +299,7 @@ function create(o) {
   async function removeOrphans(dir, orphans, trash) {
     let n = 0;
     for (const x of orphans) {
-      if (!/^(attachment|note|run|anchor)\/[0-9a-f-]{36}\.json$/.test(x.file)) continue;
+      if (!/^(attachment|note|run|anchor|history)\/[0-9a-f-]{36}\.json$/.test(x.file)) continue;
       const f = path.join(dir, 'records', x.file);
       try { if (trash) await trash(f); else fs.unlinkSync(L(f)); n++; } catch (_) { /* it stays */ }
     }
@@ -301,7 +321,7 @@ function create(o) {
   }
   function unwatchAll() { for (const { w, batcher } of watchers.values()) { try { w.close(); } catch (_) { /* gone */ } batcher.cancel(); } watchers.clear(); }
 
-  return { locate, ensure, readInfo, hashFile, hashBytes, ownerFor, list, forOwner, addNote, addAttachment, readAttachment, addVersion, readVersion, removeAttachment, isViewable, addRun, touchAnchor, anchorOf, copyRecords, hasRecords, report, removeOrphans, watch, unwatchAll, putRecord };
+  return { locate, ensure, readInfo, hashFile, hashBytes, ownerFor, list, forOwner, addNote, addAttachment, readAttachment, addVersion, readVersion, saveHistory, loadHistory, removeAttachment, isViewable, addRun, touchAnchor, anchorOf, copyRecords, hasRecords, report, removeOrphans, watch, unwatchAll, putRecord };
 }
 
 module.exports = { create };

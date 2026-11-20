@@ -17,8 +17,8 @@
       '<label>Feature type or name<input class="wb-search" type="search" data-f="feature" placeholder="e.g. CDS or GFP" aria-label="Filter by feature type or name"></label>' +
       '<label>Location<input class="wb-search" type="search" data-f="location" placeholder="e.g. freezer 2" aria-label="Filter by location"></label></div>' +
       '<p class="cl-help inv-status" aria-live="polite">Reading the files…</p><div class="wb-table-wrap inv-table" style="max-height:48vh;overflow:auto"></div>' +
-      '<div class="row"><button type="button" data-act="csv" disabled>Save the shown files as CSV</button><button type="button" class="primary" data-act="close">Close</button></div>';
-    const q = s => dlg.querySelector(s), status = q('.inv-status'), table = q('.inv-table'), csvBtn = q('[data-act=csv]');
+      '<div class="row"><button type="button" data-act="csv" disabled>Save the shown files as CSV</button>' + (o.saveSvg ? '<button type="button" data-act="labels" disabled title="A sheet of tube labels, each with a QR code of the sequence\'s identifier (its name when it has none), the name and the place. Print it at 100 percent.">Save QR labels (SVG)</button>' : '') + '<button type="button" class="primary" data-act="close">Close</button></div>';
+    const q = s => dlg.querySelector(s), status = q('.inv-status'), table = q('.inv-table'), csvBtn = q('[data-act=csv]'), labelBtn = q('[data-act=labels]');
     let all = [], notes = '';
     const filtered = () => CB.inventory.filter(all, { text: q('[data-f=text]').value, feature: q('[data-f=feature]').value, location: q('[data-f=location]').value });
     function draw() {
@@ -26,6 +26,7 @@
       table.innerHTML = part.length ? '<table class="wb-table"><thead><tr><th>File</th><th>Name</th><th>Length</th><th>Form</th><th>Location</th><th>Features</th><th>Notes</th></tr></thead><tbody>' + part.map(e => '<tr><td>' + esc(e.file) + '</td><td>' + esc(e.name) + '</td><td>' + fmt(e.length) + (e.molecule === 'protein' ? ' aa' : ' bp') + '</td><td>' + esc(e.topology || e.molecule) + '</td><td>' + esc(e.location) + '</td><td>' + esc(Object.keys(e.featureTypes).sort().map(k => k + ' ' + e.featureTypes[k]).join(', ')) + '</td><td>' + esc(e.notes) + '</td></tr>').join('') + '</tbody></table>' : '<p class="cl-help">No file matches.</p>';
       status.textContent = fmt(shown.length) + ' of ' + fmt(all.length) + ' files shown' + (shown.length > part.length ? ' (the first 500 are listed; the CSV has all of them)' : '') + '. ' + notes;
       csvBtn.disabled = !shown.length;
+      if (labelBtn) labelBtn.disabled = !shown.length;
     }
     return new Promise(resolve => {
       let done = false;
@@ -36,6 +37,12 @@
         const a = e.target.dataset && e.target.dataset.act;
         if (a === 'close') finish();
         else if (a === 'csv') o.saveText('inventory', CB.inventory.toCsv(filtered()));
+        else if (a === 'labels') {
+          const sheet = CB.inventory.toLabelSheet(filtered().slice(0, 600));
+          if (!sheet.count) { status.textContent = 'None of the shown files has an identifier or a name to put in a code.'; return; }
+          o.saveSvg('qr-labels', new TextEncoder().encode(sheet.svg));
+          status.textContent = fmt(sheet.count) + ' label' + (sheet.count === 1 ? '' : 's') + ' saved' + (sheet.skipped ? ' (' + fmt(sheet.skipped) + ' left out: nothing to put in a code)' : '') + (filtered().length > 600 ? '. The first 600 shown files were used.' : '') + '.';
+        }
       });
       document.body.appendChild(dlg); dlg.showModal(); q('[data-f=text]').focus();
       (async () => {

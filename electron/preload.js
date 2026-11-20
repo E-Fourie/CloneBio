@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('cloneBioHost', {
   versionsNamedList: q => ipcRenderer.invoke('versions:named-list', q),
   versionsNamedSave: q => ipcRenderer.invoke('versions:named-save', q),
   versionsNamedRead: q => ipcRenderer.invoke('versions:named-read', q),
+  historySave: q => ipcRenderer.invoke('history:save', q),
+  historyLoad: q => ipcRenderer.invoke('history:load', q),
   foldersRead: (id, rel) => ipcRenderer.invoke('folders:read', id, rel),
   foldersInventory: (id, opts) => ipcRenderer.invoke('folders:inventory', id, opts),
   onFolderChanged: cb => { const f = (_e, m) => cb(m); ipcRenderer.on('folder:changed', f); return () => ipcRenderer.removeListener('folder:changed', f); },

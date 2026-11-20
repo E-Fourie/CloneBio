@@ -155,24 +155,24 @@
    "method": "nearest-neighbour"
   },
   "71": {
-   "tm": 79.70143081666735,
+   "tm": 82.27347383727556,
    "gc": 52.112676056338024,
-   "method": "GC formula for long DNA"
+   "method": "nearest-neighbour"
   },
   "72": {
-   "tm": 79.53672033153433,
+   "tm": 82.06810306409653,
    "gc": 51.388888888888886,
-   "method": "GC formula for long DNA"
+   "method": "nearest-neighbour"
   },
   "80": {
-   "tm": 80.92977588708987,
+   "tm": 83.42444476550429,
    "gc": 52.5,
-   "method": "GC formula for long DNA"
+   "method": "nearest-neighbour"
   }
  },
  "dnaFactsCond": {
-  "tm": 78.50240963855421,
-  "method": "GC formula for long DNA"
+  "tm": 82.48768083679823,
+  "method": "nearest-neighbour"
  },
  "describe": 56.85603959500952,
  "sites": {

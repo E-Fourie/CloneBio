@@ -822,24 +822,36 @@
     return a.length > 0 && a.every(p => b.some(r => p.from >= r.from && p.to <= r.to));
   };
 
-  function writeGff3(doc, opts) {
-    const o = opts || {}, warn = warnTo(o);
+  // One record: its comment lines, ##sequence-region, feature lines and its FASTA lines. `ctx` holds what a file shares between records:
+  // the seqids and feature IDs already used (a GFF3 ID is unique in the whole file) and the pragmas already written.
+  function gffRecord(doc, warn, ctx) {
     if (doc.molecule === 'protein') throw new Error('GFF3 describes nucleotide sequences. Save a protein as GenBank, FASTA or plain text.');
     const meta = doc.meta || {};
-    const n = doc.seq.length, name = doc.name || 'Untitled', id = gffSeqid(name);
+    const n = doc.seq.length, name = doc.name || 'Untitled';
+    let id = gffSeqid(name);
+    if (ctx.seqids.has(id)) {
+      let k = 2; while (ctx.seqids.has(id + '_' + k)) k++;
+      if (warn) warn('GFF_SEQID_RENAMED', 'Two records are named "' + name + '"; the second was written as ' + id + '_' + k + ' so that the file keeps them apart.');
+      id += '_' + k;
+    }
+    ctx.seqids.add(id);
     if (warn && ((meta.references && meta.references.length) || (meta.extra && meta.extra.blocks && meta.extra.blocks.length) || meta.comment || meta.keywords)) warn('HDR_DROPPED', 'GFF3 holds no header blocks (references, keywords, comments); they were not written.');
     // the identifier travels as a plain comment line (every reader ignores it) and as an attribute of the region line
     const gq = (meta.source && meta.source.qualifiers) || {}, gffIdent = k => { const v = gq[k] && gq[k][0]; return typeof v === 'string' && /^[0-9a-fA-F-]{36}$/.test(v) ? v : null; };
     const gffId = gffIdent('clonebio_id'), gffParent = gffIdent('clonebio_parent');
-    const out = ['##gff-version 3'];
+    const out = [];
     if (gffId) out.push('# clonebio_id=' + gffId);
     if (gffParent) out.push('# clonebio_parent=' + gffParent);
     out.push('##sequence-region ' + id + ' ' + coords.toGff({ from: 0, to: n }).start + ' ' + n);
-    for (const pr of meta.gffPragmas || []) out.push(pr);
-    out.push([id, 'CloneBio', 'region', 1, n, '.', '+', '.', 'ID=' + gffEsc(name + '_region') + ';Name=' + gffEsc(name) + (doc.circular ? ';Is_circular=true' : '') + (gffId ? ';clonebio_id=' + gffId : '')].join('\t'));
+    for (const pr of meta.gffPragmas || []) if (!ctx.pragmas.has(pr)) { ctx.pragmas.add(pr); out.push(pr); }
+    const used = ctx.used;
+    let regionId = name + '_region', rk = 2;
+    while (used.has(regionId)) regionId = name + '_region_' + rk++;
+    used.add(regionId);
+    out.push([id, 'CloneBio', 'region', 1, n, '.', '+', '.', 'ID=' + gffEsc(regionId) + ';Name=' + gffEsc(name) + (doc.circular ? ';Is_circular=true' : '') + (gffId ? ';clonebio_id=' + gffId : '')].join('\t'));
 
     // one ID per feature, never two the same (a copied feature would otherwise merge with its original on reading)
-    const used = new Set([name + '_region']), finalId = [], firstOf = new Map();
+    const finalId = [], firstOf = new Map();
     doc.features.forEach((f, i) => {
       const want = (f.gff && f.gff.id) || 'feature' + (i + 1);
       let idv = want, k = 2;
@@ -892,9 +904,28 @@
         out.push([id, gffEsc(g.source || 'CloneBio'), typeCol, r.start, r.end, g.score || '.', strand, phase, own.join(';')].join('\t'));
       });
     });
-    out.push('##FASTA', '>' + id + (doc.circular ? ' circular' : ''));
+    const fasta = ['>' + id + (doc.circular ? ' circular' : '')];
     const letters = sequenceText(doc, 'upper');
-    for (let i = 0; i < n; i += 70) out.push(letters.slice(i, i + 70));
+    for (let i = 0; i < n; i += 70) fasta.push(letters.slice(i, i + 70));
+    return { lines: out, fasta };
+  }
+
+  // The writer of one document (what the app's Save does for one tab).
+  function writeGff3(doc, opts) { return writeGff3Records([doc], opts); }
+
+  // Several documents in one file: one ##gff-version line, then for each record its ##sequence-region, region line and features, then a
+  // single ##FASTA section with every sequence (the form of the GFF3 specification for a file of several sequences). Records keep their
+  // own seqid; a repeated name or feature ID gets a numeric suffix because an ID is unique in the whole file.
+  function writeGff3Records(docs, opts) {
+    const o = opts || {}, warn = warnTo(o);
+    if (!Array.isArray(docs) || !docs.length) throw new Error('There is no record to write.');
+    const ctx = { seqids: new Set(), used: new Set(), pragmas: new Set() };
+    const out = ['##gff-version 3'], fasta = [];
+    for (const d of docs) {
+      const r = gffRecord(d, warn, ctx);
+      out.push(...r.lines); fasta.push(...r.fasta);
+    }
+    out.push('##FASTA', ...fasta);
     return out.join('\n') + '\n';
   }
 
@@ -1309,5 +1340,5 @@
     throw new Error('CloneBio could not tell what kind of sequence file this is.');
   }
 
-  return { guessMolecule, threePrimePairs, TYPE_COLORS, colorForType, makeDoc, parseLocation, parseGenBank, writeGenBank, writeDdbj, parseEmbl, writeEmbl, parseGff3, writeGff3, writePlain, parsePlain, SAVE_FORMATS, saveFormatsFor, writeAs, parseFasta, writeFasta, isLegacyDna, readLegacyDna, parse };
+  return { guessMolecule, threePrimePairs, TYPE_COLORS, colorForType, makeDoc, parseLocation, parseGenBank, writeGenBank, writeDdbj, parseEmbl, writeEmbl, parseGff3, writeGff3, writeGff3Records, writePlain, parsePlain, SAVE_FORMATS, saveFormatsFor, writeAs, parseFasta, writeFasta, isLegacyDna, readLegacyDna, parse };
 });

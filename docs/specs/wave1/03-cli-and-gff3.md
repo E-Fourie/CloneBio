@@ -126,7 +126,7 @@ Note: the accession numbers were written from the published ontology without a n
 
 ## 9. Status
 
-Built: all MUST requirements above. Not built: a GFF3 multi-record writer (the writer takes one document, as the app saves one tab at a time), reading GFF3 without an embedded FASTA (still an explicit message), gene-model editing.
+Built: all MUST requirements above. Built later: a GFF3 multi-record writer (`writeGff3Records`, `test/gff3-multi.test.js`; the app still saves one tab at a time). Not built: reading GFF3 without an embedded FASTA (still an explicit message), gene-model editing.
 
 ## 10. Open owner decisions and checks
 

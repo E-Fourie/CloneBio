@@ -22,7 +22,7 @@
     let doc = startDoc;
     const isDna = doc.molecule === 'DNA';
     let n = doc.seq.length;
-    const history = edit.createHistory(doc, null);
+    let history = edit.createHistory(doc, null);
     // Every edit is recorded in the operation log (core/oplog.js). Before one that removes a lot, the sequence as it is now is kept as an
     // automatic snapshot (store/versions.js decides which edits; the desktop keeps the copy in its app-data folder).
     const verApi = options && options.versions;
@@ -475,7 +475,7 @@
       let r = null;
       try { r = await sideApi.list(); } catch (_) { r = null; }
       if (mine !== sideSeq) return;
-      const rows = ((r && r.items) || []).filter(x => x.kind !== 'version'), list = sideEl('list');
+      const rows = ((r && r.items) || []).filter(x => x.kind !== 'version' && x.kind !== 'history'), list = sideEl('list');
       runRows = rows;
       const kind = x => (x.kind === 'attachment' ? 'File' : x.kind === 'note' ? 'Note' : 'Run');
       const when = x => esc(String(x.created || '').replace('T', ' ').replace(/\.\d+Z$/, 'Z'));
@@ -510,7 +510,8 @@
     let verRows = [], verSeq = 0;
     if (verApi) {
       verEl.innerHTML = '<div class="wb-bar"><strong>Versions</strong><input type="text" class="wb-search" data-ver="name" placeholder="Name this version…" aria-label="A name for this version"><button type="button" class="wb-btn" data-ver="save">Save version</button><button type="button" class="wb-btn" data-ver="compare">Compare</button></div>' +
-        '<div class="wb-table-wrap" data-ver="list"></div><div class="wb-table-wrap" data-ver="diff"></div>';
+        '<div class="wb-table-wrap" data-ver="list"></div><div class="wb-table-wrap" data-ver="diff"></div>' +
+        (verApi.saveLog ? '<div class="wb-bar"><strong>Steps</strong><button type="button" class="wb-btn" data-ver="savelog">Save the steps beside the file</button><button type="button" class="wb-btn" data-ver="loadlog">Load the saved steps</button></div><p class="wb-bar-note">The steps in the list above are kept only while this tab is open. Saving them puts a small record in the hidden folder beside the file, so Undo can come back after the tab is closed. Your file itself is not changed.</p>' : '');
       histPane.appendChild(verEl);
     }
     const verQ = k => verEl.querySelector('[data-ver="' + k + '"]');
@@ -577,6 +578,17 @@
         if (!b) return;
         if (b.dataset.vr) { await restoreVersion(b.dataset.vr); return; }
         if (b.dataset.ver === 'compare') { await compareChosen(); return; }
+        if (b.dataset.ver === 'savelog') { const snap = history.snapshot(); snap.seqSha256 = root.CloneBio.sha256.sha256Hex(doc.seq || ''); if (!snap.ops.length) { notify('Make a change first: there are no steps to keep yet.'); return; } await verApi.saveLog(snap); return; }
+        if (b.dataset.ver === 'loadlog') {
+          if (history.canUndo() || history.canRedo() || history.list().length > 1) { notify('Load the saved steps before making changes in this tab.'); return; }
+          const saved = await verApi.loadLog();
+          if (!saved) { notify('No saved steps were found for this sequence.'); return; }
+          if (saved.seqSha256 && saved.seqSha256 !== root.CloneBio.sha256.sha256Hex(doc.seq || '')) { notify('The sequence is not the one these steps were saved for. It was probably changed in another program, so they were not loaded.'); return; }
+          try { history = root.CloneBio.oplog.restore(doc, saved, state.selection, undefined, () => Date.now()); }
+          catch (_) { notify('The saved steps do not fit this sequence. It was probably changed in another program, so they were not loaded.'); return; }
+          renderHistory(); notify('Loaded ' + saved.ops.length + (saved.ops.length === 1 ? ' step' : ' steps') + '. Undo and Redo work on them.', true);
+          return;
+        }
         if (b.dataset.ver === 'save') {
           const box = verQ('name'), name = box.value.trim();
           if (!name) { notify('Give this version a name first.'); return; }

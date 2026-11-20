@@ -36,7 +36,7 @@
     display: ['black', 'white', 'gamma', 'invert', 'levels-auto', 'levels-reset', 'zoom', 'colour-map', 'show-saturation'],
     geometry: ['crop', 'rotate90', 'flip'],
     resample: ['straighten', 'resize'],
-    analysis: ['detect-lanes', 'detect-bands', 'move-lane', 'move-band', 'add-lane', 'add-band', 'delete-lane', 'delete-band', 'background', 'normalise', 'calibrate', 'size-model', 'revert'],
+    analysis: ['detect-lanes', 'detect-bands', 'move-lane', 'move-band', 'add-lane', 'add-band', 'delete-lane', 'delete-band', 'background', 'normalise', 'calibrate', 'size-model', 'revert', 'total-protein-picture', 'total-protein-clear', 'load-series', 'linear-range-auto'],
     forbidden: ['clone', 'erase', 'paint', 'local-brightness', 'local-contrast', 'blur', 'sharpen', 'edit-region', 'edit-measured-region', 'replace-pixels']
   };
   const OPCLASS = {}; for (const k of Object.keys(CLASS)) for (const op of CLASS[k]) OPCLASS[op] = k;
@@ -271,6 +271,77 @@
       out.push({ id: b.id, factor: f, values: b.values.map(v => ({ id: v.id, value: v.value === null || v.value === undefined ? null : v.value * f })) });
     }
     return { blots: out, left, baseline: base };
+  };
+
+  /* ---------- defaults that are conventions, not published standards (owner decision 2026-11-21, spec W1-06 section 7 Q4) ---------- */
+  B.CONVENTIONS = Object.freeze([
+    { key: 'linearTolerance', value: 0.15, text: 'A point may sit up to 15% from the straight line of the load series. This is a convention of this program, not a published standard.' },
+    { key: 'backgroundSpread', value: 0.10, text: 'A band number is called unstable when the background methods differ by more than 10%. This is a convention of this program, not a published standard.' },
+    { key: 'saturatedFraction', value: 0.005, text: 'A band is called saturated when at least 0.5% of its pixels sit at the end of the range. This is a convention of this program, not a published standard.' },
+    { key: 'controlCv', value: 0.30, text: 'A control that varies by more than 30% between lanes is flagged. This is a convention of this program, not a published standard.' }
+  ]);
+  B.conventionNote = key => { const c = B.CONVENTIONS.find(x => x.key === key); return c ? c.text : ''; };
+
+  /* ---------- B4 (second picture): total protein measured on its own picture, matched lane for lane ---------- */
+  // The lanes of the blot are laid onto the stain picture by the ratio of the two picture sizes, then shifted by (dx, dy) stain-picture pixels.
+  // Nothing is written to either picture: the stain picture is read only, and is identified by its SHA-256 like the blot.
+  // lanes: [{ id, x0, x1, y0, y1 }] in the blot picture's pixels. from / to: { w, h }. Returns { lanes, dropped, warnings }.
+  B.mapLanes = function (lanes, from, to, o) {
+    o = o || {}; const dx = o.dx || 0, dy = o.dy || 0, warnings = [], dropped = [], out = [];
+    if (!(from && from.w > 0 && from.h > 0 && to && to.w > 0 && to.h > 0)) return { lanes: [], dropped: [], warnings: ['The picture sizes are missing.'] };
+    const sx = to.w / from.w, sy = to.h / from.h;
+    if (Math.abs(sx / sy - 1) > 0.02) warnings.push('The total-protein picture has a different shape from the blot (' + to.w + ' × ' + to.h + ' against ' + from.w + ' × ' + from.h + '): lanes are stretched to fit, so check they sit on the right lanes, or crop both pictures the same way.');
+    else if (Math.abs(sx - 1) > 1e-9) warnings.push('The total-protein picture is a different size from the blot, so the lanes are scaled by ' + (Math.round(sx * 1000) / 1000) + '.');
+    for (const l of lanes || []) {
+      const x0 = Math.round(l.x0 * sx + dx), x1 = Math.round(l.x1 * sx + dx), y0 = Math.round(l.y0 * sy + dy), y1 = Math.round(l.y1 * sy + dy);
+      const r = { id: l.id, x0: Math.max(0, x0), x1: Math.min(to.w, x1), y0: Math.max(0, y0), y1: Math.min(to.h, y1) };
+      if (!(r.x1 > r.x0) || !(r.y1 > r.y0)) { dropped.push({ id: l.id, reason: 'The lane falls outside the total-protein picture.' }); continue; }
+      if (r.x0 !== x0 || r.x1 !== x1 || r.y0 !== y0 || r.y1 !== y1) warnings.push('Lane ' + l.id + ' runs over the edge of the total-protein picture and was cut at the edge.');
+      out.push(r);
+    }
+    return { lanes: out, dropped, warnings };
+  };
+  // The whole-lane signal on the stain picture. o: { polarity, bitDepth, background: { method: 'none' | 'constant' | 'lane-percentile', value, percentile }, provenance, log }.
+  // 'lane-percentile' here is a low percentile of the lane's own signal (bands are everywhere in a stain, so none are left out).
+  B.totalProtein = function (raw, w, h, lanes, o) {
+    o = o || {}; refuseDisplay(o);
+    const pol = o.polarity === 'dark' ? 'dark' : 'bright', top = rangeTop(raw, o.bitDepth), bg = o.background || { method: 'none' }, rows = [], warnings = [];
+    for (const l of lanes || []) {
+      try {
+        checkRect(l, w, h);
+        let value = 0;
+        if (bg.method === 'constant') { if (!isFinite(bg.value)) throw new Error('A fixed background needs a value.'); value = bg.value; }
+        else if (bg.method === 'lane-percentile') {
+          const q = bg.percentile === undefined ? 10 : bg.percentile, v = new Float64Array((l.x1 - l.x0) * (l.y1 - l.y0)); let k = 0;
+          for (let y = l.y0; y < l.y1; y++) for (let x = l.x0; x < l.x1; x++) v[k++] = sigAt(raw, y * w + x, pol, top);
+          v.sort(); value = v[Math.min(v.length - 1, Math.max(0, Math.floor(q / 100 * (v.length - 1))))];
+        } else if (bg.method !== 'none') throw new Error('Unknown background method "' + bg.method + '" for a total-protein picture.');
+        const r = B.quantify(raw, w, h, l, { polarity: pol, bitDepth: o.bitDepth, background: { method: 'constant', value }, provenance: o.provenance, log: o.log });
+        rows.push({ id: l.id, signal: r.netSum, rawSum: r.rawSum, pixels: r.pixels, negativePixels: r.negativePixels, saturation: r.saturation, flags: r.flags, error: null });
+      } catch (e) { rows.push({ id: l.id, signal: NaN, rawSum: NaN, pixels: 0, negativePixels: 0, saturation: null, flags: [], error: e.message }); warnings.push('Lane ' + l.id + ': ' + e.message); }
+    }
+    return { rows, warnings, method: bg.method, polarity: pol, rangeTop: top, originalSha256: o.provenance ? o.provenance.sha256 : null, logLength: o.log ? o.log.length : null };
+  };
+
+  /* ---------- B2 (automatic): the linear range from a dilution series ---------- */
+  // loads for lanes in order: first, then each lane times `factor` (2 for a two-fold series, 0.5 to run down). A series is the way to give a picture its loads.
+  B.seriesLoads = function (first, factor, count) {
+    if (!(first > 0) || !(factor > 0) || factor === 1 || !(count >= 1) || !Number.isInteger(count)) return { error: 'A series needs a first load above zero, a step other than 1 and above zero, and a whole number of lanes.' };
+    const loads = []; let v = first; for (let i = 0; i < count; i++) { loads.push(v); v *= factor; }
+    return { loads };
+  };
+  // points: [{ load, signal, saturated? }]. Points on saturated pixels, with no signal or no load are set aside first (they cannot tell where the response is straight),
+  // then the widest straight run is taken as in B.linearRange. The result says what was set aside.
+  B.autoLinearRange = function (points, o) {
+    o = o || {}; const set = [];
+    const use = (points || []).filter(p => {
+      if (!p || !isFinite(p.load) || !(p.load > 0)) { if (p) set.push({ load: p.load, reason: 'no usable load' }); return false; }
+      if (!isFinite(p.signal)) { set.push({ load: p.load, reason: 'no signal' }); return false; }
+      if (p.saturated) { set.push({ load: p.load, reason: 'saturated' }); return false; }
+      return true;
+    });
+    const r = B.linearRange(use, o);
+    return Object.assign({}, r, { setAside: set, tolerance: o.tolerance === undefined ? 0.15 : o.tolerance, note: B.conventionNote('linearTolerance') });
   };
 
   B.measurementNote = r => 'Measured on stored pixel values (' + r.polarity + ' bands), background: ' + r.method + (r.originalSha256 ? ', original ' + r.originalSha256.slice(0, 12) : '') + '.';

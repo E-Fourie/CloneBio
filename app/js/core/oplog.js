@@ -6,12 +6,18 @@
 //   applyPatch(doc, patch, backwards) -> doc   a new document; throws when the patch does not fit the document it is applied to
 //   invert(patch) -> patch
 //   deepEqual(a, b)
+//   restore(current, saved, selection, limit, clock) -> history     a history from saved records { ops, at } and the document as it is NOW
+//       (the document at position `at`): the starting point is found by walking the records backwards, and every record is checked to fit
+//       in both directions; throws 'The saved history does not fit this document.' when it does not, so a file changed in another program
+//       never gets a history that belongs to something else.
 //   replay(base, events, opts) -> state        the whole log folded into { doc, at, line, archive }; the reference every other path must match
 //   createHistory(doc, selection, limit, clock) -> history
 //       commit(next, sel, before, label) undo() redo() goto(i) canUndo() canRedo() current() list() archive()   (as the older list of states)
 //       events()            the log: { t: 'op', op } | { t: 'undo' } | { t: 'redo' } | { t: 'goto', at } | { t: 'compact' }, copied
 //       ops()               the operation records on the line that can still be walked, oldest first
 //       dropCache()         forget the documents held for speed; they are rebuilt from the log when asked for
+//       snapshot()          { ops, at }: the records on the line that can be walked and how many are in force; what is saved to disk
+//       load(ops, at)       puts saved records into an empty history (one that has had no edit); see restore()
 //       verify()            rebuilds every step from the log and compares it with what is held; returns [] or the problems
 //
 // An operation record: { id, kind, label, at (ms), selBefore, selAfter, patch }. `kind` says what sort of edit it was ('sequence',
@@ -189,6 +195,14 @@
       events: () => events.map(e => (e.t === 'op' ? { t: 'op', op: clone(e.op) } : Object.assign({}, e))),
       ops: () => st.line.map(o => clone(o)),
       dropCache() { cache = new Map(); cache.set(0, st.base); },
+      snapshot: () => ({ ops: st.line.map(o => clone(o)), at: st.at }),
+      load(ops, at) {
+        if (events.length || st.line.length) throw new Error('A saved history can only be loaded before the first edit.');
+        if (!Array.isArray(ops) || !Number.isInteger(at) || at < 0 || at > ops.length) throw new Error('That is not a saved history.');
+        for (const op of ops) { push({ t: 'op', op: clone(op) }); nextId = Math.max(nextId, op.id + 1); }
+        push({ t: 'goto', at });
+        compact();
+      },
       verify() {
         const problems = [];
         const r = replay(startDoc, events, { selection, at: t0 });
@@ -206,5 +220,22 @@
     };
   }
 
-  return { makePatch, applyPatch, invert, deepEqual, replay, createHistory, kindOf };
+  function restore(current, saved, selection, limit, clock) {
+    const ops = saved && saved.ops, at = saved && saved.at;
+    if (!Array.isArray(ops) || !Number.isInteger(at) || at < 0 || at > ops.length) throw new Error('That is not a saved history.');
+    const fail = () => new Error('The saved history does not fit this document.');
+    let base = current;
+    try {
+      for (let i = at - 1; i >= 0; i--) base = applyPatch(base, ops[i].patch, true);
+      // forwards over the whole line: the records after `at` (still to be redone) must fit too, and the way back must land on `current`
+      let d = base;
+      for (let i = 0; i < ops.length; i++) { d = applyPatch(d, ops[i].patch); if (i === at - 1 && !deepEqual(d, current)) throw fail(); }
+      if (at === 0 && !deepEqual(base, current)) throw fail();
+    } catch (e) { throw fail(); }
+    const h = createHistory(base, selection, limit, clock);
+    h.load(ops, at);
+    return h;
+  }
+
+  return { makePatch, applyPatch, invert, deepEqual, replay, createHistory, restore, kindOf };
 });

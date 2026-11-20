@@ -141,7 +141,7 @@
     // notes, attachments and run records kept in the hidden .clonebio folder beside the files (desktop only)
     sidecar: native && native.sidecarList ? { list: q => native.sidecarList(q), attach: q => native.sidecarAttach(q), note: q => native.sidecarNote(q), run: q => native.sidecarRun(q), saveCopy: q => native.sidecarSaveCopy(q), open: q => native.sidecarOpen(q), remove: q => native.sidecarRemove(q), saved: q => native.sidecarSaved(q), report: q => native.sidecarReport(q), onChanged: cb => native.onSidecarChanged(cb) } : null,
     // versions (desktop only): automatic snapshots kept in app data, and named versions kept in the hidden .clonebio folder
-    versions: native && native.versionsSnapshot ? { snapshot: q => native.versionsSnapshot(q), autoList: q => native.versionsAutoList(q), autoRead: q => native.versionsAutoRead(q), namedList: q => native.versionsNamedList(q), namedSave: q => native.versionsNamedSave(q), namedRead: q => native.versionsNamedRead(q) } : null,
+    versions: native && native.versionsSnapshot ? { snapshot: q => native.versionsSnapshot(q), autoList: q => native.versionsAutoList(q), autoRead: q => native.versionsAutoRead(q), namedList: q => native.versionsNamedList(q), namedSave: q => native.versionsNamedSave(q), namedRead: q => native.versionsNamedRead(q), historySave: q => native.historySave(q), historyLoad: q => native.historyLoad(q) } : null,
     // files changed by other programs and the extra copies sync tools leave (desktop only)
     checkChanged: native && native.filesCheck ? paths => native.filesCheck(paths) : null,
     resolveConflict: native && native.conflictsResolve ? q => native.conflictsResolve(q) : null,

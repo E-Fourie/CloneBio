@@ -64,20 +64,20 @@
     return { seq: s, length: s.length, tm: t, tmInfo, gc, clamp, selfDimer: self, hairpin: hp, threePrime, warnings };
   }
 
-  // Length, GC content and melting temperature of any piece of DNA. Short pieces (8 to 70 bases of A, C, G and T) use the
-  // nearest-neighbour method like primers; longer ones the GC-content formula for long duplexes
-  // (Tm = 81.5 + 16.6 log10[Na+] + 0.41 GC% - 675 / length), which is only a rough guide. The two methods give
-  // different numbers where they meet (a step of about 1.7 °C between 70 and 71 bases), so the result names the method:
-  // `label` is the short wording for a status bar, `note` the sentence for a tooltip or footer, `rough` is true for the formula.
-  // Whether to extend the nearest-neighbour method to 120 bases is an open owner decision (spec 04, Q6); not changed here.
+  // Length, GC content and melting temperature of any piece of DNA. Short pieces (8 to 120 bases of A, C, G and T) use the
+  // nearest-neighbour method like primers, marked rough above 60 bases (the method was tested up to 60); longer ones use the
+  // GC-content formula for long duplexes (Tm = 81.5 + 16.6 log10[Na+] + 0.41 GC% - 675 / length), also a rough guide. The result
+  // names the method: `label` is the short wording for a status bar, `note` the sentence for a tooltip or footer, `rough` is true
+  // above 60 bases. Owner decision 2026-11-21 (spec 04, Q6): nearest-neighbour to 120 bases.
   function dnaFacts(text, cond) {
     const s = String(text || '').toUpperCase().replace(/[^A-Z]/g, ''), acgt = s.replace(/[^ACGT]/g, '');
     const gc = acgt.length ? (acgt.replace(/[^GC]/g, '').length / acgt.length) * 100 : NaN;
     let t = NaN, method = '', label = '', note = '', rough = false, info = null;
-    if (acgt.length >= 8 && acgt.length === s.length && acgt.length <= 70) {
+    if (acgt.length >= 8 && acgt.length === s.length && acgt.length <= 120) {
       info = thermo.tm(acgt, cond, { role: 'full' }); t = info.tm; method = 'nearest-neighbour'; label = 'nearest-neighbour';
       note = thermo.describeConditions(cond, info).tooltip;
-    } else if (acgt.length > 70) {
+      if (acgt.length > 60) { rough = true; label = 'nearest-neighbour (rough above 60 bases)'; note += ' The nearest-neighbour method was tested on pieces up to 60 bases; for this length treat the number as a rough guide.'; }
+    } else if (acgt.length > 120) {
       t = thermo.longDnaTm(gc, acgt.length, cond); method = 'GC formula for long DNA'; label = 'long-DNA formula (rough)'; rough = true;
       note = 'Tm from the long-DNA formula 81.5 + 16.6 log10[Na+] + 0.41 GC% - 675 / length with a sodium equivalent of ' + (Math.round(thermo.effectiveMonovalent(cond) * 10) / 10) + ' mM. A rough guide only; it does not agree exactly with the nearest-neighbour value used for shorter pieces.';
     }

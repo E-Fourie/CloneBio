@@ -148,15 +148,31 @@
         </div>
         <details class="card adv">
           <summary>Normalise and compare</summary>
-          <div><div class="note">Normalise to</div><select id="gi-sel-nmode" style="width:100%"><option value="off">Nothing</option><option value="control">A loading control band</option><option value="total">Whole-lane signal (total protein)</option></select></div>
+          <div><div class="note">Normalise to</div><select id="gi-sel-nmode" style="width:100%"><option value="off">Nothing</option><option value="control">A loading control band</option><option value="total">Whole-lane signal (total protein)</option><option value="total-pic">Total protein from a second picture</option></select></div>
+          <div id="gi-tp-box" class="hidden">
+            <div class="grid c2"><button class="btn sm" id="gi-b-tp" title="Open the picture of the total-protein stain of the same membrane. Its lanes are matched, lane for lane, to the lanes found here.">Open stain picture…</button><button class="btn sm" id="gi-b-tpx" disabled>Remove</button></div>
+            <input type="file" id="gi-f-tp" accept="image/*,.tif,.tiff" style="display:none">
+            <p class="note" id="gi-tp-note">No second picture. Open the picture of the total-protein stain; it is read for numbers only and never changed.</p>
+            <div class="grid c3">
+              <div><div class="note">Stain shows as</div><select id="gi-sel-tppol"><option value="auto">Auto</option><option value="dark">Dark on light</option><option value="bright">Light on dark</option></select></div>
+              <div><div class="note">Shift across (px)</div><input type="number" id="gi-n-tpdx" step="1" value="0"></div>
+              <div><div class="note">Shift down (px)</div><input type="number" id="gi-n-tpdy" step="1" value="0"></div>
+            </div>
+          </div>
           <div class="grid c2">
             <div><div class="note">Target band #</div><input type="number" id="gi-n-ntarget" min="1" value="1"></div>
             <div id="gi-nctl-box"><div class="note">Control band #</div><input type="number" id="gi-n-nctl" min="1" value="2"></div>
           </div>
           <div><div class="note">Reference lane (the calibrator)</div><select id="gi-sel-nref" style="width:100%"></select></div>
           <div><div class="note">Its value on the first blot (optional, to compare blots)</div><input type="number" id="gi-n-ncal" step="any" style="width:100%;box-sizing:border-box"></div>
-          <div><div class="note">Load in each lane, in lane order (optional, checks the linear range)</div><input type="text" id="gi-t-nloads" placeholder="1, 2, 4, 8, 16" style="width:100%;box-sizing:border-box"></div>
-          <p class="note">Whole-lane signal is only as good as the stain. A saturated or uneven control is flagged below the table.</p>
+          <div><div class="note">Loads for the linear range</div><select id="gi-sel-lmode" style="width:100%"><option value="typed">Typed list, in lane order</option><option value="series">A dilution series across the lanes</option></select></div>
+          <div id="gi-load-typed"><div class="note">Load in each lane, in lane order (optional, checks the linear range)</div><input type="text" id="gi-t-nloads" placeholder="1, 2, 4, 8, 16" style="width:100%;box-sizing:border-box"></div>
+          <div id="gi-load-series" class="hidden grid c2">
+            <div><div class="note">Load in the first lane</div><input type="number" id="gi-n-lfirst" step="any" value="1"></div>
+            <div><div class="note">Each lane is this many times the one before (2 = two-fold, 0.5 = halving)</div><input type="number" id="gi-n-lstep" step="any" value="2"></div>
+          </div>
+          <div><div class="note">Signal of the series</div><select id="gi-sel-lsig" style="width:100%"><option value="band">The target band</option><option value="lane">The whole lane, from the stain picture</option></select></div>
+          <p class="note">Whole-lane signal is only as good as the stain. A saturated or uneven control is flagged below the table. With a series, the straight part is picked for you: the widest run of lanes that stays within 15% of a straight line (a convention of this program), leaving out lanes on saturated pixels.</p>
         </details>
         <div class="card">
           <h4>Results</h4>
@@ -357,7 +373,7 @@ const S = {
   style: { color: null, width: 0, fill: null, fillAlpha: 0.3, dash: false, head: 'end', size: 0, bold: true, italic: false, font: 'sans', align: 'left', rot: 0, tbg: 'none' },
   angle: 0, crop: null, levelLine: null,
   unit: 1, profLane: null,
-  prov: null, log: null, bgMethod: 'rolling', bgValue: 0, camBits: 0, norm: { mode: 'off', target: 1, control: 2, ref: null, calib: '', loads: '' }
+  prov: null, log: null, bgMethod: 'rolling', bgValue: 0, camBits: 0, norm: { mode: 'off', target: 1, control: 2, ref: null, calib: '', loads: '', lmode: 'typed', lfirst: '1', lstep: '2', lsig: 'band' }, tp: null
 };
 let pendingBytes = null, pendingBits = 8;
 let undoStack = [], redoStack = [];
@@ -432,10 +448,12 @@ function redo() { if (!redoStack.length) return; undoStack.push(snap()); restore
 function updateUndoBtns() { $('btn-undo').disabled = !undoStack.length; $('btn-redo').disabled = !redoStack.length; }
 
 /* ---------- image loading ---------- */
+let capture = null;      // when set, the next decoded picture is handed to this function instead of becoming the blot (the total-protein picture)
 function setImage(w, h, nc, data, name, keepOrig) {
+  if (capture) { const cb = capture; capture = null; cb(w, h, nc, data, name); return; }
   S.img = { w, h, nc, data, gray: null };
   if (!keepOrig) S.orig = S.img;
-  if (!keepOrig) { S.prov = null; S.log = CB.blot ? CB.blot.createEditLog() : null; if (pendingBytes && CB.blot) S.prov = CB.blot.provenance(pendingBytes, { name: name, width: w, height: h, bitDepth: pendingBits, channels: nc }); pendingBytes = null; renderOrig(); }
+  if (!keepOrig) { S.tp = null; if ($('tp-note')) renderTp(); S.prov = null; S.log = CB.blot ? CB.blot.createEditLog() : null; if (pendingBytes && CB.blot) S.prov = CB.blot.provenance(pendingBytes, { name: name, width: w, height: h, bitDepth: pendingBits, channels: nc }); pendingBytes = null; renderOrig(); }
   S.name = name || 'gel';
   S.lanes = []; S.bands = []; S.annos = []; S.laneSel = null; S.bandSel = null; S.sel = null; S.angle = 0; S.crop = null;
   undoStack = []; redoStack = []; updateUndoBtns();
@@ -461,7 +479,7 @@ function fromCanvas(c, name) {
 function loadBlobImage(blob, name) {
   // createImageBitmap rather than an <img> on a blob: address, which the page's security policy does not allow
   createImageBitmap(blob).then(bm => { const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); if (bm.close) bm.close(); fromCanvas(c, name); })
-    .catch(() => toast('Could not read that image'));
+    .catch(() => { capture = null; toast('Could not read that image'); });
 }
 function decodeTiff(buf, name) {
   const ifds = UTIF.decode(buf); if (!ifds.length) throw new Error('no pages');
@@ -1368,10 +1386,71 @@ $('b-sens').addEventListener('click', () => {
 });
 function normChanged() {
   const N = S.norm; N.mode = $('sel-nmode').value; N.target = Math.max(1, CloneBio.numfmt.intFromInput($('n-ntarget')) || 1); N.control = Math.max(1, CloneBio.numfmt.intFromInput($('n-nctl')) || 2);
-  N.ref = $('sel-nref').value; N.calib = $('n-ncal').value; N.loads = $('t-nloads').value; $('nctl-box').classList.toggle('hidden', N.mode !== 'control'); renderBandTable();
+  N.ref = $('sel-nref').value; N.calib = $('n-ncal').value; N.loads = $('t-nloads').value;
+  N.lmode = $('sel-lmode').value; N.lfirst = $('n-lfirst').value; N.lstep = $('n-lstep').value; N.lsig = $('sel-lsig').value;
+  $('nctl-box').classList.toggle('hidden', N.mode !== 'control'); $('tp-box').classList.toggle('hidden', N.mode !== 'total-pic');
+  $('load-typed').classList.toggle('hidden', N.lmode !== 'typed'); $('load-series').classList.toggle('hidden', N.lmode !== 'series');
+  if (S.tp) { S.tp.pol = $('sel-tppol').value; S.tp.dx = Math.round(CloneBio.numfmt.fromInput($('n-tpdx')) || 0); S.tp.dy = Math.round(CloneBio.numfmt.fromInput($('n-tpdy')) || 0); renderTp(); }
+  renderBandTable();
 }
-['sel-nmode', 'n-ntarget', 'n-nctl', 'sel-nref', 'n-ncal', 't-nloads'].forEach(id => $(id).addEventListener(id.startsWith('sel') ? 'change' : 'input', normChanged));
+['sel-nmode', 'n-ntarget', 'n-nctl', 'sel-nref', 'n-ncal', 't-nloads', 'sel-lmode', 'n-lfirst', 'n-lstep', 'sel-lsig', 'sel-tppol', 'n-tpdx', 'n-tpdy'].forEach(id => $(id).addEventListener(id.startsWith('sel') ? 'change' : 'input', normChanged));
 $('sel-nmode').addEventListener('change', () => logOp('normalise', { mode: S.norm.mode }));
+$('sel-lmode').addEventListener('change', () => logOp('load-series', { mode: S.norm.lmode }));
+
+/* ---------- total protein from a second picture (spec W1-06, section 6): matched lane for lane, read for numbers only ---------- */
+function tpGray(tp) {
+  if (tp.gray) return tp.gray;
+  if (tp.nc === 1) return (tp.gray = tp.data);
+  const n = tp.w * tp.h, g = new Uint16Array(n), d = tp.data;
+  for (let i = 0; i < n; i++) g[i] = (d[3 * i] * 0.299 + d[3 * i + 1] * 0.587 + d[3 * i + 2] * 0.114);
+  return (tp.gray = g);
+}
+function renderTp() {
+  const tp = S.tp, n = $('tp-note'); if (!n) return;
+  $('b-tpx').disabled = !tp;
+  n.textContent = tp ? 'Stain picture: ' + tp.name + ', ' + tp.w + ' × ' + tp.h + ' px, SHA-256 ' + tp.prov.sha256.slice(0, 12) + '… Lanes are matched lane for lane to the lanes found on the blot, and the stain is read from its stored values with a low-percentile background taken in each lane.' : 'No second picture. Open the picture of the total-protein stain; it is read for numbers only and never changed.';
+  n.title = tp ? 'SHA-256 ' + tp.prov.sha256 : '';
+}
+function tpOpen(file) {
+  if (!file) return;
+  if (!S.img || !S.lanes.length) { toast('Detect the lanes on the blot first'); return; }
+  const r = new FileReader(), nm = file.name.replace(/\.[^.]+$/, '');
+  r.onload = e => {
+    const bytes = new Uint8Array(e.target.result); pendingBits = 8;
+    const done = (w, h, nc, data) => {
+      S.tp = { name: file.name, w, h, nc, data, gray: null, pol: 'auto', autoPol: null, dx: 0, dy: 0, cacheKey: '', cache: null, mainW: S.img.w, mainH: S.img.h, prov: CB.blot.provenance(bytes, { name: file.name, width: w, height: h, bitDepth: pendingBits, channels: nc }) };
+      $('sel-tppol').value = 'auto'; $('n-tpdx').value = 0; $('n-tpdy').value = 0;
+      logOp('total-protein-picture', { name: file.name, sha256: S.tp.prov.sha256, width: w, height: h }); renderTp(); renderBandTable();
+    };
+    capture = done;
+    if (/\.tiff?$/i.test(file.name) || file.type === 'image/tiff') {
+      if (typeof UTIF === 'undefined') { capture = null; toast('TIFF decoder unavailable'); return; }
+      try { decodeTiff(e.target.result, nm); } catch (err) { capture = null; console.error(err); toast('Could not decode this TIFF'); }
+    } else loadBlobImage(file, nm);
+  };
+  r.readAsArrayBuffer(file);
+}
+function tpClear() { if (!S.tp) return; S.tp = null; logOp('total-protein-clear', {}); renderTp(); renderBandTable(); }
+// the whole-lane signal of every lane on the stain picture (cached while nothing it depends on changes)
+function tpMeasure() {
+  const tp = S.tp, Q = CB.blot, out = { rows: new Map(), warnings: [] };
+  if (!tp || !Q) return out;
+  if (tp.mainW !== S.img.w || tp.mainH !== S.img.h) { out.warnings.push('The blot picture changed size after the stain picture was opened, so the lanes no longer match: open the stain picture again.'); return out; }
+  const order = laneOrder(), boxes = order.map(l => ({ id: l.id, x0: clamp(Math.round(l.x + l.w * 0.2), 0, S.img.w - 1), x1: clamp(Math.round(l.x + l.w * 0.8), 1, S.img.w), y0: clamp(Math.round(l.y0), 0, S.img.h - 1), y1: clamp(Math.round(l.y1), 1, S.img.h) }));
+  const key = JSON.stringify([boxes, tp.dx, tp.dy, tp.pol, S.camBits]);
+  if (tp.cacheKey !== key) {
+    const g = tpGray(tp);
+    if (tp.pol === 'auto' && !tp.autoPol) tp.autoPol = A.polarityEvidence(g, tp.w, tp.h).pol;
+    const pol = tp.pol === 'auto' ? tp.autoPol : tp.pol, m = Q.mapLanes(boxes, { w: S.img.w, h: S.img.h }, { w: tp.w, h: tp.h }, { dx: tp.dx, dy: tp.dy });
+    const res = Q.totalProtein(g, tp.w, tp.h, m.lanes, { polarity: pol, bitDepth: S.camBits || 16, background: { method: 'lane-percentile', percentile: 10 }, provenance: tp.prov, log: S.log });
+    tp.cache = { rows: res.rows, warnings: m.warnings.concat(m.dropped.map(d => 'Lane ' + d.id + ': ' + d.reason), res.warnings), pol }; tp.cacheKey = key;
+  }
+  tp.cache.rows.forEach(r => out.rows.set(r.id, r)); out.warnings = tp.cache.warnings.slice();
+  return out;
+}
+$('b-tp').addEventListener('click', () => $('f-tp').click());
+$('f-tp').addEventListener('change', e => { tpOpen(e.target.files[0]); e.target.value = ''; });
+$('b-tpx').addEventListener('click', tpClear);
 function calChanged() { syncCalUI(); renderBandTable(); }
 $('sel-skind').addEventListener('change', e => { S.cal.kind = e.target.value; S.cal.ladder = null; calChanged(); });
 $('sel-ladder').addEventListener('change', e => { S.cal.ladder = e.target.value; calChanged(); });
@@ -1384,11 +1463,16 @@ function computeNorm() {
   const N = S.norm, Q = CB.blot, out = { rows: new Map(), flags: new Map(), warnings: [], on: N.mode !== 'off' };
   if (!Q) return out;
   const order = laneOrder(), sorted = l => S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc);
+  const tpm = (N.mode === 'total-pic' || N.lsig === 'lane') ? (S.tp ? tpMeasure() : { rows: new Map(), warnings: [] }) : null;
+  if (tpm && !S.tp) out.warnings.push('Open the total-protein picture (Normalise card) to use it.');
+  if (tpm && N.mode === 'total-pic') out.warnings.push(...tpm.warnings);
   if (N.mode !== 'off') {
     const lanes = order.map(l => {
-      const bs = sorted(l), t = bs[N.target - 1], c = bs[N.control - 1], flags = [];
+      const bs = sorted(l), t = bs[N.target - 1], c = bs[N.control - 1], flags = [], tr = tpm && tpm.rows.get(l.id);
       if (N.mode === 'control' && c && c.sat && c.sat.saturated) flags.push('saturated');
-      return { id: l.id, bandId: t && t.id, target: t ? bandSig(t) : undefined, control: N.mode === 'total' ? (bs.length ? bs.reduce((s, b) => s + Math.max(0, bandSig(b)), 0) : NaN) : (c ? bandSig(c) : undefined), controlFlags: flags };
+      if (N.mode === 'total-pic' && tr && tr.saturation && tr.saturation.saturated) flags.push('saturated');
+      const control = N.mode === 'total-pic' ? (tr && isFinite(tr.signal) ? tr.signal : undefined) : N.mode === 'total' ? (bs.length ? bs.reduce((s, b) => s + Math.max(0, bandSig(b)), 0) : NaN) : (c ? bandSig(c) : undefined);
+      return { id: l.id, bandId: t && t.id, target: t ? bandSig(t) : undefined, control, controlFlags: flags };
     });
     const ref = N.ref && order.some(l => String(l.id) === String(N.ref)) ? N.ref : (order[0] && order[0].id), res = Q.normalise(lanes, { reference: ref });
     out.warnings.push(...res.warnings);
@@ -1401,15 +1485,25 @@ function computeNorm() {
       r.warnings.forEach(w => out.warnings.push('Lane ' + laneIndex(S.lanes.find(q => q.id === r.id)) + ': ' + w));
     });
   }
-  const loads = String(N.loads || '').split(/[\s,;]+/).filter(Boolean).map(CloneBio.numfmt.num);
+  let loads = [];
+  if (N.lmode === 'series') {
+    const sr = Q.seriesLoads(CloneBio.numfmt.num(N.lfirst), CloneBio.numfmt.num(N.lstep), order.length);
+    if (sr.error) { if (order.length >= 3) out.warnings.push('Series: ' + sr.error); } else loads = sr.loads;
+  } else loads = String(N.loads || '').split(/[\s,;]+/).filter(Boolean).map(CloneBio.numfmt.num);
   if (loads.length >= 3) {
     if (loads.length !== order.length) out.warnings.push('There are ' + loads.length + ' loads but ' + order.length + ' lanes.');
     else {
-      const pts = order.map((l, i) => { const t = sorted(l)[N.target - 1]; return { load: loads[i], signal: t ? bandSig(t) : NaN, bandId: t && t.id }; }), lr = Q.linearRange(pts);
+      if (N.lsig === 'lane' && !S.tp) out.warnings.push('The series is set to use the whole lane, but no total-protein picture is open.');
+      const pts = order.map((l, i) => {
+        const t = sorted(l)[N.target - 1];
+        if (N.lsig === 'lane') { const tr = tpm && tpm.rows.get(l.id); return { load: loads[i], signal: tr ? tr.signal : NaN, saturated: !!(tr && tr.saturation && tr.saturation.saturated), bandId: t && t.id }; }
+        return { load: loads[i], signal: t ? bandSig(t) : NaN, saturated: !!(t && t.sat && t.sat.saturated), bandId: t && t.id };
+      }), lr = Q.autoLinearRange(pts);
       if (!lr.range) out.warnings.push('Linear range: ' + lr.reason);
       else {
-        out.warnings.push('Linear range: loads ' + lr.range.lo + ' to ' + lr.range.hi + ' (' + lr.range.points + ' points, R² ' + lr.range.r2.toFixed(3) + ').');
-        Q.flagBands(pts.filter(p => isFinite(p.signal)).map(p => ({ netSum: p.signal, bandId: p.bandId })), lr.range).forEach(r => { if (r.rangeFlag !== 'inRange') out.flags.set(r.bandId, r.rangeFlag); });
+        out.warnings.push('Linear range picked automatically: loads ' + lr.range.lo + ' to ' + lr.range.hi + ' (' + lr.range.points + ' points, R² ' + lr.range.r2.toFixed(3) + '). ' + lr.note);
+        if (lr.setAside.length) out.warnings.push('Left out of the search: ' + lr.setAside.map(x => 'load ' + x.load + ' (' + x.reason + ')').join(', ') + '.');
+        Q.flagBands(pts.filter(p => isFinite(p.signal) && !p.saturated).map(p => ({ netSum: p.signal, bandId: p.bandId })), lr.range).forEach(r => { if (r.rangeFlag !== 'inRange') out.flags.set(r.bandId, r.rangeFlag); });
       }
     }
   }
@@ -1461,9 +1555,9 @@ $('pcv').addEventListener('click', e => {
 });
 $('b-csv').addEventListener('click', () => {
   if (!S.bands.length) { toast('No bands to export'); return; }
-  const rows = [['lane', 'label', 'band', 'y_centre_px', 'y_top_px', 'y_bottom_px', 'Rf', 'peak_intensity', 'integrated_density', 'percent_of_lane_bands', 'size_' + calKinds(), 'saturated', 'relative', 'background', 'original_sha256']];
+  const rows = [['lane', 'label', 'band', 'y_centre_px', 'y_top_px', 'y_bottom_px', 'Rf', 'peak_intensity', 'integrated_density', 'percent_of_lane_bands', 'size_' + calKinds(), 'saturated', 'relative', 'background', 'original_sha256', 'total_protein_sha256']];
   const calc = calMarkers();
-  for (const l of laneOrder()) S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc).forEach((b, i) => rows.push([laneIndex(l), '"' + (l.label || '').replace(/"/g, '""') + '"', i + 1, b.yc.toFixed(1), b.y0.toFixed(0), b.y1.toFixed(0), ((b.yc - l.y0) / (l.y1 - l.y0)).toFixed(4), Math.round(b.peak * 65535), Math.round(b.area), b.pct.toFixed(2), calc ? (() => { const r = predictSize(calc, (b.yc - l.y0) / (l.y1 - l.y0)); return r ? (r.outside ? '~' : '') + Number(r.size.toPrecision(4)) : ''; })() : '', b.sat && b.sat.saturated ? 'yes' : 'no', csvRel(b), S.bgMethod, S.prov ? S.prov.sha256 : '']));
+  for (const l of laneOrder()) S.bands.filter(b => b.laneId === l.id).sort((a, b) => a.yc - b.yc).forEach((b, i) => rows.push([laneIndex(l), '"' + (l.label || '').replace(/"/g, '""') + '"', i + 1, b.yc.toFixed(1), b.y0.toFixed(0), b.y1.toFixed(0), ((b.yc - l.y0) / (l.y1 - l.y0)).toFixed(4), Math.round(b.peak * 65535), Math.round(b.area), b.pct.toFixed(2), calc ? (() => { const r = predictSize(calc, (b.yc - l.y0) / (l.y1 - l.y0)); return r ? (r.outside ? '~' : '') + Number(r.size.toPrecision(4)) : ''; })() : '', b.sat && b.sat.saturated ? 'yes' : 'no', csvRel(b), S.bgMethod, S.prov ? S.prov.sha256 : '', S.tp ? S.tp.prov.sha256 : '']));
   saveBlob(new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' }), S.name + '_bands.csv');
 });
 
@@ -1475,6 +1569,7 @@ function buildReport() {
     bands.push({ lane: laneIndex(l), label: l.label || '', band: i + 1, rf: (b.yc - l.y0) / (l.y1 - l.y0), size: r ? r.size : null, sizeOutside: !!(r && r.outside), integratedDensity: b.area, percentOfLane: b.pct, saturated: !!(b.sat && b.sat.saturated), relative: csvRel(b) || null });
   });
   return CB.benchreport.build({ title: S.name + ' (gel or blot report)', version: options && options.version ? options.version() : undefined, provenance: S.prov, log: S.log,
+    notes: S.tp ? ['Total protein measured on a second picture: ' + S.tp.name + ', SHA-256 ' + S.tp.prov.sha256 + ' (read only, lanes matched lane for lane, low-percentile background in each lane).'] : [],
     settings: { polarity: curPol(), background: bgSpec(), sizeModel: calc ? (S.cal && S.cal.model ? S.cal.model : 'size calibration from markers') + ' (' + calKinds() + ')' : null, display: { black: S.black, white: S.white, gamma: S.gamma, invert: S.invert } }, bands });
 }
 $('b-report').addEventListener('click', e => {

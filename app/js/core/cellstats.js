@@ -74,6 +74,11 @@
   C.squareVolumeUl = (sideMm, depthMm) => sideMm * sideMm * depthMm;
 
   C.LOW_COUNT_HALF_WIDTH = 0.20;
+  // The default limits below are conventions of this program, not published standards (owner decision 2026-11-21, spec W1-06 section 7 Q4).
+  C.CONVENTIONS = Object.freeze([
+    { key: 'lowCountHalfWidth', value: 0.20, text: 'A count is called low when its interval is wider than 20% of the count either side. This limit is a convention of this program, not a published standard.' },
+    { key: 'dispersionAlpha', value: 0.05, text: 'Scatter between squares is called more than counting explains when the chance of it is under 5%. This level is a convention of this program, not a published standard.' }
+  ]);
   // input: { count, squares, dilution, chamber: id, depthMm?, sideMm?, level? }. Nothing is assumed: a missing field is an error naming the field.
   C.concentration = function (inp) {
     const fail = (field, msg) => ({ error: msg, field });
@@ -95,7 +100,7 @@
     const perMl = count * f, loPerMl = iv.lo * f, hiPerMl = iv.hi * f;
     const rel = count > 0 ? (iv.hi - iv.lo) / 2 / count : Infinity, notes = [];
     const lowCount = rel > C.LOW_COUNT_HALF_WIDTH;
-    if (lowCount) notes.push(count === 0 ? 'No cells were counted: the interval says only that the concentration is below ' + hiPerMl.toExponential(2) + ' per mL (at ' + Math.round(level * 100) + '%).' : 'Only ' + count + ' cells were counted, so the interval is about ±' + Math.round(rel * 100) + '% of the count: count more squares for a tighter figure.');
+    if (lowCount) notes.push(count === 0 ? 'No cells were counted: the interval says only that the concentration is below ' + hiPerMl.toExponential(2) + ' per mL (at ' + Math.round(level * 100) + '%).' : 'Only ' + count + ' cells were counted, so the interval is about ±' + Math.round(rel * 100) + '% of the count: count more squares for a tighter figure. The 20% limit for "low" is a convention of this program, not a published standard.');
     notes.push('The interval covers counting only, not dilution, pipetting or mixing.');
     return { perMl, loPerMl, hiPerMl, count, squares, dilution, depthMm: depth, sideMm: side, volumeUl, level, interval: iv, relHalfWidth: rel, lowCount, notes };
   };
@@ -109,7 +114,7 @@
     const ss = c.reduce((a, b) => a + (b - mean) * (b - mean), 0), variance = ss / (n - 1), chi2 = ss / mean, p = C.chi2Upper(chi2, n - 1);
     const over = p < alpha;
     return { n, mean, variance, index: variance / mean, chi2, df: n - 1, p, overdispersed: over,
-      note: over ? 'The counts differ more than counting chance explains (index of dispersion ' + (variance / mean).toFixed(2) + ', p = ' + p.toPrecision(2) + '): mix the sample again, or count more squares, before trusting the interval.' : null };
+      note: over ? 'The counts differ more than counting chance explains (index of dispersion ' + (variance / mean).toFixed(2) + ', p = ' + p.toPrecision(2) + '): mix the sample again, or count more squares, before trusting the interval. The 5% level is a convention of this program, not a published standard.' : null };
   };
 
   /* ---- several pictures of the same sample: the mean of their counts ---- */

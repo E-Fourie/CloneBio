@@ -929,7 +929,7 @@
       addFiles([file]);
       folderUi.refreshMarks();
     },
-    onInventory: model => CB.views.openInventory({ roots: model.roots.filter(r => !r.missing), run: (rootId, opts) => (model.inventory ? model.inventory(rootId, opts) : Promise.resolve({ entries: [], scanned: 0, unreadable: [], capped: false, limit: 0, unavailable: true })), saveText: (name, text) => Host.saveBinary(name, new TextEncoder().encode(text), 'csv') }),
+    onInventory: model => CB.views.openInventory({ roots: model.roots.filter(r => !r.missing), run: (rootId, opts) => (model.inventory ? model.inventory(rootId, opts) : Promise.resolve({ entries: [], scanned: 0, unreadable: [], capped: false, limit: 0, unavailable: true })), saveText: (name, text) => Host.saveBinary(name, new TextEncoder().encode(text), 'csv'), saveSvg: (name, bytes) => Host.saveBinary(name, bytes, 'svg') }),
     onLocate: async r => {
       const sp = spaceOf(activeSpace);
       const found = sp.folder && await sp.folder.locate(r.rootId);
@@ -1335,7 +1335,7 @@
   async function sidecarAct(t, kind, extra) {
     const file = fileOf(t);
     if (!file) { say('Save this sequence to a file first, then you can add notes and files to it.'); return false; }
-    const call = q => (kind === 'version' ? Host.versions.namedSave(q) : Host.sidecar[kind](q));
+    const call = q => (kind === 'version' ? Host.versions.namedSave(q) : kind === 'history' ? Host.versions.historySave(q) : Host.sidecar[kind](q));
     let r = await call(Object.assign({ path: file, id: t.seqId }, extra));
     if (r && r.needsId) {
       activeId = t.id; render(); await saveActive(false);
@@ -1347,7 +1347,7 @@
     if (r.error) { say(r.error); return false; }
     if (r.cancelled) return false;
     if (kind === 'note') firstStep('note');
-    say((kind === 'version' ? 'Saved the version "' + (r.record && r.record.name || '') + '".' : kind === 'note' ? 'Note added.' : kind === 'run' ? 'The run was recorded.' : 'Attached ' + (r.record && r.record.fileName || 'the file') + '.') + (r.warning ? ' ' + r.warning : ''));
+    say((kind === 'history' ? 'Saved the history (' + r.steps + (r.steps === 1 ? ' step' : ' steps') + ') beside the file.' : kind === 'version' ? 'Saved the version "' + (r.record && r.record.name || '') + '".' : kind === 'note' ? 'Note added.' : kind === 'run' ? 'The run was recorded.' : 'Attached ' + (r.record && r.record.fileName || 'the file') + '.') + (r.warning ? ' ' + r.warning : ''));
     return true;
   }
   // The version recorded with every run; read once from the desktop.
@@ -1393,6 +1393,8 @@
         const [auto, named] = await Promise.all([Host.versions.autoList(where()), file && t.seqId ? Host.versions.namedList({ path: file, id: t.seqId }) : Promise.resolve({ items: [] })]);
         return { auto: (auto && auto.items) || [], named: (named && named.items) || [], noFile: !file };
       },
+      saveLog: snap => sidecarAct(t, 'history', { ops: snap.ops, at: snap.at, seqSha256: snap.seqSha256 }),
+      loadLog: async () => { const file = fileOf(t); if (!file || !t.seqId) return null; const r = await Host.versions.historyLoad({ path: file, id: t.seqId }); return r && !r.none && !r.error ? r : null; },
       save: (name, d) => sidecarAct(t, 'version', { name, text: textOf(d), length: (d.seq || '').length, features: (d.features || []).length }),
       read: async (kind, ref) => {
         const r = kind === 'named' ? await Host.versions.namedRead({ path: fileOf(t), version: ref }) : await Host.versions.autoRead(Object.assign(where(), { id: ref }));

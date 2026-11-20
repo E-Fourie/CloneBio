@@ -721,6 +721,28 @@ ipcMain.handle('versions:named-read', async (_e, q) => {
   if (!loc || !loc.exists) return { error: 'That version is not available.' };
   try { const r = sidecarHost.readVersion(loc.dir, q.version); return { text: r.text, record: stripVersion(r.record) }; } catch (e) { return { error: e.message }; }
 });
+// the operation log (History tab), kept beside the file in the hidden folder when the person asks; one record per sequence, replaced when saved again
+ipcMain.handle('history:save', async (_e, q) => {
+  if (!q || !Array.isArray(q.ops) || !q.ops.length || !Number.isInteger(q.at)) return { error: 'There are no steps to keep yet.' };
+  const file = typeof q.path === 'string' ? q.path : null;
+  if (file && !CARRIES.test(file)) return { error: 'A history is kept for GenBank and EMBL files, which carry an identifier. Save this sequence as GenBank first.' };
+  const p = await sidecarFor(q);
+  if (!p.loc) return p;
+  if (!p.own.who.id) return { error: 'A history needs a sequence with an identifier. Save this one as GenBank first.' };
+  try {
+    const rec = sidecarHost.saveHistory(p.loc.dir, p.own.owner, { ops: JSON.parse(JSON.stringify(q.ops)), at: q.at, seqSha256: typeof q.seqSha256 === 'string' ? q.seqSha256 : undefined });
+    sidecarHost.touchAnchor(p.loc.dir, p.own.who, { lastRelPath: p.rel, lastSha256: p.sha256 });
+    return { ok: true, steps: rec.ops.length, modified: rec.modified, addedRoot: p.addedRoot };
+  } catch (e) { return { error: e.message, addedRoot: p.addedRoot }; }
+});
+ipcMain.handle('history:load', async (_e, q) => {
+  const file = q && typeof q.path === 'string' ? q.path : null;
+  if (!file || !granted(file) || !q.id || !CARRIES.test(file)) return { none: true };
+  const loc = sidecarHost.locate(file);
+  if (!loc || !loc.exists) return { none: true };
+  const rec = sidecarHost.loadHistory(loc.dir, { id: String(q.id).toLowerCase() });
+  return rec ? { ops: rec.ops, at: rec.at, seqSha256: rec.seqSha256, modified: rec.modified } : { none: true };
+});
 // the file was saved: the marker for where it is is brought up to date (only for a sequence that has notes), and a copy may take the original's items
 ipcMain.handle('sidecar:saved', async (_e, q) => {
   const file = q && typeof q.path === 'string' ? q.path : null, id = q && typeof q.id === 'string' ? q.id.toLowerCase() : null;

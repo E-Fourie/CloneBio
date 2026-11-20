@@ -92,6 +92,6 @@ Shipped in one step: log and comparison (core), versions rules (store), hosts an
 
 ## 8. Not built
 
-- Saving the operation log to disk; a new window or pane for a side-by-side visual diff (the comparison is text and tables in the History tab).
+- (Built later) Saving the operation log to disk: the History tab's Steps bar saves it as one `history` record in the sidecar and loads it again (`test/history-saved.test.js`). Still not built: a new window or pane for a side-by-side visual diff (the comparison is text and tables in the History tab).
 - Versions for protein documents were written with the GenPept writer but not exercised by a test.
 - Any Windows check (nothing in this work is platform specific, but nothing was run on Windows) and a run of the real window.

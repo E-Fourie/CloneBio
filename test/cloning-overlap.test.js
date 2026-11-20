@@ -17,6 +17,8 @@ test('PRESETS: every preset is generic, has a citation, a sane range and its unc
     assert.ok(p.minOverlap >= 8 && p.maxOverlap > p.minOverlap && p.maxOverlap <= 80, p.id);
     assert.ok(p.targetTm > 20 && p.targetTm < 80, p.id);
     assert.strictEqual(p.rangeChecked, false, p.id + ': the range has not been checked against a published range; set true only with a source');
+    assert.ok(typeof p.evidence === 'string' && p.evidence.length > 20, p.id + ': says what was or was not read');
+    if (p.rangeChecked) assert.ok(/\d{4}/.test(p.evidence) && /read/.test(p.evidence), p.id + ': a checked range names what was read');
     assert.match(p.note, /not a manufacturer protocol/);
     assert.ok(!/guarantee|certified|recommended by|official/i.test(p.about + p.note), p.id + ' makes a claim it cannot support');
   }

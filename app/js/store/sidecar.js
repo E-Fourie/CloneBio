@@ -18,9 +18,9 @@
   else ((root.CloneBio = root.CloneBio || {}).store = (root.CloneBio.store || {})).sidecar = api;
 })(typeof self !== 'undefined' ? self : this, function (ids, rules) {
   const SCHEMA = 1;
-  const KINDS = ['attachment', 'note', 'run', 'anchor', 'version'];
+  const KINDS = ['attachment', 'note', 'run', 'anchor', 'version', 'history'];
   const TOOLS = ['gel', 'alignment', 'cloning', 'pcr', 'digest', 'assembly'];
-  const LIMITS = { record: 1024 * 1024, note: 1024 * 1024, attachment: 256 * 1024 * 1024, label: 200 };
+  const LIMITS = { record: 1024 * 1024, note: 1024 * 1024, attachment: 256 * 1024 * 1024, label: 200, historyOps: 2000 };
   const HEX64 = /^[0-9a-f]{64}$/;
   const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -101,6 +101,13 @@
 
   // ── what a record must look like ──
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  // one step of the operation log: { id, kind, label, at (ms), selBefore, selAfter, patch: { seq: null | { at, del, ins }, set: { key: [old, new] } } }.
+  // The text of a step is only ever applied to the document by oplog.applyPatch, which checks that it fits; here the shape is checked.
+  const STEP_KEY = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
+  const historyStepOk = s => isObj(s) && Number.isInteger(s.id) && s.id > 0 && typeof s.label === 'string' && s.label.length <= 400 && typeof s.kind === 'string' && s.kind.length <= 40 &&
+    Number.isFinite(s.at) && isObj(s.patch) && isObj(s.patch.set) && Object.keys(s.patch).every(k => k === 'seq' || k === 'set') &&
+    (s.patch.seq === null || (isObj(s.patch.seq) && Number.isInteger(s.patch.seq.at) && s.patch.seq.at >= 0 && typeof s.patch.seq.del === 'string' && typeof s.patch.seq.ins === 'string')) &&
+    Object.keys(s.patch.set).every(k => STEP_KEY.test(k) && k !== 'seq' && Array.isArray(s.patch.set[k]) && s.patch.set[k].length === 2);
   const isIso = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(v);
   const isId = v => typeof v === 'string' && !!ids.normalise(v);
   const isLabel = v => typeof v === 'string' && v.length <= LIMITS.label && !/[\u0000-\u001f]/.test(v);
@@ -146,6 +153,15 @@
       if (!Number.isInteger(r.size) || r.size < 0 || r.size > LIMITS.attachment) p.push('a bad size');
       if (typeof r.sha256 !== 'string' || !HEX64.test(r.sha256)) p.push('a bad content hash');
       if (!isIso(r.created)) p.push('no time');
+    } else if (r.kind === 'history') {
+      // the operation log of a sequence (core/oplog.js): the steps that can still be walked, and how many of them are in force
+      p.push(...ownerProblems(r.owner));
+      const ops = r.ops;
+      if (!Array.isArray(ops) || ops.length > LIMITS.historyOps) p.push('a bad list of steps');
+      else if (!ops.every(historyStepOk)) p.push('a step that is not one');
+      if (!Number.isInteger(r.at) || r.at < 0 || !Array.isArray(ops) || r.at > ops.length) p.push('a bad position in the history');
+      if (r.seqSha256 !== undefined && !(typeof r.seqSha256 === 'string' && HEX64.test(r.seqSha256))) p.push('a bad sequence hash');
+      if (!isIso(r.created) || !isIso(r.modified)) p.push('no time');
     } else if (r.kind === 'anchor') {
       if (typeof r.lastRelPath !== 'string' || !rules.checkRel(r.lastRelPath) || r.lastRelPath === '') p.push('a bad last path');
       if (typeof r.lastSha256 !== 'string' || !HEX64.test(r.lastSha256)) p.push('a bad hash');
@@ -171,6 +187,7 @@
   const newAttachment = f => Object.assign(base('attachment', f.id), { owner: f.owner, label: f.label, fileName: f.fileName, mime: f.mime, size: f.size, sha256: f.sha256, created: f.created });
   const newNote = f => Object.assign(base('note', f.id), { owner: f.owner, label: f.label, text: f.text, created: f.created, modified: f.modified || f.created });
   const newVersion = f => Object.assign(base('version', f.id), { owner: f.owner, name: f.name, note: f.note || undefined, format: f.format || 'genbank', size: f.size, sha256: f.sha256, length: f.length, features: f.features, created: f.created });
+  const newHistory = f => Object.assign(base('history', f.id), { owner: f.owner, ops: f.ops, at: f.at, seqSha256: f.seqSha256 || undefined, created: f.created, modified: f.modified || f.created });
   const newRun = f => Object.assign(base('run', f.id), { tool: f.tool, inputs: f.inputs || [], params: f.params || {}, result: f.result || {}, attachments: f.attachments || [], created: f.created });
   const newAnchor = f => Object.assign(base('anchor', f.id), { lastRelPath: f.lastRelPath, lastSha256: f.lastSha256, label: f.label, firstSeen: f.firstSeen });
 
@@ -191,7 +208,7 @@
     'This is CloneBio\'s hidden folder for the files beside it.',
     '',
     'Your sequence files are in the folder above, exactly as you made them. This folder holds the things a sequence file cannot hold:',
-    'gel photographs and other attachments, notes, named versions of a sequence, and records of runs. It was made the first time you attached something,\n'  +
+    'gel photographs and other attachments, notes, named versions of a sequence, saved histories (the steps of the History tab), and records of runs. It was made the first time you attached something,\n'  +
     'wrote a note or saved a named version.',
     '',
     'What is safe to delete',
@@ -214,7 +231,7 @@
   // ── the report ──
   // facts: { records: [{ record, file }], strays: [name], problems: [{ file, text }], objects: { count, bytes }, missingObjects: [sha], isLive(owner) -> bool }
   function buildReport(f) {
-    const counts = { attachment: 0, note: 0, run: 0, anchor: 0, version: 0 };
+    const counts = { attachment: 0, note: 0, run: 0, anchor: 0, version: 0, history: 0 };
     const orphans = [];
     for (const { record, file } of f.records) {
       if (record.newer) continue;
@@ -228,6 +245,7 @@
     lines.push(n(counts.note, 'note', 'notes'));
     lines.push(n(counts.run, 'run record', 'run records'));
     if (counts.version) lines.push(n(counts.version, 'named version', 'named versions'));
+    if (counts.history) lines.push(n(counts.history, 'saved history', 'saved histories') + ' (the steps of the History tab, kept so undo can come back)');
     if (counts.anchor) lines.push(n(counts.anchor, 'place marker', 'place markers') + ' (where a sequence with notes was last seen)');
     if (orphans.length) lines.push(n(orphans.length, 'item whose sequence is gone', 'items whose sequence is gone') + ' (kept; removing them is a separate step)');
     if (f.strays && f.strays.length) lines.push(n(f.strays.length, 'file that is not a record', 'files that are not records') + ' (kept and never read): ' + f.strays.slice(0, 3).join(', ') + (f.strays.length > 3 ? '…' : ''));
@@ -239,5 +257,5 @@
   }
   function bytesText(b) { return b < 1024 ? b + ' bytes' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
 
-  return { SCHEMA, KINDS, TOOLS, LIMITS, canonical, parseStrict, validate, readRecord, newAttachment, newNote, newVersion, newRun, newAnchor, ownerMatches, isRecordName, recordRel, objectRel, README_TEXT, GITIGNORE_TEXT, sidecarInfo, buildReport, bytesText };
+  return { SCHEMA, KINDS, TOOLS, LIMITS, canonical, parseStrict, validate, readRecord, newAttachment, newNote, newVersion, newHistory, newRun, newAnchor, ownerMatches, isRecordName, recordRel, objectRel, README_TEXT, GITIGNORE_TEXT, sidecarInfo, buildReport, bytesText };
 });

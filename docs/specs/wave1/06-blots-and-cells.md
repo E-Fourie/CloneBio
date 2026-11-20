@@ -150,18 +150,30 @@ The one quantity the existing table calls "Int. density" is left alone under the
 
 ## 6 Not built in this change
 
-- No total-protein picture import (a second picture matched lane for lane); the whole-lane signal of the open picture is offered instead.
-- No automatic selection of the linear range from a picture; the dilution points are typed in the interface.
+- (Built 2026-11-21, see section 6.1.) Total-protein picture import and automatic selection of the linear range.
 - Chamber rules beyond Neubauer-type and Fuchs-Rosenthal-type grids (no other chambers are listed because their dimensions have not been checked).
 - No generic ladder size lists: none could be sourced offline. The built-in lists are the ones already in the program, now marked unverified.
+
+### 6.1 Added 2026-11-21: total-protein picture and automatic linear range
+
+Tests: `test/blot-totalprotein.test.js`. The look of the interface is unchanged: a select option, a button, number boxes and note lines inside the existing "Normalise and compare" card.
+
+- **R-B4.6 MUST** `blot.mapLanes(lanes, from, to, { dx, dy })` lays the lanes found on the blot onto a second picture lane for lane: scaled by the ratio of the two picture sizes, then shifted by the given pixels. A lane that falls wholly outside is dropped and named; a lane cut at the picture edge, a scaled picture and a picture of a different shape each give a plain warning. The same size and no shift is the identity.
+- **R-B4.7 MUST** `blot.totalProtein(raw, w, h, lanes, opts)` returns the whole-lane net signal of each lane on the stain picture from its stored values (background: none, a fixed value, or a low percentile of the lane itself, default 10), with the saturation of each lane and the SHA-256 of the stain file. It refuses display settings by name and leaves the array bit-identical, like `quantify`. A lane that cannot be measured is an error row (NaN with the reason), never zero.
+- **R-B4.8 MUST** In the interface "Total protein from a second picture" takes the stain picture (any picture the program opens), reads it for numbers only, shows its name, size and SHA-256 prefix, offers a polarity choice (auto, dark on light, light on dark) and a shift across and down, and divides each target band by its lane's stain signal through `blot.normalise`. A saturated stain lane is flagged as a control warning. The stain picture's SHA-256 goes into the CSV (`total_protein_sha256`), the report notes and the edit log (`total-protein-picture`, an analysis step: no pixel of either picture is changed). If the blot picture changes size afterwards the lanes no longer match and the program says so instead of measuring.
+- **R-B2.6 MUST** `blot.seriesLoads(first, factor, count)` gives the loads of a dilution series across the lanes (a step of 2 is two-fold, 0.5 halves); a zero or negative load, a step of 1 or a non-whole count is refused.
+- **R-B2.7 MUST** `blot.autoLinearRange(points, opts)` first sets aside, and names, points on saturated pixels, with no signal or with no usable load, then takes the widest run that stays within the tolerance of a straight line exactly as `blot.linearRange` does. Bands are then flagged below, inside or above the range. The signal of the series can be the target band or the whole lane on the stain picture.
+- **R-B11.7 MUST** The defaults that are conventions (15 per cent from the line, 10 per cent background spread, 30 per cent control variation, 0.5 per cent saturated pixels, the 20 per cent interval width and the 5 per cent dispersion level) are listed in `blot.CONVENTIONS` and `cellstats.CONVENTIONS`, and the notes shown next to a number that used them say it is a convention of this program, not a published standard.
+
+Still not done: the lanes of the second picture are the blot's lanes carried over by size and shift; they are not found again on the stain picture, so a stain that was cropped or turned differently needs the shift boxes (or both pictures cropped the same way).
 
 ## 7 Open questions for the owner
 
 1. Ladder lists: supply the manufacturer sheets (or approve a source) so entries can be marked verified. Until then every built-in list says UNVERIFIED in the interface.
-2. Should "Revert image" be refused once an analysis has been exported, so a published number always has its picture? Recommended: no, but the CSV carries the hash so a mismatch is detectable.
-3. Default background method for new tabs: keep today's rolling baseline (recommended) or ask the person to choose.
-4. Chamber rule defaults (the 15 per cent linear tolerance, the 10 per cent background spread, the 20 per cent interval width, the 0.5 per cent saturated fraction) are conventions, not published standards; confirm them or tell the program which your lab uses.
-5. Should the edit log be saved in the sidecar folder beside an image? Not done: images are not yet library items.
+2. Should "Revert image" be refused once an analysis has been exported, so a published number always has its picture? Recommended: no, but the CSV carries the hash so a mismatch is detectable. Decided 2026-11-21: recommended answer (Revert is never refused; the CSV carries the hash).
+3. Default background method for new tabs: keep today's rolling baseline (recommended) or ask the person to choose. Decided 2026-11-21: recommended answer (rolling baseline stays the default).
+4. Chamber rule defaults (the 15 per cent linear tolerance, the 10 per cent background spread, the 20 per cent interval width, the 0.5 per cent saturated fraction) are conventions, not published standards; confirm them or tell the program which your lab uses. Decided 2026-11-21: recommended answer (they stay as defaults, labelled as conventions in the interface and in `CONVENTIONS`, see R-B11.7).
+5. Should the edit log be saved in the sidecar folder beside an image? Not done: images are not yet library items. Decided 2026-11-21: recommended answer (the edit log is not saved in the sidecar).
 
 ## 8 Unverified
 

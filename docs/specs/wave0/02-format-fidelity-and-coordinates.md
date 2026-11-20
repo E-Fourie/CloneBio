@@ -481,10 +481,10 @@ Each step is a separate shippable change; run `node --test` after each; the 264 
 
 ## 11. Open questions for the owner (recommended answers)
 
-1. **Keep the primer-drop on read** (a `primer_bind` whose 3' end does not pair, `formats.js:604`)? Recommend: keep the behaviour (tests depend on it) but count it as warning `LOC_DROPPED` with the feature name, and keep the dropped feature in `meta.extra.droppedFeatures` (so it is written back to GenBank). *Alternative:* keep always, mark `/note`.
+1. **Keep the primer-drop on read** (a `primer_bind` whose 3' end does not pair, `formats.js:604`)? Recommend: keep the behaviour (tests depend on it) but count it as warning `LOC_DROPPED` with the feature name, and keep the dropped feature in `meta.extra.droppedFeatures` (so it is written back to GenBank). *Alternative:* keep always, mark `/note`. Decided 2026-11-21: recommended answer.
 2. **Soft-mask case runs in scope for Wave 0?** Recommend yes for FASTA/GenBank read and write, no UI for them (R-S4 is SHOULD).
-3. **LOCUS date policy**: keep the file's date and clear it on edit, or always today? Recommend keep-and-clear-on-edit.
-4. **Molecule guess for very short input (< 12 residues)**: ask the user, or default to DNA? Recommend ask (one-line prompt: "Is this DNA or protein?") with a remembered choice per session.
+3. **LOCUS date policy**: keep the file's date and clear it on edit, or always today? Recommend keep-and-clear-on-edit. Decided 2026-11-21: recommended answer.
+4. **Molecule guess for very short input (< 12 residues)**: ask the user, or default to DNA? Recommend ask (one-line prompt: "Is this DNA or protein?") with a remembered choice per session. Decided 2026-11-21: recommended answer. Built so far as a note after opening ("a guess because it is very short"), not a question; asking needs a forced-molecule read in the reader, not done yet.
 5. **GFF3 site encoding**: custom attribute `clonebio_site` (recommended) or spec-only `start === end` with no way to tell a site from a one-base feature?
 6. **Sites at boundary 0/n on linear records**: warn and write one base (recommended) or refuse to save to GenBank?
 7. **Should `order` be preserved as an operator** (recommended) or normalised to `join`? It matters only to other readers.

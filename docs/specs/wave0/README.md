@@ -59,22 +59,22 @@ Items on the same row can proceed in parallel.
 ## Points still to align
 
 1. **One licence and data inventory.** Specs 03 and 05 both build `licences/inventory.json` (with a `kind` field). One implementer should do both together.
-2. **Spec 05 section 2.4** numbers its dependency gaps differently from the table in section 9.2. A small clean-up.
-3. **Name guard and the notices file.** The guard allows the true reference-tool sentence in `NOTICE.md` through a neutral category. Other reference lines in `NOTICE.md` may need their own reviewed entries; check when the guard is built.
-4. **Specs 03 and 05 and the new storage design.** They refer to spec 01 in general terms. When spec 01's step 3 is built, re-read 03's Stage 3 and 05's storage claim rows against the final names.
+2. ~~**Spec 05 section 2.4** numbers its dependency gaps differently from the table in section 9.2.~~ Done 2026-11-21: section 2.4 now uses the ids of the table in 9.2.
+3. ~~**Name guard and the notices file.**~~ Done 2026-11-21: the guard is built (`npm run check:names`, allow-list in `ci/name-allow.json`) and runs clean with `NOTICE.md` in it.
+4. ~~**Specs 03 and 05 and the new storage design.**~~ Done 2026-11-21: spec 03's Stage 3 already says the library is files in folders per spec 01, and spec 05's storage claim row now names the files that are built (`device-state.json`, `settings.json`, `roots.json`, drafts and recovery).
 
 ## Decisions still open for the owner
 
 Each specification lists its own open questions with a recommended answer. The ones most likely to change the work:
 
 1. ~~Adopt the free signed update manifest~~ Decided: no (17 November 2026); builds must not depend on a secret key.
-2. Where the index cache and drafts live, and where `Drafts` sits for untitled documents (spec 01 Q1 to Q3). Recommended: cache in the sidecar only if it already exists, drafts of existing files in app data, untitled drafts visible in `Documents/CloneBio/Drafts`.
-3. Whether the portable exe opts in to keeping its data beside itself with a marker file (spec 01 Q6). Needs a real portable build to confirm.
-4. How a dirty tab reacts when another program changes its file: always ask (recommended); clean tabs reload quietly (spec 01 Q9, Q10).
-5. What to do with a primer whose 3′ end does not pair on read: keep dropping it with a visible warning (recommended) or keep it (spec 02 Q1).
-6. LOCUS date policy and how to handle very short input of unknown type (spec 02 Q3, Q4).
-7. Default Tm concentration convention and whether to extend the nearest-neighbour model to 120 bases (spec 04 Q3, Q6).
-8. TypeScript as a dev-only dependency and a hashed name list stored in the repo (spec 03 Q2, Q3).
+2. Decided 2026-11-21: recommended answer. Index cache in the sidecar only if it already exists, drafts of existing files in app data, untitled drafts visible in `Documents/CloneBio/Drafts` (spec 01 Q1 to Q3).
+3. Decided 2026-11-21: recommended answer. The portable exe opts in with a marker file (spec 01 Q6). Still needs a real portable build to confirm.
+4. Decided 2026-11-21: recommended answer. A dirty tab always asks; clean tabs reload quietly (spec 01 Q9, Q10).
+5. What to do with a primer whose 3′ end does not pair on read: keep dropping it with a visible warning (recommended) or keep it (spec 02 Q1). Decided 2026-11-21: recommended answer.
+6. LOCUS date policy and very short input of unknown type (spec 02 Q3, Q4). Decided 2026-11-21: recommended answer (the very short input is still a note, not a question; see the spec).
+7. Default Tm concentration convention (C/4, spec 04 Q3) and the nearest-neighbour model to 120 bases (Q6). Decided 2026-11-21: recommended answer.
+8. TypeScript as a dev-only dependency and a hashed name list stored in the repo (spec 03 Q2, Q3). Decided 2026-11-21: recommended answer.
 
 ## Things to verify before building
 

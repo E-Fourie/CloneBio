@@ -351,10 +351,10 @@ A table column or sentence may contain Tm values from only one (model, condition
 
 - **Q1.** Make the Owczarzy salt model the default after verification? Recommended: no for now; keep `sl98-vonahsen`, offer Owczarzy as selectable, revisit with user feedback.
 - **Q2.** Are the preset numbers (esp. proofreading, 2.0 mM Mg, +3 °C rule) acceptable? Recommended: ship as generic placeholders with the disclaimer, allow editing, no vendor claims.
-- **Q3.** Concentration convention default: C/4 with C = primer (today) or primer-in-excess? Recommended: keep C/4 as default (continuity and common practice), expose primer-in-excess; label both.
+- **Q3.** Concentration convention default: C/4 with C = primer (today) or primer-in-excess? Recommended: keep C/4 as default (continuity and common practice), expose primer-in-excess; label both. Decided 2026-11-21: recommended answer.
 - **Q4.** Concentration for overlap duplexes: primer concentration or a separate default (for example 10 nM)? Recommended: separate `overlapConc_nM`, default equal to primer_nM until you choose.
 - **Q5.** Show additive corrections at all? Recommended: yes, advisory, off by default.
-- **Q6.** Should `dnaFacts` extend NN to 120 bases and drop the 70/71 step? Recommended: yes, NN to 120 with a "rough above 60" warning, long formula beyond.
+- **Q6.** Should `dnaFacts` extend NN to 120 bases and drop the 70/71 step? Recommended: yes, NN to 120 with a "rough above 60" warning, long formula beyond. Decided 2026-11-21: recommended answer.
 - **Q7.** Tris term (Tris/2) in the equivalent monovalent: include? Recommended: field present, default 0, so numbers do not change.
 - **Q8.** Accept "up to" for imperfect sites or hide the Tm? Recommended: show with "up to".
 

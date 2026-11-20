@@ -64,7 +64,7 @@ const ext = r => { const n = P.int(r, 12, 40); return { s: P.dnaString(r, n), ta
 property('P14 extending a primer with G or C at the 3-prime end does not lower its Tm (fixed salt)', {
   file: F, iterations: 300, gen: ext, shrink: () => [],
   check: x => { const a = primers.tm(x.s), b = primers.tm(x.s + x.tail); assert.ok(b >= a - 1e-9, x.s + ' ' + a.toFixed(2) + ' -> ' + b.toFixed(2)); },
-  todo: 'found by this property: with 20 to 39 bases the current model sometimes gives a lower Tm after adding a G or C (about 0.3% of 36-mers, none under 20 bases); revisit with the Tm model of spec 04',
+  todo: 'NOT a defect: inherent to the published nearest-neighbour model (SantaLucia 1998). It only happens when the old last base is A or T: the new G or C replaces a terminal A.T penalty (+2.3 kcal/mol, +4.1 cal/K/mol) with the smaller G.C one and adds a stack (AG, TG, AC or TC). Tm is a ratio, total enthalpy over total entropy, so a piece whose own ratio (about 75 C for that swap) is below the primer Tm (77 to 92 C for these 20 to 39-mers) lowers it. test/thermo-extension.test.js pins this and checks the property holds when the last base is G or C.',
 });
 
 property('P17 items sharing a lane never overlap, and lanes are at most the greatest depth plus one', {

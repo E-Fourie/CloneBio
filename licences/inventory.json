@@ -570,6 +570,33 @@
       "version": "n/a",
       "checked": null,
       "attribution": "NOTICE.md"
+    },
+    {
+      "id": "privacy-text",
+      "kind": "data",
+      "files": [
+        "app/js/data/privacy.js"
+      ],
+      "source": "Written for CloneBio (the privacy statement shown in the About window, matching PRIVACY.md)",
+      "terms": "author-own",
+      "bundled": true,
+      "version": "n/a",
+      "checked": null,
+      "attribution": "NOTICE.md"
+    },
+    {
+      "id": "recombinase-sites",
+      "kind": "data",
+      "files": [
+        "app/js/data/recombinase-data.js"
+      ],
+      "source": "Recognition-site sequences (facts) read from the papers and manuals named in each entry: Sheren et al. Nucleic Acids Res 35:5464, 2007 (loxP); STAR Protocols 2020 (FRT); Hartley et al. Genome Res 10:1788, 2000 and the Invitrogen MultiSite Gateway manual (attB); the Invitrogen pENTR Directional TOPO manual (CACC, topoisomerase site).",
+      "version": "n/a",
+      "terms": "public-domain",
+      "basis": "A recognition sequence is a fact reported in a paper; no table or text is copied. The owner's reading, not legal advice.",
+      "checked": "2026-11-21",
+      "attribution": "NOTICE.md#methods",
+      "bundled": true
     }
   ]
 }

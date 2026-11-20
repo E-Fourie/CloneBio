@@ -4,6 +4,17 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+- Tube labels: the Inventory window has a Save QR labels (SVG) button. It writes a sheet of labels, each with a QR code of the sequence's identifier (its name when it has none), the name and where it is kept. The codes are made by a new encoder written from the QR specification (byte mode, versions 1 to 10, four error-correction levels); its tests read every symbol back with a separate reader and check the published example values.
+- GFF3: several records can now be written to one file (one version line, one sequence-region and region line per record, then a single FASTA section). Record names and feature IDs are kept unique across the file; a repeated name is renamed with a warning. Saving one document is unchanged.
+- History: the History tab can save the operation log (the steps you can undo and redo) as a small record in the hidden folder beside the file, and load it again later, so Undo can come back after the tab is closed. One record per sequence, replaced when saved again; the sequence file is never changed, and a log that does not fit the file is refused.
+- Settings, About now shows a short privacy statement. A test checks that every point in it quotes a sentence that is still in PRIVACY.md.
+- Melting temperature: a G or C added at the 3' end of a 20 to 39-base primer can lower the Tm slightly. This was investigated and is not a bug: it comes from the published nearest-neighbour parameters (the A.T end penalty is replaced by the smaller G.C one and the new stack has a lower melting point than a hot primer). It only happens when the old last base is A or T. The property test keeps its note, and a new test pins the cause and checks the property when the last base is G or C. No Tm values changed.
+- The Wallace-rule estimate and the BAM bin calculation, with their worked tests, were already in place and passing.
+- Blots: Normalise and compare can now take the total protein from a second picture of the stain. The picture is matched lane for lane to the lanes found on the blot (scaled to its size, with shift boxes for a small misalignment), read for numbers only and never changed, and its file fingerprint goes into the table export, the report and the edit log.
+- Blots: for a dilution series, give the first load and the step between lanes (or a typed list) and the program picks the straight part of the series by itself, leaving out lanes on saturated pixels and saying which, then marks bands below or above that range. The series can use a band or the whole lane on the stain picture.
+- The limits that are rules of thumb of this program (15% from a straight line, 10% background spread, saturated share, 20% count interval width, 5% scatter level) now say so next to the number they affect.
+- The melting temperature shown for a piece of DNA of 61 to 120 bases now uses the nearest-neighbour method, marked as a rough guide above 60 bases (it was the rough long-DNA formula above 70). Longer pieces still use the long-DNA formula.
+
 ## Version 0.7.4 (2026-11-21)
 
 - The Glu-C (phosphate) cleavage rule is now checked against the maker's sheet, which says it cuts after both Asp and Glu in phosphate buffer.
