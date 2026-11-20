@@ -1052,6 +1052,7 @@ if (!app.requestSingleInstanceLock()) {
     pruneOpenTmp();
     buildMenu();
     createWindow();
+    require('./smoke.js').start(app, () => win);   // does nothing unless CLONEBIO_SMOKE_OUT is set (packaged-app smoke test)
     // a report from a run that ended badly is mentioned once, and only mentioned
     try {
       const u = crashHost.unseen();

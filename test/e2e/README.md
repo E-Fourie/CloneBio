@@ -36,3 +36,11 @@ setting the data paths before ready really redirects the browser profile and the
 form for the app's own writes and whether the installer's manifest allows long paths; reserved names and trailing dots on a real NTFS volume;
 locked files; antivirus and OneDrive behaviour; alternate data streams kept by the save. The rules themselves are tested for both systems in
 `test/portable.test.js` with the platform as a parameter.
+
+## Packaged-app smoke test
+
+    node test/e2e/smoke.js --platform macOS --dist dist    # after npm run dist:mac
+
+Starts the built app itself (not the source), with a temporary profile and a 180 second limit; the app (when `CLONEBIO_SMOKE_OUT` is set, see
+`electron/smoke.js`) waits for its first screen, opens the bundled example plasmid, writes a small report and quits. Passing means the report
+says ok, the app says it is packaged, and the process exits with code 0. The build workflow runs it after `npm run dist`.

@@ -27,8 +27,9 @@ jobs:
       - run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      # Hook for the packaged-app smoke test (Wave 0 spec 03, R21 and R22): it must use the artefacts built just above, never a rebuild.
-      # Runs once test/e2e/smoke.js exists; until then this step is skipped. Not built yet: needs real macOS and Windows runs to develop.
+      # Packaged-app smoke test (Wave 0 spec 03, R21 and R22): starts the artefacts built just above (never a rebuild), checks the first screen is
+      # drawn and the bundled example opens, and that the app quits cleanly. Passed on a Mac on 2026-11-20; not yet run on Windows or in this job.
+      # It covers the unpacked app on each system; the Windows installer and portable exe are not started by it yet.
       - name: Packaged-app smoke test
         if: hashFiles('test/e2e/smoke.js') != ''
         run: node test/e2e/smoke.js --platform ${{ runner.os }} --dist dist
