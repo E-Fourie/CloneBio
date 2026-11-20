@@ -39,7 +39,7 @@ test('C5.2 a mismatch costs more near the 3′ end: weight 4 at the last base fa
 });
 test('C5.2 a mismatch inside the exact seed at the 3′ end is not found at all, and the settings say so', () => {
   const r = S.check([{ name: 'm', seq: mut(FWD, 19) }], [{ name: 'T', seq: T }]).primers[0];
-  assert.strictEqual(r.sites.filter(s => s.from === 100).length, 0); assert.match(S.SCOPE_TEXT, /UNVERIFIED/);
+  assert.strictEqual(r.sites.filter(s => s.from === 100).length, 0); assert.match(S.SCOPE_TEXT, /UNVERIFIED/); assert.match(S.SCOPE_TEXT, /own setting, no source exists/);
   const lowSeed = S.check([{ name: 'm', seq: mut(FWD, 19) }], [{ name: 'T', seq: T }], { k: 4 }).primers[0];
   assert.ok(lowSeed.sites.length === 0 || lowSeed.sites.every(s => s.score > 0), 'with a shorter seed the score still carries the 4-point cost of a 3′ mismatch when it is found');
 });
@@ -74,7 +74,7 @@ test('C5.4 the result and the settings say it is not genome-wide, and a target s
   assert.ok(S.check([{ name: 'f', seq: FWD }], []).error); assert.ok(S.check([{ name: 'f', seq: FWD }], [{ name: 'e', seq: '' }]).error);
 });
 test('C5.5 every setting is marked UNVERIFIED with no source, so that nothing looks measured; one marked verified without a source would fail', () => {
-  for (const [k, v] of Object.entries(S.LIMITS)) { assert.strictEqual(v.status, 'UNVERIFIED', k); assert.strictEqual(v.source, null, k); assert.ok(v.note, k); }
+  for (const [k, v] of Object.entries(S.LIMITS)) { assert.strictEqual(v.status, 'UNVERIFIED', k); assert.strictEqual(v.source, null, k); assert.ok(v.note, k); assert.match(v.note, /own setting, no source exists/, k); }
   const verified = Object.values(S.LIMITS).filter(v => v.status === 'VERIFIED'); assert.ok(verified.every(v => v.source && v.dateChecked));
   const tampered = Object.assign({}, S.LIMITS, { seed: Object.assign({}, S.LIMITS.seed, { status: 'VERIFIED' }) }); assert.ok(Object.values(tampered).some(v => v.status === 'VERIFIED' && !(v.source && v.dateChecked)), 'the check above would catch this');
 });

@@ -4,7 +4,14 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
-Nothing yet.
+- Golden Gate overhang fidelity now uses measured data: the ligation counts for all 256 four-base overhangs from Potapov et al. 2018 (NEB T4 DNA ligase, 18 hours at 37 C, the closest of the paper's sets to a 37 and 16 degree cycled assembly), instead of a simple pairing model. Results say they are measured and for that one condition.
+- The Owczarzy salt model for the melting temperature is switched on. Checking it against the 2004 paper and an independent version of the 2008 equations found two typing slips in the magnesium part (now fixed). The sodium part is checked against the paper; the magnesium part is not checked against the 2008 paper itself, and the program says so.
+- Checked against their sources on 2026-11-18, with corrections: protease cleavage rules (trypsin, Arg-C, both chymotrypsins and enterokinase were adjusted to the documented exceptions), element and proton masses (updated to the current NIST and CODATA values), eight size ladders (the GeneRuler 1 kb list lost an extra 20,000 bp band), the Eisenberg hydropathy scale, the low-complexity settings, the CK2 and cAMP-kinase patterns, the colony range (30 to 300) and the Poisson interval citation (Garwood 1936, not 1951). The DMSO and formamide shifts and the magnesium and dNTP constant are shown as lying inside their published ranges. The generic protocol cards are checked against maker guides.
+- Still marked UNVERIFIED because no source could be read or none exists: the Glu-C (phosphate) and PreScission rules, the NEB and Bio-Rad ladders, the SUMO and 14-3-3 patterns, the coiled-coil and disorder window settings, and the program's own limits for off-target primer checks and gel-size flags.
+- The Owczarzy magnesium-dominated equation is now checked against the authors' 2008 Nucleic Acids Research paper.
+- Variant effect names now carry their checked Sequence Ontology identifiers. Two protein pK sets are checked against their sources (Grimsley, Scholtz and Pace; the iep table); two that could not be checked were removed. The disorder rule's two constants are checked; its window is still unverified.
+- Cell Counter boundary rule: a cell on a line of the square counts when more than 25% of it lies inside the square.
+- The Invitrogen 1 Kb Plus ladder now matches the maker's sheet: 18 bands, 100 to 15,000 bp (the old list had 900, 800, 700 and 600 where the sheet has 850 and 650).
 
 ## Version 0.7.0 (2026-11-18)
 

@@ -26,7 +26,7 @@ test('B13.2 CFU: plates of 40 and 60 colonies, 0.1 mL each, dilution factor 1e4 
   const r = C.cfu({ colonies: [40, 60], volumePlatedMl: 0.1, dilutionFactor: 1e4 });
   near(r.cfuPerMl, 5e6, 1e-3); assert.strictEqual(r.total, 100); assert.deepStrictEqual(r.outsideRange, []);
   const iv = C.poissonInterval(100); near(r.loPerMl, iv.lo * 1e4 / 0.2, 1e-3); near(r.hiPerMl, iv.hi * 1e4 / 0.2, 1e-3);
-  assert.match(r.citation, /UNVERIFIED/);
+  assert.match(r.citation, /Bacteriological Analytical Manual/); assert.doesNotMatch(r.citation, /UNVERIFIED/);
 });
 test('B13.2 CFU flags plates outside the countable range and never reports zero as a number', () => {
   const r = C.cfu({ colonies: [5, 120, 400], volumePlatedMl: 0.1, dilutionFactor: 100 });
@@ -36,7 +36,7 @@ test('B13.2 CFU flags plates outside the countable range and never reports zero 
   assert.ok(C.cfu({ colonies: [], volumePlatedMl: 0.1, dilutionFactor: 10 }).error);
   assert.ok(C.cfu({ colonies: [3], volumePlatedMl: 0, dilutionFactor: 10 }).error);
   assert.ok(C.cfu({ colonies: [3], volumePlatedMl: 0.1 }).error, 'the dilution factor is required');
-  assert.strictEqual(C.COUNTABLE_RANGE.status, 'UNVERIFIED');
+  assert.strictEqual(C.COUNTABLE_RANGE.status, 'VERIFIED'); assert.deepStrictEqual([C.COUNTABLE_RANGE.lo, C.COUNTABLE_RANGE.hi], [30, 300]); assert.ok(C.COUNTABLE_RANGE.others.some(o => o.lo === 15 && o.hi === 300) && C.COUNTABLE_RANGE.others.some(o => o.lo === 25 && o.hi === 250)); assert.ok(!/UNVERIFIED|from memory/.test(JSON.stringify(C.METHODS)));
 });
 test('B13.3 confluence is covered over total, with its description', () => {
   assert.strictEqual(C.confluence({ coveredPixels: 250, totalPixels: 1000 }).percent, 25);

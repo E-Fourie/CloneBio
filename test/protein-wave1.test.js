@@ -50,8 +50,9 @@ test('P1 the new extinction agrees with the figure the Protein pane already show
 
 // ── P2 ──
 test('P2 pK sets: each has a source; one marked verified needs a check date; unverified ones say so; the verified set equals the program’s own table', () => {
-  assert.ok(SETS.length >= 4);
-  assert.ok(SETS.some(s => s.status === 'verified') && SETS.some(s => s.status === 'UNVERIFIED'));
+  assert.ok(SETS.length >= 3);
+  assert.ok(SETS.some(s => s.status === 'verified'));
+  assert.deepStrictEqual(SETS.map(s => s.id), ['bjellqvist', 'iep-table', 'grimsley'], 'the two sets that could not be checked were removed');
   for (const s of SETS) {
     assert.ok(s.source && s.source.length > 20, s.id + ' needs a source');
     assert.ok(['verified', 'UNVERIFIED'].includes(s.status), s.id + ' status');
@@ -96,7 +97,7 @@ test('P2 the pI range spans the sets, carries each set’s status, and a disulfi
   assert.strictEqual(r.perSet.length, SETS.length);
   assert.ok(r.min <= r.max && Math.abs(r.spread - (r.max - r.min)) < 1e-12);
   assert.ok(r.perSet.every(x => x.status === 'verified' || x.status === 'UNVERIFIED'));
-  assert.strictEqual(r.verified.n, 1); assert.strictEqual(r.verified.min, r.verified.max);
+  assert.strictEqual(r.verified.n, r.perSet.filter(x => x.status === 'verified').length); assert.ok(r.verified.min <= r.verified.max);
   assert.ok(r.min > 5 && r.max < 9, 'beta-globin is near neutral: ' + r.min + ' to ' + r.max);
   // two Cys: with the pair in a disulfide the Cys term is gone, so the charge at high pH is less negative
   assert.ok(H.charge('ACCA', 12, 'bjellqvist', { disulfides: 1 }) > H.charge('ACCA', 12, 'bjellqvist'));
@@ -122,10 +123,10 @@ test('P3 helical wheel: residue i sits at i x 100 degrees, wrapped, radius 1, fi
   assert.strictEqual(K.wheel('AG')[1].h, D.kd.G);
 });
 
-test('P3 the Eisenberg scale is labelled UNVERIFIED and the Kyte-Doolittle scale is the program’s own table', () => {
-  assert.strictEqual(K.SCALES.eisenberg.status, 'UNVERIFIED');
+test('P3 the Eisenberg scale is verified with a source and date, and the Kyte-Doolittle scale is the program’s own table', () => {
+  assert.strictEqual(K.SCALES.eisenberg.status, 'verified'); assert.match(K.SCALES.eisenberg.checkedOn, /^\d{4}-\d{2}-\d{2}$/); assert.match(K.SCALES.eisenberg.source, /ProtScale/);
   assert.strictEqual(K.SCALES.kd.values, D.kd);
-  assert.strictEqual(K.moment('II', { scale: 'eisenberg' }).scaleStatus, 'UNVERIFIED');
+  assert.strictEqual(K.moment('II', { scale: 'eisenberg' }).scaleStatus, 'verified');
   assert.strictEqual(K.momentScan('IIIIIIIIIIIIII', { window: 11 }).length, 4);
 });
 

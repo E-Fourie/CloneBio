@@ -8,8 +8,8 @@
 // Everything marked VERIFY below was transcribed from memory of the papers and has NOT been re-checked against
 // the printed tables or equations: the NN values and initiation terms (frozen by the regression pins and the
 // reference fixture, which prove the code agrees with an independent implementation of the same model, not
-// with the paper), the Owczarzy et al. coefficients (model disabled until verified), the Mg-dNTP association
-// constant, and the additive coefficients.
+// with the paper), the Owczarzy et al. coefficients (model disabled until verified). The additive coefficients and
+// the Mg-dNTP association constant were checked on 2026-11-18 as far as stated at ADDITIVE_DEFAULTS and MG_DNTP_K.
 (function (root, factory) {
   const dna = (typeof module === 'object' && module.exports) ? require('./dna.js') : root.CloneBio.dna;
   const api = factory(dna);
@@ -50,13 +50,29 @@
 
   const SALT_MODELS = ['sl98-vonahsen', 'sl98-mono-only', 'owczarzy'];
   const STRAND_MODELS = ['ct4', 'primerExcess', 'equimolar'];
-  // The Owczarzy et al. (2004, 2008) salt corrections are coded below but their coefficients are unverified:
-  // the model stays switched off (a request for it falls back to the default with a warning) until someone has
-  // compared them with the papers and set this true.
-  const EXPERIMENTAL = { owczarzy: false };
-  // Additive coefficients, °C per 1 percent (v/v). VERIFY against the literature before relying on them.
+  // The Owczarzy et al. (2004, 2008) salt corrections. Switched on 2026-11-18, after the checks described at owczarzyTm. If a
+  // coefficient is ever in doubt again, set this false: a request for the model then falls back to the default with a warning.
+  const EXPERIMENTAL = { owczarzy: true };
+  // Additive coefficients, °C per 1 percent (v/v). Checked 2026-11-18 as a RANGE, not as single exact figures; no source gives -0.6 or -0.65 as one fixed law.
+  //  DMSO -0.6: von Ahsen N, Wittwer CT, Schutz E (2001) Clin Chem 47:1956-1961 (PDF read in full, https://www.gene-quantification.de/ahsen-hrm-2004.pdf) found
+  //  -0.75 C per 1% DMSO on 475 duplexes and states that earlier studies on polymer DNA gave -0.6 (their ref 20, Musielski H et al. 1981), -0.675 (ref 22,
+  //  Escara JF, Hutton JR 1980 Biopolymers 19:1315-1327) and -0.5 (ref 21, Cullen BR, Bick MD 1976). So the published range is -0.5 to -0.75 and the
+  //  program's -0.6 lies inside it (and equals the Musielski figure as reported by von Ahsen; Musielski, Escara and Cullen themselves were NOT read).
+  //  Chester N, Marshak DR (1993) Anal Biochem 209:284-290: abstract read only; it gives no per-percent figure, so it is not a source for this number.
+  //  Formamide -0.65: Blake RD, Delcourt SG (1996) Nucleic Acids Res 24:2095-2103 (abstract read, PMC145899; full text not retrievable) gives a lowering of
+  //  2.4 to 2.9 C per mole of formamide depending on G+C. Neat formamide is 1.1334 g/mL (PubChem CID 713) of molar mass 45.041, i.e. 25.2 M, so 1% v/v is
+  //  0.252 M and the range is 0.60 to 0.73 C per 1% v/v (our conversion). -0.65 lies inside it. McConaughy BL et al. 1969 Biochemistry 8:3289 was not read.
+  //  An additive's effect also depends on G+C and length; the shift is advisory and never added to the Tm (see additiveShift).
   const ADDITIVE_DEFAULTS = { dmso: -0.6, formamide: -0.65 };
-  const MG_DNTP_K = 3e4;   // M^-1, association constant for the optional equilibrium free-Mg model. VERIFY.
+  const ADDITIVE_RANGES = { dmso: { lo: -0.75, hi: -0.5, status: 'VERIFIED-RANGE' }, formamide: { lo: -0.73, hi: -0.60, status: 'VERIFIED-RANGE' } };
+  // Mg2+ / dNTP association constant, M^-1, for the optional equilibrium free-Mg model. Checked 2026-11-18 only as an ORDER OF MAGNITUDE, no dNTP-specific
+  // measurement could be read. Gong S et al. (2021) J Biol Chem 296:100184 (PMC7948414, read in full) state that the Mg.dNTP complex has Kd = 28 uM and use
+  // Ka = 34,800 M^-1 (their Table 6, constants of Mg.ATP, taken from Storer et al. 1976 and Martell et al. 1964, used for the Mg.dNTP calculation). The BioNumbers entry
+  // BNID 101872 lists log K 4.34 (2.2e4 M^-1) for Mg.ATP at 37 C, 0.1 M Me4N+, from Smith, Martell, Chen 1991 Pure Appl Chem 63:1015 (Table 6; the paper itself
+  // was blocked, 403, so this is a secondary listing). So 3e4 lies between 2.2e4 and 3.5e4 but is the program's rounded choice; the real value depends on
+  // pH, temperature and ionic strength. The default subtraction model (free Mg = Mg - dNTP) does not use it.
+  const MG_DNTP_K = 3e4;
+  const MG_DNTP_K_CHECK = { lo: 2.2e4, hi: 3.5e4, status: 'VERIFIED-RANGE (Mg.ATP/Mg.dNTP literature values; no dNTP-specific constant read)' };
 
   function num(v, def) { return v === undefined ? def : (typeof v === 'number' ? v : Number(v)); }
   function presetOf(c) {
@@ -178,8 +194,15 @@
     return (c.primer_nM * 1e-9) / 4;
   }
 
-  // Owczarzy et al. salt corrections to a Tm at 1 M Na+ (kelvin in, kelvin out). VERIFY every coefficient and the
-  // regime boundaries against Biochemistry 43:3537 (2004) and 47:5336 (2008) before enabling the model.
+  // Owczarzy et al. salt corrections to a Tm at 1 M Na+ (kelvin in, kelvin out).
+  // Checked 2026-11-18. The monovalent line (4.29, 3.95, 9.40e-6) is equation 22 of Owczarzy R et al. (2004) Biochemistry 43:3537, read in
+  // the paper itself; the paper tested it for 6 to 60 base pairs and 11 mM to 1.02 M Na+. The magnesium equations (Owczarzy R et al. (2008)
+  // Biochemistry 47:5336) has two parts. (1) The magnesium-dominated equation, with a to g (3.92, -0.911, 6.26, 1.42, -48.2, 52.5, 8.31, all
+  // times 1e-5), is printed by the same authors in Owczarzy R et al. (2008) Nucleic Acids Res 36:W163-W169 (open access, read in full): checked.
+  // (2) The mixed-ion forms of a, d and g (0.843, 0.352, 1.279, 4.03e-3, 8.03e-3, 0.486, 0.258, 5.25e-3) and the 0.22 and 6 limits on
+  // sqrt[Mg]/[Mon] were compared only with an independent published implementation (a widely used open-source one), because the 2008 Biochemistry paper
+  // is not freely available. That comparison and the paper above found two slips here, fixed: c is 6.26e-5 (it had been written 6.26e-6)
+  // and the ln^2 term of d in the mixed range is 8.03e-3 (it had been written 8.00e-6).
   function owczarzyTm(tm1M, s, c) {
     const fGC = (s.match(/[GC]/g) || []).length / s.length, nbp = s.length;
     const mon = (c.mono_mM + c.tris_mM / 2) / 1000, mg = freeMg(c) / 1000;
@@ -191,10 +214,10 @@
     let a = 3.92e-5, d = 1.42e-5, g = 8.31e-5;
     if (ratio < 6) {
       a = 3.92e-5 * (0.843 - 0.352 * Math.sqrt(mon) * lnMon);
-      d = 1.42e-5 * (1.279 - 4.03e-3 * lnMon - 8.00e-6 * lnMon * lnMon);
+      d = 1.42e-5 * (1.279 - 4.03e-3 * lnMon - 8.03e-3 * lnMon * lnMon);
       g = 8.31e-5 * (0.486 - 0.258 * lnMon + 5.25e-3 * lnMon * lnMon * lnMon);
     }
-    const b = -9.11e-6, cc = 6.26e-6, e = -4.82e-4, f = 5.25e-4;
+    const b = -9.11e-6, cc = 6.26e-5, e = -4.82e-4, f = 5.25e-4;
     return 1 / (1 / tm1M + a + b * lnMg + fGC * (cc + d * lnMg) + (1 / (2 * (nbp - 1))) * (e + f * lnMg + g * lnMg * lnMg));
   }
 
@@ -232,7 +255,7 @@
   const MODEL_IDS = ['sl98+vonahsen', 'sl98+mono-only', 'sl98+owczarzy'];
 
   const fix = (x, d) => String(Math.round(x * Math.pow(10, d)) / Math.pow(10, d));
-  const SALT_LABEL = { 'sl98-vonahsen': 'salt correction of von Ahsen 2001', 'sl98-mono-only': 'monovalent ions only (Mg²⁺ ignored)', owczarzy: 'Owczarzy 2004/2008 (unverified)' };
+  const SALT_LABEL = { 'sl98-vonahsen': 'salt correction of von Ahsen 2001', 'sl98-mono-only': 'monovalent ions only (Mg²⁺ ignored)', owczarzy: 'Owczarzy 2004/2008' };
   const STRAND_LABEL = { ct4: 'C/4 form', primerExcess: 'primer in excess', equimolar: 'equimolar strands' };
   const PART_LABEL = { binding: 'pairing part of each primer (a 5′ tail is not counted)', full: 'whole primer', overlap: 'shared overlap' };
 
@@ -346,7 +369,13 @@
     const c = normaliseConditions(cond), s = clean(seq);
     const chk = checkInput(seq, s, c);
     const warnings = chk.fatal.concat(chk.range);
-    if (c.saltModel === 'owczarzy') warnings.push(EXPERIMENTAL.owczarzy ? 'The Owczarzy salt model is unverified (experimental).' : 'The Owczarzy salt model is switched off until its coefficients are verified; the default salt model was used.');
+    if (c.saltModel === 'owczarzy') {
+      if (!EXPERIMENTAL.owczarzy) warnings.push('The Owczarzy salt model is switched off until its coefficients are verified; the default salt model was used.');
+      else {
+        warnings.push('Owczarzy salt model: the sodium part was checked against the 2004 paper and the magnesium-dominated equation against the authors\u2019 2008 Nucleic Acids Research paper; only the mixed sodium and magnesium coefficients (when both matter) were checked against an independent implementation, not the Biochemistry 2008 paper.');
+        if (s.length < 6 || s.length > 60) warnings.push('The Owczarzy salt correction was tested on duplexes of 6 to 60 base pairs; this one has ' + s.length + '.');
+      }
+    }
     if (o.upperBound) warnings.push('Contains mismatches or gaps; the Tm of a perfect duplex of these bases is an upper bound.');
     const e = chk.fatal.length ? { tm: NaN, dH: NaN, dS: NaN, dG37: NaN, na: NaN, ceff: NaN } : core(s, c, o.role === 'overlap');
     return {
@@ -402,7 +431,7 @@
   const api = {
     tm, tmPrimer, tmOverlap, longDnaTm, duplexDG, stackDG, clean, annealing, additiveShift,
     normaliseConditions, toStored, applyChange, loadConditions, saveConditions, describeConditions, describeAssumptions, detailLines, noteHtml, tipText,
-    conditions: normaliseConditions, effectiveMonovalent, freeMg, NN, DEFAULT_CONDITIONS, PRESETS, MODEL_IDS, SALT_MODELS, STRAND_MODELS, EXPERIMENTAL, ADDITIVE_DEFAULTS
+    conditions: normaliseConditions, effectiveMonovalent, freeMg, NN, DEFAULT_CONDITIONS, PRESETS, MODEL_IDS, SALT_MODELS, STRAND_MODELS, EXPERIMENTAL, ADDITIVE_DEFAULTS, ADDITIVE_RANGES, MG_DNTP_K, MG_DNTP_K_CHECK
   };
   return api;
 });

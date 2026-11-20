@@ -9,14 +9,17 @@ const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, a + ' vs ' 
 // the hand-check weights of the spec: Watson-Crick 1, G with T 0.5, any other mismatch 0.1 (not the shipped placeholder)
 const HAND = { meta: { verified: false }, model: { wc: 1, wobble: 0.5, mismatch: 0.1 }, counts: null };
 
-test('DATA GUARD: the shipped ligation data is a placeholder, and marking it verified needs a checked source and all 256 rows', () => {
+test('DATA GUARD: marking the ligation data verified needs a checked source and all 256 rows; unverified data must say so', () => {
   const m = DATA.meta;
   if (m.verified === true) {
     assert.ok(m.source && m.source.citation, 'verified data needs a citation');
     assert.ok(m.source.checkedAgainst, 'verified data needs source.checkedAgainst (the table or file it was compared with)');
     assert.ok(m.source.checkedBy, 'verified data needs source.checkedBy (who compared it)');
     assert.ok(DATA.counts && Object.keys(DATA.counts).length === 256, 'verified data needs measured counts for all 256 overhangs');
-    for (const x of F.ALL) assert.ok(DATA.counts[x], 'missing row ' + x);
+    for (const x of F.ALL) {
+      assert.ok(DATA.counts[x], 'missing row ' + x);
+      assert.strictEqual(Object.keys(DATA.counts[x]).length, 256, 'row ' + x + ' has 256 columns');
+    }
   } else {
     assert.strictEqual(m.kind, 'structural-placeholder');
     assert.match(m.note, /UNVERIFIED/);
@@ -24,14 +27,35 @@ test('DATA GUARD: the shipped ligation data is a placeholder, and marking it ver
   }
 });
 
-test('DATA GUARD: every result carries its basis and the words that say it is an estimate', () => {
+test('the shipped measured counts are whole numbers, and in every row the largest count is with the reverse complement (Potapov 2018, File S04)', () => {
+  assert.strictEqual(DATA.meta.verified, true);
+  assert.match(DATA.meta.condition, /T4 DNA ligase.*18 hours at 37 C/);
+  for (const x of F.ALL) {
+    let best = null;
+    for (const y of F.ALL) {
+      const v = DATA.counts[x][y];
+      assert.ok(Number.isInteger(v) && v >= 0, x + '/' + y);
+      if (best === null || v > DATA.counts[x][best]) best = y;
+    }
+    assert.strictEqual(best, dna.reverseComplement(x), 'row ' + x);
+  }
+  // spot values read from the file: AATG meets its partner CATT 3346 times, and never itself or AGTG
+  assert.strictEqual(DATA.counts.AATG.CATT, 3346);
+  assert.strictEqual(DATA.counts.AATG.AATG, 0);
+  assert.strictEqual(DATA.counts.AATG.AGTG, 0);
+  assert.strictEqual(DATA.counts.TTTT.AAAA, 830);
+  assert.strictEqual(DATA.counts.GTTT.AAAC, 3690);
+});
+
+test('DATA GUARD: every result carries its basis; measured counts say measured and an estimate says UNVERIFIED', () => {
   const r = F.setFidelity(['AATG', 'ACCT']);
   assert.strictEqual(r.basis, F.basisOf(DATA));
-  if (DATA.meta.verified !== true) {
-    assert.strictEqual(r.basis, 'placeholder');
-    assert.match(r.basisText, /estimate/);
-    assert.match(r.basisText, /UNVERIFIED/);
-  }
+  assert.strictEqual(r.basis, 'measured');
+  assert.match(r.basisText, /measured ligation counts/);
+  const est = F.setFidelity(['AATG', 'ACCT'], { data: HAND });
+  assert.strictEqual(est.basis, 'placeholder');
+  assert.match(est.basisText, /estimate/);
+  assert.match(est.basisText, /UNVERIFIED/);
   assert.ok(Object.prototype.hasOwnProperty.call(F.designSet(3).result, 'basis'));
 });
 

@@ -118,7 +118,7 @@
       for (const m of mods.motifs.slice(0, 200)) rows.push([m.from, m.to, m.name, esc(m.match) + ' (site ' + (m.site + 1) + ')', 'Residue pattern only; it does not show the site is modified']);
       rows.sort((a, b) => a[0] - b[0]);
       const w = dis.whole;
-      let h = '<h3>Stretches found by simple rules</h3><p class="cl-note"><b>HEURISTIC.</b> These are rules of thumb on the sequence alone, not predictions tested against experiment, and their settings are UNVERIFIED. A hit is a reason to look, never a result.</p>';
+      let h = '<h3>Stretches found by simple rules</h3><p class="cl-note"><b>HEURISTIC.</b> These are rules of thumb on the sequence alone, not predictions tested against experiment, and most of their settings are UNVERIFIED (each is tagged in its own entry). A hit is a reason to look, never a result.</p>';
       h += Number.isFinite(w.hydropathy) ? '<p>Whole chain: mean hydropathy ' + fmt(w.hydropathy, 3) + ', mean net charge per residue ' + fmt(w.charge, 3) + ', boundary ' + fmt(w.boundary, 3) + ': ' + (w.disordered ? 'on the unfolded side' : 'on the folded side') + ' of the charge-hydropathy rule.</p>' : '';
       h += rows.length ? '<div style="max-height:320px;overflow:auto"><table class="wb-table"><thead><tr><th>Residues</th><th>Kind</th><th>Detail</th><th>Method</th></tr></thead><tbody>' + rows.map(r => '<tr><td>' + (r[0] + 1) + '–' + r[1] + '</td><td>' + esc(r[2]) + '</td><td>' + r[3] + '</td><td>' + esc(r[4]) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="cl-help">No stretch matched any rule.</p>';
       h += '<p class="cl-note">Consensus patterns used: ' + mods.catalogue.map(c => esc(c.name) + ' (' + esc(c.source) + ')').join('; ') + '. All UNVERIFIED.</p>';

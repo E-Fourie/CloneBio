@@ -1292,7 +1292,7 @@ function fmtInt(v) { return v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (
 function calKinds() { return S.cal.kind === 'protein' ? 'kDa' : 'bp'; }
 function calLadders() {
   const A = CB.gelimage;
-  return S.cal.kind === 'protein' ? A.PROTEIN_LADDERS.map(l => ({ id: l.id, name: l.name, sizes: l.sizes })) : CB.gel.LADDERS.map(l => ({ id: l.id, name: l.name, sizes: l.bands.slice().sort((a, b) => b - a) }));
+  return S.cal.kind === 'protein' ? A.PROTEIN_LADDERS.map(l => ({ id: l.id, name: l.name, sizes: l.sizes, verified: !!l.source })) : CB.gel.LADDERS.map(l => ({ id: l.id, name: l.name, sizes: l.bands.slice().sort((a, b) => b - a), verified: !!l.source }));
 }
 function calSizes() {
   if (S.cal.ladder === 'custom') return CB.gelimage.parseSizes(S.cal.custom);
@@ -1335,7 +1335,7 @@ function syncCalUI() {
   if (c.ladder !== 'custom' && !list.some(l => l.id === c.ladder)) c.ladder = c.kind === 'protein' ? list[0].id : ((CB.defaults && CB.defaults.get('gelLadder') && list.some(l => l.id === CB.defaults.get('gelLadder'))) ? CB.defaults.get('gelLadder') : list[0].id);
   $('sel-skind').value = c.kind; $('sel-model').value = c.model;
   // the lists are only rebuilt when they change, so a menu the person has open is not closed by a redraw of the table
-  const lh = list.map(l => '<option value="' + l.id + '">' + l.name + ' · unverified</option>').join('') + '<option value="custom">Custom sizes…</option>';
+  const lh = list.map(l => '<option value="' + l.id + '">' + l.name + (l.verified ? '' : ' · unverified') + '</option>').join('') + '<option value="custom">Custom sizes…</option>';
   if ($('sel-ladder').dataset.h !== lh) { $('sel-ladder').innerHTML = lh; $('sel-ladder').dataset.h = lh; }
   $('sel-ladder').value = c.ladder;
   $('cal-custom').classList.toggle('hidden', c.ladder !== 'custom');

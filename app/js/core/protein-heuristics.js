@@ -14,24 +14,29 @@
 // Low complexity. The Shannon entropy of the residue counts in a sliding window; a window with entropy at or below `trigger` is
 // flagged and overlapping flagged windows are merged. The idea of a compositional-complexity window is that of Wootton JC, Federhen S (1993)
 // Comput Chem 17:149-163; this is the plain entropy version without their probability-based extension step. Defaults (window 12,
-// trigger 2.2 bits) are the ones the cited authors describe for their method, written from memory: status UNVERIFIED.
+// trigger 2.2 bits) equal the SEG program's documented defaults (trigger window length 12, trigger complexity K1 2.2 bits; the man page
+// at https://ftp.ncbi.nlm.nih.gov/pub/seg/seg/seg.doc, read 2026-11-18): status verified for those two numbers only. SEG also has an
+// extension complexity K2 (2.5) and a probability-based optimisation step that this version does not have.
 //
 // Coiled coil. A heptad repeat (positions a to g, with a and d facing the core) packs two helices when the a and d positions are hydrophobic
 // (Crick FHC (1953) Acta Cryst 6:689-697; McLachlan AD, Stewart M (1975) J Mol Biol 98:293-304). For every window and every one of the
 // seven registers: score = share of a and d positions holding L, I, V, M, F, Y or W, less the share of the other five positions that
 // do (so a uniformly greasy stretch scores low). A window is flagged when its best register scores at least `minScore` (default 0.5).
-// It uses no residue-pair statistics, so it finds idealised repeats and misses degenerate ones. Defaults: window 28, minScore 0.5: UNVERIFIED.
+// It uses no residue-pair statistics, so it finds idealised repeats and misses degenerate ones. Defaults: window 28, minScore 0.5: UNVERIFIED (no source for the minScore was found; the window of 28 was not checked against any COILS description).
 //
 // Disorder. The charge-hydropathy rule of Uversky VN, Gillespie JR, Fink AL (2000) Proteins 41:415-427: a sequence is on the unfolded side
 // when its mean hydropathy <H> (Kyte-Doolittle values rescaled to 0 to 1 by (kd + 4.5) / 9) is below (<R> + 1.151) / 2.785, where <R> is
-// the absolute mean net charge at pH 7 (K and R +1, D and E -1, H 0, per residue). The two constants were written from memory:
-// status UNVERIFIED. Applied to the whole sequence and, with `window` (default 41), to stretches; it is a crude estimate of whether a
+// the absolute mean net charge at pH 7 (K and R +1, D and E -1, H 0, per residue). The two constants were checked on 2026-11-18: the line
+// <q> = 2.785 <H> - 1.151 is quoted as Uversky's boundary in a peer-reviewed review (Biomolecules/IJMS, PMC7503639) and the Kyte-Doolittle
+// scale as the one it was built on (Huang et al. 2015, BMC Bioinformatics 16:241, PMC4304195); the original paper was not read, and the window
+// (default 41) is this program's own choice, so the settings as a whole stay UNVERIFIED. Applied to the whole sequence and, with `window` (default 41), to stretches; it is a crude estimate of whether a
 // stretch has the composition of an extended, disordered chain, not a map of disorder.
 //
 // Modification motifs. Only the pattern of residues is looked for. A match means a stretch has the residues of a published consensus; it
 // does not mean the site is modified (most matches are not, and a modification can occur at sites that do not match). The consensus
-// sequences are listed in `CATALOGUE`, each with its source and status. They were written from memory of those sources and none has been
-// compared with it: every entry is UNVERIFIED. A site inside a signal peptide or on the wrong side of a membrane is not excluded.
+// sequences are listed in `CATALOGUE`, each with its source and status. On 2026-11-18 the CK2 and cAMP-dependent kinase patterns were
+// compared with PROSITE (PS00006 and PS00004) and are equal: verified. The N-glycosylation and myristoylation patterns differ from
+// PROSITE (PS00001 and PS00008; see their `note`) and the SUMO and 14-3-3 patterns could not be compared (ELM unreachable): UNVERIFIED. A site inside a signal peptide or on the wrong side of a membrane is not excluded.
 (/** @param {any} root @param {Function} factory */ function (root, factory) {
   const D = (typeof module === 'object' && module.exports) ? require('../data/protein-constants.js') : root.CloneBioData.protein;
   const api = factory(D);
@@ -76,7 +81,7 @@
       let H = 0; for (const n of c.values()) { const f = n / sub.length; H -= f * Math.log2(f); }
       return { from: r.from, to: r.to, entropy: H, composition: sub };
     });
-    return { label: LABEL, method: 'Shannon entropy of residue counts in a sliding window; windows at or below the trigger are flagged and merged (after Wootton and Federhen 1993, without their extension step).', params: { window: w, trigger: o.trigger, status: 'UNVERIFIED' }, regions, windows };
+    return { label: LABEL, method: 'Shannon entropy of residue counts in a sliding window; windows at or below the trigger are flagged and merged (after Wootton and Federhen 1993, without their extension step).', params: { window: w, trigger: o.trigger, status: 'verified', checkedOn: '2026-11-18', source: 'Defaults window 12 and trigger 2.2 bits equal those in the SEG man page, https://ftp.ncbi.nlm.nih.gov/pub/seg/seg/seg.doc (Wootton JC, Federhen S (1993) Comput Chem 17:149-163); this version omits the SEG extension (K2) and optimisation steps' }, regions, windows };
   }
 
   const CORE = new Set('LIVMFYW');
@@ -121,17 +126,17 @@
     if (!Number.isInteger(w) || w < 9 || w > 301) throw new Error('The window is a whole number of residues from 9 to 301.');
     const flagged = [];
     for (let i = 0; i + w <= s.length; i++) { const r = chargeHydropathy(s.slice(i, i + w)); if (r.disordered) flagged.push({ from: i, to: i + w }); }
-    return { label: LABEL, method: 'Charge-hydropathy rule: a stretch is on the unfolded side when its mean rescaled hydropathy is below (|mean net charge| + 1.151) / 2.785 (Uversky, Gillespie and Fink 2000). A crude composition test, not a map of disorder.', params: { window: w, constants: [1.151, 2.785], status: 'UNVERIFIED' }, whole: chargeHydropathy(s), regions: merge(flagged, 0) };
+    return { label: LABEL, method: 'Charge-hydropathy rule: a stretch is on the unfolded side when its mean rescaled hydropathy is below (|mean net charge| + 1.151) / 2.785 (Uversky, Gillespie and Fink 2000). A crude composition test, not a map of disorder.', params: { window: w, constants: [1.151, 2.785], constantsChecked: '2026-11-18, against a review that quotes the original line; the original paper was not read', status: 'UNVERIFIED' }, whole: chargeHydropathy(s), regions: merge(flagged, 0) };
   }
 
   // Consensus patterns: each position is a string of allowed residues, or '.' for any, or '^X' for any except those residues.
   const CATALOGUE = [
-    { id: 'n-glyc', name: 'N-glycosylation sequon', pattern: ['N', '^P', 'ST'], site: 0, span: 3, source: 'N-X-S/T with X not proline: Gavel Y, von Heijne G (1990) Protein Eng 3:433-442', status: 'UNVERIFIED' },
-    { id: 'ck2', name: 'Casein kinase 2 consensus', pattern: ['ST', '.', '.', 'DE'], site: 0, span: 4, source: 'S/T-x-x-D/E: Pinna LA (1990) Biochim Biophys Acta 1054:267-284', status: 'UNVERIFIED' },
-    { id: 'pka', name: 'Cyclic-AMP-dependent kinase consensus', pattern: ['RK', 'RK', '.', 'ST'], site: 3, span: 4, source: 'R/K-R/K-x-S/T: Kemp BE, Pearson RB (1990) Trends Biochem Sci 15:342-346', status: 'UNVERIFIED' },
-    { id: '14-3-3', name: '14-3-3 binding (mode 1) consensus', pattern: ['R', 'S', '.', 'S', '.', 'P'], site: 3, span: 6, source: 'R-S-x-S-x-P: Yaffe MB et al. (1997) Cell 91:961-971', status: 'UNVERIFIED' },
-    { id: 'sumo', name: 'SUMO attachment consensus', pattern: ['VIL', 'K', '.', 'DE'], site: 1, span: 4, source: 'hydrophobic-K-x-D/E: Rodriguez MS, Dargemont C, Hay RT (2001) J Biol Chem 276:12654-12659', status: 'UNVERIFIED' },
-    { id: 'n-myr', name: 'N-terminal glycine (myristoylation needs this)', pattern: ['M', 'G'], site: 1, span: 2, anchor: 'start', source: 'Gly at position 2 after the initiator Met: Towler DA, Gordon JI, Adams SP, Glaser L (1988) Annu Rev Biochem 57:69-99; the full consensus is not applied', status: 'UNVERIFIED' }
+    { id: 'n-glyc', name: 'N-glycosylation sequon', pattern: ['N', '^P', 'ST'], site: 0, span: 3, source: 'N-X-S/T with X not proline: Gavel Y, von Heijne G (1990) Protein Eng 3:433-442', status: 'UNVERIFIED', note: 'PROSITE PS00001 (checked 2026-11-18) is N-{P}-[ST]-{P}; this pattern omits the final not-Pro position, so it matches more sites than PROSITE' },
+    { id: 'ck2', name: 'Casein kinase 2 consensus', pattern: ['ST', '.', '.', 'DE'], site: 0, span: 4, source: 'S/T-x-x-D/E: Pinna LA (1990) Biochim Biophys Acta 1054:267-284', status: 'verified', checkedOn: '2026-11-18', checkedHow: 'compared with PROSITE PS00006 (CK2_PHOSPHO_SITE), pattern [ST]-x(2)-[DE] (Swiss Institute of Bioinformatics PROSITE database, entry page for PS00006, read 2026-11-18): equal' },
+    { id: 'pka', name: 'Cyclic-AMP-dependent kinase consensus', pattern: ['RK', 'RK', '.', 'ST'], site: 3, span: 4, source: 'R/K-R/K-x-S/T: Kemp BE, Pearson RB (1990) Trends Biochem Sci 15:342-346', status: 'verified', checkedOn: '2026-11-18', checkedHow: 'compared with PROSITE PS00004 (CAMP_PHOSPHO_SITE), pattern [RK](2)-x-[ST] (Swiss Institute of Bioinformatics PROSITE database, entry page for PS00004, read 2026-11-18): equal' },
+    { id: '14-3-3', name: '14-3-3 binding (mode 1) consensus', pattern: ['R', 'S', '.', 'S', '.', 'P'], site: 3, span: 6, source: 'R-S-x-S-x-P: Yaffe MB et al. (1997) Cell 91:961-971', status: 'UNVERIFIED', note: 'not compared: ELM (elm.eu.org) was unreachable on 2026-11-18' },
+    { id: 'sumo', name: 'SUMO attachment consensus', pattern: ['VIL', 'K', '.', 'DE'], site: 1, span: 4, source: 'hydrophobic-K-x-D/E: Rodriguez MS, Dargemont C, Hay RT (2001) J Biol Chem 276:12654-12659', status: 'UNVERIFIED', note: 'not compared: ELM (elm.eu.org) was unreachable on 2026-11-18' },
+    { id: 'n-myr', name: 'N-terminal glycine (myristoylation needs this)', pattern: ['M', 'G'], site: 1, span: 2, anchor: 'start', source: 'Gly at position 2 after the initiator Met: Towler DA, Gordon JI, Adams SP, Glaser L (1988) Annu Rev Biochem 57:69-99; the full consensus is not applied', status: 'UNVERIFIED', note: 'PROSITE PS00008 (checked 2026-11-18) is G-{EDRKHPFYW}-x(2)-[STAGCN]-{P}; this entry tests only Gly at position 2, a deliberate simplification' }
   ];
   const fits = (/** @type {string} */ token, /** @type {string} */ ch) => (token === '.' ? true : token[0] === '^' ? !token.slice(1).includes(ch) : token.includes(ch));
 
@@ -147,7 +152,7 @@
       }
     }
     motifs.sort((a, b) => a.from - b.from || (a.id < b.id ? -1 : 1));
-    return { label: LABEL, method: 'Matches of published consensus residue patterns only.', motifs, catalogue: CATALOGUE.map(m => ({ id: m.id, name: m.name, source: m.source, status: m.status })) };
+    return { label: LABEL, method: 'Matches of published consensus residue patterns only.', motifs, catalogue: CATALOGUE.map(m => ({ id: m.id, name: m.name, source: m.source, status: m.status, checkedOn: m.checkedOn || null, note: m.note || m.checkedHow || '' })) };
   }
 
   return { LABEL, lowComplexity, coiledCoil, disorder, modifications, CATALOGUE };

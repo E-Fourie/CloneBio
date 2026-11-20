@@ -1,20 +1,33 @@
 // Element masses, residue formulae and modification changes for peptide and intact-protein masses (Wave 1 spec 05, P4).
 //
-// Monoisotopic masses (the mass of the most abundant isotope of each element):
-//   Audi G, Wapstra AH, Thibault C (2003) Nucl Phys A 729:337-676 (atomic mass evaluation 2003):
-//   1H 1.00782503207, 12C 12 (exactly, by definition), 14N 14.0030740048, 16O 15.99491461956, 31P 30.97376163, 32S 31.97207100.
-// Average masses (abundance-weighted, standard atomic weights as conventionally rounded):
-//   Wieser ME (2006) Pure Appl Chem 78:2051-2066 (atomic weights of the elements 2005): H 1.00794, C 12.0107, N 14.0067, O 15.9994, P 30.973762, S 32.065.
-// Proton mass 1.00727646688 u: Mohr PJ, Newell DB, Taylor BN (2016) Rev Mod Phys 88:035009 (CODATA 2014).
-// STATUS: these numbers were written from the author's recollection of those sources and have not been compared with the printed tables
-// (listed as unverified in the spec). They are cross-checked by test/proteolysis.test.js against the residue masses already in protein-constants.js.
+// STATUS (checked 2026-11-18): these numbers were compared, value by value, with the sources below, which were fetched and read that day.
+//
+// Monoisotopic masses (the mass of the most abundant isotope of each element), NIST "Atomic Weights and Isotopic Compositions for All
+// Elements" (https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=&ascii=ascii2&isotype=some), Relative Atomic Mass column:
+//   1H 1.00782503223(9), 12C 12 exactly, 14N 14.00307400443(20), 16O 15.99491461957(17), 31P 30.97376199842(70), 32S 31.9720711744(14).
+//   CORRECTED on 2026-11-18: the earlier values were the 2003 atomic mass evaluation (Audi et al. 2003) as remembered, and differed from
+//   NIST in the 8th to 10th decimal place (H, N, O, S) and the 7th (P: 30.97376163 against 30.97376199842). All six now follow NIST.
+// Average masses (abundance-weighted conventional atomic weights): H 1.00794, C 12.0107, N 14.0067, O 15.9994, P 30.973762, S 32.065
+//   (the IUPAC 2005 values, Wieser 2006 Pure Appl Chem 78:2051-2066). The NIST page above gives the current standard atomic weights as
+//   intervals (H [1.00784,1.00811], C [12.0096,12.0116], N [14.00643,14.00728], O [15.99903,15.99977], S [32.059,32.076]) and P as
+//   30.973761998(5); every value used here lies inside its interval (P agrees to 6 decimals), so all are VERIFIED as valid conventional weights.
+//   Wieser 2006 itself was not read; the NIST page is the source of this check.
+// Proton mass 1.007276466579 u: NIST CODATA "proton mass in u", 1.007 276 466 5789(83) u, 2022 CODATA recommended values
+//   (https://physics.nist.gov/cgi-bin/cuu/Value?mpu). CORRECTED from 1.00727646688 (CODATA 2014).
+// Residues (C, H, N, O, S counts) and modification changes: the masses they give (with the values above) were compared in
+//   test/proteolysis.test.js with the 20 residue masses (mono and average) in SIB FindMod "Mass values used"
+//   (page findmod/findmod_masses.html on the SIB web server, section 2), with its modification table for acetylation, amidation, deamidation,
+//   dimethylation, formylation, hydroxylation, methylation, myristoylation, palmitoylation, phosphorylation, both pyrrolidone carboxylic
+//   acids, sulfation, trimethylation and S-farnesyl (monoisotopic to the digits printed; average masses agree within 0.002 for residues and 0.02 for the larger modifications, the difference being FindMod's older carbon weight 12.011 against 12.0107 here), with Cys_CAM (carbamidomethyl) and Met
+//   sulfoxide, and with Unimod records 121 (GG) and 354 (Nitro) (https://www.unimod.org/modifications_view.php?editid1=121 and ...=354).
+//   All monoisotopic values agreed. Not covered by any source read: the disulfide change (-2 H) is chemical arithmetic, not a looked-up value.
 //
 // A residue is an amino acid less one water, written as counts of C, H, N, O, S. A modification is the change in counts when it is added.
 (function (root) {
   const d = {
-    mono: { H: 1.00782503207, C: 12, N: 14.0030740048, O: 15.99491461956, P: 30.97376163, S: 31.97207100 },
+    mono: { H: 1.00782503223, C: 12, N: 14.00307400443, O: 15.99491461957, P: 30.97376199842, S: 31.9720711744 },
     average: { H: 1.00794, C: 12.0107, N: 14.0067, O: 15.9994, P: 30.973762, S: 32.065 },
-    proton: 1.00727646688,
+    proton: 1.007276466579,
     residues: {
       G: { C: 2, H: 3, N: 1, O: 1 }, A: { C: 3, H: 5, N: 1, O: 1 }, S: { C: 3, H: 5, N: 1, O: 2 }, P: { C: 5, H: 7, N: 1, O: 1 },
       V: { C: 5, H: 9, N: 1, O: 1 }, T: { C: 4, H: 7, N: 1, O: 2 }, C: { C: 3, H: 5, N: 1, O: 1, S: 1 }, L: { C: 6, H: 11, N: 1, O: 1 },

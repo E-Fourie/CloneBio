@@ -62,7 +62,7 @@ test('L4.1 a field with no value refuses and names the field; nothing is default
   assert.throws(() => P.render(P.CARDS.find(c => c.id === 'template'), P.context(d, { ng: -5 })), e => e.code === 'MISSING_FIELD');
   assert.throws(() => P.context(F.makeDoc({ name: 'p', seq: 'MKV', molecule: 'protein', features: [] })), e => e.code === 'NOT_DNA'); assert.throws(() => P.context(F.makeDoc({ name: 'e', seq: '', features: [] })), e => e.code === 'NO_SEQUENCE');
 });
-test('L4.3 every card carries the reminder, is UNVERIFIED, and declares its inputs; units are in the text', () => {
-  for (const c of P.CARDS) { assert.strictEqual(c.status, 'UNVERIFIED'); assert.ok(c.steps.includes(P.REMINDER)); assert.match(P.REMINDER, /enzyme or kit sheet/); for (const i of c.inputs) assert.ok(i.key && i.label && (i.type === 'text' || i.unit)); }
+test('L4.3 every card carries the reminder, is VERIFIED against its recorded source, and declares its inputs; units are in the text', () => {
+  for (const c of P.CARDS) { assert.strictEqual(c.status, 'VERIFIED'); assert.ok(P.SOURCES[c.id]); assert.ok(c.steps.includes(P.REMINDER)); assert.match(P.REMINDER, /enzyme or kit sheet/); for (const i of c.inputs) assert.ok(i.key && i.label && (i.type === 'text' || i.unit)); }
   for (const c of P.CARDS) for (const k of [...c.steps.join(' ').matchAll(/\{([a-z_]+)\}/g)].map(m => m[1])) assert.ok(['name', 'bp', 'ng_per_pmol', 'pmol_from_ng', 'copies', 'fragments', 'vector_pmol', 'insert_pmol', 'insert_ng'].includes(k) || c.inputs.some(i => i.key === k), c.id + ' ' + k);
 });

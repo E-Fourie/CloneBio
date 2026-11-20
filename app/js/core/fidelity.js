@@ -5,9 +5,9 @@
 // its ligation events that pair with its true partner, correct / (correct + all incorrect), where "incorrect" counts every pairing with
 // the other overhangs of the set and their reverse complements; the fidelity of a whole assembly is the product over its junctions.
 //
-// DATA: the affinity of two overhangs comes from app/js/data/ligation-data.js. That module holds measured counts only once someone
-// has entered and checked them; until then it holds a structural placeholder and every result says so (`basis: 'placeholder'`).
-// The numbers this module prints are estimates in that case, not measurements.
+// DATA: the affinity of two overhangs comes from app/js/data/ligation-data.js, which holds the measured counts of Potapov et al. 2018
+// (T4 DNA ligase, 18 h at 37 C) and says so (`basis: 'measured'`). If those counts were ever absent the module falls back to a
+// structural model and every result says so (`basis: 'placeholder'`), because then the numbers are estimates, not measurements.
 //
 // Conventions: an overhang is four bases, written 5' to 3' on the top strand of the joint. Its true partner is its reverse complement.
 // The pair weight of overhang x against overhang y is the product over positions k of w(x[k], y[3-k]).

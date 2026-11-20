@@ -39,9 +39,9 @@ test('G7.1 and G7.3 the accessibility statement exists, names every rule the aud
   const known = [...read('test/e2e/scenarios/a11y-audit.js').matchAll(/^\s+'([A-Z]\d [^']+)',?/gm)].map(m => m[1]);
   assert.ok(known.length >= 1); for (const k of known) assert.ok(doc.includes(k.split(' ')[0]), k);
 });
-test('the unverified rule: the countable range and protocol cards are marked, and the specification lists them', () => {
+test('the verification rule: the countable range and protocol cards carry the status their checks earned, and the specification lists them', () => {
   const P = require('../app/js/core/protocol.js'), C = require('../app/js/core/cellstats.js');
-  assert.strictEqual(C.COUNTABLE_RANGE.status, 'UNVERIFIED'); for (const c of P.CARDS) assert.strictEqual(c.status, 'UNVERIFIED');
+  assert.strictEqual(C.COUNTABLE_RANGE.status, 'VERIFIED'); for (const c of P.CARDS) { assert.strictEqual(c.status, 'VERIFIED', c.id); assert.ok(P.SOURCES[c.id] && /checked|read|Promega|Invitrogen/.test(P.SOURCES[c.id]), c.id); }
   for (const w of ['Countable colony range', 'Protocol card amounts', 'Header synonyms']) assert.ok(spec.includes(w), w);
 });
 test('L5.4 inventory host: lists a folder once, reads each file, caps the scan, counts what could not be read, writes nothing', async () => {

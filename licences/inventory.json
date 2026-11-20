@@ -550,10 +550,10 @@
       "files": [
         "app/js/data/ligation-data.js"
       ],
-      "source": "Structural placeholder written for CloneBio (three pair weights, UNVERIFIED). The measured table of Potapov et al., ACS Synth Biol 7:2665, 2018 is not included.",
+      "source": "Measured ligation counts (256 x 256, T4 DNA ligase, 18 h at 37 C) from File S04 of the supporting information of Potapov et al., ACS Synth Biol 7:2665, 2018, doi:10.1021/acssynbio.8b00333; plus a three-number structural fallback model written for CloneBio.",
       "version": "n/a",
-      "terms": "author-own",
-      "basis": "No third-party data is included; the file only names the paper it is meant to hold.",
+      "terms": "public-domain",
+      "basis": "Published numeric measurements (facts), cited to the paper. The owner's reading, not legal advice.",
       "checked": null,
       "attribution": "NOTICE.md#methods",
       "bundled": true

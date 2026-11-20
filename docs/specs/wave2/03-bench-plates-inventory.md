@@ -132,9 +132,9 @@ Plate and curve maths stay in plain JavaScript: the logistic fits use Levenberg 
 | Item | Status |
 |---|---|
 | Student t quantiles, Welch test, Wilson interval, Garwood interval, four- and five-parameter logistic forms | Standard formulas worked by hand or against closed forms in tests; the papers were not re-read |
-| Countable colony range 30 to 300 | UNVERIFIED (a convention quoted from memory; an option) |
+| Countable colony range 30 to 300 | Verified 2026-11-18 against the FDA Bacteriological Analytical Manual chapter 3 (30 to 300 is the USDA and AOAC convention; APHA uses 25 to 250 and ISO 15 to 300); the program keeps 30 to 300 as its choice; an option |
 | ELISA, Bradford and BCA templates (standard series, wavelengths, replicate counts) | UNVERIFIED (typical values from memory, editable; the kit's own sheet rules) |
-| Protocol card amounts and times | UNVERIFIED generic starting points; the 650 g/mol per base pair is the existing `calc` approximation |
+| Protocol card amounts and times | Generic starting points with no numbers of their own, each checked on 2026-11-18 against a maker's guide or manual (sources in `protocol.js`); the 650 g/mol per base pair is the usual approximation |
 | Header synonyms for plate and qPCR exports | Written from the general shape of such files, not compared with any instrument's own export; unknown headers fail loudly |
 | Mean-quality bins, Q20 and Q30 | Definitions (Phred, Ewing and Green 1998) |
 | JFIF, TIFF and PNG resolution fields | Read from the published format descriptions (PNG specification `pHYs`; TIFF 6.0 tags 282, 283, 296; JFIF 1.02 density units); not checked against files from real microscopes |

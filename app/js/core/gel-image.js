@@ -673,11 +673,11 @@ A.detectLanesRobust = function (g, w, h, pol, N) {
 /* ---------- size standards: working out how big a band is from the markers beside it ---------- */
 // Protein standards, in kDa from the top of the gel down, as the makers print them. Check them against the sheet for your lot, or choose Custom.
 A.PROTEIN_LADDERS = [
-  { id: 'thermo-pagerul-prestained', name: 'Thermo PageRuler Prestained (10–180 kDa)', sizes: [180, 130, 100, 70, 55, 40, 35, 25, 15, 10] },
-  { id: 'thermo-pagerul-plus', name: 'Thermo PageRuler Plus Prestained (10–250 kDa)', sizes: [250, 130, 100, 70, 55, 35, 25, 15, 10] },
+  { id: 'thermo-pagerul-prestained', name: 'Thermo PageRuler Prestained (10–180 kDa)', sizes: [180, 130, 100, 70, 55, 40, 35, 25, 15, 10], source: 'Thermo Scientific PageRuler Prestained Protein Ladder product information, Pub. No. MAN0011772 Rev. C.00 (catalog 26616, 26617, 26618): ten proteins, 10 to 180 kDa; sizes are the apparent weights the sheet prints for Tris-Glycine gels (other gel and buffer systems print different apparent weights, e.g. 140 and 115 on Bis-Tris); compared on 2026-11-18' },
+  { id: 'thermo-pagerul-plus', name: 'Thermo PageRuler Plus Prestained (10–250 kDa)', sizes: [250, 130, 100, 70, 55, 35, 25, 15, 10], source: 'Thermo Scientific PageRuler Plus Prestained Protein Ladder product information, Pub. No. MAN0011773 Rev. C.01 (catalog 26619, 26620, 26621): nine proteins, 10 to 250 kDa, reference bands at about 70 and 25 kDa (orange) and 10 kDa (green); sizes are the apparent weights the sheet prints for Tris-Glycine gels (other systems print different apparent weights, e.g. 185 and 115 on Bis-Tris); compared on 2026-11-18' },
   { id: 'biorad-precision-plus', name: 'Bio-Rad Precision Plus (10–250 kDa)', sizes: [250, 150, 100, 75, 50, 37, 25, 20, 15, 10] },
   { id: 'neb-color-prestained', name: 'NEB Color Prestained Broad Range (11–245 kDa)', sizes: [245, 180, 135, 100, 75, 63, 48, 35, 25, 20, 17, 11] },
-  { id: 'novex-sharp', name: 'Invitrogen Novex Sharp (3.5–260 kDa)', sizes: [260, 160, 110, 80, 60, 50, 40, 30, 20, 15, 10, 3.5] }
+  { id: 'novex-sharp', name: 'Invitrogen Novex Sharp (3.5–260 kDa)', sizes: [260, 160, 110, 80, 60, 50, 40, 30, 20, 15, 10, 3.5], source: 'Invitrogen Novex Sharp Protein Standard user guide, Pub. No. MAN0005693 (LC5800.pps) Rev. date 25 May 2012 (catalog LC5800): 12 bands, 3.5 to 260 kDa, same estimates in NuPAGE, Tris-Glycine and Tricine gels (the 3.5 kDa band shows only on NuPAGE with MES buffer); compared on 2026-11-18' }
 ];
 // Size from position. `markers` is [{ rf, size }] (rf = how far down the lane, 0..1); `rfs` are the positions to size. Between two markers the log of the size
 // is taken to fall in a straight line with distance, which is how gels behave; past the end markers the last stretch is carried on and the answer is

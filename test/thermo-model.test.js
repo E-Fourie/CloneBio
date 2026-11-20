@@ -74,22 +74,47 @@ test('property: additives are returned separately and never change tm', () => {
   assert.match(thermo.describeConditions({ additives: { dmso_pct: 5 } }).footer, /; DMSO 5% \(advisory shift about -3 °C, not included in the Tm shown\)\./);
 });
 
-test('the Owczarzy salt model is switched off until verified; behind the flag it is monotonic and labelled unverified', () => {
-  const off = thermo.tm(G, { saltModel: 'owczarzy' });
-  assert.strictEqual(off.tm, thermo.tm(G).tm);
-  assert.ok(off.warnings.some(w => /switched off/.test(w)));
-  thermo.EXPERIMENTAL.owczarzy = true;
+test('the Owczarzy salt model: on by default after its check, labelled with what was and was not checked, monotonic, and switchable off', () => {
+  assert.strictEqual(thermo.EXPERIMENTAL.owczarzy, true);
+  const on = thermo.tm(G, { saltModel: 'owczarzy' });
+  assert.strictEqual(on.model, 'sl98+owczarzy');
+  assert.ok(on.warnings.some(w => /2004 paper/.test(w) && /Nucleic Acids Research paper/.test(w) && /independent implementation/.test(w)));
+  assert.ok(!on.warnings.some(w => /switched off/.test(w)));
+  assert.notStrictEqual(on.tm, thermo.tm(G).tm);
+  for (const mg of [0, 1.5, 3, 6]) {
+    const lo = thermo.tm(G, { saltModel: 'owczarzy', mono_mM: 40, mg_mM: mg + 0.8, dntp_mM: 0.8 }).tm, hi = thermo.tm(G, { saltModel: 'owczarzy', mono_mM: 120, mg_mM: mg + 0.8, dntp_mM: 0.8 }).tm;
+    assert.ok(hi > lo, 'mono, extra Mg ' + mg);
+  }
+  assert.ok(thermo.tm(G, { saltModel: 'owczarzy', mg_mM: 3 }).tm > thermo.tm(G, { saltModel: 'owczarzy', mg_mM: 1.5 }).tm);
+  thermo.EXPERIMENTAL.owczarzy = false;
   try {
-    const on = thermo.tm(G, { saltModel: 'owczarzy' });
-    assert.notStrictEqual(on.tm, off.tm);
-    assert.ok(on.warnings.some(w => /unverified/.test(w)));
-    assert.strictEqual(on.model, 'sl98+owczarzy');
-    for (const mg of [0, 1.5, 3, 6]) {
-      const lo = thermo.tm(G, { saltModel: 'owczarzy', mono_mM: 40, mg_mM: mg + 0.8, dntp_mM: 0.8 }).tm, hi = thermo.tm(G, { saltModel: 'owczarzy', mono_mM: 120, mg_mM: mg + 0.8, dntp_mM: 0.8 }).tm;
-      assert.ok(hi > lo, 'mono, extra Mg ' + mg);
-    }
-    assert.ok(thermo.tm(G, { saltModel: 'owczarzy', mg_mM: 3 }).tm > thermo.tm(G, { saltModel: 'owczarzy', mg_mM: 1.5 }).tm);
-  } finally { thermo.EXPERIMENTAL.owczarzy = false; }
+    const off = thermo.tm(G, { saltModel: 'owczarzy' });
+    assert.strictEqual(off.tm, thermo.tm(G).tm);
+    assert.ok(off.warnings.some(w => /switched off/.test(w)));
+  } finally { thermo.EXPERIMENTAL.owczarzy = true; }
+});
+
+test('Owczarzy 2004 equation 22 at 1 M sodium is the identity, and the sodium-only line has the coefficients of the paper', () => {
+  // with no Mg the model is 1/Tm = 1/Tm(1 M) + (4.29 fGC - 3.95)e-5 ln[Na] + 9.40e-6 ln^2[Na]; check one value by hand
+  const seq = 'GCGCGCATATATGCGCGC', fGC = 12 / 18;
+  const c = { saltModel: 'owczarzy', mono_mM: 1000, mg_mM: 0, dntp_mM: 0, primer_nM: 500 };
+  const ref = thermo.tm(seq, Object.assign({}, c, { saltModel: 'sl98-mono-only' }));
+  const at1M = thermo.tm(seq, c).tm;
+  assert.ok(Math.abs(at1M - ref.tm) < 0.05, 'at 1 M the correction is nothing (the two models share the 1 M Tm): ' + at1M + ' vs ' + ref.tm);
+  const lowNa = thermo.tm(seq, Object.assign({}, c, { mono_mM: 100 })).tm + 273.15;
+  const lnN = Math.log(0.1), expected = 1 / (1 / (at1M + 273.15) + (4.29 * fGC - 3.95) * 1e-5 * lnN + 9.40e-6 * lnN * lnN) - 273.15;
+  assert.ok(Math.abs(lowNa - 273.15 - expected) < 1e-6, (lowNa - 273.15) + ' vs ' + expected);
+});
+
+test('Owczarzy 2008 magnesium equation: the corrected coefficients reproduce a hand calculation in the Mg-dominated range', () => {
+  const seq = 'ATGCGTACCTGAAGCTTACG', n = seq.length, fGC = (seq.match(/[GC]/g) || []).length / n;
+  const cond = { saltModel: 'owczarzy', mono_mM: 0, tris_mM: 0, mg_mM: 2, dntp_mM: 0, primer_nM: 500, freeMg: 'subtract' };
+  const got = thermo.tm(seq, cond).tm + 273.15;
+  const oneM = thermo.tm(seq, Object.assign({}, cond, { mono_mM: 1000, mg_mM: 0 })).tm + 273.15;
+  const lnMg = Math.log(0.002);
+  const corr = 3.92e-5 + (-9.11e-6) * lnMg + fGC * (6.26e-5 + 1.42e-5 * lnMg) + (1 / (2 * (n - 1))) * (-4.82e-4 + 5.25e-4 * lnMg + 8.31e-5 * lnMg * lnMg);
+  const expected = 1 / (1 / oneM + corr);
+  assert.ok(Math.abs(got - expected) < 1e-6, got + ' vs ' + expected);
 });
 
 test('equilibrium free-Mg option sits between the subtraction rule and no dNTP binding', () => {
@@ -165,4 +190,13 @@ test('annealing guidance is advice from the preset rule, and says so', () => {
   assert.deepStrictEqual(p.range, [68, 70]);                                            // Tm + 3 capped at 70
   assert.ok(Number.isNaN(thermo.annealing([a], REF).suggestion));
   assert.strictEqual(thermo.annealing([{ tm: NaN }], null).text, '');
+});
+
+test('additive coefficients and the Mg-dNTP constant lie inside the published ranges they were checked against (2026-11-18)', () => {
+  const A = thermo.ADDITIVE_DEFAULTS, R = thermo.ADDITIVE_RANGES;
+  // DMSO: -0.5 to -0.75 C per 1 % (von Ahsen 2001 and the studies it lists); formamide: 2.4 to 2.9 C per mol (Blake & Delcourt 1996) = 0.60 to 0.73 C per 1 % v/v
+  for (const k of ['dmso', 'formamide']) { assert.ok(A[k] >= R[k].lo && A[k] <= R[k].hi, k); assert.strictEqual(R[k].status, 'VERIFIED-RANGE'); }
+  const perPct = 1.1334 / 45.041 * 1000 / 100;   // mol/L of formamide in 1 % v/v
+  assert.ok(Math.abs(2.4 * perPct - 0.60) < 0.01 && Math.abs(2.9 * perPct - 0.73) < 0.01);
+  assert.ok(thermo.MG_DNTP_K >= thermo.MG_DNTP_K_CHECK.lo && thermo.MG_DNTP_K <= thermo.MG_DNTP_K_CHECK.hi);
 });

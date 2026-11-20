@@ -8,7 +8,7 @@
 //   cellstats.aggregate(items, opts) -> { n, mean, sd, sem, total, counts, excluded, stale, ... }   mean of the counts of several pictures
 //   cellstats.concentrationOfMean(aggregate, { squares, ... }) -> same as concentration, for the mean count of the pictures
 //
-// The interval is the one of Garwood (1951), "Fiducial limits for the Poisson distribution", Biometrika 38:437-442: the lower limit is the mean for which a count
+// The interval is the one of Garwood (1936), "Fiducial limits for the Poisson distribution", Biometrika 28:437-442 (year and volume corrected 2026-11-18 from the Crossref record; an earlier note said 1951 and 38): the lower limit is the mean for which a count
 // of k or more has probability alpha/2, the upper limit the mean for which a count of k or fewer has probability alpha/2. It is found here by solving those tail
 // equations (regularised incomplete gamma, bisection), not by a normal approximation, and is exact for a true Poisson count (conservative, as such intervals are).
 // It covers the randomness of counting cells only: dilution, pipetting, mixing and the person counting are not in it.
@@ -61,8 +61,9 @@
 
   /* ---- counting chambers ---- */
   // Square side and depth in millimetres; a square of side s and depth d holds s x s x d cubic millimetres = that many microlitres.
-  // Boundary rule: the usual convention for a ruled square. Read it against the maker's sheet for your chamber (UNVERIFIED here).
-  const RULE = 'Count cells inside the square and those touching its top and left lines; leave out those touching its bottom and right lines, so no cell is counted twice between neighbouring squares.';
+  // Boundary rule, set by the owner of this program (2026-11-18): a cell on a line of the square is counted when more than a quarter of it
+  // (25 percent) lies inside the square, and left out otherwise. This is the owner's own convention, not the common top-and-left one.
+  const RULE = 'Count a cell if more than 25% of it lies inside the square (cells on a line included); leave out a cell with 25% or less inside.';
   C.chambers = [
     { id: 'neubauer', label: 'Neubauer, large square (1 mm × 1 mm × 0.1 mm)', sideMm: 1, depthMm: 0.1, rule: RULE },
     { id: 'neubauer-s', label: 'Neubauer, small square (0.25 mm × 0.25 mm × 0.1 mm; 16 make a large one)', sideMm: 0.25, depthMm: 0.1, rule: RULE },
@@ -140,15 +141,24 @@
   };
 
   /* ---- Wave 2 slice C (B13): viability, colony counting, confluence, size distribution ---- */
-  // Where each method comes from; the interface prints these under the result. An entry marked UNVERIFIED was written from memory and is not a rule.
+  // Where each method comes from; the interface prints these under the result. Checked 2026-11-18 (how is stated per entry); nothing here is written from memory now.
   C.METHODS = {
+    // Wilson: citation confirmed in Crossref (doi 10.1080/01621459.1927.10502953); the formula in C.wilson matches the upper and lower limits printed in the NIST/SEMATECH e-Handbook of Statistical Methods, section 7.2.4.1 (https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm, read 2026-11-18).
     wilson: 'Wilson EB (1927) Probable inference, the law of succession, and statistical inference. J Am Stat Assoc 22:209-212 (score interval for a proportion).',
-    garwood: 'Garwood F (1951) Fiducial limits for the Poisson distribution. Biometrika 38:437-442 (exact interval for a count).',
-    trypan: 'Trypan blue exclusion: cells with an intact membrane stay unstained and are counted live; stained cells are counted dead. Viability is live over live plus dead.',
-    cfu: 'Colony-forming units per mL: colonies counted, divided by the volume plated, times the dilution factor of the plated dilution. UNVERIFIED as a general rule: the countable range below is a convention quoted from memory.',
+    // Garwood: citation confirmed in Crossref (doi 10.1093/biomet/28.3-4.437); the equal-tail form is as described in Zielinski W, The shortest confidence interval for Poisson mean, arXiv:2104.05620 (read 2026-11-18). Garwood's own paper was not read.
+    garwood: 'Garwood F (1936) Fiducial limits for the Poisson distribution. Biometrika 28:437-442 (exact interval for a count).',
+    // trypan: staining wording checked against the STEMCELL Technologies hemocytometer protocol PR00001 v1.0.0 (https://www.stemcell.com/how-to-count-cells-with-a-hemocytometer.html, read 2026-11-18); the same protocol mixes an equal volume of 0.4% trypan blue with the sample (dilution factor 2) and counts the unstained cells as viable. Viability as live over live plus dead is the definition, not stated as a formula there.
+    trypan: 'Trypan blue exclusion: cells with an intact membrane stay unstained and are counted live; stained cells (membrane compromised) are counted dead. Viability is live over live plus dead.',
+    // chamber formula: cells per mL = average count per square x dilution factor x 10^4 for a large square (1 mm x 1 mm x 0.1 mm = 10^-4 mL) is the STEMCELL protocol's equation (same URL); C.concentration generalises it by the square volume.
+    // cfu: FDA Bacteriological Analytical Manual chapter 3 (January 2026 edition, PDF read in full, https://www.fda.gov/food/laboratory-methods-food/bam-chapter-3-aerobic-plate-count): counts are taken as Poisson, concentration of a plate is its colony count divided by the volume of original sample it received (dilution ratio times inoculum), and plates are pooled weighted by volume, which equals total colonies over total volume when no plate is too numerous. Checked 2026-11-18.
+    cfu: 'Colony-forming units per mL: colonies counted, divided by the volume plated, times the dilution factor of the plated dilution (FDA Bacteriological Analytical Manual, chapter 3, January 2026). The countable range is a convention that differs between bodies: 30 to 300 per plate (USDA, AOAC, used here), 25 to 250 (APHA) or 15 to 300 (ISO), as listed in that chapter.',
     confluence: 'Confluence here is the share of the picture covered by the objects found; it is not a segmentation of a cell layer.'
   };
-  C.COUNTABLE_RANGE = { lo: 30, hi: 300, status: 'UNVERIFIED' };
+  // Checked 2026-11-18 in FDA BAM chapter 3 (January 2026 edition, https://www.fda.gov/media/191248/download): "Colony counting range (per plate) using pour plate
+  // method is 30-300 by USDA (14) and AOAC (3). 25-250 by APHA (1) and APHA (2) and 15-300 by ISO (11)"; the BAM itself adopted 15-300 in March 2025. So 30 to 300 is a
+  // real published convention but not the only one; the program uses it as its default and `others` lists the rest. ISO 7218 itself was not read.
+  C.COUNTABLE_RANGE = { lo: 30, hi: 300, status: 'VERIFIED', source: 'FDA BAM chapter 3 (January 2026): 30-300 per plate is the USDA and AOAC convention', checked: '2026-11-18',
+    others: [{ lo: 25, hi: 250, by: 'APHA' }, { lo: 15, hi: 300, by: 'ISO (also adopted by the BAM since March 2025)' }] };
 
   // Wilson score interval for k of n (z from the two-sided level; the normal quantile is found by bisection on erf, so no table is used)
   function normalQuantile(p) {

@@ -1,5 +1,5 @@
 // B11: exact Poisson interval, chamber rules, required fields, dispersion. Spec W1-06 R-B11.1 to R-B11.6.
-// Method: Garwood (1951), Biometrika 38:437-442 (exact limits from the Poisson tail equations).
+// Method: Garwood (1936), Biometrika 28:437-442 (exact limits from the Poisson tail equations).
 const test = require('node:test');
 const assert = require('node:assert');
 const S = require('../app/js/core/cellstats.js');
@@ -58,7 +58,7 @@ test('R-B11.4 chambers carry their dimensions and the boundary rule; a square ho
   assert.ok(Math.abs(S.squareVolumeUl(1, 0.1) - 0.1) < 1e-15);
   assert.ok(Math.abs(S.squareVolumeUl(0.25, 0.1) - 0.00625) < 1e-15);
   assert.ok(Math.abs(S.squareVolumeUl(1, 0.2) - 0.2) < 1e-15);
-  S.chambers.forEach(c => assert.match(c.rule, /top and left.*bottom and right/));
+  S.chambers.forEach(c => assert.match(c.rule, /more than 25% of it lies inside the square/));
 });
 
 test('R-B11.3 100 cells in one large square at dilution 1 is 1.0e6 per mL; dilution and squares scale it', () => {

@@ -27,7 +27,7 @@ test('synonymous: GCC to GCT is still Ala (p.Ala2=)', () => {
 test('missense: GCC to GTC is Val (p.Ala2Val)', () => {
   const e = ef(6, 'C', 'T');
   assert.deepStrictEqual([e.consequence, e.refAa, e.altAa, e.hgvs, e.so], ['missense_variant', 'A', 'V', 'p.Ala2Val', 'SO:0001583']);
-  assert.strictEqual(V.SO_STATUS, 'UNVERIFIED');
+  assert.match(V.SO_STATUS, /^verified 2026-11-18/);
 });
 test('stop gained: TGG to TGA at the third base of codon 4 (p.Trp4Ter)', () => {
   const e = ef(13, 'G', 'A');

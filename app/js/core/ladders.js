@@ -2,8 +2,8 @@
 //
 // A ladder is { id, name, unit: 'bp' | 'kDa', sizes: [largest first], verified: boolean, source: string | null, note? }.
 // RULE: no size in this program is presented as checked against a maker's sheet unless the entry says where it was checked. `verified: true` needs a
-// non-empty `source`; the test suite fails when that is broken. Every list that ships is `verified: false`: the lists below were typed in earlier from the makers'
-// printed sheets and have not been re-checked here (no network, no sheets). Typed-in lists are marked `entered by the user`.
+// non-empty `source`; the test suite fails when that is broken. A built-in list is verified only when its gel.js / gel-image.js entry carries a `source` naming the sheet it was
+// compared with and the date; the others were typed in earlier from the makers' printed sheets and have not been re-checked. Typed-in lists are marked `entered by the user`.
 //
 //   ladders.library()                          the built-in lists, all UNVERIFIED unless a source is recorded
 //   ladders.fromUser(name, text, unit)         { ladder } or { error }
@@ -39,8 +39,8 @@
 
   L.library = function () {
     const out = [];
-    if (gel && gel.LADDERS) for (const l of gel.LADDERS) out.push({ id: l.id, name: l.name, unit: 'bp', sizes: l.bands.slice().sort((a, b) => b - a), verified: false, source: null, note: UNVERIFIED_NOTE });
-    if (gi && gi.PROTEIN_LADDERS) for (const l of gi.PROTEIN_LADDERS) out.push({ id: l.id, name: l.name, unit: 'kDa', sizes: l.sizes.slice().sort((a, b) => b - a), verified: false, source: null, note: UNVERIFIED_NOTE });
+    if (gel && gel.LADDERS) for (const l of gel.LADDERS) out.push({ id: l.id, name: l.name, unit: 'bp', sizes: l.bands.slice().sort((a, b) => b - a), verified: !!l.source, source: l.source || null, note: l.source ? 'Checked against the maker\'s sheet: ' + l.source : UNVERIFIED_NOTE });
+    if (gi && gi.PROTEIN_LADDERS) for (const l of gi.PROTEIN_LADDERS) out.push({ id: l.id, name: l.name, unit: 'kDa', sizes: l.sizes.slice().sort((a, b) => b - a), verified: !!l.source, source: l.source || null, note: l.source ? 'Checked against the maker\'s sheet: ' + l.source : UNVERIFIED_NOTE });
     return out;
   };
 

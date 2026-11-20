@@ -32,11 +32,11 @@
     moment: 'Eisenberg D, Weiss RM, Terwilliger TC (1982) Nature 299:371-374'
   };
   // Scales for the moment and wheel. Kyte-Doolittle is the table already in the program. The Eisenberg consensus scale
-  // (Eisenberg D, Schwarz E, Komaromy M, Wall R (1984) J Mol Biol 179:125-142, normalised values) was written from memory and is UNVERIFIED.
+  // (Eisenberg D, Schwarz E, Komaromy M, Wall R (1984) J Mol Biol 179:125-142, normalised values) was compared value by value with the Swiss Institute of Bioinformatics ProtScale table on 2026-11-18 (all 20 match); the paper itself was not read.
   const SCALES = {
     kd: { name: 'Kyte-Doolittle', status: 'verified', source: SOURCES.hydropathy, values: D.kd },
     eisenberg: {
-      name: 'Eisenberg consensus', status: 'UNVERIFIED', source: 'Eisenberg D, Schwarz E, Komaromy M, Wall R (1984) J Mol Biol 179:125-142; values not checked against the paper',
+      name: 'Eisenberg consensus', status: 'verified', checkedOn: '2026-11-18', source: 'Eisenberg D, Schwarz E, Komaromy M, Wall R (1984) J Mol Biol 179:125-142; values compared with the Swiss Institute of Bioinformatics ProtScale table "Normalized consensus hydrophobicity scale" (page web protscale, pscale file Hphob.Eisenberg), all 20 equal, checked 2026-11-18; the paper itself was not read',
       values: { A: 0.62, R: -2.53, N: -0.78, D: -0.9, C: 0.29, Q: -0.85, E: -0.74, G: 0.48, H: -0.4, I: 1.38, L: 1.06, K: -1.5, M: 0.64, F: 1.19, P: 0.12, S: -0.18, T: -0.05, W: 0.81, Y: 0.26, V: 1.08 }
     }
   };

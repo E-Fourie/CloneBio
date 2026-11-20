@@ -10,9 +10,12 @@
 // (1969) J Biol Chem 244:4406-4412; Laemmli UK (1970) Nature 227:680-685 for the gel system).
 // The estimate is the mass of the chain with its modifications (computed from composition, see proteolysis.js). It is NOT a prediction of
 // where the band will run: it is the mass the band would show if SDS bound evenly. The flags name the known reasons a band runs apart from that mass.
-// Flag thresholds are CloneBio's own rules of thumb, not published constants, and are shown with each flag; they are UNVERIFIED as thresholds.
+// Flag thresholds are CloneBio's own setting, no source exists for them (UNVERIFIED as thresholds): they are shown with each flag. Checked 2026-11-18 for a
+// published equivalent and none matches. Guan et al. 2015 (PMC4550835, read) give only a fitted line for acidic proteins, y = 276.5x - 31.33 (extra apparent mass in Da per residue,
+// x = percent acidic residues, valid for 11.4 to 51.1 percent, fitted on fragments of one zebrafish protein), not a cut-off; the program's 25 percent lies inside that range but is not taken from it.
+// No published figure was found for the basic, proline, 19-residue hydropathy window or 10 kDa limits.
 // The qualitative effects are described in: Rath A et al. (2009) Proc Natl Acad Sci USA 106:1760-1765 (membrane proteins bind extra SDS and run
-// faster); Guan Y et al. (2015) Sci Rep 5:13370 (acidic proteins run slower than their mass).
+// faster); Guan Y et al. (2015) Sci Rep 5:13370, doi 10.1038/srep13370 (acidic proteins run slower than their mass). Both citations confirmed in Crossref/Europe PMC 2026-11-18; Guan was also read.
 (function (root, factory) {
   const P = (typeof module === 'object' && module.exports) ? require('./protein.js') : root.CloneBio.protein;
   const L = (typeof module === 'object' && module.exports) ? require('./proteolysis.js') : root.CloneBio.proteolysis;

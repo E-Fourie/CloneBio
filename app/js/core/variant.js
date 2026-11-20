@@ -11,8 +11,8 @@
 // empty for a pure insertion or deletion; a VCF-style anchor base is trimmed first). The coding sequence is read through gencode.js
 // (joins, strands, codon_start, transl_table), the change is made on the coding sequence, and the old and new proteins are compared.
 //
-// Consequence names (the Sequence Ontology terms; the identifiers below were written from memory and are marked UNVERIFIED in `SO_STATUS`,
-// the names are the ones in use):
+// Consequence names (the Sequence Ontology terms; each identifier below was compared with the `so-simple.obo` release dated 2026-08-07 of the
+// Sequence Ontology project on 2026-11-18, term id against term name, and all nine match; `SO_STATUS` says so):
 //   synonymous_variant, missense_variant, stop_gained, stop_lost, start_lost, frameshift_variant, inframe_insertion, inframe_deletion,
 //   inframe_indel (a replacement of a different length that keeps the frame).
 // Order of precedence for one change: start_lost, frameshift_variant, stop_gained, stop_lost, then the others. Where a change cannot be
@@ -31,7 +31,7 @@
     synonymous_variant: 'SO:0001819', missense_variant: 'SO:0001583', stop_gained: 'SO:0001587', stop_lost: 'SO:0001578', start_lost: 'SO:0002012',
     frameshift_variant: 'SO:0001589', inframe_insertion: 'SO:0001821', inframe_deletion: 'SO:0001822', inframe_indel: 'SO:0001820'
   };
-  const SO_STATUS = 'UNVERIFIED';
+  const SO_STATUS = 'verified 2026-11-18 against so-simple.obo (data-version 2026-08-07)';
 
   const aa3 = (/** @type {string} */ a) => (a === '*' ? 'Ter' : dna.AA3[a] || a);
 

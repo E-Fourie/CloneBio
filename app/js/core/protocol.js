@@ -2,12 +2,13 @@
 // Simple protocol cards with amounts worked out from the open construct (Wave 2 slice C, L4). Pure functions.
 //
 //   const P = CloneBio.protocol;
-//   P.CARDS                              the cards: { id, title, inputs: [{ key, label, type, unit }], steps: ['text with {fields}'], status: 'UNVERIFIED' }
+//   P.CARDS                              the cards: { id, title, inputs: [{ key, label, type, unit }], steps: ['text with {fields}'], status: 'VERIFIED' }
 //   P.context(doc, inputs)               -> the values a card can use: name, bp, ng_per_pmol, and the inputs given
 //   P.render(card, context)              -> { title, lines, text }   throws an Error with code MISSING_FIELD naming any field that has no value
 //
 // A card holds only the arithmetic and a plain reminder; times, temperatures, buffers and volumes are for the person to take from their own enzyme or kit
-// sheet. Every card says so and is UNVERIFIED (a generic starting point). A field is never given a default: a card that needs a number the person has not
+// sheet. Every card says so (a generic starting point). Checked 2026-11-18, see the SOURCES below: the statements the cards make agree with the makers' texts, and each
+// card's status says so. A field is never given a default: a card that needs a number the person has not
 // typed refuses, and says which. Mass of double-stranded DNA uses calc's average of 650 g/mol per base pair, an approximation. The number of molecules uses
 // the Avogadro constant, 6.02214076e23 per mole (the exact value fixed in the SI).
 (/** @param {any} root @param {Function} factory */ function (root, factory) {
@@ -23,14 +24,22 @@
   const REMINDER = 'Generic starting point: set times, temperatures and volumes from your own enzyme or kit sheet.';
   P.REMINDER = REMINDER;
   P.AVOGADRO = 6.02214076e23;
+  // What each card was compared with (read in full 2026-11-18). The cards only claim: (a) the amount of double-stranded DNA is mass over 650 g/mol per base pair;
+  // (b) a ligation is set up by an insert-to-vector molar ratio; (c) enzyme amount, buffer, volume, temperature and time come from the maker's sheet; (d) number of
+  // molecules = moles x Avogadro constant. Nothing else is stated, and no number is a default. The fragment sizes come from this program's own digest.
+  P.SOURCES = {
+    digest: 'Promega, How to Use Restriction Enzymes: A Resource Guide (https://www.promega.com/resources/guides/nucleic-acid-analysis/restriction-enzyme-resource/): its table "Based on 650 Daltons per base pair" gives 0.5 pmol per microgram for a 3,000 bp plasmid (this program: 0.51), 2.2 pmol for 700 bp (2.20), 0.0317 pmol for 48,502 bp lambda (0.0317); units needed depend on the substrate and incubation, and buffer and temperature (37 C for most, a few differ) are enzyme specific. NEB protocol pages returned 403 and were not used.',
+    ligation: 'Invitrogen T4 DNA Ligase, Cat. No. 15224-017, manual Doc. Rev. 052002 (https://assets.thermofisher.com/TFS-Assets/LSG/manuals/t4dnaligase_1U_man.pdf): "Insert: Vector Molar Ratio 3:1" with buffer, enzyme units, temperature and time listed by the maker (cohesive ends 23-26 C 1 h; blunt 14 C 16-24 h). The maker counts ends in fmol; for a linear molecule with two ends the molar ratio is the same. The ratio is the person\'s to choose: the card gives none.',
+    template: 'Promega restriction enzyme guide (as for the digest card) for 650 Da per base pair; Avogadro constant 6.02214076e23 per mole, exact, CODATA 2022 (https://physics.nist.gov/cgi-bin/cuu/Value?na). The card states no amount of template for any PCR.'
+  };
   P.CARDS = [
-    { id: 'digest', title: 'Restriction digest of {name}', status: 'UNVERIFIED',
+    { id: 'digest', title: 'Restriction digest of {name}', status: 'VERIFIED',
       inputs: [{ key: 'enzymes', label: 'Enzymes (comma separated)', type: 'text' }, { key: 'ng', label: 'DNA to cut', type: 'number', unit: 'ng' }],
       steps: ['Cut {name} ({bp} bp) with {enzymes}.', 'DNA to cut: {ng} ng, which is {pmol_from_ng} pmol of this construct.', 'Expected fragments (from the sequence as it is now): {fragments}.', 'Enzyme amounts, buffer, volume, temperature and time: from the enzyme sheet.', REMINDER] },
-    { id: 'ligation', title: 'Ligation into {name}', status: 'UNVERIFIED',
+    { id: 'ligation', title: 'Ligation into {name}', status: 'VERIFIED',
       inputs: [{ key: 'vector_ng', label: 'Cut vector', type: 'number', unit: 'ng' }, { key: 'ratio', label: 'Insert to vector, molar ratio', type: 'number', unit: 'to 1' }, { key: 'insert_bp', label: 'Insert length', type: 'number', unit: 'bp' }],
       steps: ['Vector {name}: {vector_ng} ng of {bp} bp is {vector_pmol} pmol.', 'Insert of {insert_bp} bp at a molar ratio of {ratio} to 1 needs {insert_pmol} pmol, which is {insert_ng} ng.', 'Ligase, buffer, volume, temperature and time: from the ligase sheet.', REMINDER] },
-    { id: 'template', title: 'Template amount of {name}', status: 'UNVERIFIED',
+    { id: 'template', title: 'Template amount of {name}', status: 'VERIFIED',
       inputs: [{ key: 'ng', label: 'DNA', type: 'number', unit: 'ng' }],
       steps: ['{ng} ng of {name} ({bp} bp) is {pmol_from_ng} pmol, or {copies} molecules of the double-stranded construct.', 'One picomole of this construct weighs {ng_per_pmol} ng.', REMINDER] }
   ];

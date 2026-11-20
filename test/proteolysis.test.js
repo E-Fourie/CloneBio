@@ -14,8 +14,9 @@ const fx = n => fs.readFileSync(path.join(__dirname, 'fixtures', 'protein-import
 // ── masses ──
 test('P4 element masses are cited, and the residue formulae reproduce the residue table the program already holds', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'data', 'mass-data.js'), 'utf8');
-  assert.match(src, /Audi.*2003.*Nucl Phys A 729/); assert.match(src, /Wieser.*2006.*Pure Appl Chem 78/); assert.match(src, /Mohr.*2016.*Rev Mod Phys 88/);
-  assert.match(src, /STATUS:.*not been compared/s, 'the data file says its numbers are not checked against the printed tables');
+  assert.match(src, /NIST/); assert.match(src, /Wieser.*2006.*Pure Appl Chem 78/); assert.match(src, /CODATA/);
+  assert.match(src, /STATUS \(checked 2026-11-18\)/, 'the data file records when and against what it was compared');
+  assert.ok(!/have not been compared/.test(src), 'the old unverified claim is gone');
   for (const a of Object.keys(M.residues)) {
     near(L.mass(M.residues[a], 'mono') + L.mass(M.water, 'mono'), D.mono[a], 1e-4, a + ' monoisotopic');
     near(L.mass(M.residues[a], 'average') + L.mass(M.water, 'average'), D.average[a], 0.01, a + ' average');
@@ -27,20 +28,20 @@ test('P4 intact mass of triglycine: C6H11N3O4 = 72 + 11 x 1.00782503 + 3 x 14.00
   assert.strictEqual(r.formulaText, 'C6H11N3O4');
   near(r.mono, 189.074956, 1e-6);
   near(r.average, 6 * 12.0107 + 11 * 1.00794 + 3 * 14.0067 + 4 * 15.9994, 1e-9);
-  near(r.ions[0].mz, 189.074956 + 1.00727646688, 1e-6);
-  near(r.ions[1].mz, (189.074956 + 2 * 1.00727646688) / 2, 1e-6);
+  near(r.ions[0].mz, 189.074956 + 1.007276466579, 1e-6);
+  near(r.ions[1].mz, (189.074956 + 2 * 1.007276466579) / 2, 1e-6);
 });
 
 test('P4 modifications: phosphorylation adds HPO3 = 79.966331; two on one serine is warned; a disulfide takes off two hydrogens (2.015650)', () => {
   const a = L.intactMass('GGS'), b = L.intactMass('GGS', {}), p = L.intactMass('GGS', { mods: [{ id: 'phospho' }] });
-  near(p.mono - a.mono, 1.00782503207 + 30.97376163 + 3 * 15.99491461956, 1e-9);
+  near(p.mono - a.mono, 1.00782503223 + 30.97376199842 + 3 * 15.99491461957, 1e-9);
   near(p.mono - a.mono, 79.966331, 1e-5);
   assert.ok(L.intactMass('GGS', { mods: [{ id: 'phospho', count: 2 }] }).warnings.some(w => /only 1 eligible/.test(w)));
   const ox = L.intactMass('ACCA', { disulfides: 1 }), red = L.intactMass('ACCA');
-  near(red.mono - ox.mono, 2 * 1.00782503207, 1e-9);
+  near(red.mono - ox.mono, 2 * 1.00782503223, 1e-9);
   assert.ok(L.intactMass('ACAA', { disulfides: 1 }).warnings.some(w => /need 2 Cys/.test(w)));
   const am = L.intactMass('GGG', { cTermAmide: true });
-  near(L.intactMass('GGG').mono - am.mono, 15.99491461956 - 14.0030740048 - 1.00782503207, 1e-9);   // O replaced by NH: 0.984016
+  near(L.intactMass('GGG').mono - am.mono, 15.99491461957 - 14.00307400443 - 1.00782503223, 1e-9);   // O replaced by NH: 0.984016
   assert.ok(L.intactMass('AAK', { mods: [{ id: 'nope' }] }).warnings[0].includes('Unknown modification'));
   assert.ok(L.modifications().length >= 15);
 });
@@ -64,8 +65,8 @@ test('P4 digest of AAKAARPAAK with trypsin: peptides AAK and AARPAAK; AAK is C12
   assert.deepStrictEqual(d.map(x => x.seq), ['AAK', 'AARPAAK']);
   assert.strictEqual(d[0].formula, 'C12H24N4O4');
   near(d[0].mono, 288.179755, 1e-6);
-  near(d[0].mz[1], 288.179755 + 1.00727646688, 1e-6);
-  near(d[0].mz[2], (288.179755 + 2 * 1.00727646688) / 2, 1e-6);
+  near(d[0].mz[1], 288.179755 + 1.007276466579, 1e-6);
+  near(d[0].mz[2], (288.179755 + 2 * 1.007276466579) / 2, 1e-6);
   assert.deepStrictEqual([d[0].from, d[0].to, d[1].from, d[1].to], [0, 3, 3, 10]);
   const m1 = L.digest('AAKAARPAAK', 'trypsin', { missed: 1 });
   assert.deepStrictEqual(m1.map(x => x.seq), ['AAK', 'AAKAARPAAK', 'AARPAAK']);
@@ -76,7 +77,7 @@ test('P4 digest of AAKAARPAAK with trypsin: peptides AAK and AARPAAK; AAK is C12
 
 test('P4 the pieces of a complete digest add up to the whole: masses sum to the protein plus one water per cut', () => {
   const seq = 'MKWVTFISLLFLFSSAYSRGVFRRDTHKSEIAHRFKDLGEEHFK';
-  const parts = L.digest(seq, 'trypsin'), whole = L.intactMass(seq).mono, water = 2 * 1.00782503207 + 15.99491461956;
+  const parts = L.digest(seq, 'trypsin'), whole = L.intactMass(seq).mono, water = 2 * 1.00782503223 + 15.99491461957;
   assert.strictEqual(parts.map(p => p.seq).join(''), seq);
   near(parts.reduce((t, p) => t + p.mono, 0), whole + (parts.length - 1) * water, 1e-6);
 });
@@ -101,18 +102,66 @@ test('P4 the other site rules cut where they say', () => {
   assert.deepStrictEqual(cut('AAFAAYPAAW', 'chymo-high'), [2, 8].slice(0, 1).concat([]), 'F cuts, Y before P is blocked; the final W has nothing after it');
   assert.deepStrictEqual(cut('AAEAAEP', 'gluc'), [2]);
   assert.deepStrictEqual(cut('AAKPAK', 'lysc'), [2]);
-  assert.deepStrictEqual(cut('AARPAR', 'argc'), []);
+  assert.deepStrictEqual(cut('AARPAR', 'argc'), [2], 'Arg-C cuts before Pro too (PeptideCutter table: P1 R, no P1\' condition)');
   assert.deepStrictEqual(cut('AAEAADA', 'gluc-phos'), [2, 5]);
 });
 
-test('P4 every protease rule names a source and a status; none is marked verified without a check date', () => {
+test('P4 every protease rule names a source and a status; none is marked verified without a source and a check date', () => {
   const list = L.proteases();
   assert.ok(list.length >= 12);
   for (const p of list) {
     assert.ok(p.source && p.rule, p.id);
     assert.ok(['verified', 'UNVERIFIED'].includes(p.status), p.id);
-    if (p.status === 'verified') assert.match(p.checkedOn || '', /^\d{4}-\d{2}-\d{2}$/, p.id + ' marked verified without a check date');
+    if (p.status === 'verified') {
+      assert.match(p.checkedOn || '', /^\d{4}-\d{2}-\d{2}$/, p.id + ' marked verified without a check date');
+      assert.match(p.source, /https?:\/\/|SIB web server/, p.id + ' marked verified without a locatable source');
+    } else assert.match(p.source, /NOT VERIFIED/, p.id + ' unverified rules say why');
   }
+  // what was checked on 2026-11-18, and what could not be
+  assert.deepStrictEqual(list.filter(p => p.status === 'UNVERIFIED').map(p => p.id).sort(), ['gluc-phos', 'prescission']);
+  assert.strictEqual(list.filter(p => p.status === 'verified').length, list.length - 2);
+});
+
+test('P4 rules follow the PeptideCutter table: trypsin exceptions, chymotrypsin W/M/H exceptions, enterokinase before Pro', () => {
+  const cut = (s, id) => L.sites(s, id).filter(x => !x.blocked).map(x => x.after);
+  assert.deepStrictEqual(cut('AAWKPAA', 'trypsin'), [3], 'W-K-P still cuts');
+  assert.deepStrictEqual(cut('AAMRPAA', 'trypsin'), [3], 'M-R-P still cuts');
+  assert.deepStrictEqual(cut('AAAKPAA', 'trypsin'), [], 'K-P does not');
+  for (const x of ['AACKDAA', 'AADKDAA', 'AACKHAA', 'AACKYAA']) assert.deepStrictEqual(cut(x, 'trypsin'), [], x);
+  assert.deepStrictEqual(cut('AACRKAA', 'trypsin'), [4], 'C-R-K blocks the Arg cut; the Lys after it still cuts');
+  assert.deepStrictEqual(cut('AARRHAA', 'trypsin'), [2], 'R-R-H blocks the second Arg; the first still cuts');
+  assert.deepStrictEqual(cut('AARRRAA', 'trypsin'), [2, 4], 'R-R-R blocks the middle Arg only');
+  assert.deepStrictEqual(cut('AAWMAA', 'chymo-high'), [], 'Trp before Met is not cut');
+  assert.deepStrictEqual(cut('AAWAA', 'chymo-high'), [2]);
+  assert.deepStrictEqual(cut('AAMYAA', 'chymo-low'), [3], 'Met before Tyr is not cut (only the Tyr after it is)');
+  assert.deepStrictEqual(cut('AAHAA', 'chymo-low'), [2], 'His is a low-specificity site');
+  for (const x of ['AAHDAA', 'AAHMAA', 'AAHWAA']) assert.ok(!cut(x, 'chymo-low').includes(2), x + ': no cut after His');
+  assert.deepStrictEqual(cut('AADDDDKPAA', 'enterokinase'), [6], 'X is any residue, Pro included');
+});
+
+// SIB FindMod "Mass values used" (page findmod/findmod_masses.html on the SIB web server), read 2026-11-18: residue masses (mono, average)
+// and modification changes (mono, average) to the digits it prints. Hand-copied from the page text.
+test('P4 residue and modification masses agree with the SIB FindMod table (read 2026-11-18)', () => {
+  const R = { A: [71.03711, 71.0788], R: [156.10111, 156.1875], N: [114.04293, 114.1038], D: [115.02694, 115.0886], C: [103.00919, 103.1388], E: [129.04259, 129.1155], Q: [128.05858, 128.1307], G: [57.02146, 57.0519], H: [137.05891, 137.1411], I: [113.08406, 113.1594], L: [113.08406, 113.1594], K: [128.09496, 128.1741], M: [131.04049, 131.1926], F: [147.06841, 147.1766], P: [97.05276, 97.1167], S: [87.03203, 87.0782], T: [101.04768, 101.1051], W: [186.07931, 186.2132], Y: [163.06333, 163.1760], V: [99.06841, 99.1326] };
+  for (const [a, [mono, avg]] of Object.entries(R)) { near(L.mass(M.residues[a], 'mono'), mono, 6e-6, a + ' mono'); near(L.mass(M.residues[a], 'average'), avg, 5e-3, a + ' average (FindMod uses an older carbon weight, 12.011; differences are under 0.002)'); }
+  const MOD = { acetyl: [42.0106, 42.0373], amidation: [-0.9840, -0.9847], deamidation: [0.9840, 0.9847], dimethyl: [28.0314, 28.0538], formyl: [27.9949, 28.0104], hydroxyl: [15.9949, 15.9994], methyl: [14.0157, 14.0269], myristoyl: [210.1984, 210.3598], palmitoyl: [238.2297, 238.4136], phospho: [79.9663, 79.9799], 'pyroglu-e': [-18.010565, -18.02], 'pyroglu-q': [-17.026549, -17.03], sulfo: [79.9568, 80.0642], trimethyl: [42.0471, 42.0807], farnesyl: [204.1878, 204.3556], gg: [114.042927, 114.1026], nitro: [44.985078, 44.9976] };
+  for (const [id, [mono, avg]] of Object.entries(MOD)) { const d = M.modifications.find(m => m.id === id).delta; near(L.mass(d, 'mono'), mono, 2e-4, id + ' mono (the printed 4 decimals; FindMod dimethylation 28.0314 is 1e-4 above C2H4)'); near(L.mass(d, 'average'), avg, 0.02, id + ' average'); }
+  near(L.mass(M.modifications.find(m => m.id === 'carbamidomethyl').delta, 'mono'), 160.03065 - 103.00919, 6e-5, 'Cys_CAM less Cys');
+  near(L.mass(M.modifications.find(m => m.id === 'oxidation').delta, 'mono'), 147.0354 - 131.04049, 6e-5, 'Met sulfoxide less Met');
+  // homoserine lactone: FindMod gives 100.03985 / 100.09714 for the C-terminal group; ours is residue + change + water, which is that plus one H
+  const hsl = { ...M.residues.M }; for (const [k, v] of Object.entries(M.homoserineLactone)) hsl[k] = (hsl[k] || 0) + v;
+  for (const k of ['H', 'O']) hsl[k] = (hsl[k] || 0) + M.water[k];
+  near(L.mass(hsl, 'mono'), 100.03985 + 1.00783, 6e-5); near(L.mass(hsl, 'average'), 100.09714 + 1.00794, 2e-3);
+});
+
+// NIST Atomic Weights and Isotopic Compositions (read 2026-11-18): relative atomic masses and the standard atomic weight intervals.
+test('P4 element masses agree with NIST (relative atomic masses; average inside the standard-weight interval)', () => {
+  const mono = { H: 1.00782503223, C: 12, N: 14.00307400443, O: 15.99491461957, P: 30.97376199842, S: 31.9720711744 };
+  for (const [k, v] of Object.entries(mono)) near(M.mono[k], v, 1e-10, k);
+  const iv = { H: [1.00784, 1.00811], C: [12.0096, 12.0116], N: [14.00643, 14.00728], O: [15.99903, 15.99977], S: [32.059, 32.076] };
+  for (const [k, [lo, hi]] of Object.entries(iv)) assert.ok(M.average[k] >= lo && M.average[k] <= hi, k + ' average inside NIST interval');
+  near(M.average.P, 30.973761998, 1e-5, 'P');
+  near(M.proton, 1.0072764665789, 1e-11, 'CODATA 2022 proton mass in u');
 });
 
 // ── P7 ──

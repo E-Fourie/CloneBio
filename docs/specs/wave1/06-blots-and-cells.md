@@ -94,10 +94,10 @@ Non-goals. No change to how lanes and bands are found. No automatic choice of "t
 
 ### 3.7 B11 counting statistics
 
-- **R-B11.1 MUST** `cellstats.poissonInterval(k, level)` is the exact (Garwood, 1951) two-sided interval for the mean of a Poisson count, found by solving the Poisson tail equations, not by a normal approximation. `k = 0` gives lower 0 and upper -ln(alpha/2). `k = 1` at 95 per cent gives 0.025318 and 5.5716 (closed forms in the tests). The tail probabilities at the returned limits equal alpha/2 to 1e-9.
+- **R-B11.1 MUST** `cellstats.poissonInterval(k, level)` is the exact (Garwood, 1936) two-sided interval for the mean of a Poisson count, found by solving the Poisson tail equations, not by a normal approximation. `k = 0` gives lower 0 and upper -ln(alpha/2). `k = 1` at 95 per cent gives 0.025318 and 5.5716 (closed forms in the tests). The tail probabilities at the returned limits equal alpha/2 to 1e-9.
 - **R-B11.2 MUST** `cellstats.concentration(input)` requires `count`, `squares`, `dilution` and the chamber's `depthMm`; a chamber with a built-in depth supplies it, a custom chamber must have it entered. Missing or non-positive values give `{ error }` naming the field; a dilution of 1 must be entered, it is never assumed.
 - **R-B11.3 MUST** Concentration is count over (squares times square area times depth) times dilution, in cells per mL, with the interval scaled the same way (the dilution error and pipetting error are not included, and the result says so).
-- **R-B11.4 MUST** Chamber rules (square sizes, depth, boundary rule: cells touching the top and left lines of a square count, those touching the bottom and right lines do not) are data in the module, each stated for the chamber, and `chambers` is the one list the interface reads.
+- **R-B11.4 MUST** Chamber rules (square sizes, depth, boundary rule, as set by the owner on 2026-11-18: a cell on a line counts when more than 25% of it lies inside the square) are data in the module, each stated for the chamber, and `chambers` is the one list the interface reads.
 - **R-B11.5 MUST** `cellstats.dispersion(counts)` takes counts of several squares and returns the index of dispersion (variance over mean), the chi-square statistic with n - 1 degrees of freedom and its upper-tail probability; `overdispersed` is true when that probability is below 0.05 (an option). The chi-square tail is computed by the module (regularised incomplete gamma) and agrees with closed forms for 2 degrees of freedom (e^(-x/2)).
 - **R-B11.6 MUST** The result flags a total count too small to be useful: relative half-width of the interval above 20 per cent (default) is `lowCount`, with a plain sentence.
 
@@ -167,5 +167,5 @@ The one quantity the existing table calls "Int. density" is left alone under the
 
 - The average mass of a base pair (650 g/mol) is the commonly used rule of thumb, entered as a default that the user can change; it was not checked against a printed source here.
 - The boundary rule text for counting chambers states the usual convention; it should be read against the chamber maker's sheet.
-- Garwood (1951), "Fiducial limits for the Poisson distribution", Biometrika 38:437-442, is cited for the method; the closed-form cases and the tail equations are tested, the paper was not re-read.
+- Garwood (1936), "Fiducial limits for the Poisson distribution", Biometrika 28:437-442, is cited for the method; the closed-form cases and the tail equations are tested, the paper was not re-read.
 - Everything Windows-specific is untested on a real Windows machine; none of this change is Windows-specific.

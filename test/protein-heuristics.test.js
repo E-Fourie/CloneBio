@@ -11,8 +11,15 @@ test('every result is labelled HEURISTIC, cites its method, and marks its parame
   for (const r of [H.lowComplexity('ACDEFGHIKLMNPQRSTVWY'), H.coiledCoil('ACDEFGHIKLMNPQRSTVWYACDEFGHIKLMNPQRSTVWY'), H.disorder('ACDEFGHIKLMNPQRSTVWYACDEFGHIKLMNPQRSTVWYACDEFGHIKLMNPQRSTVWY'), H.modifications('NASA')]) {
     assert.strictEqual(r.label, 'HEURISTIC'); assert.ok(r.method.length > 40);
   }
-  for (const r of [H.lowComplexity('A'), H.coiledCoil('A'), H.disorder('A')]) assert.strictEqual(r.params.status, 'UNVERIFIED');
-  for (const m of H.CATALOGUE) { assert.strictEqual(m.status, 'UNVERIFIED'); assert.match(m.source, /\b(19|20)\d\d\b/, m.id + ' cites a year'); }
+  assert.strictEqual(H.coiledCoil('A').params.status, 'UNVERIFIED'); assert.strictEqual(H.disorder('A').params.status, 'UNVERIFIED');
+  const lcp = H.lowComplexity('A').params; assert.strictEqual(lcp.status, 'verified'); assert.match(lcp.checkedOn, /^\d{4}-\d{2}-\d{2}$/); assert.ok(lcp.source);
+  const ver = H.CATALOGUE.filter(m => m.status === 'verified').map(m => m.id).sort();
+  assert.deepStrictEqual(ver, ['ck2', 'pka']);   // compared with PROSITE PS00006 and PS00004 on 2026-11-18
+  for (const m of H.CATALOGUE) {
+    assert.ok(['verified', 'UNVERIFIED'].includes(m.status)); assert.match(m.source, /\b(19|20)\d\d\b/, m.id + ' cites a year');
+    if (m.status === 'verified') { assert.match(m.checkedOn || '', /^\d{4}-\d{2}-\d{2}$/, m.id + ' verified needs a date'); assert.match(m.checkedHow || '', /PROSITE/, m.id + ' verified needs how'); }
+    else assert.ok(m.note, m.id + ' unverified says why');
+  }
 });
 
 test('low complexity: an alanine run has entropy 0 and is found; twelve different residues have log2(12) = 3.585 and are not', () => {
@@ -88,7 +95,8 @@ test('modification motifs: N-X-S/T finds NAS and NGT but not NPS; a match report
   const g = r.motifs.filter(m => m.id === 'n-glyc');
   assert.deepStrictEqual(g.map(m => [m.from, m.to, m.match, m.site]), [[1, 4, 'NAS', 1], [9, 12, 'NGT', 9]]);
   assert.match(g[0].note, /does not show the site is modified/);
-  assert.strictEqual(r.motifs.every(m => m.status === 'UNVERIFIED'), true);
+  assert.strictEqual(r.motifs.every(m => m.status === H.CATALOGUE.find(c => c.id === m.id).status), true);
+  assert.strictEqual(g.every(m => m.status === 'UNVERIFIED'), true);
 });
 
 test('modification motifs: the other consensus patterns, one worked example each, and the N-terminal one only at the start', () => {

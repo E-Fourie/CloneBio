@@ -14,14 +14,14 @@
   // use a custom ladder if yours differs.
   // `bright` lists band sizes loaded as reference bands, which show brighter than the rest.
   const LADDERS = [
-    { id: 'invitrogen-1kb-plus', name: 'Invitrogen 1 Kb Plus', bands: [15000, 10000, 8000, 7000, 6000, 5000, 4000, 3000, 2000, 1500, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100], bright: [1500] },
+    { id: 'invitrogen-1kb-plus', name: 'Invitrogen 1 Kb Plus (10787018)', bands: [15000, 10000, 8000, 7000, 6000, 5000, 4000, 3000, 2000, 1500, 1000, 850, 650, 500, 400, 300, 200, 100], bright: [1500], source: 'Invitrogen 1 Kb Plus DNA Ladder product information sheet MAN0000898 Rev. A.0 (catalog 10787018): 18 fragments, 100 to 15,000 bp, reference band at 1,500 bp; compared on 2026-11-18' },
     { id: 'neb-1kb-plus', name: 'NEB 1 kb Plus', bands: [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500, 1200, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100] },
     { id: 'neb-1kb', name: 'NEB 1 kb', bands: [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500, 1000, 500] },
     { id: 'neb-100bp', name: 'NEB 100 bp', bands: [1517, 1200, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100] },
-    { id: 'thermo-1kb-plus', name: 'Thermo GeneRuler 1 kb Plus', bands: [20000, 10000, 7000, 5000, 4000, 3000, 2000, 1500, 1000, 700, 500, 400, 300, 200, 75] },
-    { id: 'thermo-1kb', name: 'Thermo GeneRuler 1 kb', bands: [20000, 10000, 8000, 6000, 5000, 4000, 3500, 3000, 2500, 2000, 1500, 1000, 750, 500, 250] },
-    { id: 'thermo-100bp-plus', name: 'Thermo GeneRuler 100 bp Plus', bands: [3000, 2000, 1500, 1200, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100] },
-    { id: 'lambda-hindiii', name: 'Lambda HindIII', bands: [23130, 9416, 6557, 4361, 2322, 2027, 564, 125] }
+    { id: 'thermo-1kb-plus', name: 'Thermo GeneRuler 1 kb Plus', bands: [20000, 10000, 7000, 5000, 4000, 3000, 2000, 1500, 1000, 700, 500, 400, 300, 200, 75], bright: [5000, 1500, 500], source: 'Thermo Scientific GeneRuler 1 kb Plus DNA Ladder user guide, Pub. No. MAN0013047 Rev. D.00 (catalog SM1331, SM1332): 15 fragments, 75 to 20,000 bp, reference bands at 5,000, 1,500 and 500 bp; compared on 2026-11-18' },
+    { id: 'thermo-1kb', name: 'Thermo GeneRuler 1 kb', bands: [10000, 8000, 6000, 5000, 4000, 3500, 3000, 2500, 2000, 1500, 1000, 750, 500, 250], bright: [6000, 3000, 1000], source: 'Thermo Scientific GeneRuler 1 kb DNA Ladder user guide, Pub. No. MAN0013004 Rev. D.00 (catalog SM0311, SM0312): 14 fragments, 250 to 10,000 bp, reference bands at 6,000, 3,000 and 1,000 bp; the earlier code had an extra 20,000 bp band that the sheet does not list; compared on 2026-11-18' },
+    { id: 'thermo-100bp-plus', name: 'Thermo GeneRuler 100 bp Plus', bands: [3000, 2000, 1500, 1200, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100], bright: [1000, 500], source: 'Thermo Scientific GeneRuler 100 bp Plus DNA Ladder user guide, Pub. No. MAN0013008 Rev. D.00 (catalog SM0321, SM0322): 14 fragments, 100 to 3,000 bp, reference bands at 1,000 and 500 bp; compared on 2026-11-18' },
+    { id: 'lambda-hindiii', name: 'Lambda HindIII', bands: [23130, 9416, 6557, 4361, 2322, 2027, 564, 125], source: 'Thermo Scientific Lambda DNA/HindIII Marker, 2 user guide, Pub. No. MAN0012986 Rev. C.00 (catalog SM0101, SM0102): 8 fragments 23130, 9416, 6557, 4361, 2322, 2027, 564, 125 bp (they sum to 48,502 bp); cross-checked against the HindIII sites of NCBI J02459.1, which gives 23130, 9416, 4361, 2322, 2027, 564 and a 6682 bp fragment that the marker splits into 6557 + 125 (the reference sequence has no site between them); compared on 2026-11-18' }
   ];
   const ladderById = id => LADDERS.find(l => l.id === id) || LADDERS[0];
 

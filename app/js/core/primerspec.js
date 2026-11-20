@@ -6,7 +6,7 @@
 //   S.buildIndex(targets, { k })        -> { k, targets: [{ name, length, circular, table: Map<number, number[]> }], bases }     targets [{ name, seq, circular }]
 //   S.check(primers, targets, opts)     primers [{ name, seq, tail }] -> { primers: [{ name, seq, bound, sites, perfect, near, verdict }], products, scope, limits, notes } | { error }
 //   S.mismatchWeight(d)                 the penalty of a mismatch d bases from the 3' end (d = 1 is the last base)
-//   S.LIMITS                            every setting, each marked UNVERIFIED (chosen for this program, not measured)
+//   S.LIMITS                            every setting, each marked UNVERIFIED: the program's own setting, no source exists
 //
 // Method. The target is indexed by every k-mer (default k = 8, packed two bits a base). A primer is looked up by its last k bases (its 3' end, where a
 // polymerase starts) on both strands: a site is a place where those k bases match exactly. The rest of the primer is then compared base by base. Each
@@ -15,8 +15,10 @@
 // seed is exact, a site with a mismatch in its last k bases is never found: such primers are poor at starting extension, a general observation, but the
 // cut-off is a setting, not a measured result. Insertions and deletions are not searched. No melting temperature is calculated for imperfect sites.
 // Products: a forward-type site (the primer matches the top strand) and a reverse-type site (the primer matches the bottom strand) on the same target
-// that face each other within LIMITS.maxProduct bases. The weights, the seed length and every limit are UNVERIFIED settings, written down so they can be read
-// and changed; nothing here is a published scoring scheme, and the result says so.
+// that face each other within LIMITS.maxProduct bases. The weights, the seed length and every limit are the program's own settings (status UNVERIFIED, no source exists),
+// written down so they can be read and changed; nothing here is a published scoring scheme, and the result says so. Checked 2026-11-18 against the manual of a widely used primer-design program (read; not named in app files by project rule): its
+// check for other binding sites in the template is off by default and uses a different scoring system, and its default product size range is 100-300 bases, so none of
+// its defaults matches maxProduct (5000) or any other limit here.
 (/** @param {any} root @param {Function} factory */ function (root, factory) {
   const load = (/** @type {string} */ n) => ((typeof module === 'object' && module.exports) ? require('./' + n + '.js') : root.CloneBio[n]);
   const api = factory(load('dna'));
@@ -27,7 +29,7 @@
   'use strict';
   /** @type {any} */
   const S = {};
-  const U = (/** @type {number} */ value, /** @type {string} */ note) => ({ value, status: 'UNVERIFIED', source: null, note });
+  const U = (/** @type {number} */ value, /** @type {string} */ note) => ({ value, status: 'UNVERIFIED', source: null, note: note + ' The program\'s own setting, no source exists.' });
   S.LIMITS = {
     seed: U(8, 'Bases at the 3\' end that must match exactly for a site to be found.'),
     window: U(10, 'W: mismatches within this many bases of the 3\' end are weighted more.'),
@@ -36,7 +38,7 @@
     maxBases: U(5000000, 'Most bases of target sequence accepted in one check; larger input is refused so that nobody mistakes this for a genome search.'),
     maxSites: U(200, 'Most sites kept for one primer.')
   };
-  S.SCOPE_TEXT = 'This looks only in the sequences you gave. It is not a genome-wide check: a primer that has no other site here can still bind many places in a genome. The scoring is a rule written for this program (UNVERIFIED), not a published or measured model.';
+  S.SCOPE_TEXT = 'This looks only in the sequences you gave. It is not a genome-wide check: a primer that has no other site here can still bind many places in a genome. The scoring and every limit are the program\'s own setting, no source exists (UNVERIFIED); this is not a published or measured model.';
   S.mismatchWeight = function (/** @type {number} */ d) { const W = S.LIMITS.window.value; return d <= W ? 1 + 3 * (W - d + 1) / W : 1; };
   const CODE = { A: 0, C: 1, G: 2, T: 3 };
   const clean = (/** @type {any} */ s) => String(s || '').toUpperCase().replace(/\s+/g, '');

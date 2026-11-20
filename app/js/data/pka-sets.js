@@ -1,5 +1,6 @@
 // Sets of pK values for the ionising groups of a protein, used to show the charge-versus-pH curve and the isoelectric point as a range
 // (Wave 1 spec 05, P2). Different sets give different answers; showing the spread is the honest thing to do.
+// Two sets that could not be checked against their sources (a textbook table and Sillero and Ribeiro 1989) were removed on 2026-11-18 rather than shown unchecked.
 //
 // Each set says where it comes from and whether the numbers were checked against that source:
 //   status 'verified'    every number was compared with the cited source (or with the table already in protein-constants.js, which is
@@ -19,28 +20,16 @@
       ntermByResidue: { A: 7.59, M: 7.0, S: 6.93, P: 8.36, T: 6.82, V: 7.44, E: 7.7 }, ctermByResidue: { D: 4.55, E: 4.75 }
     },
     {
-      id: 'iep-table', name: 'Open-suite iep table', status: 'UNVERIFIED', checkedOn: null,
-      source: 'the iep data file (Epk.dat) of an open sequence-analysis suite, which the project\u2019s naming rule keeps from being named; the file itself was not read in full, and a summary of it gave the amino end as 7.5 whereas the author remembered 8.6',
-      note: 'The two recollections of the amino-end value disagree, so this set stays UNVERIFIED until the data file is read.',
+      id: 'iep-table', name: 'Open-suite iep table', status: 'verified', checkedOn: '2026-11-18',
+      source: 'the iep data file (Epk.dat) of an open sequence-analysis suite, which the project\u2019s naming rule keeps from being named; every number was compared with a public copy of that file on 2026-11-18',
+      note: 'Amino end 7.5 and carboxyl end 3.6, as in that file (an earlier recollection of 8.6 for the amino end was wrong).',
       nterm: 7.5, cterm: 3.6, side: { K: 10.8, R: 12.5, H: 6.5, D: 3.9, E: 4.1, C: 8.5, Y: 10.1 }
     },
     {
-      id: 'lehninger', name: 'Textbook values (Lehninger)', status: 'UNVERIFIED', checkedOn: null,
-      source: 'Nelson DL, Cox MM, Lehninger Principles of Biochemistry (table of side-chain pK values); edition and page not checked',
-      note: 'Written from memory; textbook editions differ in the second decimal.',
-      nterm: 9.69, cterm: 2.34, side: { K: 10.53, R: 12.48, H: 6.0, D: 3.65, E: 4.25, C: 8.18, Y: 10.07 }
-    },
-    {
-      id: 'sillero', name: 'Sillero and Ribeiro', status: 'UNVERIFIED', checkedOn: null,
-      source: 'Sillero A, Ribeiro JM (1989) Anal Biochem 179:319-325; values not checked against the paper',
-      note: 'Written from memory.',
-      nterm: 8.2, cterm: 3.2, side: { K: 10.4, R: 12.0, H: 6.4, D: 4.0, E: 4.5, C: 9.0, Y: 10.0 }
-    },
-    {
-      id: 'grimsley', name: 'Grimsley, Scholtz and Pace', status: 'UNVERIFIED', checkedOn: null,
-      source: 'Grimsley GR, Scholtz JM, Pace CN (2009) Protein Sci 18:247-251; values not checked against the paper (the paper gives both model-compound and average-in-protein values and it is not known here which are written below)',
-      note: 'Written from memory; which of the paper’s two sets this is has not been established.',
-      nterm: 7.7, cterm: 3.3, side: { K: 10.5, R: 12.04, H: 6.6, D: 3.5, E: 4.2, C: 6.8, Y: 10.3 }
+      id: 'grimsley', name: 'Grimsley, Scholtz and Pace (average in folded proteins)', status: 'verified', checkedOn: '2026-11-18',
+      source: 'Grimsley GR, Scholtz JM, Pace CN (2009) Protein Sci 18:247-251, doi:10.1002/pro.19: the average pK values measured in folded proteins (Asp 3.5, Glu 4.2, His 6.6, Cys 6.8, Tyr 10.3, Lys 10.5, C-terminus 3.3, N-terminus 7.7), read in the open-access text on 2026-11-18',
+      note: 'These are averages over measurements in 78 folded proteins, not values for any one protein. The paper has no value for Arg; the Bjellqvist value 12.0 is used for it here.',
+      nterm: 7.7, cterm: 3.3, side: { K: 10.5, R: 12.0, H: 6.6, D: 3.5, E: 4.2, C: 6.8, Y: 10.3 }
     }
   ];
   if (typeof module === 'object' && module.exports) module.exports = sets;
