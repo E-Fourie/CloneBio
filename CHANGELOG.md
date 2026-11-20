@@ -4,6 +4,10 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+Nothing yet.
+
+## Version 0.7.1 (2026-11-20)
+
 - Golden Gate overhang fidelity now uses measured data: the ligation counts for all 256 four-base overhangs from Potapov et al. 2018 (NEB T4 DNA ligase, 18 hours at 37 C, the closest of the paper's sets to a 37 and 16 degree cycled assembly), instead of a simple pairing model. Results say they are measured and for that one condition.
 - The Owczarzy salt model for the melting temperature is switched on. Checking it against the 2004 paper and an independent version of the 2008 equations found two typing slips in the magnesium part (now fixed). The sodium part is checked against the paper; the magnesium part is not checked against the 2008 paper itself, and the program says so.
 - Checked against their sources on 2026-11-18, with corrections: protease cleavage rules (trypsin, Arg-C, both chymotrypsins and enterokinase were adjusted to the documented exceptions), element and proton masses (updated to the current NIST and CODATA values), eight size ladders (the GeneRuler 1 kb list lost an extra 20,000 bp band), the Eisenberg hydropathy scale, the low-complexity settings, the CK2 and cAMP-kinase patterns, the colony range (30 to 300) and the Poisson interval citation (Garwood 1936, not 1951). The DMSO and formamide shifts and the magnesium and dNTP constant are shown as lying inside their published ranges. The generic protocol cards are checked against maker guides.
