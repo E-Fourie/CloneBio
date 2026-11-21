@@ -4,6 +4,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+## Version 0.7.5 (2026-11-21)
+
 - Tube labels: the Inventory window has a Save QR labels (SVG) button. It writes a sheet of labels, each with a QR code of the sequence's identifier (its name when it has none), the name and where it is kept. The codes are made by a new encoder written from the QR specification (byte mode, versions 1 to 10, four error-correction levels); its tests read every symbol back with a separate reader and check the published example values.
 - GFF3: several records can now be written to one file (one version line, one sequence-region and region line per record, then a single FASTA section). Record names and feature IDs are kept unique across the file; a repeated name is renamed with a warning. Saving one document is unchanged.
 - History: the History tab can save the operation log (the steps you can undo and redo) as a small record in the hidden folder beside the file, and load it again later, so Undo can come back after the tab is closed. One record per sequence, replaced when saved again; the sequence file is never changed, and a log that does not fit the file is refused.

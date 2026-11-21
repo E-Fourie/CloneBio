@@ -13,7 +13,7 @@
     { text: 'No accounts, usage data, crash reports or analytics are sent to the author. If CloneBio hits an unexpected error it writes a short report in its own folder on this computer (sequence letters and file paths removed); it is never sent anywhere, and Help > Crash Reports shows it.', check: 'CloneBio never sends it anywhere' },
     { text: 'Update check: about once a day CloneBio can ask GitHub whether a newer version exists. Only an ordinary web request is made; no file, sequence or name is sent. You can switch it off in Settings > General.', check: 'it can ask GitHub whether a newer version exists' },
     { text: 'Installing an update happens only when you press Update now or Download, and comes from CloneBio\'s release on GitHub.', check: 'it downloads the new version from CloneBio\'s GitHub release' },
-    { text: 'BLAST: the sequence you choose goes to NCBI only after you press the search button and confirm. Do not send confidential sequences. NCBI handles them under its own terms.', check: 'sends the sequence you chose to NCBI' },
+    { text: 'Online sequence search: the sequence you choose goes to NCBI only after you press the search button and confirm. Do not send confidential sequences. NCBI handles them under its own terms.', check: 'sends the sequence you chose to NCBI' },
     { text: 'Settings, your spaces, recently opened files, open tabs and backup copies of files before they are first overwritten are kept in CloneBio\'s own folder on this computer. Deleting that folder removes them.', check: 'delete its application folder' }
   ];
   const full = 'The full statement is the file PRIVACY.md in CloneBio\'s GitHub project.';
