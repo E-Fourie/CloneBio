@@ -4,6 +4,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+## Version 0.7.7 (2026-11-21)
+
 - The PreScission cleavage rule (Leu-Glu-Val-Leu-Phe-Gln, cut, Gly-Pro) is now checked against the maker's vector guide. Every enzyme rule is now checked against a source.
 
 - The SUMO attachment pattern is now checked against the full Rodriguez 2001 paper: a large hydrophobic residue (V, I, L, M or F, as the paper's mutations show), then Lys, any residue and Glu.

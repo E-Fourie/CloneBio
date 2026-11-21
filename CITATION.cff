@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use CloneBio in work that you publish or present, please cite it as below."
 title: "CloneBio"
 type: software
-version: "0.7.6"
+version: "0.7.7"
 date-released: 2026-11-18
 authors:
   - family-names: "Fourie"
