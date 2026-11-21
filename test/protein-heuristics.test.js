@@ -14,10 +14,10 @@ test('every result is labelled HEURISTIC, cites its method, and marks its parame
   assert.strictEqual(H.coiledCoil('A').params.status, 'UNVERIFIED'); assert.strictEqual(H.disorder('A').params.status, 'UNVERIFIED');
   const lcp = H.lowComplexity('A').params; assert.strictEqual(lcp.status, 'verified'); assert.match(lcp.checkedOn, /^\d{4}-\d{2}-\d{2}$/); assert.ok(lcp.source);
   const ver = H.CATALOGUE.filter(m => m.status === 'verified').map(m => m.id).sort();
-  assert.deepStrictEqual(ver, ['14-3-3', 'ck2', 'n-glyc', 'n-myr', 'pka']);   // PROSITE PS00006, PS00004, PS00001, PS00008 and the Yaffe 1997 abstract
+  assert.deepStrictEqual(ver, ['14-3-3', 'ck2', 'n-glyc', 'n-myr', 'pka', 'sumo']);   // PROSITE PS00006, PS00004, PS00001, PS00008, the Yaffe 1997 abstract and the Rodriguez 2001 paper
   for (const m of H.CATALOGUE) {
     assert.ok(['verified', 'UNVERIFIED'].includes(m.status)); assert.match(m.source, /\b(19|20)\d\d\b/, m.id + ' cites a year');
-    if (m.status === 'verified') { assert.match(m.checkedOn || '', /^\d{4}-\d{2}-\d{2}$/, m.id + ' verified needs a date'); assert.match(m.checkedHow || '', /PROSITE|Europe PMC/, m.id + ' verified needs how'); }
+    if (m.status === 'verified') { assert.match(m.checkedOn || '', /^\d{4}-\d{2}-\d{2}$/, m.id + ' verified needs a date'); assert.match(m.checkedHow || '', /PROSITE|Europe PMC|full paper/, m.id + ' verified needs how'); }
     else assert.ok(m.note, m.id + ' unverified says why');
   }
 });

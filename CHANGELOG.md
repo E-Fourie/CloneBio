@@ -4,6 +4,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+- The SUMO attachment pattern is now checked against the full Rodriguez 2001 paper: a large hydrophobic residue (V, I, L, M or F, as the paper's mutations show), then Lys, any residue and Glu.
+
 ## Version 0.7.6 (2026-11-21)
 
 - The Bio-Rad Precision Plus protein standard is now checked against the maker's Dual Color manual (ten bands, 10 to 250 kD). Every ladder in the library is now checked against its maker's sheet.
