@@ -96,7 +96,7 @@ test('ladders: sorted, unique, plausible', () => {
     assert.deepStrictEqual(l.bands, sorted, l.id + ' is not biggest first');
     assert.strictEqual(new Set(l.bands).size, l.bands.length, l.id + ' repeats a size');
   }
-  assert.deepStrictEqual(gel.ladderById('neb-1kb').bands, [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500, 1000, 500]);
+  assert.deepStrictEqual(gel.ladderById('neb-1kb').bands, [10002, 8001, 6001, 5001, 4001, 3001, 2000, 1500, 1000, 500]);
   assert.strictEqual(gel.ladderById('nope').id, gel.LADDERS[0].id);
 });
 

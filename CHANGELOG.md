@@ -4,6 +4,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+- The NEB 1 kb Plus, 1 kb and 100 bp DNA ladders are now checked against NEB's own product pages (real sizes such as 10002 and 8001 bp, with their brighter reference bands). The NEB colour prestained protein standard was replaced by the current 10 to 250 kDa product (11 bands), read from its gel figure.
+
 ## Version 0.7.5 (2026-11-21)
 
 - Tube labels: the Inventory window has a Save QR labels (SVG) button. It writes a sheet of labels, each with a QR code of the sequence's identifier (its name when it has none), the name and where it is kept. The codes are made by a new encoder written from the QR specification (byte mode, versions 1 to 10, four error-correction levels); its tests read every symbol back with a separate reader and check the published example values.
