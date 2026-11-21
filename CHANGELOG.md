@@ -4,6 +4,9 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+## Version 0.7.6 (2026-11-21)
+
+- The Bio-Rad Precision Plus protein standard is now checked against the maker's Dual Color manual (ten bands, 10 to 250 kD). Every ladder in the library is now checked against its maker's sheet.
 - The NEB 1 kb Plus, 1 kb and 100 bp DNA ladders are now checked against NEB's own product pages (real sizes such as 10002 and 8001 bp, with their brighter reference bands). The NEB colour prestained protein standard was replaced by the current 10 to 250 kDa product (11 bands), read from its gel figure.
 
 ## Version 0.7.5 (2026-11-21)

@@ -14,9 +14,9 @@ test('R-B7.1 every library entry is well formed, and none is marked verified wit
   }
   assert.ok(new Set(lib.map(e => e.id)).size === lib.length, 'ids are unique');
   // exactly these were compared with the maker's sheet (2026-11-18): this fails the day someone flips a flag without recording where, and it fails the day a source is added without updating this list
-  assert.deepStrictEqual(lib.filter(e => e.verified).map(e => e.id), ['invitrogen-1kb-plus', 'neb-1kb-plus', 'neb-1kb', 'neb-100bp', 'thermo-1kb-plus', 'thermo-1kb', 'thermo-100bp-plus', 'lambda-hindiii', 'thermo-pagerul-prestained', 'thermo-pagerul-plus', 'neb-color-prestained', 'novex-sharp']);
-  // not verified: the Bio-Rad bulletin could not be read (its site refuses automated access and serves the manual as a download)
-  assert.deepStrictEqual(lib.filter(e => !e.verified).map(e => e.id).sort(), ['biorad-precision-plus']);
+  assert.deepStrictEqual(lib.filter(e => e.verified).map(e => e.id), ['invitrogen-1kb-plus', 'neb-1kb-plus', 'neb-1kb', 'neb-100bp', 'thermo-1kb-plus', 'thermo-1kb', 'thermo-100bp-plus', 'lambda-hindiii', 'thermo-pagerul-prestained', 'thermo-pagerul-plus', 'biorad-precision-plus', 'neb-color-prestained', 'novex-sharp']);
+  // every ladder in the library has now been compared with its maker's sheet
+  assert.deepStrictEqual(lib.filter(e => !e.verified).map(e => e.id).sort(), []);
   for (const e of lib.filter(x => x.verified)) assert.match(e.source, /compared on \d{4}-\d\d-\d\d/, e.id + ' needs a check date in its source');
   assert.deepStrictEqual(lib.find(e => e.id === 'thermo-1kb').sizes, [10000, 8000, 6000, 5000, 4000, 3500, 3000, 2500, 2000, 1500, 1000, 750, 500, 250], 'GeneRuler 1 kb has 14 fragments, no 20000');
   assert.deepStrictEqual(lib.find(e => e.id === 'invitrogen-1kb-plus').sizes, [15000, 10000, 8000, 7000, 6000, 5000, 4000, 3000, 2000, 1500, 1000, 850, 650, 500, 400, 300, 200, 100], 'the 18 sizes of the maker sheet');
