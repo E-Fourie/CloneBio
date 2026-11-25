@@ -74,7 +74,9 @@
     return { seq: p.seq ? { at: p.seq.at, del: p.seq.ins, ins: p.seq.del } : null, set };
   }
 
-  function applyPatch(doc, patch, backwards) {
+  // `headerFree` (used when loading a saved history onto a file read back from disk): the header facts (meta) are not checked against the
+  // record, and only the header entries the record itself changed are set, so what the Save added (identifier, date) stays.
+  function applyPatch(doc, patch, backwards, headerFree) {
     const p = backwards ? invert(patch) : patch;
     const out = Object.assign({}, doc);
     if (p.seq) {
@@ -84,6 +86,12 @@
     }
     for (const k of Object.keys(p.set)) {
       const [from, to] = p.set[k];
+      if (headerFree && k === 'meta' && from && to && typeof from === 'object' && typeof to === 'object' && doc.meta && typeof doc.meta === 'object') {
+        const m = Object.assign({}, doc.meta);
+        for (const mk of new Set(Object.keys(from).concat(Object.keys(to)))) { if (deepEqual(from[mk], to[mk])) continue; if (to[mk] === undefined) delete m[mk]; else m[mk] = clone(to[mk]); }
+        out.meta = m;
+        continue;
+      }
       if (!deepEqual(doc[k], from)) throw new Error('The history does not fit this document (' + k + ').');
       if (to === undefined) delete out[k]; else out[k] = clone(to);
     }
@@ -224,16 +232,27 @@
     const ops = saved && saved.ops, at = saved && saved.at;
     if (!Array.isArray(ops) || !Number.isInteger(at) || at < 0 || at > ops.length) throw new Error('That is not a saved history.');
     const fail = () => new Error('The saved history does not fit this document.');
+    // The file read back is the sequence as saved, and a Save adds header facts the edited copy in memory never had (the identifier, the
+    // date, the declared length). Those are not part of what the steps changed, so the match is on everything but the header.
+    const noHeader = d => { const c = Object.assign({}, d); delete c.meta; return c; };
+    const same = (a, b) => deepEqual(noHeader(a), noHeader(b));
     let base = current;
+    const fixed = ops.slice();
     try {
-      for (let i = at - 1; i >= 0; i--) base = applyPatch(base, ops[i].patch, true);
+      for (let i = at - 1; i >= 0; i--) base = applyPatch(base, ops[i].patch, true, true);
       // forwards over the whole line: the records after `at` (still to be redone) must fit too, and the way back must land on `current`
       let d = base;
-      for (let i = 0; i < ops.length; i++) { d = applyPatch(d, ops[i].patch); if (i === at - 1 && !deepEqual(d, current)) throw fail(); }
-      if (at === 0 && !deepEqual(base, current)) throw fail();
+      for (let i = 0; i < ops.length; i++) {
+        const next = applyPatch(d, ops[i].patch, false, true);
+        // a record that changed the header is written against the header as it is here, so every later check is a plain one
+        if (ops[i].patch.set.meta) { fixed[i] = clone(ops[i]); fixed[i].patch.set.meta = [clone(d.meta), clone(next.meta)]; }
+        d = next;
+        if (i === at - 1 && !same(d, current)) throw fail();
+      }
+      if (at === 0 && !same(base, current)) throw fail();
     } catch (e) { throw fail(); }
     const h = createHistory(base, selection, limit, clock);
-    h.load(ops, at);
+    h.load(fixed, at);
     return h;
   }
 

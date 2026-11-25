@@ -221,6 +221,7 @@ function buildMenu() {
         item('Save', 'save', 'CmdOrCtrl+Alt+S'),
         item('Save As…', 'save-as', 'CmdOrCtrl+Shift+S'),
         item('Export as FASTA…', 'export-fasta'),
+        item('Save Open Sequences as One GFF3 File…', 'save-all-gff3'),
         item('Save Map as PNG…', 'save-map-png'),
         item('Save Map as SVG…', 'export-map-svg'),
         item('Save Map as PDF…', 'export-map-pdf'),

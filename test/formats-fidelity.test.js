@@ -1,4 +1,4 @@
-// Regression tests for the confirmed format defects D1 to D26 (docs/specs/wave0/02-format-fidelity-and-coordinates.md), each built
+// Regression tests for the confirmed format defects D1 to D26, each built
 // from the minimal reproducer in the specification, plus the round-trip and idempotence checks.
 const test = require('node:test');
 const assert = require('node:assert');

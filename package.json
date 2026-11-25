@@ -29,9 +29,7 @@
     "test:perf": "node scripts/run-perf.js",
     "cli": "node bin/clonebio.js",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
-    "check:names": "node scripts/scan-names.js",
-    "nightly:property": "node scripts/run-nightly.js property",
-    "nightly:fuzz": "node scripts/run-nightly.js fuzz"
+    "check:names": "node scripts/scan-names.js"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",

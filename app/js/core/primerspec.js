@@ -19,6 +19,7 @@
 // written down so they can be read and changed; nothing here is a published scoring scheme, and the result says so. Checked 2026-11-18 against the manual of a widely used primer-design program (read; not named in app files by project rule): its
 // check for other binding sites in the template is off by default and uses a different scoring system, and its default product size range is 100-300 bases, so none of
 // its defaults matches maxProduct (5000) or any other limit here.
+// Read 2026-11-21: Ye et al. 2012 (BMC Bioinformatics 13:134, PMC3412702, Background and Results). It supports the direction only: mismatches near the 3' end matter much more than near the 5' end, and a two-base mismatch at the 3' end generally prevents amplification; its tool's default is at least two mismatches in the last five bases. It gives no weights and no seed length, so the numbers here stay the program's own settings.
 (/** @param {any} root @param {Function} factory */ function (root, factory) {
   const load = (/** @type {string} */ n) => ((typeof module === 'object' && module.exports) ? require('./' + n + '.js') : root.CloneBio[n]);
   const api = factory(load('dna'));

@@ -7,8 +7,7 @@
 //   - The Sequence Ontology (so.obo; each row's accession and term name are the ontology's own `id` and `name`),
 //     Eilbeck K et al. 2005, Genome Biology 6:R44, and the GFF3 specification that points to it.
 //   - The INSDC feature table definition (the left column: feature keys), https://www.insdc.org/submitting-standards/feature-table/
-// The accessions were entered by hand from the ontology and have to be checked against the current so.obo before a release
-// (see docs/specs/wave1/03-cli-and-gff3.md, section 10).
+// The accessions were entered by hand from the ontology and have to be checked against the current so.obo before a release.
 //
 //   const so = CloneBio.so;
 //   so.termForKey('rep_origin')            -> 'origin_of_replication'

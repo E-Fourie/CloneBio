@@ -132,11 +132,35 @@
       push({ name, path: f.path, trace, callDoc: { name, molecule: 'DNA', circular: false, seq: trace.bases.replace(/[^ACGTRYSWKMBDHVN]/g, 'N'), features: [], primers: [], meta: {} } }, 0);
       return;
     }
+    // a FASTA or plain-text sequence too short to tell DNA from protein: the person is asked (see resolveAsks); without the question, it opens with the note
+    if ((result.format === 'fasta' || result.format === 'text') && CB.views.askMolecule && result.docs.some(CB.formats.needsMoleculeAnswer)) { pendingAsks.push({ f, result }); return; }
+    openDocs(f, result);
+  }
+  function openDocs(f, result) {
     result.docs.forEach((doc, i) => {
       nameFromFile(doc, f.name, result.docs.length);
       noteFromReading(f.name, doc);
       push({ name: doc.name || f.name, path: result.docs.length === 1 ? f.path : null, doc }, i);
     });
+  }
+  let pendingAsks = [];
+  async function resolveAsks() {
+    const list = pendingAsks; pendingAsks = [];
+    readingNotes = [];
+    for (const p of list) {
+      const unsure = p.result.docs.map((d, i) => i).filter(i => CB.formats.needsMoleculeAnswer(p.result.docs[i]));
+      let docs = p.result.docs.slice();
+      for (const i of unsure) {
+        const d = p.result.docs[i];
+        const answer = await CB.views.askMolecule({ name: d.name || p.f.name, letters: d.seq, fileName: p.f.name });
+        if (answer === 'DNA' || answer === 'protein') {
+          try { docs[i] = CB.formats.reparseAs(p.f.name, p.f.bytes, answer).docs[i] || d; } catch (_) { /* the guess stays, with its note */ }
+        }
+      }
+      openDocs(p.f, { format: p.result.format, docs });
+    }
+    render();
+    if (readingNotes.length) say(readingNotes.slice(0, 2).join(' '));
   }
   // What the reader had to change or could not keep is said once, in plain words, after the files open.
   let readingNotes = [];
@@ -181,6 +205,7 @@
     refused = []; readingNotes = [];
     for (const f of files) addFile(f);
     if (pendingPicks.length) setTimeout(resolvePicks, 0);
+    if (pendingAsks.length) setTimeout(resolveAsks, 0);
     render();
     if (readingNotes.length && !refused.length) say(readingNotes.slice(0, 2).join(' ') + (readingNotes.length > 2 ? ' (and ' + (readingNotes.length - 2) + ' more files with notes)' : ''));
     if (refused.length) say((refused.length === 1 ? '"' + refused[0] + '" is not a file CloneBio can open.' : refused.length + ' files are not ones CloneBio can open: ' + refused.slice(0, 3).map(n => '"' + n + '"').join(', ') + (refused.length > 3 ? '…' : '') + '.'));
@@ -1247,6 +1272,30 @@
     await Host.saveBinary(doc.name, new TextEncoder().encode(CB.formats.writeFasta(doc)), 'fa');
   }
 
+  // Every open sequence tab (or the ones the person ticks) in one GFF3 file. A protein cannot be written as GFF3 and is left out, with a note.
+  async function saveAllGff3() {
+    const list = tabs.filter(x => x.doc && !x.callDoc).map(x => ({ t: x, doc: x.bench ? x.bench.getDoc() : x.doc }));
+    const dna = list.filter(x => x.doc.molecule !== 'protein'), skipped = list.length - dna.length;
+    if (!dna.length) { say(list.length ? 'GFF3 describes nucleotide sequences, so the open proteins cannot be saved in it.' : 'Open a sequence first.'); return; }
+    let chosen = dna;
+    if (dna.length > 1 && CB.views.askRecords) {
+      const r = await CB.views.askRecords({ id: 'dlg-save-records', title: 'Save as one GFF3 file', action: 'Save', allTicked: true, help: 'Tick the open sequences to write into one GFF3 file.', records: dna.map(x => ({ name: x.t.name, length: x.doc.seq.length })) });
+      if (!r) return;
+      chosen = r.indices.map(i => dna[i]);
+    }
+    const warnings = [];
+    let text;
+    try { text = CB.formats.writeGff3Records(chosen.map(x => x.doc), { warnings }); }
+    catch (e) { say('Could not write GFF3: ' + (e && e.message ? e.message : 'unknown error')); return; }
+    let res;
+    try { res = await Host.saveText(chosen.length === 1 ? chosen[0].doc.name : 'sequences', text, { askWhere: true, texts: { gff3: text }, format: 'gff3' }); }
+    catch (e) { say('Could not save: ' + (e && e.message ? e.message : 'unknown error')); return; }
+    if (!res) return;
+    const kept = warnings.filter(w => w && w.message);
+    say('Saved ' + res.name + ' with ' + chosen.length + (chosen.length === 1 ? ' sequence' : ' sequences') + (skipped ? ' (' + skipped + (skipped === 1 ? ' protein' : ' proteins') + ' left out)' : '') +
+      (kept.length ? '. ' + kept.length + (kept.length === 1 ? ' thing' : ' things') + ' could not be written exactly: ' + kept[0].message : ''));
+  }
+
   // ── opening and saving ───────────────────────────────────
   async function openFiles() { addFiles(await Host.openFiles()); }
   // From the gel or alignment tab: the chosen files open as tabs in this bench, and the person stays where they were
@@ -1495,7 +1544,7 @@
     add('Cloning: restriction cloning', () => openCloning('restriction')); add('Cloning: Golden Gate', () => openCloning('golden')); add('Cloning: overlap assembly', () => openCloning('overlap'));
     add('Cloning: TA / blunt', () => openCloning('ends')); add('Cloning: ligation calculator', () => openCloning('ligation'));
     if (t && t.doc) {
-      add('Save', () => saveActive(false), { hint: MOD + ' ⌥ S' }); add('Save as…', () => saveActive(true), { hint: MOD + ' ⇧ S' }); add('Export as FASTA…', exportFasta);
+      add('Save', () => saveActive(false), { hint: MOD + ' ⌥ S' }); add('Save as…', () => saveActive(true), { hint: MOD + ' ⇧ S' }); add('Export as FASTA…', exportFasta); add('Save open sequences as one GFF3 file…', saveAllGff3);
       if (t.bench) {
         add('Find known features', () => t.bench.detectFeatures(), { hint: MOD + ' ⇧ D' });
         add('Find in sequence', () => t.bench.find(), { hint: MOD + ' F' });
@@ -1537,6 +1586,7 @@
     else if (id === 'save') saveActive(false);
     else if (id === 'save-as') saveActive(true);
     else if (id === 'export-fasta') exportFasta();
+    else if (id === 'save-all-gff3') saveAllGff3();
     else if (id === 'attach-file') { if (t && t.doc && Host.sidecar) sidecarAct(t, 'attach', {}); else say('Open a sequence first.'); }
     else if (id === 'add-note') { if (t && t.bench && t.doc && Host.sidecar) { if (fileOf(t)) t.bench.focusNote(); else say('Save this sequence to a file first, then you can add notes and files to it.'); } else say('Open a sequence first.'); }
     else if (id === 'record-run') recordDigest(t);
@@ -1680,14 +1730,6 @@
     }
   }
   function say(t) { const bar = $('update-bar'); bar.hidden = false; $('update-get').hidden = true; $('update-text').textContent = t; $('update-later').textContent = 'OK'; $('update-later').onclick = () => { bar.hidden = true; $('update-get').hidden = false; $('update-later').textContent = 'Later'; }; }
-  // one-time notice that the default salt correction for melting temperatures changed (Wave 0 spec 04, step 8)
-  try {
-    const L = obLocal();
-    if (L.get('clonebio.tmDefaultNotice', '0') !== '1') {
-      L.set('clonebio.tmDefaultNotice', '1');
-      setTimeout(() => say('Melting temperatures now use the Owczarzy 2004/2008 salt correction (about 1 \u00b0C lower in a typical PCR buffer than before). The older correction is still a choice under Settings.'), 2500);
-    }
-  } catch (_) { /* a notice that cannot be shown is skipped */ }
   const dayMs = 86400000;
   setTimeout(() => {
     const st = CB.libraryStore;

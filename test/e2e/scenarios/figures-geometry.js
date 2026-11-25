@@ -95,6 +95,8 @@ module.exports = {
       await waitFor("document.querySelectorAll('tr[data-fid]').length >= 4");
       const sel1 = await run("[...document.querySelectorAll('tr[data-fid][aria-selected=\"true\"]')].map(r => r.children[0].textContent.trim())");
       assert.deepStrictEqual(sel1, ['synR'], 'the first annotation in reading order is the gene (it starts first)');
+      // the announcement is written when the move is handled, which can be a moment after the key: wait for it rather than read once
+      await waitFor("/bases 150 to 1,000/.test(document.querySelector('div.wb-sr[role=\"status\"]').textContent)");
       assert.match(await run("document.querySelector('div.wb-sr[role=\"status\"]').textContent"), /bases 150 to 1,000/, 'the move is announced in words');
       await run(`(() => { const p = document.querySelector('.wb-pane[role="group"]'); p.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); })()`);
       await sleep(150);

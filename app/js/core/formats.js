@@ -589,24 +589,25 @@
   const guessWarning = 'The sequence is short or has unusual letters, so it is not certain that it is DNA. Check whether it is DNA or protein.';
 
   // One record's sequence text → { seq, molecule, meta pieces }. Used by FASTA and plain text.
-  function readPlainSequence(body, header, W) {
+  // `force` ('DNA' or 'protein') is the person's answer for a sequence too short to tell: it replaces the guess and no note is raised.
+  function readPlainSequence(body, header, W, force) {
     const letters = body.replace(/[^A-Za-z*]/g, '').toUpperCase();
-    const g = guessMolecule(letters, header);
+    const g = force === 'protein' ? { molecule: 'protein' } : force === 'DNA' ? { molecule: 'DNA' } : guessMolecule(letters, header);
     if (g.molecule === 'protein') return { molecule: 'protein', seq: letters };
     const sq = readSequence(body, false, W.warn, { gaps: 'drop' });
     if (g.guess) W.warn('GUESS_MOLECULE', guessWarning);
     return { molecule: 'DNA', seq: sq.seq, sq, guess: g.guess };
   }
 
-  function parseFasta(text) {
-    const docs = [];
+  function parseFasta(text, opts) {
+    const docs = [], force = opts && opts.molecule;
     for (const block of stripBom(String(text)).replace(/\r\n?/g, '\n').split(/^>/m).slice(1)) {
       const nl = block.indexOf('\n');
       const header = (nl < 0 ? block : block.slice(0, nl)).trim();
       // lines starting with ; inside a record are comments
       const body = nl < 0 ? '' : block.slice(nl + 1).split('\n').filter(l => l[0] !== ';').join('\n');
       const W = makeWarn();
-      const r = readPlainSequence(body, header, W);
+      const r = readPlainSequence(body, header, W, force);
       const meta = { definition: header };
       if (r.sq) applySequenceMeta(meta, r.sq);
       if (r.guess) meta.guess = r.guess;
@@ -1061,12 +1062,12 @@
     for (let i = 0; i < letters.length; i += 60) lines.push((letters.slice(i, i + 60).match(/.{1,10}/g) || []).join(' '));
     return lines.join('\n') + '\n';
   }
-  function parsePlain(text, name) {
+  function parsePlain(text, name, opts) {
     const raw = stripBom(String(text));
     const letters = raw.replace(/[\s\d]/g, '');
     if (!letters || !/^[A-Za-z*-]+$/.test(letters)) return [];
     const W = makeWarn();
-    const r = readPlainSequence(raw, '', W);
+    const r = readPlainSequence(raw, '', W, opts && opts.molecule);
     const meta = {};
     if (r.sq) applySequenceMeta(meta, r.sq);
     if (r.guess) meta.guess = r.guess;
@@ -1310,7 +1311,8 @@
   // ── entry point ──────────────────────────────────────────
   // Works out the format from the content (the extension only breaks ties) and returns
   // { format, docs[] }. Traces are reported but not turned into documents yet.
-  function parse(fileName, bytes) {
+  // opts.molecule ('DNA' or 'protein') settles a FASTA or plain-text sequence that is too short to tell (see needsMoleculeAnswer).
+  function parse(fileName, bytes, opts) {
     const base = String(fileName || '').replace(/\.[^.]+$/, '');
     const withName = docs => { if (docs.length === 1 && (!docs[0].name || docs[0].name === 'Untitled')) docs[0].name = base || 'Untitled'; return docs; };
     if (bytes.length >= 4 && String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === 'ABIF') return { format: 'trace', docs: [] };
@@ -1330,15 +1332,23 @@
       throw new Error('This GFF3 file has no sequence (no ##FASTA section), so there is nothing to open. Open the sequence first and add the annotations to it.');
     }
     if (/^\s*>/.test(text)) {
-      const docs = parseFasta(text);
+      const docs = parseFasta(text, opts);
       if (docs.length) return { format: 'fasta', docs: withName(docs) };
     }
     if (/\.(txt|seq|text)$/i.test(String(fileName || ''))) {
-      const docs = withName(parsePlain(text, base));
+      const docs = withName(parsePlain(text, base, opts));
       if (docs.length) return { format: 'text', docs };
     }
     throw new Error('CloneBio could not tell what kind of sequence file this is.');
   }
 
-  return { guessMolecule, threePrimePairs, TYPE_COLORS, colorForType, makeDoc, parseLocation, parseGenBank, writeGenBank, writeDdbj, parseEmbl, writeEmbl, parseGff3, writeGff3, writeGff3Records, writePlain, parsePlain, SAVE_FORMATS, saveFormatsFor, writeAs, parseFasta, writeFasta, isLegacyDna, readLegacyDna, parse };
+  // True for a document whose DNA-or-protein reading was only a guess (very short, or unusual letters), so the program can ask.
+  const needsMoleculeAnswer = doc => !!(doc && doc.meta && doc.meta.guess === 'low');
+  // The same document read again as the person said ('DNA' or 'protein'); only FASTA and plain text have a choice to make.
+  function reparseAs(fileName, bytes, molecule) {
+    if (molecule !== 'DNA' && molecule !== 'protein') throw new Error('The molecule must be DNA or protein.');
+    return parse(fileName, bytes, { molecule });
+  }
+
+  return { needsMoleculeAnswer, reparseAs, guessMolecule, threePrimePairs, TYPE_COLORS, colorForType, makeDoc, parseLocation, parseGenBank, writeGenBank, writeDdbj, parseEmbl, writeEmbl, parseGff3, writeGff3, writeGff3Records, writePlain, parsePlain, SAVE_FORMATS, saveFormatsFor, writeAs, parseFasta, writeFasta, isLegacyDna, readLegacyDna, parse };
 });

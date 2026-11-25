@@ -1,6 +1,6 @@
 // Metadata for each golden entry: what it is for, how it round-trips, which digests are pinned. Merged with the files from generate.js by scripts/golden-update.js.
 // 'roundtrip' names the writer used for the parse -> write -> parse check; null means the entry is not a round-trip subject (for example an error case).
-// 'pendingFix' lists behaviour in the expected file that is the reader's current result but not the correct one (see docs/specs/wave0/02): the entry
+// 'pendingFix' lists behaviour in the expected file that is the reader's current result but not the correct one: the entry
 // stays in the corpus so the fix shows up as a reviewed change to its expected file.
 'use strict';
 

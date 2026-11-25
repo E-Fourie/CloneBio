@@ -125,3 +125,23 @@ test('nothing to keep, too many steps and hostile records are refused', () => {
     assert.throws(() => fx.host.saveHistory(loc.dir, { id: ID }, { ops: new Array(SC.LIMITS.historyOps + 1).fill(good.ops[0]), at: 0 }), /more than/);
   } finally { fx.done(); }
 });
+
+test('steps saved before a Save came back after it: the header facts the Save added (identifier, date) do not stop them loading', () => {
+  const d0 = F.parse('steps.gb', new TextEncoder().encode(F.writeGenBank(F.makeDoc({ name: 'steps', seq: 'ACGTACGTACGTACGTACGT' })))).docs[0];
+  const h = edit.createHistory(d0, null);
+  const d1 = edit.insert(d0, 10, 'TTTT'); h.commit(d1, null, null, 'Insert TTTT');
+  const snap = JSON.parse(JSON.stringify(h.snapshot()));
+  const stamped = require('../app/js/core/docid.js').stamp(d1, { id: ID });
+  const fromDisk = F.parse('steps.gb', new TextEncoder().encode(F.writeGenBank(stamped))).docs[0];
+  assert.notDeepStrictEqual(fromDisk.meta, d1.meta, 'the file read back has a header the edited copy never had');
+  const back = oplog.restore(fromDisk, snap, null, 300, () => 1);
+  assert.deepStrictEqual(back.list().map(r => [r.label, r.length]), [['Opened', 20], ['Insert TTTT', 24]]);
+  assert.deepStrictEqual(back.verify(), []);
+  back.undo();
+  assert.strictEqual(back.current().doc.seq.length, 20);
+  assert.ok(JSON.stringify(back.current().doc.meta).includes(ID), 'the identifier stays through Undo');
+  back.redo();
+  assert.strictEqual(back.current().doc.seq, d1.seq);
+  // a different sequence is still refused
+  assert.throws(() => oplog.restore(Object.assign({}, fromDisk, { seq: fromDisk.seq.slice(0, 11) + 'G' + fromDisk.seq.slice(12) }), snap, null, 300, () => 1), /does not fit/);
+});

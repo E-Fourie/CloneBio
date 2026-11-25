@@ -6,10 +6,10 @@
 // Dialogs that must stay in the page (the licence question) and the web version keep the plain in-page pop-up.
 (function (root) {
   'use strict';
-  if (!root.cloneBioHost || typeof root.HTMLDialogElement !== 'function') return;     // the web version keeps in-page pop-ups
+  if (!root.CloneBioHost || !root.CloneBioHost.isDesktop || typeof root.HTMLDialogElement !== 'function') return;     // the web version keeps in-page pop-ups
   const STAY = new Set(['dlg-license', 'dlg-egg']);
-  const SIZE = { 'dlg-settings': [860, 640], 'dlg-help': [860, 680], 'dlg-keys': [560, 600], 'dlg-primer': [820, 700], 'dlg-feature': [600, 620], 'dlg-insert': [620, 600], 'dlg-edit': [600, 560], 'dlg-records': [620, 640] };
-  const TITLE = { 'dlg-insert': 'Insert bases', 'dlg-primer': 'Primer', 'dlg-feature': 'Annotation', 'dlg-settings': 'Settings', 'dlg-help': 'User guide', 'dlg-keys': 'Keyboard shortcuts', 'dlg-edit': 'Edit', 'dlg-records': 'Choose what to open' };
+  const SIZE = { 'dlg-settings': [860, 640], 'dlg-help': [860, 680], 'dlg-keys': [560, 600], 'dlg-primer': [820, 700], 'dlg-feature': [600, 620], 'dlg-insert': [620, 600], 'dlg-edit': [600, 560], 'dlg-records': [620, 640], 'dlg-save-records': [620, 640], 'dlg-molecule': [480, 260] };
+  const TITLE = { 'dlg-insert': 'Insert bases', 'dlg-primer': 'Primer', 'dlg-feature': 'Annotation', 'dlg-settings': 'Settings', 'dlg-help': 'User guide', 'dlg-keys': 'Keyboard shortcuts', 'dlg-edit': 'Edit', 'dlg-records': 'Choose what to open', 'dlg-save-records': 'Choose what to save', 'dlg-molecule': 'DNA or protein?' };
   const wins = new Map();                      // dialog element -> { win, home, next }
   const origShowModal = root.HTMLDialogElement.prototype.showModal;
 

@@ -14,7 +14,7 @@
       </ul>
       <h3>Saving</h3>
       <ul>
-        <li>Save writes GenBank (<code>.gbk</code>), or the format you last chose for that sequence. <b>Save As</b> lets you pick the file type: GenBank, EMBL, DDBJ, GFF3 (annotations with the sequence), FASTA or plain text (the last two keep only the sequence). EMBL, DDBJ and GFF3 are for DNA; a protein saves as GenBank, FASTA or plain text. CloneBio never writes <code>.dna</code> files and never changes the file you opened unless you save over it.</li>
+        <li>Save writes GenBank (<code>.gbk</code>), or the format you last chose for that sequence. <b>Save As</b> lets you pick the file type: GenBank, EMBL, DDBJ, GFF3 (annotations with the sequence), FASTA or plain text (the last two keep only the sequence). EMBL, DDBJ and GFF3 are for DNA; a protein saves as GenBank, FASTA or plain text. <b>File &gt; Save Open Sequences as One GFF3 File</b> writes every open DNA tab, or the ones you tick, into a single GFF3 file. CloneBio never writes <code>.dna</code> files and never changes the file you opened unless you save over it.</li>
         <li>Closing an item with unsaved changes asks first.</li>
       </ul>
       <h3>The sidebar and benches</h3>

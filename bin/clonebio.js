@@ -29,12 +29,13 @@ const HELP = [
   '  formats                                the formats convert can write',
   '  api                                    the names and arities of the scripting object (docs/SCRIPTING.md)',
   '  version',
+  '  (info, features, digest, translate, convert) --molecule dna|protein   settles a sequence too short to tell; the command line never asks',
   'Output is one JSON document. Exit code 0 done, 1 input unusable, 2 usage error.'
 ];
 
 // ── arguments ──────────────────────────────────────────────
 const FLAGS = new Set(['partial', 'help']);
-const OPTS = { info: ['record'], features: ['record'], digest: ['enzymes', 'partial', 'record'], tm: ['preset', 'primer-nm', 'mono-mm', 'mg-mm', 'dntp-mm'], translate: ['frame', 'strand', 'record'], convert: ['format', 'record'], formats: [], api: [], help: [], version: [] };
+const OPTS = { info: ['record', 'molecule'], features: ['record', 'molecule'], digest: ['enzymes', 'partial', 'record', 'molecule'], tm: ['preset', 'primer-nm', 'mono-mm', 'mg-mm', 'dntp-mm'], translate: ['frame', 'strand', 'record', 'molecule'], convert: ['format', 'record', 'molecule'], formats: [], api: [], help: [], version: [] };
 function parseArgs(command, argv) {
   const allowed = OPTS[command] || [], pos = [], opt = {};
   for (let i = 0; i < argv.length; i++) {
@@ -51,6 +52,14 @@ function parseArgs(command, argv) {
   }
   return { pos, opt };
 }
+// --molecule dna|protein: the answer to "DNA or protein?" for a sequence too short to tell. The command line never asks; without it a short
+// sequence is read as DNA and the output carries the GUESS_MOLECULE warning.
+const moleculeOpt = v => {
+  const m = String(v).toLowerCase();
+  if (m === 'dna') return 'DNA';
+  if (m === 'protein') return 'protein';
+  throw usage('USAGE_VALUE', 'The option --molecule needs dna or protein, not "' + v + '".');
+};
 const need = (pos, n, what) => { if (pos.length < n) throw usage('USAGE_ARGUMENT', 'Missing ' + what + '.'); if (pos.length > n) throw usage('USAGE_ARGUMENT', 'Unexpected extra argument "' + pos[n] + '".'); };
 const numberOpt = (opt, key) => {
   if (opt[key] === undefined) return undefined;
@@ -61,11 +70,12 @@ const numberOpt = (opt, key) => {
 
 // ── helpers ────────────────────────────────────────────────
 const round = (x, d) => (Number.isFinite(x) ? Math.round(x * Math.pow(10, d)) / Math.pow(10, d) : null);
-function readDocs(file, io) {
+function readDocs(file, io, opt) {
   let bytes;
   try { bytes = new Uint8Array(io.readFile(file)); } catch (e) { throw new CliError('READ_FAILED', 'Could not read ' + file + ': ' + (e && e.code === 'ENOENT' ? 'no such file.' : e.message)); }
   let r;
-  try { r = formats.parse(path.basename(file), bytes); } catch (e) { throw new CliError('PARSE_FAILED', e.message); }
+  const molecule = opt && opt.molecule !== undefined ? moleculeOpt(opt.molecule) : null;
+  try { r = formats.parse(path.basename(file), bytes, molecule ? { molecule } : undefined); } catch (e) { throw new CliError('PARSE_FAILED', e.message); }
   if (!r.docs.length) throw new CliError('NO_RECORDS', 'No sequence records were found in ' + file + (r.format === 'trace' ? ' (a trace file; the command line reads sequence files).' : '.'));
   return r;
 }
@@ -83,16 +93,16 @@ const span = (f, n) => {
   return { start: first.start, end: first.end, length: parts.reduce((a, p) => a + (p.to - p.from), 0) };
 };
 // A reading from sequence letters typed on the command line or from the first record of a file.
-function sequenceArg(arg, io) {
-  if (io.exists(arg)) { const r = readDocs(arg, io); return { seq: r.docs[0].seq, warnings: docWarnings(r.docs), molecule: r.docs[0].molecule }; }
+function sequenceArg(arg, io, opt) {
+  if (io.exists(arg)) { const r = readDocs(arg, io, opt); return { seq: r.docs[0].seq, warnings: docWarnings(r.docs), molecule: r.docs[0].molecule }; }
   return { seq: String(arg), warnings: [], molecule: null };
 }
 
 // ── commands ───────────────────────────────────────────────
 const COMMANDS = {
-  info({ pos }, io) {
+  info({ pos, opt }, io) {
     need(pos, 1, 'a file');
-    const r = readDocs(pos[0], io);
+    const r = readDocs(pos[0], io, opt);
     const records = r.docs.map(d => {
       const counts = {};
       for (const f of d.features) counts[f.type] = (counts[f.type] || 0) + 1;
@@ -105,7 +115,7 @@ const COMMANDS = {
 
   features({ pos, opt }, io) {
     need(pos, 1, 'a file');
-    const r = readDocs(pos[0], io);
+    const r = readDocs(pos[0], io, opt);
     const docs = opt.record === undefined ? r.docs : [pickRecord(r.docs, opt)];
     const items = docs.map(d => ({
       name: d.name,
@@ -120,7 +130,7 @@ const COMMANDS = {
   digest({ pos, opt }, io) {
     need(pos, 1, 'a file');
     if (!opt.enzymes) throw usage('USAGE_ARGUMENT', 'digest needs --enzymes, for example --enzymes EcoRI,HindIII.');
-    const r = readDocs(pos[0], io), d = pickRecord(r.docs, opt);
+    const r = readDocs(pos[0], io, opt), d = pickRecord(r.docs, opt);
     if (d.molecule === 'protein') throw new CliError('NOT_DNA', 'A protein cannot be digested.');
     const want = lists.parse(opt.enzymes);
     if (!want.names.length) throw new CliError('NO_ENZYMES', 'None of the enzyme names is known: ' + want.unknown.join(', ') + '.');
@@ -162,7 +172,7 @@ const COMMANDS = {
     const frame = opt.frame === undefined ? 0 : Number(opt.frame);
     if (![0, 1, 2].includes(frame)) throw usage('USAGE_VALUE', '--frame must be 0, 1 or 2.');
     if (opt.strand !== undefined && opt.strand !== '+' && opt.strand !== '-') throw usage('USAGE_VALUE', '--strand must be + or -.');
-    const src = sequenceArg(pos[0], io);
+    const src = sequenceArg(pos[0], io, opt);
     if (src.molecule === 'protein') throw new CliError('NOT_DNA', 'That record is a protein; there is nothing to translate.');
     const c = dna.cleanDna(src.seq, { rna: true, gaps: 'n' });
     if (!c.seq.length) throw new CliError('EMPTY', 'There are no nucleotide letters to translate.');
@@ -178,7 +188,7 @@ const COMMANDS = {
     need(pos, 2, 'an input file and an output file');
     const [inFile, outFile] = pos;
     if (path.resolve(inFile) === path.resolve(outFile)) throw new CliError('SAME_FILE', 'The output file is the input file; convert never overwrites its input.');
-    const r = readDocs(inFile, io);
+    const r = readDocs(inFile, io, opt);
     const ext = path.extname(outFile).replace(/^\./, '').toLowerCase();
     const fmt = opt.format ? formats.SAVE_FORMATS.find(f => f.id === opt.format) : formats.SAVE_FORMATS.find(f => f.exts.includes(ext));
     if (!fmt) throw new CliError('FORMAT_UNKNOWN', opt.format ? 'Unknown format "' + opt.format + '". Formats: ' + formats.SAVE_FORMATS.map(f => f.id).join(', ') + '.' : 'The extension ".' + ext + '" is not a format convert can write; give --format (' + formats.SAVE_FORMATS.map(f => f.id).join(', ') + ').');

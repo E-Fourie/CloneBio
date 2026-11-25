@@ -19,7 +19,7 @@
   const LIMITS = { gcLow: 40, gcHigh: 60, runFrom: 5, hairpinDg: -2, dimerDg: -6, repeatPenalty: 20, lengthWeight: 0.02, balanceWeight: 0.01, bindMin: 18, bindMax: 30, bindTm: 60 };
 
   const PRESETS = {
-    gibson: { id: 'gibson', label: 'Gibson-style', minOverlap: 20, maxOverlap: 40, targetTm: 55, citation: 'Gibson DG et al. Nat Methods 2009;6:343-345', about: 'Exonuclease, polymerase and ligase in one isothermal reaction; overlaps of a few tens of bases.' },
+    gibson: { id: 'gibson', label: 'Gibson-style', minOverlap: 15, maxOverlap: 25, targetTm: 55, citation: 'Gibson DG et al. Nat Methods 2009;6:343-345', about: 'Exonuclease, polymerase and ligase in one isothermal reaction; overlaps of 15 to 25 bases for two or three pieces (the maker gives 20 to 80 for four to six).' },
     hifi: { id: 'hifi', label: 'HiFi-style', minOverlap: 15, maxOverlap: 30, targetTm: 52, citation: 'Gibson DG et al. Nat Methods 2009;6:343-345 (same chemistry family)', about: 'A Gibson-family mix tuned for shorter overlaps.' },
     infusion: { id: 'infusion', label: 'In-Fusion-style', minOverlap: 15, maxOverlap: 25, targetTm: 50, citation: 'Zhu B et al. BioTechniques 2007;43:354-359', about: 'Poxvirus-polymerase-based joining of ends with about fifteen bases in common.' },
     slic: { id: 'slic', label: 'SLIC', minOverlap: 20, maxOverlap: 30, targetTm: 55, citation: 'Li MZ, Elledge SJ. Nat Methods 2007;4:251-256', about: 'T4 polymerase chews the ends back; annealed overlaps are repaired in the cell.' },
@@ -27,13 +27,19 @@
     user: { id: 'user', label: 'USER', minOverlap: 8, maxOverlap: 14, targetTm: 35, citation: 'Geu-Flores F et al. Nucleic Acids Res 2007;35:e55', about: 'A uracil in the primer is cut out to leave a short 3′ overhang; the overlap is short, so its Tm is low. Replace one T inside the overlap with U in the primer.' }
   };
   for (const p of Object.values(PRESETS)) { p.status = 'generic'; p.rangeChecked = false; p.citationChecked = false; p.note = 'Generic starting values, not a manufacturer protocol: check the instructions of the reagent you use.'; }
-  // What was read on 2026-11-21 (Europe PMC records and full text). No range is marked checked: each range below is wider than, or not stated by, the text read.
-  // The manufacturers' pages for Gibson, HiFi and In-Fusion refused automated reading (HTTP 403) and were not bypassed; only search-result snippets were seen, which are not a source.
+  // What was read (Europe PMC records and full text on 2026-11-21; maker pages on 2026-11-21 in a browser, text read as shown).
+  // Takara's In-Fusion pages answered with a bot-check page and were not bypassed; Zhu 2007 and Li and Elledge 2007 are not open access.
   const CITED = { gibson: 1, infusion: 1, slic: 1, cpec: 1, user: 1 };
   for (const id of Object.keys(CITED)) PRESETS[id].citationChecked = true; // authors, journal, volume and pages match the Europe PMC record
+  // Overlap lengths below are the maker's printed ranges; the Tm targets are the program's own setting (the maker's Tm rule uses the 2 and 4 degree count, a different scale from the nearest-neighbour Tm used here).
+  PRESETS.hifi.rangeChecked = true;
+  PRESETS.hifi.evidence = 'NEB protocol "NEBuilder HiFi DNA Assembly Reaction Protocol" (neb.com, read 2026-11-21): "design 15-20 bp overlap regions" for 2 to 3 fragments and "20-30 bp" for 4 to 6 fragments; the page opens with "overlaps (15-30 bp)". The program range 15-30 equals that. The Tm of 52 is not from NEB (its FAQ gives a minimum of 48 on the 2 and 4 degree count, a different scale), so the target Tm stays the program\'s own setting.';
+  PRESETS.gibson.rangeChecked = true;
+  PRESETS.gibson.evidence = 'NEB FAQ pages for the Gibson Assembly Master Mix (neb.com, read 2026-11-21): 2 to 3 pieces use "15-25 nt overlaps" and 4 to 6 pieces "20-80 nt"; at least 15 bp with a Tm of 48 or more on the 2 and 4 degree count; at most 100 bp. The product page also says "varied overlaps (15-80 bp)". The preset was changed on 2026-11-21 from 20-40 to 15-25, NEB\'s range for the usual two or three pieces. The Tm of 55 is not from NEB, so the target Tm stays the program\'s own setting.';
   PRESETS.cpec.evidence = 'Quan and Tian 2009 (PLoS ONE 4:e6441, PMC2713398, read in full text): overlap Tm "typically 55-70 C" (also "between 60-70 C" for the examples), supports the target Tm of 60; no overlap length range is stated, so 20-35 is not confirmed.';
   PRESETS.user.evidence = 'Geu-Flores et al. 2007 (Nucleic Acids Res 35:e55, PMC1874642, read in full text): overhangs of 7-9 nt were used and longer ones are "expected to work"; about 8 nt is the design. The 8-14 range and the Tm of 35 are not stated, so they are not confirmed.';
-  for (const id of ['gibson', 'hifi', 'infusion', 'slic']) PRESETS[id].evidence = 'No source with this range could be read (manufacturer pages blocked; the method paper is not open access).';
+  PRESETS.slic.evidence = 'No maker or method text with this range could be read (Li and Elledge 2007 is not open access). A 2013 PLoS ONE comparison of ligation-independent cloning methods (PMC3871625, read) says only that SLIC "can work well with overhangs of ~15 bp"; that is a second-hand statement, so 20-30 is not confirmed.';
+  PRESETS.infusion.evidence = 'No source with this range could be read: the Takara pages answered with a bot-check page (not bypassed) and Zhu et al. 2007 is not open access.';
 
   const gcOf = s => (s.length ? (100 * (s.match(/[GC]/g) || []).length) / s.length : 0);
   const presetOf = p => (typeof p === 'string' ? PRESETS[p] : p);

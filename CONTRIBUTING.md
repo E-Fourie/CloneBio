@@ -53,7 +53,7 @@ This matters more than any other. CloneBio is written from published standards, 
 
 - One change for one purpose, with a message that says what and why in plain words.
 - Do not commit files from your own computer's settings, build output (`dist/`) or anything with personal data.
-- Anything that changes what is stored in a person's files or in the hidden `.clonebio` folder needs a short specification in `docs/specs/` first, with how an older version will treat it.
+- Anything that changes what is stored in a person's files or in the hidden `.clonebio` folder needs a short written plan first (in the pull request or an issue), with how an older version will treat it.
 
 ## Behaviour
 

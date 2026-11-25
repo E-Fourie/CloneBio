@@ -5,7 +5,7 @@
 //   { type: 'deletion', from, to }                    bases [from, to) are removed
 //   { type: 'insertion', at, insert }                 `insert` goes in before base `at`
 //
-// Methods (geometry, section 4.5 of docs/specs/wave1/04-cloning-design.md):
+// Methods (geometry):
 //   overlapping    a pair of complementary primers, each carrying the change between two annealing flanks
 //   back-to-back   two primers side by side pointing away from the change; the ends of the product are joined by ligation
 //   inverse        the same geometry as back-to-back; for an insertion of 15 or more bases both 5' tails carry the whole insertion

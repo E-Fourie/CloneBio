@@ -16,7 +16,7 @@ test('PRESETS: every preset is generic, has a citation, a sane range and its unc
     assert.ok(p.citation && /\d{4}/.test(p.citation), p.id + ' needs a citation with a year');
     assert.ok(p.minOverlap >= 8 && p.maxOverlap > p.minOverlap && p.maxOverlap <= 80, p.id);
     assert.ok(p.targetTm > 20 && p.targetTm < 80, p.id);
-    assert.strictEqual(p.rangeChecked, false, p.id + ': the range has not been checked against a published range; set true only with a source');
+    assert.strictEqual(p.rangeChecked, ['gibson', 'hifi'].includes(p.id), p.id + ': a range is marked checked only for the two read in the maker\'s pages (NEB, 2026-11-21)');
     assert.ok(typeof p.evidence === 'string' && p.evidence.length > 20, p.id + ': says what was or was not read');
     if (p.rangeChecked) assert.ok(/\d{4}/.test(p.evidence) && /read/.test(p.evidence), p.id + ': a checked range names what was read');
     assert.match(p.note, /not a manufacturer protocol/);
@@ -29,7 +29,7 @@ test('a junction between two amplified pieces: the overlap is last a bases of th
   assert.ok(!r.error);
   assert.strictEqual(r.overlap, A.slice(A.length - r.a) + B.slice(0, r.b));
   assert.strictEqual(r.length, r.a + r.b);
-  assert.ok(r.length >= 20 && r.length <= 40);
+  assert.ok(r.length >= 15 && r.length <= 25);
   assert.strictEqual(r.tm, thermo.tmOverlap(r.overlap).tm);
   assert.ok(r.alternatives.length === 3);
 });

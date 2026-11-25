@@ -34,7 +34,7 @@ What a reviewer will want to see, and where it already is:
 | Architecture | `docs/ARCHITECTURE.md` |
 | Reproducibility | run records (`core/provenance.js`) and the command line (`bin/clonebio.js`) |
 | Data and licences | `licences/inventory.json`, `NOTICE.md`, `THIRD-PARTY-NOTICES.txt` |
-| Known limits | `docs/specs/wave0/README.md` (build status and known findings) |
+| Known limits | `CHANGELOG.md` and the notes in `README.md` |
 
 Suggested order: first release with a DOI, then the paper when the figures export, run records and the Windows checks are done.
 

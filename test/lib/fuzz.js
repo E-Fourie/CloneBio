@@ -74,7 +74,7 @@ async function fuzz(o) {
   return { cases: done, failures, ms: now() - t0 };
 }
 
-// saves a failing input where the nightly job can pick it up as an artifact: kilobytes only
+// saves a failing input for later study: kilobytes only
 function saveFailure(dir, target, f) {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'fuzz-' + target + '-' + f.hash + '.bin');

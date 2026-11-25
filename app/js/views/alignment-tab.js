@@ -412,12 +412,12 @@
       if (!hasFiles(e)) return;
       e.preventDefault(); e.stopPropagation(); endDrop();
       const dropped = Array.from(e.dataTransfer.files || []);
-      const host_ = root.cloneBioHost, bams = dropped.filter(f => /\.bam$/i.test(f.name)), seqs = dropped.filter(f => !/\.bam$/i.test(f.name));
+      const host_ = root.CloneBioHost && root.CloneBioHost.bamDrop, bams = dropped.filter(f => /\.bam$/i.test(f.name)), seqs = dropped.filter(f => !/\.bam$/i.test(f.name));
       state.error = '';
       if (bams.length) {
-        if (!options.bam || !host_ || !host_.bamOpen || !host_.pathForFile) state.error = 'BAM files can be shown in the desktop app.';
+        if (!options.bam || !host_) state.error = 'BAM files can be shown in the desktop app.';
         else {
-          const r = await host_.bamOpen(host_.pathForFile(bams[0]));
+          const r = await host_.open(host_.pathFor(bams[0]));
           if (!r || r.error) state.error = (r && r.error) || 'That BAM file could not be read.';
           else { state.bam = r; state.mode = 'bam'; if (bams.length > 1) state.error = 'One BAM file is shown at a time: showing ' + r.name + '.'; }
         }

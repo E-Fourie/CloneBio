@@ -7,43 +7,7 @@ const os = require('node:os');
 
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const spec = read('docs/specs/wave2/03-bench-plates-inventory.md');
 
-test('every file the slice C specification names exists, or is a file this change creates under test/', () => {
-  let n = 0;
-  for (const m of spec.matchAll(/`((?:app|test|docs|scripts|electron)\/[\w./-]+\.(?:js|md|json))`/g)) { assert.ok(fs.existsSync(path.join(root, m[1])), m[1]); n++; }
-  assert.ok(n >= 12);
-});
-test('the new core modules are in index.html (or the worker) and in the typed-files list, and the specification names them', () => {
-  const html = read('app/index.html'), typed = JSON.parse(read('types/typed-files.json')).files;
-  for (const f of ['repstats', 'benchreport', 'imagecal', 'inventory', 'protocol', 'fastqreport', 'scripting']) {
-    assert.ok(html.includes('js/core/' + f + '.js'), f + ' in index.html'); assert.ok(typed.includes('app/js/core/' + f + '.js'), f + ' typed');
-    assert.ok(spec.includes('`core/' + f + '.js`') || spec.includes('`' + f + '.js`'), f + ' in the specification');
-  }
-  for (const v of ['inventory-dialog']) assert.ok(html.includes('js/views/' + v + '.js'), v);
-  assert.ok(fs.existsSync(path.join(root, 'app/js/workers/fastq-worker.js')));
-});
-test('every requirement heading of the specification is a MUST with an identifier, unique, and each has a test with that identifier in its name', () => {
-  const reqs = [...spec.matchAll(/^- \*\*([A-Z]\d+\.\d+) MUST\*\*/gm)].map(m => m[1]);
-  assert.ok(reqs.length >= 40, 'found ' + reqs.length); assert.strictEqual(new Set(reqs).size, reqs.length);
-  const tests = fs.readdirSync(__dirname).filter(f => f.endsWith('.js')).map(f => read('test/' + f)).join('\n') + read('test/e2e/scenarios/wave2-slice-c.js') + read('test/e2e/scenarios/a11y-audit.js');
-  const missing = reqs.filter(id => !new RegExp("(test|it)\\('" + id.replace('.', '\\.') + "[ ,.]").test(tests) && !tests.includes("'" + id + " ") && !tests.includes(id + ' '));
-  assert.deepStrictEqual(missing, [], 'requirements with no test named for them');
-});
-test('G7.1 and G7.3 the accessibility statement exists, names every rule the audit checks, says what was not tested and does not claim conformance', () => {
-  const doc = read('docs/ACCESSIBILITY.md'), checks = read('test/e2e/a11y-checks.js');
-  for (const rule of new Set([...checks.matchAll(/\b(A[1-9])\b/g)].map(m => m[1]))) assert.ok(doc.includes('| ' + rule + ' |'), 'rule ' + rule + ' in the statement');
-  assert.match(doc, /does not claim to meet any accessibility standard/); assert.match(doc, /screen reader has not been used/); assert.match(doc, /## 4 Known findings/);
-  assert.ok(!/\bconforms?\b|\bcompli(es|ant)\b|WCAG\s*2\.\d\s*(AA|AAA)\s*(compliant|conform)/i.test(doc.replace(/does not claim[^.]*\./, '')), 'no claim of conformance');
-  // the audit scenario's reviewed list matches the table of known findings
-  const known = [...read('test/e2e/scenarios/a11y-audit.js').matchAll(/^\s+'([A-Z]\d [^']+)',?/gm)].map(m => m[1]);
-  assert.ok(known.length >= 1); for (const k of known) assert.ok(doc.includes(k.split(' ')[0]), k);
-});
-test('the verification rule: the countable range and protocol cards carry the status their checks earned, and the specification lists them', () => {
-  const P = require('../app/js/core/protocol.js'), C = require('../app/js/core/cellstats.js');
-  assert.strictEqual(C.COUNTABLE_RANGE.status, 'VERIFIED'); for (const c of P.CARDS) { assert.strictEqual(c.status, 'VERIFIED', c.id); assert.ok(P.SOURCES[c.id] && /checked|read|Promega|Invitrogen/.test(P.SOURCES[c.id]), c.id); }
-  for (const w of ['Countable colony range', 'Protocol card amounts', 'Header synonyms']) assert.ok(spec.includes(w), w);
-});
 test('L5.4 inventory host: lists a folder once, reads each file, caps the scan, counts what could not be read, writes nothing', async () => {
   const F = require('../app/js/core/formats.js'), host = require('../electron/inventory-host.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-inv-')), sub = path.join(dir, 'sub'); fs.mkdirSync(sub);

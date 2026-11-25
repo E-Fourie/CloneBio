@@ -4,6 +4,16 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+- The one-time notice about the melting-temperature correction is gone.
+- The planning documents (docs/specs) are removed now that everything in them is built; the checks they carried live on in the tests.
+- File menu: Save Open Sequences as One GFF3 File writes every open DNA tab, or the ones you tick, into a single GFF3 file. Anything the format cannot keep is named in the note after the save, as for a single save, and a protein is left out with a note.
+- Very short sequences: a FASTA or plain-text sequence too short to tell DNA from protein now makes the program ask "DNA or protein?" before it opens, instead of only noting afterwards that it guessed. The command line never asks; it keeps the note, and a new option, --molecule dna or --molecule protein, gives the answer.
+- History: steps saved beside a file can now be loaded again after the file has been saved. Before, a first Save added the identifier and date to the file, and the saved steps were then refused as not fitting. Found by a check in the real window.
+- Real-window checks added for the History tab buttons, the Inventory QR label sheet (its codes are read back) and the gel image total-protein and automatic linear range, with two small made-up pictures.
+- Housekeeping: the two switched-off automatic workflows (nightly and performance) and the script only they used were removed; the performance budgets can still be run by hand.
+- Overlap kits: the Gibson-style preset now uses NEB's printed overlap of 15 to 25 bases for two or three pieces (it was 20 to 40; NEB gives 20 to 80 for four to six pieces). The HiFi range of 15 to 30 matches NEB's protocol. Both ranges are marked checked; the melting temperature targets stay the program's own setting because NEB's rule counts 2 and 4 degrees per pair, a different scale. In-Fusion (the maker's site blocked reading) and SLIC could not be checked.
+- Gateway att sites: the one-base difference in attL1 was looked at again; the phage genome and most entry-vector records say CAACAAATTG, but no supplier text could be read, so no long att site was added.
+
 ## Version 0.7.7 (2026-11-21)
 
 - The PreScission cleavage rule (Leu-Glu-Val-Leu-Phe-Gln, cut, Gly-Pro) is now checked against the maker's vector guide. Every enzyme rule is now checked against a source.

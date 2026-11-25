@@ -8,7 +8,7 @@
 // read as text, so loxP and FRT were compared with later open-access papers that print them as text; this is stated in each entry.
 // What is deliberately absent: the long Gateway sites attP, attL and attR. Two printed copies of attL1 (a database record of an entry vector and the supplier's
 // recombination-region figure) differ by one base, so no single sequence could be confirmed. The Gateway planner works on named sites placed by the person
-// or taken from feature annotations; it never writes those sequences. Vector sequences of any kit are not here.
+// or taken from feature annotations; it never writes those sequences. Read on 2026-11-21 to settle the attL1 difference: the phage lambda genome record J02459 (NCBI) has CAACAAATTG here (as its reverse complement CAATTTGTTG next to the attP core), and Gateway entry vector records LC090755, LC090754 and LT739448 print CAACAAATTG, while only LC217877 prints CAACACATTG; so CAACAAATTG is the likely one. Hartley 2000 (PMC310948, read) prints no attL, attR or attP text (its figure is an image) and no supplier manual with the attL1 text could be read, so no att site longer than attB was restored. Other records differ elsewhere in the attL1 flank (TTGATGAGC in most, TTGATAAGC in one), so even the 100-base extent is not settled. Vector sequences of any kit are not here.
 // Cite as: Hoess RH, Ziese M, Sternberg N (1982) Proc Natl Acad Sci USA 79:3398-3402 (loxP); Senecoff JF, Bruckner RC, Cox MM (1985) Proc Natl Acad Sci
 // USA 82:7270-7274 (FRT); Hartley JL, Temple GF, Brasch MA (2000) Genome Res 10:1788-1795 (att sites); Shuman S (1991) J Biol Chem 266:1796-1803 (topoisomerase I site).
 (function (root) {

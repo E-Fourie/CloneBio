@@ -35,7 +35,3 @@ test('the publication plan says what is not done yet', () => {
   for (const h of ['## 1. A DOI', '## 2. A software paper', '## 3. Funding', '## 4. What the owner has to decide']) assert.ok(t.includes(h), h);
 });
 
-test('every file the specification names exists', () => {
-  const spec = read('docs/specs/wave1/07-rows-export-provenance-onboarding.md');
-  for (const m of spec.matchAll(/`((?:app|test|docs|scripts|electron)\/[\w./-]+\.(?:js|md|json))`/g)) assert.ok(fs.existsSync(path.join(root, m[1])), m[1]);
-});

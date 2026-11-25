@@ -22,7 +22,7 @@
 // (Crick FHC (1953) Acta Cryst 6:689-697; McLachlan AD, Stewart M (1975) J Mol Biol 98:293-304). For every window and every one of the
 // seven registers: score = share of a and d positions holding L, I, V, M, F, Y or W, less the share of the other five positions that
 // do (so a uniformly greasy stretch scores low). A window is flagged when its best register scores at least `minScore` (default 0.5).
-// It uses no residue-pair statistics, so it finds idealised repeats and misses degenerate ones. Defaults: window 28, minScore 0.5: UNVERIFIED (no source for the minScore was found; the window of 28 was not checked against any COILS description).
+// It uses no residue-pair statistics, so it finds idealised repeats and misses degenerate ones. Defaults: window 28, minScore 0.5: UNVERIFIED (no source for the minScore was found; the window of 28 was not checked against any COILS description). Berger et al. 1995 (PNAS 92:8259, PMC41136) was opened on 2026-11-21 but only its abstract is readable there (no window or score text), so nothing was compared; the cut-off stays the program's own setting.
 //
 // Disorder. The charge-hydropathy rule of Uversky VN, Gillespie JR, Fink AL (2000) Proteins 41:415-427: a sequence is on the unfolded side
 // when its mean hydropathy <H> (Kyte-Doolittle values rescaled to 0 to 1 by (kd + 4.5) / 9) is below (<R> + 1.151) / 2.785, where <R> is

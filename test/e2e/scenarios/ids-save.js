@@ -69,6 +69,8 @@ module.exports = {
 
       // a plain FASTA file stays plain
       await clickFile(ctx, 'seq.fa');
+      await waitFor("!!document.getElementById('dlg-molecule')");           // ten letters are too few to tell DNA from protein: the person is asked
+      await run("document.getElementById('dlg-molecule').querySelector('[data-act=DNA]').click()");
       await waitFor("document.querySelectorAll('#tabbar .sb-item').length === 3");
       await run("document.getElementById('btn-save').click()");
       await sleep(1500);

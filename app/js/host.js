@@ -163,6 +163,8 @@
     // protein record by accession (desktop only; the confirmation box is in the main process)
     proteinFetch: native && native.proteinFetch ? acc => native.proteinFetch(acc) : null,
     bam: native && native.bamChoose ? { choose: () => native.bamChoose(), analyze: q => native.bamAnalyze(q) } : null,
+    // a BAM file dropped on the alignment tab: its path (the page has only a File) and the summary the desktop reads (desktop only)
+    bamDrop: native && native.bamOpen && native.pathForFile ? { open: p => native.bamOpen(p), pathFor: f => native.pathForFile(f) } : null,
     openFolder: pickFolder,
     isDesktop: !!native,
     platform: native ? native.platform : 'web',

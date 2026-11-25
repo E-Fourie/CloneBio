@@ -1,4 +1,4 @@
-// Import-boundary and layer test (Wave 0 spec 03, requirements R1 to R4, R7). See test/arch/layers.json and docs/specs/wave0/03.
+// Import-boundary and layer test (Wave 0 spec 03, requirements R1 to R4, R7). See test/arch/layers.json.
 // To see every finding with the line to add if a reviewer accepts an exception: node test/lib/layerscan.js --explain
 const test = require('node:test');
 const assert = require('node:assert');

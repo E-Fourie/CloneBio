@@ -76,4 +76,4 @@ CloneBio is written from published standards, papers and its own code. Nothing i
 3. Add the view or the menu item in the existing style; reuse the existing classes.
 4. If it touches the disk, add a host call in `electron/` that checks the path, and a scenario in `test/e2e/scenarios/`.
 5. Opt the core file in to type checking and add it to `types/typed-files.json`.
-6. Write a short spec in `docs/specs/` for anything that changes what is stored.
+6. Write a short plan (in the pull request or an issue) for anything that changes what is stored.
