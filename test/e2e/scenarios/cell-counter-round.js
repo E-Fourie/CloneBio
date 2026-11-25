@@ -54,6 +54,8 @@ module.exports = {
       await waitFor("document.querySelectorAll('canvas').length > 0");
       await sleep(400);
 
+      // the counter starts on this way of counting, so a chamber photograph is counted properly without being told
+      assert.strictEqual(await run("document.querySelector('[data-k=preset]').value"), 'round', 'the counter starts on the round-edge way of counting');
       const pick = async id => {
         await run("(() => { const s = document.querySelector('[data-k=preset]'); s.value = " + JSON.stringify(id) + "; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
         await sleep(200);

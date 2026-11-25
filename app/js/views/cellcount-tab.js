@@ -13,10 +13,10 @@
 
   // What is being counted sets the way the picture is read and the starting values of the sliders.
   const PRESETS = [
+    { id: 'round', label: 'Round cells on bright field (counting chamber)', mode: 'round', bg: 0, smooth: 0, minD: 2, maxD: 0, split: 0, size: 0, shape: 'normal', hint: 'Unstained round cells photographed down a microscope. Their centres are found by their round edge, so cells that touch are still counted one by one, and grid lines, uneven light and debris are ignored. The cell size is worked out from the picture unless you set it.' },
     { id: 'nuclei', label: 'Nuclei, fluorescence (DAPI, Hoechst)', family: 'fluor', channel: 'blue', bg: 50, smooth: 1, minD: 6, maxD: 0, split: 8, shape: 'loose', hint: 'Bright nuclei on a dark field. Pick the colour channel they show in.' },
     { id: 'fda', label: 'Live protoplasts or cells, FDA (green on dark)', family: 'fluor', channel: 'green', bg: 80, smooth: 1, minD: 12, maxD: 0, split: 10, shape: 'normal', hint: 'Cells that took up fluorescein diacetate glow green on a dark field. Only live cells are counted.' },
     { id: 'livedead', label: 'Live and dead, FDA + propidium iodide', family: 'livedead', bg: 80, smooth: 1, minD: 12, maxD: 0, split: 10, shape: 'normal', hint: 'Green cells are live and red ones are dead, counted from the green and red parts of one picture. Click adds a live cell, Shift-click a dead one.' },
-    { id: 'round', label: 'Round cells on bright field (counting chamber)', mode: 'round', bg: 0, smooth: 0, minD: 2, maxD: 0, split: 0, size: 0, shape: 'normal', hint: 'Unstained round cells photographed down a microscope. Their centres are found by their round edge, so cells that touch are still counted one by one, and grid lines, uneven light and debris are ignored. The cell size is worked out from the picture unless you set it.' },
     { id: 'green', label: 'Green protoplasts on bright field', mode: 'green', bg: 80, smooth: 1, minD: 14, maxD: 0, split: 10, shape: 'normal', hint: 'Green cells on a bright field, like a counting chamber under the microscope. Grey debris and grid lines are ignored.' },
     { id: 'clear', label: 'Clear protoplasts on bright field (by their edge)', mode: 'clear', bg: 40, smooth: 1, minD: 14, maxD: 0, split: 10, shape: 'normal', hint: 'Colourless cells, found by their dark edge and bright halo. Draw a counting area to leave out the grid lines.' },
     { id: 'dark', label: 'Dark or stained cells on bright field (trypan blue, stain)', mode: 'dark', bg: 50, smooth: 1, minD: 8, maxD: 0, split: 8, shape: 'loose', hint: 'Dark cells on a bright field. On a counting chamber, draw a counting area inside a square so the grid lines are not counted.' },
@@ -185,7 +185,11 @@
     const counter = makeCounter();
     let saved = {}; try { saved = (window.CloneBio.libraryStore && window.CloneBio.libraryStore.getCellcount()) || {}; } catch (_) { saved = {}; }
     if (saved.st && saved.st.marks === false) saved.st.show = 'none';
-    const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, size: 0, shape: 'normal', pale: true, show: 'all' }, saved.st || {});
+    // Settings kept by a version before the round-edge way of counting existed start on "Green protoplasts", which
+    // counts a photograph of a chamber badly (it marks the grid lines and misses the cells). A setting that was never
+    // moved off that starting point is moved over once; anything else the person picked is left as it is.
+    if (saved.st && saved.v !== undefined && saved.v < 3 && saved.st.preset === 'green') { saved.st.preset = 'round'; for (const k of ['bg', 'smooth', 'split']) saved.st[k] = 0; saved.st.minD = 2; saved.st.size = 0; }
+    const st = Object.assign({ preset: 'round', channel: 'blue', sens: 0, minD: 2, maxD: 0, bg: 0, smooth: 0, split: 0, size: 0, shape: 'normal', pale: true, show: 'all' }, saved.st || {});
     const lv = { black: 0, white: 255, gamma: 1 };
     const shows = () => ({ marks: st.show !== 'none', nums: st.show === 'numbers', rej: st.show === 'all' || st.show === 'numbers' });
     const conc = Object.assign({ chamber: 'neubauer', squares: 1, depth: 0.1, side: 1, dilution: '', susp: 5, area: '', density: '', finalml: '' }, saved.v === 2 ? saved.conc || {} : {});
@@ -194,7 +198,7 @@
     // The settings shared by every picture; a picture may carry its own (f.own) instead. st and lv always hold those of the picture on show.
     const shared = { st: Object.assign({}, st), lv: Object.assign({}, lv) };
     const cfgOf = f => (f && f.own) || shared;
-    const persist = () => { try { window.CloneBio.libraryStore.setCellcount({ v: 2, st, conc }); } catch (_) { /* the settings are only a convenience */ } };
+    const persist = () => { try { window.CloneBio.libraryStore.setCellcount({ v: 3, st, conc }); } catch (_) { /* the settings are only a convenience */ } };
 
     // ── settings ──
     const presetOf = s => PRESETS.find(p => p.id === s.preset) || PRESETS[0], preset = () => presetOf(st);
