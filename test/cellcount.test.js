@@ -136,3 +136,62 @@ test('green cells are counted by colour, and faint colourless round ones are add
   assert.strictEqual(res.count, green.length + pale.length);
   assert.strictEqual(res.cells.filter(c => c.kind === 'pale').length, pale.length);
 });
+
+// A photograph of a counting chamber, in the way these go wrong: cells that touch, bright grid lines across the
+// field, light that falls off to one corner, and debris. Each cell is a disc with a darker rim, as it looks down a
+// microscope. `mode: 'round'` is the way of counting meant for this.
+function chamber(W, H, cells, opt) {
+  const o = Object.assign({ grid: 110, debris: [], seed: 31, rim: 55, inside: 18 }, opt || {});
+  const r = rng(o.seed);
+  return picture(W, H, (x, y) => {
+    let v = 182 - 26 * (x / W) - 16 * (y / H) + noise(r) * 2.5;                       // the field, dimmer to one corner
+    if (o.grid && (Math.abs((x % o.grid) - o.grid / 2) < 1.6 || Math.abs((y % o.grid) - o.grid / 2) < 1.6)) v += 46;   // the bright grid
+    for (const [cx, cy, rad] of cells) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d > rad + 1) continue;
+      v -= d > rad - 3.5 ? o.rim : o.inside - 10 * Math.cos(d * 0.9);                  // a dark rim, a mottled inside
+    }
+    for (const [dx, dy, dr] of o.debris) if (Math.hypot(x - dx, y - dy) < dr) v -= 60;  // a dark speck
+    return [clamp(v), clamp(v), clamp(v + 6)];
+  });
+}
+
+test('round cells on a bright field are counted one by one, even where they touch', () => {
+  const rad = 17, cs = centres(26, 700, 520, 2.3 * rad, 30, 41).map(([x, y]) => [x, y, rad]);
+  const touching = [[180, 430, rad], [180 + 1.9 * rad, 430, rad]];                      // a touching pair, well away from the rest
+  const all = cs.filter(c => touching.every(t => Math.hypot(c[0] - t[0], c[1] - t[1]) > 4 * rad)).concat(touching);
+  const res = C.analyse(chamber(700, 520, all), { mode: 'round', maxSide: 900 });
+  assert.strictEqual(res.count, all.length, 'every cell, counted once');
+  const near = c => all.some(([x, y]) => Math.hypot(c.x - x, c.y - y) < rad * 0.5);
+  assert.ok(res.cells.every(near), 'each count sits on a cell');
+  for (const t of touching) assert.ok(res.cells.some(c => Math.hypot(c.x - t[0], c.y - t[1]) < rad * 0.5), 'the touching pair is two cells');
+});
+
+test('round cells: the size of a cell is worked out from the picture, and can be given instead', () => {
+  const rad = 21, cs = centres(18, 640, 480, 2.4 * rad, 34, 42).map(([x, y]) => [x, y, rad]);
+  const img = chamber(640, 480, cs);
+  const res = C.analyse(img, { mode: 'round', maxSide: 900 });
+  assert.strictEqual(res.count, cs.length);
+  assert.ok(Math.abs(res.cellSize - 2 * rad) <= 0.45 * rad, 'the size it worked out is about right: ' + res.cellSize.toFixed(1) + ' for ' + 2 * rad);
+  const ds = res.cells.map(c => c.d).sort((a, b) => a - b), med = ds[ds.length >> 1];
+  assert.ok(Math.abs(med - 2 * rad) <= 0.3 * rad, 'each cell is measured at about its own size: ' + med.toFixed(1));
+  assert.strictEqual(C.analyse(img, { mode: 'round', size: 2 * rad, maxSide: 900 }).count, cs.length, 'the same count when the size is given');
+});
+
+test('round cells: grid lines and debris are not counted, and what was left out says why', () => {
+  const rad = 18, cs = centres(14, 640, 480, 2.4 * rad, 40, 43).map(([x, y]) => [x, y, rad]);
+  const debris = centres(10, 640, 480, 30, 30, 44).filter(p => cs.every(c => Math.hypot(c[0] - p[0], c[1] - p[1]) > 2.4 * rad)).map(([x, y]) => [x, y, 5]);
+  const res = C.analyse(chamber(640, 480, cs, { debris, grid: 90 }), { mode: 'round', maxSide: 900 });
+  assert.strictEqual(res.count, cs.length, 'the cells, and neither the grid nor the specks');
+  assert.ok(res.cells.every(c => cs.some(([x, y]) => Math.hypot(c.x - x, c.y - y) < rad * 0.5)));
+  assert.ok((res.rejected || []).every(c => ['not round', 'small', 'large'].includes(c.reason)), 'everything left out says why');
+});
+
+test('round cells: a cell on a grid line is still counted, and the count holds when the picture is dim or noisy', () => {
+  const rad = 19, grid = 100;
+  const cs = centres(12, 600, 460, 2.5 * rad, 36, 45).map(([x, y]) => [Math.round(x / grid) * grid + grid / 2, y, rad])   // every cell sits on a line
+    .filter((c, i, a) => a.every((o, j) => j >= i || Math.hypot(o[0] - c[0], o[1] - c[1]) > 2.5 * rad));
+  assert.ok(cs.length >= 8);
+  assert.strictEqual(C.analyse(chamber(600, 460, cs, { grid }), { mode: 'round', maxSide: 900 }).count, cs.length, 'cells lying on the grid');
+  assert.strictEqual(C.analyse(chamber(600, 460, cs, { grid, rim: 30, inside: 10 }), { mode: 'round', maxSide: 900 }).count, cs.length, 'a dim picture');
+});

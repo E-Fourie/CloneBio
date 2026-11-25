@@ -4,6 +4,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+- Cell Counter: a new way of counting, "Round cells on bright field (counting chamber)", for photographs of unstained cells down a microscope. Instead of asking of each pixel whether it is part of a cell, it looks for round edges and votes for the centre each one points at, so cells that touch are still counted one by one, and grid lines, uneven light and debris are left out. It works out how big a cell is in your picture by itself (you can set the size instead), and it says how many it left out as not round.
+
 ## Version 0.8.0 (2026-11-25)
 
 - The one-time notice about the melting-temperature correction is gone.

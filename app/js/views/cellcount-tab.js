@@ -16,6 +16,7 @@
     { id: 'nuclei', label: 'Nuclei, fluorescence (DAPI, Hoechst)', family: 'fluor', channel: 'blue', bg: 50, smooth: 1, minD: 6, maxD: 0, split: 8, shape: 'loose', hint: 'Bright nuclei on a dark field. Pick the colour channel they show in.' },
     { id: 'fda', label: 'Live protoplasts or cells, FDA (green on dark)', family: 'fluor', channel: 'green', bg: 80, smooth: 1, minD: 12, maxD: 0, split: 10, shape: 'normal', hint: 'Cells that took up fluorescein diacetate glow green on a dark field. Only live cells are counted.' },
     { id: 'livedead', label: 'Live and dead, FDA + propidium iodide', family: 'livedead', bg: 80, smooth: 1, minD: 12, maxD: 0, split: 10, shape: 'normal', hint: 'Green cells are live and red ones are dead, counted from the green and red parts of one picture. Click adds a live cell, Shift-click a dead one.' },
+    { id: 'round', label: 'Round cells on bright field (counting chamber)', mode: 'round', bg: 0, smooth: 0, minD: 2, maxD: 0, split: 0, size: 0, shape: 'normal', hint: 'Unstained round cells photographed down a microscope. Their centres are found by their round edge, so cells that touch are still counted one by one, and grid lines, uneven light and debris are ignored. The cell size is worked out from the picture unless you set it.' },
     { id: 'green', label: 'Green protoplasts on bright field', mode: 'green', bg: 80, smooth: 1, minD: 14, maxD: 0, split: 10, shape: 'normal', hint: 'Green cells on a bright field, like a counting chamber under the microscope. Grey debris and grid lines are ignored.' },
     { id: 'clear', label: 'Clear protoplasts on bright field (by their edge)', mode: 'clear', bg: 40, smooth: 1, minD: 14, maxD: 0, split: 10, shape: 'normal', hint: 'Colourless cells, found by their dark edge and bright halo. Draw a counting area to leave out the grid lines.' },
     { id: 'dark', label: 'Dark or stained cells on bright field (trypan blue, stain)', mode: 'dark', bg: 50, smooth: 1, minD: 8, maxD: 0, split: 8, shape: 'loose', hint: 'Dark cells on a bright field. On a counting chamber, draw a counting area inside a square so the grid lines are not counted.' },
@@ -59,6 +60,7 @@
     <section class="cc-sec">
       <h3>Detection</h3>
       <label class="cc-field"><span>Sensitivity <b data-v="sens"></b></span><input type="range" min="-50" max="50" step="1" data-k="sens" aria-label="Sensitivity"><small>fewer ← → more cells</small></label>
+      <label class="cc-field" title="The usual width of a cell in this picture; 0 works it out from the picture itself" data-sizefield><span>Cell size <b data-v="size"></b></span><input type="range" min="0" max="300" step="2" data-k="size" aria-label="Cell size in pixels"><small>0 = work it out</small></label>
       <label class="cc-field"><span>Smallest cell <b data-v="minD"></b></span><input type="range" min="2" max="80" step="1" data-k="minD" aria-label="Smallest cell diameter in pixels"></label>
       <details class="cc-more">
         <summary>More settings</summary>
@@ -183,7 +185,7 @@
     const counter = makeCounter();
     let saved = {}; try { saved = (window.CloneBio.libraryStore && window.CloneBio.libraryStore.getCellcount()) || {}; } catch (_) { saved = {}; }
     if (saved.st && saved.st.marks === false) saved.st.show = 'none';
-    const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, shape: 'normal', pale: true, show: 'all' }, saved.st || {});
+    const st = Object.assign({ preset: 'green', channel: 'blue', sens: 0, minD: 14, maxD: 0, bg: 80, smooth: 1, split: 10, size: 0, shape: 'normal', pale: true, show: 'all' }, saved.st || {});
     const lv = { black: 0, white: 255, gamma: 1 };
     const shows = () => ({ marks: st.show !== 'none', nums: st.show === 'numbers', rej: st.show === 'all' || st.show === 'numbers' });
     const conc = Object.assign({ chamber: 'neubauer', squares: 1, depth: 0.1, side: 1, dilution: '', susp: 5, area: '', density: '', finalml: '' }, saved.v === 2 ? saved.conc || {} : {});
@@ -200,15 +202,19 @@
     $('[data-c=chamber]').innerHTML = CHAMBERS.map(c => '<option value="' + c.id + '">' + esc(c.label) + '</option>').join('');
     function applyPreset(id, keepSliders) {
       const p = PRESETS.find(x => x.id === id) || PRESETS[0]; st.preset = p.id;
-      if (!keepSliders) { for (const k of ['bg', 'smooth', 'minD', 'maxD', 'split', 'shape']) st[k] = p[k]; st.sens = 0; if (p.channel) st.channel = p.channel; }
+      if (!keepSliders) { for (const k of ['bg', 'smooth', 'minD', 'maxD', 'split', 'size', 'shape']) st[k] = p[k] === undefined ? st[k] : p[k]; st.sens = 0; if (p.channel) st.channel = p.channel; }
       syncControls();
     }
     function syncControls() {
       const p = preset();
       $('[data-k=preset]').value = p.id; $('.cc-preset-hint').textContent = p.hint;
       $('.cc-chan').hidden = p.family !== 'fluor'; $('[data-k=channel]').value = st.channel;
-      for (const k of ['sens', 'minD', 'maxD', 'bg', 'smooth', 'split']) { const i = $('input[data-k=' + k + ']'); i.value = st[k]; $('[data-v=' + k + ']').textContent = valueText(k); }
-      $('[data-k=basis]').value = basis; $('[data-k=show]').value = st.show; $('[data-k=pale]').checked = st.pale; $('[data-pale]').hidden = p.mode !== 'green'; $('[data-k=shape]').value = st.shape; syncLevels();
+      for (const k of ['sens', 'minD', 'maxD', 'bg', 'smooth', 'split', 'size']) { const i = $('input[data-k=' + k + ']'); i.value = st[k]; $('[data-v=' + k + ']').textContent = valueText(k); }
+      $('[data-k=basis]').value = basis; $('[data-k=show]').value = st.show; $('[data-k=pale]').checked = st.pale; $('[data-pale]').hidden = p.mode !== 'green';
+      // the round-edge way of counting works out its own background and keeps touching cells apart by itself
+      const isRound = p.mode === 'round';
+      $('[data-sizefield]').hidden = !isRound;
+      for (const k of ['bg', 'smooth', 'split']) $('input[data-k=' + k + ']').closest('label').hidden = isRound; $('[data-k=shape]').value = st.shape; syncLevels();
       $('[data-c=chamber]').value = conc.chamber; $('[data-c=squares]').value = conc.squares; $('[data-c=depth]').value = conc.depth; $('[data-c=side]').value = conc.side; $('[data-c=dilution]').value = conc.dilution; $('[data-c=susp]').value = conc.susp; for (const k of ['area', 'density', 'finalml']) $('[data-c=' + k + ']').value = conc[k];
       const ch = CHAMBERS.find(c => c.id === conc.chamber); $('.cc-rule').textContent = ch ? ch.rule : '';
       $('.cc-ulbox').hidden = conc.chamber !== 'custom';
@@ -220,13 +226,14 @@
       if (k === 'minD') return v + ' px';
       if (k === 'bg') return v ? v + ' px' : 'off';
       if (k === 'split') return v ? v + ' px' : 'off';
+      if (k === 'size') return v ? v + ' px across' : 'worked out from the picture';
       return String(v);
     }
     // the options for the counting engine; the sliders speak of diameters, the engine of areas
     // (for the picture on show the live st and lv; for another picture, the settings it follows or carries)
     function engineOptions(f) {
       const c = f && f !== files[cur] ? cfgOf(f) : { st, lv }, s = c.st, p = presetOf(s), r = d => Math.PI * (d / 2) * (d / 2);
-      return { mode: p.family === 'livedead' ? 'livedead' : p.family === 'fluor' ? 'fluor-' + s.channel : p.mode, bg: s.bg, smooth: s.smooth, sens: -s.sens, minArea: r(s.minD), maxArea: s.maxD ? r(s.maxD) : 0, split: s.split, shape: s.shape, pale: s.pale, levels: c.lv };
+      return { mode: p.family === 'livedead' ? 'livedead' : p.family === 'fluor' ? 'fluor-' + s.channel : p.mode, bg: s.bg, smooth: s.smooth, sens: -s.sens, minArea: s.minD ? r(s.minD) : 0, maxArea: s.maxD ? r(s.maxD) : 0, split: s.split, size: s.size || 0, shape: s.shape, pale: s.pale, levels: c.lv };
     }
     const sigOf = f => JSON.stringify(engineOptions(f));
     const isStale = f => !!(f && f.result && f.sig !== sigOf(f));

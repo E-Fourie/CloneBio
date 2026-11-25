@@ -13,6 +13,8 @@
 //                    'dark'    dark cells on a bright field (trypan blue, stained nuclei)
 //                    'green'   green cells on a bright field (chloroplast-rich protoplasts)
 //                    'clear'   clear cells on a bright field, seen by their edge
+//                    'round'   round cells on a bright field, found by voting for their centres: for a photograph of a counting
+//                              chamber, where cells touch, the light is uneven and grid lines cross the field (see below)
 //                    'livedead' green cells are live and red ones are dead (FDA with propidium iodide); gives live, dead and cells with `kind`
 //          bg        radius in pixels of the background to take away (0 = none, default 50)
 //          smooth    blur radius 0-4 (default 1)
@@ -20,6 +22,7 @@
 //          minArea   smallest blob, in the picture's pixels (default 30)    maxArea  largest cell (0 = no limit)
 //          split     least distance between the centres of touching cells, in pixels (0 = do not split)
 //          fill      fill holes in blobs (default true; always for 'clear')       maxSide  working size of the longer side (default 1600)
+//          size      for 'round' only: the diameter of a cell in the picture's pixels (0 = work it out from the picture)
 //          shape     'off' | 'loose' | 'normal' (default) | 'strict': how hard to be on debris, fibres, notched or lopsided blobs, broken clear cells
 //                    and cells much smaller or fainter than the rest. What is left out comes back in `rejected` ({ x, y, area, d, reason }) and is not counted.
 (function (root, factory) {
@@ -434,6 +437,199 @@
     return morph(mask, w, h, Math.max(2, Math.round(Math.min(w, h) / 120)), false);
   }
 
+  /* ── round cells found by their edge: for a photograph down a microscope of cells in a counting chamber ──
+  //
+  // Thresholding asks "is this pixel part of a cell"; where cells touch, where the light is uneven, and where a
+  // chamber's grid lines cross the field, that question has no good answer and whole clumps come out as one blob.
+  // This asks a different question: "is there a round edge here". Every strong edge pixel votes for the centre it
+  // would have if it lay on a circle of a given size, so a round cell's whole edge votes for the same point and its
+  // centre adds up, whether or not it touches its neighbours. Debris votes in all directions and adds up nowhere.
+  //
+  // The size of the cells is worked out from the picture, then each cell's own size is measured from its edge, and
+  // a cell is kept only if enough of its edge is really there, which is what leaves out debris and grid lines. */
+
+  // A quantile from a sample of the pixels: sorting every one of them is by far the slowest step, and a sample of
+  // tens of thousands gives the same figure to well within one level.
+  function sampleQuantile(arr, q) {
+    const step = Math.max(1, Math.floor(arr.length / 60000)), m = Math.floor(arr.length / step);
+    if (m < 1) return 0;
+    const a = new Float32Array(m);
+    for (let i = 0, j = 0; j < m; i += step, j++) a[j] = arr[i];
+    a.sort();
+    return a[Math.min(m - 1, Math.max(0, Math.floor(m * q)))];
+  }
+
+  // The slope of the picture at each pixel (a Sobel pair), and how steep it is.
+  function gradients(lum, w, h) {
+    const g = boxBlur(lum, w, h, 1), gx = new Float32Array(w * h), gy = new Float32Array(w * h), mag = new Float32Array(w * h);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const a = g[i - w - 1], b = g[i - w], c = g[i - w + 1], d = g[i - 1], e = g[i + 1], f = g[i + w - 1], k = g[i + w], l = g[i + w + 1];
+      const sx = (c + 2 * e + l) - (a + 2 * d + f), sy = (f + 2 * k + l) - (a + 2 * b + c);
+      gx[i] = sx; gy[i] = sy; mag[i] = Math.sqrt(sx * sx + sy * sy);
+    }
+    return { gx, gy, mag };
+  }
+
+  // The votes for a centre at one size: each steep enough pixel votes at that distance either way along its slope.
+  function voteCentres(G, w, h, r, cut, skip) {
+    const { gx, gy, mag } = G, acc = new Float32Array(w * h);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, m = mag[i];
+      if (m < cut || (skip && skip[i])) continue;
+      const ux = gx[i] / m, uy = gy[i] / m;
+      let xx = Math.round(x + r * ux), yy = Math.round(y + r * uy);
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h) acc[yy * w + xx] += m;
+      xx = Math.round(x - r * ux); yy = Math.round(y - r * uy);
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h) acc[yy * w + xx] += m;
+    }
+    return boxBlur(acc, w, h, Math.max(1, Math.round(r * 0.16)));      // votes a pixel or two apart are the same vote
+  }
+
+  // How much a map of votes stands out: a size that matches the cells gives sharp peaks, one that does not gives a flat map.
+  function standOut(acc) {
+    const hi = sampleQuantile(acc, 0.9995), mid = sampleQuantile(acc, 0.5), nine = sampleQuantile(acc, 0.9);
+    return hi <= mid ? 0 : (hi - mid) / (nine - mid + 1e-6);
+  }
+
+  // A first guess at the size of a cell here: the radius whose votes stand out most, looked for over the allowed range.
+  function guessRadius(G, w, h, rmin, rmax, cut, skip) {
+    let best = { r: rmin, p: -1 };
+    for (let r = rmin; r <= rmax + 1e-9; r *= 1.25) { const p = standOut(voteCentres(G, w, h, r, cut, skip)); if (p > best.p) best = { r, p }; }
+    for (const k of [0.8, 0.9, 1.1, 1.25]) {                            // a size half way between two of those steps is common
+      const r = best.r * k; if (r < rmin || r > rmax) continue;
+      const p = standOut(voteCentres(G, w, h, r, cut, skip)); if (p > best.p) best = { r, p };
+    }
+    return best.r;
+  }
+
+  // The peaks of a map, at least `sep` apart, strongest first. The grid of boxes keeps this quick when there are many.
+  function topPeaks(score, w, h, sep, minScore) {
+    const idx = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, v = score[i];
+      if (v < minScore) continue;
+      if (v < score[i - 1] || v < score[i + 1] || v < score[i - w] || v < score[i + w] ||
+          v < score[i - w - 1] || v < score[i - w + 1] || v < score[i + w - 1] || v < score[i + w + 1]) continue;
+      idx.push(i);
+    }
+    idx.sort((a, b) => score[b] - score[a] || a - b);
+    const box = Math.max(2, Math.round(sep)), gw = Math.ceil(w / box) + 2, grid = new Map(), out = [];
+    for (const i of idx) {
+      const x = i % w, y = (i - x) / w, bx = Math.floor(x / box), by = Math.floor(y / box);
+      let clash = false;
+      for (let dy = -1; dy <= 1 && !clash; dy++) for (let dx = -1; dx <= 1 && !clash; dx++) {
+        const list = grid.get((by + dy) * gw + (bx + dx)); if (!list) continue;
+        for (const j of list) if (Math.hypot(x - j[0], y - j[1]) < sep) { clash = true; break; }
+      }
+      if (clash) continue;
+      const key = by * gw + bx; if (!grid.has(key)) grid.set(key, []); grid.get(key).push([x, y]);
+      out.push({ x, y, score: score[i] });
+    }
+    return out;
+  }
+
+  // The edge of a cell, sampled all the way round at one radius. At a real edge the picture steps up from the cell to
+  // the lighter background, so the step outward is what is measured: the inside of a cell is darker than the background
+  // too, and darkness alone would pick a radius well inside the cell.
+  function edgeRound(lum, w, h, x, y, r, n, step) {
+    let on = 0, used = 0, sum = 0;
+    for (let k = 0; k < n; k++) {
+      const a = 2 * Math.PI * k / n, ca = Math.cos(a), sa = Math.sin(a);
+      const xi = Math.round(x + 0.82 * r * ca), yi = Math.round(y + 0.82 * r * sa);
+      const xo = Math.round(x + 1.22 * r * ca), yo = Math.round(y + 1.22 * r * sa);
+      if (xi < 1 || yi < 1 || xi >= w - 1 || yi >= h - 1 || xo < 1 || yo < 1 || xo >= w - 1 || yo >= h - 1) continue;
+      const d = lum[yo * w + xo] - lum[yi * w + xi];
+      used++; sum += d; if (d > step) on++;
+    }
+    return used >= n * 0.6 ? { frac: on / used, mean: sum / used } : { frac: 0, mean: 0 };
+  }
+
+  // One cell's own size: the radius near the usual one whose edge is clearest the whole way round.
+  function measureRadius(lum, w, h, x, y, r0, step) {
+    let best = null;
+    for (let r = r0 * 0.55; r <= r0 * 1.6 + 1e-9; r += Math.max(0.5, r0 * 0.06)) {
+      const s = edgeRound(lum, w, h, x, y, r, 36, step), v = s.frac + s.mean / 30;
+      if (!best || v > best.v) best = { v, r, frac: s.frac, mean: s.mean };
+    }
+    return best || { r: r0, frac: 0, mean: 0 };
+  }
+
+  // Long, thin, bright lines (a counting chamber's grid, a scratch): a bright run far longer than a cell. Their edges
+  // do not vote, so a line is never read as a row of cells.
+  function brightLines(lum, w, h, bg, minRun) {
+    const bright = new Uint8Array(w * h), out = new Uint8Array(w * h);
+    for (let i = 0; i < bright.length; i++) bright[i] = lum[i] - bg[i] > 3 ? 1 : 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w;) {
+      if (!bright[y * w + x]) { x++; continue; }
+      let e = x; while (e < w && bright[y * w + e]) e++;
+      if (e - x >= minRun) for (let k = x; k < e; k++) out[y * w + k] = 1;
+      x = e;
+    }
+    for (let x = 0; x < w; x++) for (let y = 0; y < h;) {
+      if (!bright[y * w + x]) { y++; continue; }
+      let e = y; while (e < h && bright[e * w + x]) e++;
+      if (e - y >= minRun) for (let k = y; k < e; k++) out[k * w + x] = 1;
+      y = e;
+    }
+    return out;
+  }
+
+  // How much of a cell's edge has to be there. 'off' keeps every centre the votes found; the stricter the level, the
+  // more of the circle must show a real step out to the background.
+  const ROUND_RING = { off: 0, loose: 0.5, normal: 0.62, strict: 0.75 };
+
+  // Round cells in one picture (working pixels in, working pixels out): [{ x, y, r, ring, edge }], and those left out.
+  function findRound(lum, w, h, o) {
+    const rmin = Math.max(3, o.rmin), rmax = Math.max(rmin + 1, o.rmax);
+    const bg = boxBlur(lum, w, h, Math.round(Math.max(8, rmax * 2.5)));
+    const skip = o.lines === false ? null : brightLines(lum, w, h, bg, Math.round(rmax * 3));
+    const G = gradients(lum, w, h), cut = sampleQuantile(G.mag, 0.8);
+    const need = ROUND_RING[o.shape === undefined ? 'normal' : o.shape] || 0;
+    const step = o.edgeStep === undefined ? 3 : o.edgeStep;
+    let guess;
+    if (o.r > 0) guess = o.r;
+    else {
+      // the usual size is looked for on a coarse copy: a size is wanted here, not a position, and coarse is quick
+      const q = Math.max(1, Math.round(Math.max(w, h) / 430));
+      if (q === 1) guess = guessRadius(G, w, h, rmin, rmax, cut, skip);
+      else {
+        const cw = Math.floor(w / q), ch = Math.floor(h / q), cl = new Float32Array(cw * ch), cs = skip ? new Uint8Array(cw * ch) : null;
+        for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+          let s = 0, sk = 0;
+          for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const p = (y * q + j) * w + x * q + i; s += lum[p]; if (skip && skip[p]) sk = 1; }
+          cl[y * cw + x] = s / (q * q); if (cs) cs[y * cw + x] = sk;
+        }
+        const cg = gradients(cl, cw, ch);
+        guess = guessRadius(cg, cw, ch, Math.max(2, rmin / q), Math.max(3, rmax / q), sampleQuantile(cg.mag, 0.8), cs) * q;
+      }
+    }
+    const sens = o.sens || 0;
+    const oneRound = r0 => {
+      const acc = voteCentres(G, w, h, r0, cut, skip);
+      const minScore = sampleQuantile(acc, 0.995) * (0.35 * Math.pow(10, sens / 50));
+      const kept = [], out = [];
+      for (const p of topPeaks(acc, w, h, 0.5 * 2 * r0, minScore)) {
+        const m = measureRadius(lum, w, h, p.x, p.y, r0, step);
+        (m.frac >= need ? kept : out).push({ x: p.x, y: p.y, r: m.r, ring: m.frac, edge: m.mean, score: p.score });
+      }
+      return { kept, out };
+    };
+    // The first size is only a guess, and a guess that is out moves the count: too large and two neighbours merge into
+    // one, too small and one cell is found twice. So the cells found have their own size measured, and the round is
+    // repeated at that size until it stops moving.
+    let r0 = guess, r = oneRound(r0);
+    for (let k = 0; k < 3 && r.kept.length >= 8; k++) {
+      const rs = r.kept.map(c => c.r).sort((a, b) => a - b), med = rs[rs.length >> 1];
+      if (med > r0 * 0.93 && med < r0 * 1.07) break;
+      r0 = med; r = oneRound(r0);
+    }
+    // two circles sitting almost on top of each other are one cell: the weaker one goes
+    const sorted = r.kept.slice().sort((a, b) => b.score - a.score || a.x - b.x), keep = [];
+    for (const c of sorted) { if (keep.some(k => Math.hypot(k.x - c.x, k.y - c.y) < 0.55 * (k.r + c.r))) continue; keep.push(c); }
+    return { cells: keep, rejected: r.out, radius: r0 };
+  }
+
   // Black point, white point and gamma, as a table from every input level to its output: below the black point is black, above the white
   // point is white, and a gamma above 1 lightens the middle tones. Null when the levels change nothing.
   function levelsLut(l) {
@@ -459,6 +655,23 @@
     const w = Object.assign({}, o, { field, bg: Math.round(o.bg / f), smooth: o.smooth > 0 ? Math.max(1, Math.round(o.smooth / f)) : 0, minArea: Math.max(2, o.minArea / f2), maxArea: o.maxArea / f2, split: o.split / f, lineRun: Math.max(12, Math.round(40 / f)) });
     const out = { width: img.width, height: img.height, scale: f, cells: [], field: !!field };
     const toCell = (b, kind) => { const c = { x: (b.x + 0.5) * f, y: (b.y + 0.5) * f, area: b.area * f2, d: 2 * Math.sqrt(b.area * f2 / Math.PI) }; if (kind) c.kind = kind; if (b.reason) c.reason = b.reason; return c; };
+    if (o.mode === 'round') {
+      const n = small.w * small.h, lum = new Float32Array(n), d = small.data;
+      for (let i = 0, p = 0; i < n; i++, p += 4) lum[i] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+      // sizes are given in the picture's own pixels; the work is done on the shrunken copy
+      const minD = o.minArea > 0 ? 2 * Math.sqrt(o.minArea / Math.PI) : 0, maxD = o.maxArea > 0 ? 2 * Math.sqrt(o.maxArea / Math.PI) : 0;
+      const r = findRound(lum, small.w, small.h, {
+        rmin: Math.max(3, (minD > 0 ? minD / 2 : 8) / f), rmax: Math.max(5, (maxD > 0 ? maxD / 2 : 70) / f),
+        r: o.size > 0 ? o.size / 2 / f : 0, shape: o.shape, sens: o.sens || 0, lines: o.lines, edgeStep: o.edgeStep
+      });
+      const round = (c, reason) => { const cell = { x: (c.x + 0.5) * f, y: (c.y + 0.5) * f, d: 2 * c.r * f, area: Math.PI * (c.r * f) * (c.r * f), ring: c.ring, mean: c.edge }; if (reason) cell.reason = reason; return cell; };
+      out.cells = r.cells.filter(c => { const d2 = 2 * c.r * f; return (!minD || d2 >= minD) && (!maxD || d2 <= maxD); }).map(c => round(c));
+      out.rejected = r.rejected.map(c => round(c, 'not round'))
+        .concat(r.cells.filter(c => { const d2 = 2 * c.r * f; return (minD && d2 < minD) || (maxD && d2 > maxD); }).map(c => round(c, 2 * c.r * f < minD ? 'small' : 'large')));
+      out.cellSize = 2 * r.radius * f;
+      out.count = out.cells.length;
+      return out;
+    }
     if (o.mode === 'livedead') {
       const live = findBlobs(signalOf(small.data, small.w, small.h, 'fluor-green'), small.w, small.h, Object.assign({}, w, { mode: 'fluor-green' }));
       const dead = findBlobs(signalOf(small.data, small.w, small.h, 'fluor-red'), small.w, small.h, Object.assign({}, w, { mode: 'fluor-red' }));
@@ -487,5 +700,5 @@
     return out;
   }
 
-  return { analyse, levelsLut, applyLut, otsu, boxBlur, components, distance, fillHoles };
+  return { analyse, levelsLut, applyLut, otsu, boxBlur, components, distance, fillHoles, findRound };
 });
