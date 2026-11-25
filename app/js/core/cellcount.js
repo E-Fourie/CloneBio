@@ -583,7 +583,8 @@
   function findRound(lum, w, h, o) {
     const rmin = Math.max(3, o.rmin), rmax = Math.max(rmin + 1, o.rmax);
     const bg = boxBlur(lum, w, h, Math.round(Math.max(8, rmax * 2.5)));
-    const skip = o.lines === false ? null : brightLines(lum, w, h, bg, Math.round(rmax * 3));
+    let skip = o.lines === false ? null : brightLines(lum, w, h, bg, Math.round(rmax * 3));
+    if (skip) skip = morph(skip, w, h, 2, true);     // the slope on either side of a line is part of the line
     const G = gradients(lum, w, h), cut = sampleQuantile(G.mag, 0.8);
     const need = ROUND_RING[o.shape === undefined ? 'normal' : o.shape] || 0;
     const step = o.edgeStep === undefined ? 3 : o.edgeStep;
@@ -624,10 +625,17 @@
       if (med > r0 * 0.93 && med < r0 * 1.07) break;
       r0 = med; r = oneRound(r0);
     }
+    // How deep a cell's edge is in this picture, taken from the ones whose edge is there the whole way round.
+    // A candidate whose edge is far shallower than that is not a cell but a patch of background, which is what the
+    // closely ruled part of a counting chamber throws up: parallel lines a cell's width apart point at each other.
+    const sure = r.kept.filter(c => c.ring >= 0.9).map(c => c.edge).sort((a, b) => a - b);
+    const faintAt = sure.length >= 6 ? Math.max(4, 0.3 * sure[sure.length >> 1]) : 0;
+    const strong = [], faint = [];
+    for (const c of r.kept) (c.edge >= faintAt ? strong : faint).push(c);
     // two circles sitting almost on top of each other are one cell: the weaker one goes
-    const sorted = r.kept.slice().sort((a, b) => b.score - a.score || a.x - b.x), keep = [];
+    const sorted = strong.slice().sort((a, b) => b.score - a.score || a.x - b.x), keep = [];
     for (const c of sorted) { if (keep.some(k => Math.hypot(k.x - c.x, k.y - c.y) < 0.55 * (k.r + c.r))) continue; keep.push(c); }
-    return { cells: keep, rejected: r.out, radius: r0 };
+    return { cells: keep, rejected: r.out.concat(faint.map(c => Object.assign({ faint: true }, c))), radius: r0, edgeDepth: faintAt };
   }
 
   // Black point, white point and gamma, as a table from every input level to its output: below the black point is black, above the white
@@ -666,7 +674,7 @@
       });
       const round = (c, reason) => { const cell = { x: (c.x + 0.5) * f, y: (c.y + 0.5) * f, d: 2 * c.r * f, area: Math.PI * (c.r * f) * (c.r * f), ring: c.ring, mean: c.edge }; if (reason) cell.reason = reason; return cell; };
       out.cells = r.cells.filter(c => { const d2 = 2 * c.r * f; return (!minD || d2 >= minD) && (!maxD || d2 <= maxD); }).map(c => round(c));
-      out.rejected = r.rejected.map(c => round(c, 'not round'))
+      out.rejected = r.rejected.map(c => round(c, c.faint ? 'faint' : 'not round'))
         .concat(r.cells.filter(c => { const d2 = 2 * c.r * f; return (minD && d2 < minD) || (maxD && d2 > maxD); }).map(c => round(c, 2 * c.r * f < minD ? 'small' : 'large')));
       out.cellSize = 2 * r.radius * f;
       out.count = out.cells.length;

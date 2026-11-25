@@ -195,3 +195,18 @@ test('round cells: a cell on a grid line is still counted, and the count holds w
   assert.strictEqual(C.analyse(chamber(600, 460, cs, { grid }), { mode: 'round', maxSide: 900 }).count, cs.length, 'cells lying on the grid');
   assert.strictEqual(C.analyse(chamber(600, 460, cs, { grid, rim: 30, inside: 10 }), { mode: 'round', maxSide: 900 }).count, cs.length, 'a dim picture');
 });
+
+test('round cells: a patch of background between close grid lines is not a cell', () => {
+  // the finely ruled part of a counting chamber: lines about a cell's width apart, whose edges point at each other
+  const rad = 16, cs = centres(9, 600, 460, 2.6 * rad, 44, 46).filter(([x]) => x > 300).map(([x, y]) => [x, y, rad]);
+  const img = picture(600, 460, (x, y) => {
+    let v = 180 - 18 * (x / 600);
+    if (x < 300 && Math.abs((x % 34) - 17) < 1.5) v += 44;              // close lines, on the left half only
+    if (Math.abs((y % 150) - 75) < 1.5) v += 40;
+    for (const [cx, cy, r] of cs) { const d = Math.hypot(x - cx, y - cy); if (d <= r + 1) v -= d > r - 3.5 ? 55 : 14; }
+    return [clamp(v), clamp(v), clamp(v)];
+  });
+  const res = C.analyse(img, { mode: 'round', maxSide: 900 });
+  assert.strictEqual(res.count, cs.length, 'the cells on the right, and nothing between the lines on the left');
+  assert.ok(res.cells.every(c => c.x > 280), 'nothing is counted in the ruled part');
+});
