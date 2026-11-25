@@ -4,6 +4,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+## Version 0.8.0 (2026-11-25)
+
 - The one-time notice about the melting-temperature correction is gone.
 - The planning documents (docs/specs) are removed now that everything in them is built; the checks they carried live on in the tests.
 - File menu: Save Open Sequences as One GFF3 File writes every open DNA tab, or the ones you tick, into a single GFF3 file. Anything the format cannot keep is named in the note after the save, as for a single save, and a protein is left out with a note.
