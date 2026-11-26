@@ -6,14 +6,16 @@
       "label": "reference library named as value-check source",
       "paths": [
         "NOTICE.md",
+        "THIRD-PARTY-NOTICES.txt",
         "app/js/core/protein.js",
         "app/js/data/protein-constants.js",
+        "licences/inventory.json",
         "test/align.test.js",
         "test/fixtures/*.json",
         "test/protein.test.js"
       ],
       "kind": "factual-test-source",
-      "reviewed": "2026-11-12"
+      "reviewed": "2026-11-26"
     },
     {
       "hash": "b91047b49304c55c0d31420591be7dc6ee1c02604dad9aa79d2f22c6a8c1b661",
@@ -30,11 +32,14 @@
       "hash": "c06714ebe927433cc35b58747d318ebab243d739213526d0db335c9bb55426fe",
       "label": "reference suite named as source",
       "paths": [
+        "NOTICE.md",
+        "THIRD-PARTY-NOTICES.txt",
         "app/js/core/align.js",
+        "licences/inventory.json",
         "scripts/gen-enzymes.js"
       ],
       "kind": "factual-source",
-      "reviewed": "2026-11-12"
+      "reviewed": "2026-11-26"
     },
     {
       "hash": "0a16133508c7376f03fac9df3b5c7663d111e6ad13504c741f86393b6c8cae61",
@@ -53,13 +58,15 @@
       "label": "reference calculator named as source of a formula",
       "paths": [
         "NOTICE.md",
+        "THIRD-PARTY-NOTICES.txt",
         "app/js/core/protein.js",
         "app/js/data/protein-constants.js",
         "app/js/views/protein-pane.js",
+        "licences/inventory.json",
         "test/protein.test.js"
       ],
       "kind": "factual-source",
-      "reviewed": "2026-11-12"
+      "reviewed": "2026-11-26"
     },
     {
       "hash": "6fca9c9a4a58052191d4dc58bcd4b1c5059e5ebf0eb4dd6586dd7c1fc257337a",
@@ -76,6 +83,7 @@
       "paths": [
         "PRIVACY.md",
         "README.md",
+        "THIRD-PARTY-NOTICES.txt",
         "app/css/views.css",
         "app/index.html",
         "app/js/app.js",
@@ -89,11 +97,12 @@
         "electron/links.js",
         "electron/main.js",
         "electron/preload.js",
+        "licences/inventory.json",
         "test/blast.test.js",
         "test/links.test.js"
       ],
       "kind": "factual-service",
-      "reviewed": "2026-11-12"
+      "reviewed": "2026-11-26"
     },
     {
       "hash": "e0de24e36b49f8f39f74093dd1fcc34e4dd96891242b45c2b973ed0cb00d82f9",

@@ -307,13 +307,13 @@
         "app/js/data/enzymes.js"
       ],
       "source": "REBASE, the Restriction Enzyme Database (release 610); recognition sites, cut positions and supplier codes of commercially sold enzymes, produced by scripts/gen-enzymes.js",
-      "terms": "unknown",
+      "terms": "permissive-attribution",
       "bundled": true,
       "version": "610",
-      "termsUrl": "http://rebase.neb.com",
-      "reason": "The REBASE terms for bulk redistribution of the extracted data were never confirmed (NOTICE.md says so; spec 05 G3-4 and L7). Not verified offline; to verify against the provider's current published terms.",
-      "checked": null,
-      "attribution": "NOTICE.md#data"
+      "termsUrl": "https://rebase.neb.com/rebase/rebase.html",
+      "checked": "2026-11-26",
+      "attribution": "NOTICE.md#data",
+      "basis": "REBASE's own home page states: \"REBASE is an open database provided to benefit the scientific community. Adaptation or distribution of information from REBASE should also remain open and accessible to the public.\" and asks that work using REBASE cite Roberts RJ, Vincze T, Posfai J, Macelis D, Nucleic Acids Res 51:D629-D630 (2023). The same page states that REBASE's statements replace conflicting content in NEB's general Terms of Use. Read 2026-11-26. CloneBio is distributed openly under Apache-2.0 with that citation, which is what the condition asks for."
     },
     {
       "id": "enzyme-sets",
@@ -338,9 +338,9 @@
       "terms": "unknown",
       "bundled": true,
       "version": "unknown",
-      "termsUrl": "https://www.kazusa.or.jp/codon/",
-      "reason": "Terms of the database were not recorded. Not verified offline; to verify against the provider's current published terms.",
-      "checked": null,
+      "termsUrl": "https://www.kazusa.or.jp/codon/readme_codon.html",
+      "reason": "The Codon Usage Database publishes no licence, terms of use or permission statement anywhere on its site, only a copyright notice and a request to cite Nakamura, Gojobori and Ikemura (Nucleic Acids Res 28:292, 2000). Read 2026-11-26. The counts derive from GenBank, which carries no restriction, but the compilation is the institute's. Either ask the institute, or rebuild the tables from GenBank coding sequences.",
+      "checked": "2026-11-26",
       "attribution": "NOTICE.md#methods"
     },
     {
@@ -350,13 +350,13 @@
         "app/js/data/feature-library.js"
       ],
       "source": "Names, types and sequences of well-known elements found in public GenBank / cloning-vector records at NCBI; scripts/gen-features.js and scripts/curate-features.js",
-      "terms": "unknown",
+      "terms": "public-domain",
       "bundled": true,
       "version": "unknown",
-      "termsUrl": "https://www.ncbi.nlm.nih.gov/home/about/policies/",
-      "reason": "Public records, only name, type and sequence kept. NCBI states that individual submitters can claim rights in records they submitted; not reviewed record by record. Not verified offline; to verify against the provider's current published terms.",
-      "checked": null,
-      "attribution": "NOTICE.md#methods"
+      "termsUrl": "https://www.ncbi.nlm.nih.gov/genbank/",
+      "checked": "2026-11-26",
+      "attribution": "NOTICE.md#methods",
+      "basis": "NCBI states \"NCBI places no restrictions on the use or distribution of the GenBank data\", while noting that individual submitters may claim rights that NCBI cannot assess or grant. Read 2026-11-26. The elements kept here are short, long-published vector and phage sequences."
     },
     {
       "id": "protein-features",
@@ -369,10 +369,11 @@
       "bundled": true,
       "licence": "CC-BY-4.0",
       "version": "unknown",
-      "termsUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "termsUrl": "https://ftp.uniprot.org/pub/databases/uniprot/current_release/README",
       "reason": "UniProt data is distributed under CC BY 4.0 as stated in the file header and NOTICE.md. Whether the attribution (name, link, licence) satisfies CC BY, and whether the data is unchanged apart from format, is to verify (spec 05 G3-7).",
-      "checked": null,
-      "attribution": "NOTICE.md#methods"
+      "checked": "2026-11-26",
+      "attribution": "NOTICE.md#methods",
+      "basis": "UniProt's release README states the UniProt Consortium applies the Creative Commons Attribution 4.0 licence to all copyrightable parts of its databases, copyright (c) 2002-2024 UniProt Consortium. Read 2026-11-26. The sequences here are reformatted and annotated, so the notice records that they were changed."
     },
     {
       "id": "protein-tags",
@@ -469,10 +470,11 @@
       "source": "Henikoff S, Henikoff JG. Proc Natl Acad Sci USA 89:10915, 1992 (BLOSUM62, the standard published table)",
       "version": "n/a",
       "terms": "public-domain",
-      "basis": "A published numeric table (the spec 03 example classes it this way). The owner's reading, not legal advice.",
-      "checked": null,
+      "basis": "A published numeric table of computed scores. NCBI distributes the canonical copy with its sequence-search toolkit, whose notice states the software is a United States Government Work on which \"The National Library of Medicine and the U.S. Government have not placed any restriction on its use or reproduction\". Read 2026-11-26.",
+      "checked": "2026-11-26",
       "attribution": "NOTICE.md#methods",
-      "bundled": true
+      "bundled": true,
+      "termsUrl": "https://ftp.ncbi.nlm.nih.gov/blast/matrices/BLOSUM62"
     },
     {
       "id": "genetic-codes",
@@ -483,10 +485,11 @@
       "source": "Elzanowski A, Ostell J, The Genetic Codes, NCBI Taxonomy (translation tables 1 to 6, 9 to 16 and 21 to 25), read 2026-11-17 through a summarising fetch tool and cross-checked in a test against an independent list of differences from table 1",
       "version": "n/a",
       "terms": "public-domain",
-      "basis": "The tables are a statement of the genetic code, a set of facts, published by a US government database. The owner's reading, not legal advice; the database's own terms were not re-read for this entry.",
-      "checked": null,
+      "basis": "The translation tables are a statement of the genetic code, a set of facts, published by a US government database whose policy says \"NCBI itself places no restrictions on the use or distribution of the data contained therein\". Read 2026-11-26.",
+      "checked": "2026-11-26",
       "attribution": "NOTICE.md#methods",
-      "bundled": true
+      "bundled": true,
+      "termsUrl": "https://www.ncbi.nlm.nih.gov/home/about/policies/"
     },
     {
       "id": "mass-data",
@@ -494,13 +497,14 @@
       "files": [
         "app/js/data/mass-data.js"
       ],
-      "source": "Atomic masses (Audi G, Wapstra AH, Thibault C. Nucl Phys A 729:337, 2003; Wieser ME. Pure Appl Chem 78:2051, 2006; Mohr PJ et al. Rev Mod Phys 88:035009, 2016), residue formulae and modification formulae from chemistry. Written from the author's recollection, not yet compared with the printed tables",
+      "source": "Atomic masses and the proton mass, compared value by value on 2026-11-18 with NIST's atomic weights and isotopic compositions table and with CODATA 2022 (NIST Standard Reference Database 121); the averages are the IUPAC 2005 values (Wieser ME. Pure Appl Chem 78:2051, 2006) checked against NIST's interval table. Residue and modification formulae are chemistry.",
       "version": "n/a",
       "terms": "public-domain",
-      "basis": "Physical constants and chemical formulae are facts, not creative expression. The owner's reading, not legal advice.",
-      "checked": null,
+      "basis": "Seven physical constants are facts, not creative expression, and seven values are not a substantial part of NIST's compilation (NIST does assert copyright in its Standard Reference Data compilations, so NIST is acknowledged as the source rather than treated as public domain).",
+      "checked": "2026-11-18",
       "attribution": "NOTICE.md#methods",
-      "bundled": true
+      "bundled": true,
+      "termsUrl": "https://www.nist.gov/pml/atomic-weights-and-isotopic-compositions-relative-atomic-masses"
     },
     {
       "id": "pka-sets",
@@ -508,11 +512,11 @@
       "files": [
         "app/js/data/pka-sets.js"
       ],
-      "source": "Published sets of pK values (Bjellqvist 1993 and 1994; an open-suite iep table; textbook values; Sillero and Ribeiro 1989; Grimsley, Scholtz and Pace 2009). Every set except the first is marked UNVERIFIED in the file and in the program",
+      "source": "Three published sets of pK values: Bjellqvist et al. 1993 and 1994 (as tabulated by Biopython); the default table of the EMBOSS iep/pepstats programs; and Grimsley GR, Scholtz JM, Pace CN. Protein Sci 18:247, 2009. The textbook and Sillero sets were removed on 2026-11-18 rather than shown unchecked.",
       "version": "n/a",
       "terms": "public-domain",
-      "basis": "Published numeric measurements are facts. The owner's reading, not legal advice.",
-      "checked": null,
+      "basis": "Published numeric measurements are facts. The Bjellqvist values are transcribed from Biopython and carry its BSD-3-Clause notice (see the biopython entry). EMBOSS states no terms for its data files; only nine numeric values are used, not the file.",
+      "checked": "2026-11-26",
       "attribution": "NOTICE.md#methods",
       "bundled": true
     },
@@ -522,25 +526,26 @@
       "files": [
         "app/js/data/protein-constants.js"
       ],
-      "source": "Published residue masses, pK values, Kyte-Doolittle hydropathy (1982), dipeptide instability weights (Guruprasad 1990), extinction coefficients (Pace 1995), aliphatic index (Ikai 1980); see NOTICE.md",
+      "source": "Residue masses, Bjellqvist pK values, Kyte-Doolittle hydropathy (1982) and the 400 Guruprasad 1990 dipeptide instability weights, copied from Biopython's IUPACData, IsoelectricPoint and ProtParamData tables (see the biopython entry). The extinction coefficients (Pace 1995) and aliphatic index (Ikai 1980) are three constants each, inline in app/js/core/protein.js, not in this file.",
       "version": "n/a",
-      "terms": "unknown",
-      "reason": "The values come from the published papers but the tables were read out of a third-party library's own tables, whose licence for those tables was not reviewed. Not verified offline; to verify against the provider's current published terms.",
-      "checked": null,
+      "terms": "permissive-attribution",
+      "checked": "2026-11-26",
       "attribution": "NOTICE.md#methods",
-      "bundled": true
+      "bundled": true,
+      "termsUrl": "https://raw.githubusercontent.com/biopython/biopython/master/LICENSE.rst",
+      "basis": "The three Biopython files these tables come from are offered under the Biopython License Agreement or the BSD 3-Clause License at the user's choice; BSD-3-Clause is taken, so the copyright notice and licence text travel with the program and Biopython's name is not used to promote CloneBio."
     },
     {
       "id": "nn-parameters",
       "kind": "matrix",
       "files": [
-        "app/js/core/primers.js"
+        "app/js/core/thermo.js"
       ],
       "source": "SantaLucia J Jr. Proc Natl Acad Sci USA 95:1460, 1998 (unified nearest-neighbour parameters, table 1); salt correction of von Ahsen N et al., Clin Chem 47:1956, 2001",
       "version": "n/a",
       "terms": "public-domain",
-      "basis": "Published numeric parameters. The owner's reading, not legal advice.",
-      "checked": null,
+      "basis": "Sixteen published numeric parameters, reproduced as constants with a citation: measurements, not the expression of the article that printed them. The articles themselves remain the publishers' copyright and none of their text, figures or layout is reproduced.",
+      "checked": "2026-11-26",
       "attribution": "NOTICE.md#methods",
       "bundled": true
     },
@@ -550,13 +555,14 @@
       "files": [
         "app/js/data/ligation-data.js"
       ],
-      "source": "Measured ligation counts (256 x 256, T4 DNA ligase, 18 h at 37 C) from File S04 of the supporting information of Potapov et al., ACS Synth Biol 7:2665, 2018, doi:10.1021/acssynbio.8b00333; plus a three-number structural fallback model written for CloneBio.",
+      "source": "Measured ligation frequency of every four-base overhang pair in a one-pot Golden Gate reaction, read by scripts/gen-ligation.js from tables S1 to S4 of Pryor JM, Potapov V, Kucera RB, Bilotti K, Cantor EJ, Lohman GJS. \"Enabling one-pot Golden Gate assemblies of unprecedented complexity using data-optimized assembly design.\" PLoS ONE 2020, 15(9):e0238592, doi:10.1371/journal.pone.0238592. One table per enzyme (BsaI-HFv2, BsmBI-v2, Esp3I, BbsI-HF).",
       "version": "n/a",
-      "terms": "public-domain",
-      "basis": "Published numeric measurements (facts), cited to the paper. The owner's reading, not legal advice.",
-      "checked": null,
+      "terms": "permissive-attribution",
+      "basis": "The article is open access under the Creative Commons Attribution 4.0 licence: \"(c) 2020 Pryor et al. This is an open access article distributed under the terms of the Creative Commons Attribution License, which permits unrestricted use, distribution, and reproduction in any medium, provided the original author and source are credited.\" CC BY permits commercial use, so it can be redistributed inside an Apache-2.0 program as long as the authors and source are credited.",
+      "checked": "2026-11-26",
       "attribution": "NOTICE.md#methods",
-      "bundled": true
+      "bundled": true,
+      "termsUrl": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0238592"
     },
     {
       "id": "messages-en",
@@ -595,6 +601,22 @@
       "terms": "public-domain",
       "basis": "A recognition sequence is a fact reported in a paper; no table or text is copied. The owner's reading, not legal advice.",
       "checked": "2026-11-21",
+      "attribution": "NOTICE.md#methods",
+      "bundled": true
+    },
+    {
+      "id": "biopython",
+      "kind": "data",
+      "files": [
+        "app/js/data/protein-constants.js",
+        "app/js/data/pka-sets.js"
+      ],
+      "source": "Numeric tables copied from Biopython's Bio/Data/IUPACData.py (residue masses, copyright 2000 Andrew Dalke), Bio/SeqUtils/IsoelectricPoint.py and Bio/SeqUtils/ProtParamData.py (pK values, hydropathy and dipeptide weights, copyright 2003 Yair Benita), copyright (c) 1999-2026 The Biopython Contributors",
+      "version": "n/a",
+      "terms": "permissive-attribution",
+      "checked": "2026-11-26",
+      "termsUrl": "https://raw.githubusercontent.com/biopython/biopython/master/LICENSE.rst",
+      "basis": "Those files are dual licensed, the Biopython License Agreement or BSD-3-Clause at the user's choice; BSD-3-Clause is taken. Its terms are met by keeping the copyright notice and licence text in the distributed notices, and by not using the project's name to promote CloneBio.",
       "attribution": "NOTICE.md#methods",
       "bundled": true
     }

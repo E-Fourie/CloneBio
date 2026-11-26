@@ -25,10 +25,19 @@
   const canonical = x => (x < rc(x) ? x : rc(x));
 
   const basisOf = data => (data && data.meta && data.meta.verified && data.counts ? 'measured' : 'placeholder');
-  const BASIS_TEXT = {
-    measured: 'From measured ligation counts (' + (DATA.meta.source.citation) + ').',
-    placeholder: 'An estimate from a simple pairing model, not measured data: the measured table has not been entered yet (UNVERIFIED).'
+  const PLACEHOLDER_TEXT = 'An estimate from a simple pairing model, not measured data: the measured table has not been entered yet (UNVERIFIED).';
+  const basisTextOf = d => {
+    if (basisOf(d) !== 'measured') return PLACEHOLDER_TEXT;
+    const m = d.meta, where = m.source && m.source.citation;
+    return 'From measured ligation counts' + (m.condition ? ' for ' + m.condition : '') + (where ? ' (' + where + ')' : '') + '.';
   };
+  const BASIS_TEXT = { measured: basisTextOf(DATA), placeholder: PLACEHOLDER_TEXT };
+  // The table to use: one given outright, else the one measured with this assembly's own enzyme, else the usual one.
+  function dataFor(opts) {
+    if (opts && opts.data) return opts.data;
+    if (opts && opts.enzyme && typeof DATA.forEnzyme === 'function') { const d = DATA.forEnzyme(opts.enzyme); if (d) return d; }
+    return DATA;
+  }
 
   const isWobble = (a, b) => (a === 'G' && b === 'T') || (a === 'T' && b === 'G');
   // The signal of overhang x meeting overhang y (both 5' to 3'); the pair that belongs together is y = rc(x).
@@ -63,8 +72,8 @@
   // Fidelity of each overhang of `set` and of the whole set.
   // Returns { fidelity, junctions: [{ overhang, fidelity, correct, wrong, worst: [{ partner, share }] }], problems, basis, basisText, note }.
   function setFidelity(set, opts) {
-    const d = (opts && opts.data) || DATA, { list, problems } = check(set), basis = basisOf(d);
-    const out = { fidelity: 0, junctions: [], problems, basis, basisText: BASIS_TEXT[basis], weakest: null };
+    const d = dataFor(opts), { list, problems } = check(set), basis = basisOf(d);
+    const out = { fidelity: 0, junctions: [], problems, basis, basisText: basisTextOf(d), enzyme: (d.meta && d.meta.enzyme) || null, condition: (d.meta && d.meta.condition) || null, weakest: null };
     if (problems.some(p => p.code === 'not-four-bases')) return out;
     const ends = [...new Set(list.concat(list.map(rc)))];
     let product = 1;
@@ -162,5 +171,5 @@
     return { choices: best.picks, fidelity: result.fidelity, result };
   }
 
-  return { LIMITS, DATA, ALL, affinity, check, setFidelity, risk, designSet, designJunctions, usable, basisOf, BASIS_TEXT };
+  return { LIMITS, DATA, ALL, affinity, check, setFidelity, risk, designSet, designJunctions, usable, basisOf, basisTextOf, dataFor, BASIS_TEXT };
 });

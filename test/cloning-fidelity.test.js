@@ -27,24 +27,51 @@ test('DATA GUARD: marking the ligation data verified needs a checked source and 
   }
 });
 
-test('the shipped measured counts are whole numbers, and in every row the largest count is with the reverse complement (Potapov 2018, File S04)', () => {
+test('the shipped measured counts are whole numbers, and in nearly every row the largest count is with the reverse complement (Pryor 2020, tables S1 to S4)', () => {
   assert.strictEqual(DATA.meta.verified, true);
-  assert.match(DATA.meta.condition, /T4 DNA ligase.*18 hours at 37 C/);
-  for (const x of F.ALL) {
-    let best = null;
-    for (const y of F.ALL) {
-      const v = DATA.counts[x][y];
-      assert.ok(Number.isInteger(v) && v >= 0, x + '/' + y);
-      if (best === null || v > DATA.counts[x][best]) best = y;
+  assert.match(DATA.meta.condition, /cycled between 37 C and 16 C/);
+  assert.strictEqual(DATA.meta.enzyme, 'BsaI-HFv2');
+  assert.match(DATA.meta.source.citation, /doi:10\.1371\/journal\.pone\.0238592/);
+  assert.match(DATA.meta.source.citation, /CC BY 4\.0/);
+  assert.deepStrictEqual(Object.keys(DATA.sets), ['bsai', 'bsmbi', 'esp3i', 'bbsi']);
+  for (const [id, set] of Object.entries(DATA.sets)) {
+    let peaks = 0;
+    for (const x of F.ALL) {
+      let best = null;
+      for (const y of F.ALL) {
+        const v = set.counts[x][y];
+        assert.ok(Number.isInteger(v) && v >= 0, id + ' ' + x + '/' + y);
+        if (best === null || v > set.counts[x][best]) best = y;
+      }
+      if (best === dna.reverseComplement(x)) peaks++;
     }
-    assert.strictEqual(best, dna.reverseComplement(x), 'row ' + x);
+    assert.strictEqual(peaks, 256, id + ': every row should peak at its own reverse complement');
+    assert.ok(set.meta.verified && set.meta.enzyme && set.meta.condition, id);
   }
-  // spot values read from the file: AATG meets its partner CATT 3346 times, and never itself or AGTG
-  assert.strictEqual(DATA.counts.AATG.CATT, 3346);
+  // spot values read from the published tables: AATG meets its partner CATT, and (with BsaI) never itself
+  assert.strictEqual(DATA.counts.AATG.CATT, 625);
   assert.strictEqual(DATA.counts.AATG.AATG, 0);
-  assert.strictEqual(DATA.counts.AATG.AGTG, 0);
-  assert.strictEqual(DATA.counts.TTTT.AAAA, 830);
-  assert.strictEqual(DATA.counts.GTTT.AAAC, 3690);
+  assert.strictEqual(DATA.counts.TTTT.AAAA, 635);
+  assert.strictEqual(DATA.counts.GTTT.AAAC, 476);
+  assert.strictEqual(DATA.sets.bbsi.counts.AATG.CATT, 487);
+  assert.strictEqual(DATA.sets.esp3i.counts.TTTT.AAAA, 763);
+});
+
+test('the counts measured with the assembly\'s own enzyme are the ones used', () => {
+  assert.strictEqual(F.dataFor({ enzyme: 'BsmBI' }).meta.enzyme, 'BsmBI-v2');
+  assert.strictEqual(F.dataFor({ enzyme: 'BsaI-HFv2' }).meta.enzyme, 'BsaI-HFv2');
+  assert.strictEqual(F.dataFor({ enzyme: 'BbsI' }).meta.enzyme, 'BbsI-HF');
+  assert.strictEqual(F.dataFor({ enzyme: 'Esp3I' }).meta.enzyme, 'Esp3I');
+  // an enzyme with no table of its own falls back to the usual one, and the result says which table it used
+  assert.strictEqual(F.dataFor({ enzyme: 'EcoRI' }).meta.enzyme, 'BsaI-HFv2');
+  const r = F.setFidelity(['AATG', 'GGAG', 'TCCC', 'TACT'], { enzyme: 'BbsI' });
+  assert.strictEqual(r.enzyme, 'BbsI-HF');
+  assert.match(r.condition, /BbsI-HF/);
+  assert.match(r.basisText, /BbsI-HF/);
+  // the same set is not scored identically by two different enzymes' measurements
+  const a = F.setFidelity(['AATG', 'GGAG', 'TCCC', 'TACT'], { enzyme: 'BbsI' }).fidelity;
+  const b = F.setFidelity(['AATG', 'GGAG', 'TCCC', 'TACT'], { enzyme: 'Esp3I' }).fidelity;
+  assert.notStrictEqual(a, b);
 });
 
 test('DATA GUARD: every result carries its basis; measured counts say measured and an estimate says UNVERIFIED', () => {

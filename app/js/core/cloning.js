@@ -218,7 +218,8 @@
     for (const k of Object.keys(seen)) if (seen[k] > 2) out.notes.push('The overhang ' + k + ' is used at more than one joint, so the parts can join in more than one order.');
     // how well the overhangs keep each part to its own neighbour (fidelity.js; an estimate unless measured data has been entered)
     const lefts = out.ends.filter(x => x.side === 'left' && x.kind !== 'blunt' && x.seq.length === 4).map(x => x.seq);
-    if (fid && lefts.length === chosen.length) out.fidelity = fid.setFidelity(lefts);
+    // the ligation counts measured with this very enzyme are used when there are some for it
+    if (fid && lefts.length === chosen.length) out.fidelity = fid.setFidelity(lefts, { enzyme: spec.enzyme });
     const rings = A.assembleCircular(chosen);
     for (const p of rings) out.products.push({ doc: A.buildDoc(p, 'Golden Gate assembly' + (rings.length > 1 ? ' ' + (out.products.length + 1) : '')), seq: p.seq, order: p.order, ring: p });
     if (!rings.length && !out.notes.length) out.notes.push('No complete assembly forms from these parts.');

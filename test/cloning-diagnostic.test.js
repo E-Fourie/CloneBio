@@ -29,8 +29,11 @@ test('assemblyRisks (golden gate): a site left in the product is a high risk; we
   const pal = X.assemblyRisks({ method: 'golden', enzyme: 'BsaI', product: { seq: clean, circular: true }, overhangs: ['GATC', 'AATG'] });
   assert.ok(pal.some(r => r.code === 'overhang-palindrome'));
   const low = X.assemblyRisks({ method: 'golden', enzyme: 'BsaI', product: { seq: clean, circular: true }, overhangs: ['AATG', 'AATC', 'AAGC', 'AAGG', 'ATGC', 'ATCC'] });
+  // this set really is weak on the measured counts, so the risk is reported and says the figure is measured, not guessed
   const lowFid = low.find(r => r.code === 'low-fidelity');
-  if (lowFid) assert.match(lowFid.message, /estimate from a simple model/);
+  assert.ok(lowFid, 'a set of overhangs that differ by one base is reported as low fidelity');
+  assert.match(lowFid.message, /Based on measured ligation counts/);
+  assert.match(lowFid.message, /join correctly about \d+% of the time/);
   const none = X.assemblyRisks({ method: 'golden', enzyme: 'BsaI', product: { seq: clean, circular: true }, overhangs: [] });
   assert.ok(!none.some(r => r.severity === 'high'));
 });
