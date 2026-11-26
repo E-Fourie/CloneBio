@@ -4,9 +4,10 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+## Version 0.9.0 (2026-11-26)
+
 - Golden Gate fidelity now uses ligation counts measured under the protocol people actually run: a one-pot reaction with the Type IIS enzyme present, cycled between 37 and 16 degrees for 30 cycles (Pryor et al. 2020, open access under a Creative Commons licence). There is a table for each of BsaI, BsmBI, Esp3I and BbsI, and the assembly uses the one for its own enzyme, so two enzymes no longer give the same answer. This replaces the earlier figures, which were measured with ligase alone over 18 hours and could not be passed on to anyone else: the article they came from allows non-commercial use only.
 - The licence record for every bundled table was checked against what the provider actually publishes, and says so with a date: the enzyme database's own terms (which ask that anything built on it stay open), the protein sequences, the feature library, the genetic codes, the scoring matrix, the atomic masses, the pK sets and the protein constants. The one table with no published terms at all, codon usage, is now recorded as such instead of being called unknown without a reason.
-
 - The open tab in the sidebar no longer casts a drop shadow; it is marked by its panel colour and a firmer outline instead.
 - The disk image has a new look: the plasmid from the app's own icon, engraved on a dark plate beside the name, with the drag-to-install line set out plainly.
 
