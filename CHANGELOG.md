@@ -4,6 +4,9 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+- The open tab in the sidebar no longer casts a drop shadow; it is marked by its panel colour and a firmer outline instead.
+- The disk image has a new look: the plasmid from the app's own icon, engraved on a dark plate beside the name, with the drag-to-install line set out plainly.
+
 ## Version 0.8.2 (2026-11-25)
 
 - The Cell Counter now starts on "Round cells on bright field (counting chamber)". It used to start on "Green protoplasts on bright field", which marks a chamber's grid lines as rows of cells and misses the cells themselves on a photograph of unstained cells. Settings kept by an earlier version that were never moved off that starting point are moved over once.

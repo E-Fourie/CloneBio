@@ -65,7 +65,7 @@ body { display: block; overflow: hidden; }
 .sb-item, .sb-tool { display: flex; align-items: center; gap: 8px; min-height: 31px; padding: 0 6px 0 9px; border: 1px solid transparent; border-radius: 9px; color: var(--ink); font-size: 13px; cursor: default; background: none; text-align: left; position: relative; }
 .sb-tool { cursor: pointer; width: 100%; color: var(--muted); }
 .sb-item:hover, .sb-tool:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); border-color: transparent; }
-.sb-item.active { background: var(--panel); border-color: color-mix(in srgb, var(--ink) 12%, transparent); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); font-weight: 600; }
+.sb-item.active { background: var(--panel); border-color: color-mix(in srgb, var(--ink) 20%, transparent); font-weight: 600; }
 .sb-item.over { box-shadow: 0 -2px 0 var(--accent); }
 .sb-ico { display: grid; place-items: center; flex: none; width: 18px; height: 18px; color: color-mix(in srgb, var(--space-c) 70%, var(--ink)); }
 .sb-ico svg, .sb-tool svg { width: 17px; height: 17px; }
@@ -79,7 +79,7 @@ body { display: block; overflow: hidden; }
 .sb-pinned { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; padding: 4px 0 8px; }
 .sb-pin { display: grid; justify-items: center; gap: 3px; padding: 8px 4px 6px; border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--panel) 60%, transparent); font-size: 11px; cursor: default; position: relative; }
 .sb-pin:hover { background: var(--panel); }
-.sb-pin.active { background: var(--panel); border-color: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
+.sb-pin.active { background: var(--panel); border-color: var(--accent); }
 .sb-pin .sb-name { max-width: 100%; text-align: center; flex: none; }
 .sb-pin.dirty::after { content: ''; position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .sb-bottom { flex: none; padding: 8px 10px 10px; border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); display: grid; gap: 8px; }

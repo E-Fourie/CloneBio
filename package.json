@@ -182,13 +182,13 @@
       },
       "contents": [
         {
-          "x": 180,
-          "y": 190,
+          "x": 340,
+          "y": 205,
           "type": "file"
         },
         {
-          "x": 480,
-          "y": 190,
+          "x": 540,
+          "y": 205,
           "type": "link",
           "path": "/Applications"
         }

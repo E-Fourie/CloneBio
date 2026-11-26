@@ -1,20 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="400" viewBox="0 0 660 400">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f6faf9"/>
-      <stop offset="1" stop-color="#e3eeed"/>
-    </linearGradient>
+    <clipPath id="panel"><rect x="0" y="0" width="236" height="400"/></clipPath>
+    <style>
+      .t { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+      .s { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    </style>
   </defs>
-  <rect width="660" height="400" fill="url(#bg)"/>
-  <!-- a faint plasmid ring in the corner -->
-  <circle cx="610" cy="360" r="120" fill="none" stroke="#98c6c3" stroke-width="22" stroke-opacity="0.22" stroke-dasharray="620 134" stroke-linecap="round"/>
-  <text x="330" y="70" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#12303a">Install CloneBio</text>
-  <text x="330" y="98" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" fill="#4b6a70">Drag the CloneBio icon onto the Applications folder</text>
-  <!-- arrow between the two icons (app at x=180, Applications at x=480, both at y=190) -->
-  <g fill="none" stroke="#12303a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.75">
-    <path d="M262 190 H392"/>
-    <path d="M372 168 L398 190 L372 212"/>
+
+  <!-- the paper the app itself is drawn on -->
+  <rect width="660" height="400" fill="#e9e5d9"/>
+
+  <!-- the plate: a dark panel carrying an engraving of a plasmid, the thing this program is for -->
+  <g clip-path="url(#panel)">
+    <rect x="0" y="0" width="236" height="400" fill="#12303a"/>
+    <!-- faint hatching, the way an engraving lays down tone -->
+    <g stroke="#98c6c3" stroke-width="1" stroke-opacity="0.10">
+      <path d="M-40 60 L276 -40 M-40 110 L276 10 M-40 160 L276 60 M-40 210 L276 110 M-40 260 L276 160 M-40 310 L276 210 M-40 360 L276 260 M-40 410 L276 310 M-40 460 L276 360 M-40 510 L276 410"/>
+    </g>
+    <g transform="translate(112 198)">
+      <!-- the backbone, drawn open at the cut like the app's own icon -->
+      <circle r="92" fill="none" stroke="#98c6c3" stroke-width="2.5" stroke-opacity="0.35"/>
+      <circle r="81" fill="none" stroke="#98c6c3" stroke-width="8" stroke-dasharray="440 70" stroke-linecap="round" transform="rotate(-72)"/>
+      <!-- three features reading round the plasmid -->
+      <g fill="none" stroke="#f4efe2" stroke-width="11" stroke-linecap="butt" stroke-opacity="0.92">
+        <path d="M -55 -55 A 78 78 0 0 1 12 -78" transform="rotate(-6)"/>
+        <path d="M 64 46 A 78 78 0 0 1 -5 78" transform="rotate(4)"/>
+      </g>
+      <g fill="#f4efe2" fill-opacity="0.92">
+        <path d="M 12 -78 l 23 9 l -23 12 z" transform="rotate(-6)"/>
+        <path d="M -5 78 l -23 -9 l 23 -12 z" transform="rotate(4)"/>
+      </g>
+      <!-- the cut site, and the ticks of a map round the rim -->
+      <g stroke="#98c6c3" stroke-width="2.5" stroke-opacity="0.75">
+        <path d="M 0 -104 L 0 -88"/><path d="M 73 73 L 84 84"/><path d="M -73 73 L -84 84"/><path d="M 104 0 L 88 0"/><path d="M -104 0 L -88 0"/>
+      </g>
+      <circle r="30" fill="#fffdf8" fill-opacity="0.95"/>
+      <circle r="30" fill="none" stroke="#12303a" stroke-width="2" stroke-opacity="0.25"/>
+    </g>
   </g>
-  <text x="330" y="330" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#6b868b">The first time you open it: right-click CloneBio, then choose Open.</text>
-  <text x="330" y="350" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12.5" fill="#6b868b">Free software under the Apache License 2.0. See the licence in the app.</text>
+
+  <!-- the name, set the way the program sets a title -->
+  <text class="t" x="268" y="86" font-size="38" fill="#12303a">CloneBio</text>
+  <path d="M268 102 H612" stroke="#c7c0ad" stroke-width="1.25"/>
+  <circle cx="272" cy="102" r="4.5" fill="#98c6c3" stroke="#12303a" stroke-width="1.25"/>
+  <text class="s" x="268" y="124" font-size="12.5" fill="#67685f" letter-spacing="0.02em">Plasmid · 2,657 bp · circular · 4 features</text>
+
+  <!-- the icons sit at (340, 205) and (540, 205); this is the path between them -->
+  <g fill="none" stroke="#12303a" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.8">
+    <path d="M409 214 C 432 196, 452 196, 470 205"/>
+    <path d="M461 196 L473 206 L459 213"/>
+  </g>
+
+  <path d="M268 322 H612" stroke="#c7c0ad" stroke-width="1.25"/>
+  <text class="s" x="268" y="342" font-size="11" font-weight="600" fill="#67685f" letter-spacing="0.14em">DRAG ONTO APPLICATIONS TO INSTALL</text>
+  <text class="s" x="268" y="364" font-size="10.5" fill="#8a8a7e">The first time you open it: right-click CloneBio, then choose Open.</text>
+  <text class="s" x="268" y="380" font-size="10.5" fill="#8a8a7e">Free software under the Apache License 2.0. The licence is in the app.</text>
 </svg>
