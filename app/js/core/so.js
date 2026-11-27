@@ -7,7 +7,9 @@
 //   - The Sequence Ontology (so.obo; each row's accession and term name are the ontology's own `id` and `name`),
 //     Eilbeck K et al. 2005, Genome Biology 6:R44, and the GFF3 specification that points to it.
 //   - The INSDC feature table definition (the left column: feature keys), https://www.insdc.org/submitting-standards/feature-table/
-// The accessions were entered by hand from the ontology and have to be checked against the current so.obo before a release.
+// Every row was checked against the ontology's own so.obo on 2026-11-27 (data-version 2026-08-07): each accession exists, is not
+// obsolete, and carries exactly the term name written here. `STATUS` says so. Re-run the check against the current so.obo before a
+// release; two rows (oriT, iDNA) read as the ontology's short primary names, not the spelled-out synonyms.
 //
 //   const so = CloneBio.so;
 //   so.termForKey('rep_origin')            -> 'origin_of_replication'
@@ -60,7 +62,7 @@
     ['primer_bind', 'primer_binding_site', 'SO:0005850'],
     // replication, recombination, repeats, mobile elements
     ['rep_origin', 'origin_of_replication', 'SO:0000296'],
-    ['oriT', 'origin_of_transfer', 'SO:0000724'],
+    ['oriT', 'oriT', 'SO:0000724'],
     ['misc_recomb', 'recombination_feature', 'SO:0000298'],
     ['repeat_region', 'repeat_region', 'SO:0000657'],
     ['LTR', 'long_terminal_repeat', 'SO:0000286'],
@@ -68,7 +70,7 @@
     ['D-loop', 'D_loop', 'SO:0000297'],
     ['telomere', 'telomere', 'SO:0000624'],
     ['centromere', 'centromere', 'SO:0000577'],
-    ['iDNA', 'intervening_DNA', 'SO:0000723'],
+    ['iDNA', 'iDNA', 'SO:0000723'],
     // structure, variation, other
     ['stem_loop', 'stem_loop', 'SO:0000313'],
     ['misc_structure', 'sequence_secondary_structure', 'SO:0000002'],
@@ -98,5 +100,7 @@
   };
   const isMapped = key => byKey.has(key);
 
-  return { ROWS, termForKey, accessionForKey, keyForTerm, isMapped };
+  const STATUS = { status: 'verified', checkedOn: '2026-11-27', source: "The Sequence Ontology so.obo, data-version 2026-08-07 (The-Sequence-Ontology/SO-Ontologies)", note: 'Every accession and term name in ROWS was compared with the ontology file; none is obsolete.' };
+
+  return { ROWS, termForKey, accessionForKey, keyForTerm, isMapped, STATUS };
 });

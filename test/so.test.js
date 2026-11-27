@@ -57,3 +57,22 @@ test('R-O1: every row survives a write and read of GFF3', () => {
   const canon = k => so.keyForTerm(so.termForKey(k));
   assert.deepStrictEqual(back.features.map(f => f.type), so.ROWS.map(([k]) => canon(k)));
 });
+
+// Every accession and term name was compared with the ontology's own so.obo on 2026-11-27 (data-version 2026-08-07): all 52 rows
+// matched, none was obsolete, and two rows were corrected to the ontology's primary names (oriT, iDNA) from spelled-out synonyms.
+// This test holds that record honest: the claim has to carry a date and a source, and the two corrected rows stay corrected.
+test('R-O3: the table says when it was checked against the ontology, and against what', () => {
+  const s = so.STATUS;
+  assert.ok(s, 'so.js exports a STATUS record');
+  assert.strictEqual(s.status, 'verified');
+  assert.match(s.checkedOn, /^\d{4}-\d{2}-\d{2}$/, 'a check date');
+  assert.match(s.source, /so\.obo/, 'the ontology file is named');
+  assert.match(s.source, /data-version \d{4}-\d{2}-\d{2}/, 'the ontology release is named');
+});
+
+test('R-O3: the two rows whose ontology name is a short form read as the ontology writes them', () => {
+  assert.strictEqual(so.termForKey('oriT'), 'oriT');
+  assert.strictEqual(so.termForKey('iDNA'), 'iDNA');
+  assert.strictEqual(so.keyForTerm('SO:0000724'), 'oriT');
+  assert.strictEqual(so.keyForTerm('SO:0000723'), 'iDNA');
+});

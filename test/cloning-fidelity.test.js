@@ -170,3 +170,28 @@ test('risk bands follow the limits', () => {
 test('rc helper agrees with dna.js (sanity for the pair convention)', () => {
   assert.strictEqual(dna.reverseComplement('AATG'), 'CATT');
 });
+
+// An enzyme with no measured table of its own gets the BsaI table, which is reasonable but is NOT a measurement of that enzyme.
+// Before this was added, the basis line claimed "measured ligation counts for BsaI-HFv2" on a SapI assembly without saying it
+// was standing in. Silent substitution is exactly what the UNVERIFIED rule exists to prevent, so the text has to own up to it.
+test('an enzyme with no table of its own is told that another enzyme\'s table is standing in', () => {
+  const set = ['AATG', 'TTCT', 'GGCA', 'ACCT'];
+  for (const enzyme of ['SapI', 'PaqCI', 'AarI']) {
+    const r = F.setFidelity(set, { enzyme });
+    assert.strictEqual(r.substituted, true, enzyme + ' is a stand-in');
+    assert.strictEqual(r.askedEnzyme, enzyme);
+    assert.strictEqual(r.enzyme, 'BsaI-HFv2', 'the table that actually stood in is named');
+    assert.match(r.basisText, new RegExp('No counts have been measured for ' + enzyme), enzyme + ' says so in words');
+    assert.match(r.basisText, /standing in/);
+  }
+});
+
+test('an enzyme with its own measured table is not marked as a stand-in', () => {
+  const set = ['AATG', 'TTCT', 'GGCA', 'ACCT'];
+  for (const enzyme of ['BsaI-HFv2', 'BsmBI-v2', 'Esp3I', 'BbsI-HF']) {
+    const r = F.setFidelity(set, { enzyme });
+    assert.strictEqual(r.substituted, false, enzyme + ' has its own counts');
+    assert.strictEqual(r.enzyme, enzyme);
+    assert.doesNotMatch(r.basisText, /standing in/);
+  }
+});

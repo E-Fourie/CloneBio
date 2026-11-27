@@ -104,7 +104,7 @@
         const pos = CloneBio.numfmt.num(state.vpos) - 1, len = Math.max(0, CloneBio.numfmt.num(state.vlen) || 0);
         const ref = doc.seq.slice(pos, pos + len).toUpperCase();
         const e = CB.variant.effect(doc, src.feature, { pos, ref, alt: String(state.vbases || '').toUpperCase().replace(/[^ACGTN]/g, '') });
-        h += '<div class="pp-stats"><div class="pp-stat"><span>Effect</span><b>' + esc(WORDS[e.consequence] || e.consequence) + '</b></div>' + (e.hgvs ? '<div class="pp-stat"><span>Protein change</span><b>' + esc(e.hgvs) + '</b></div>' : '') + (e.refCodon && e.altCodon ? '<div class="pp-stat"><span>Codon</span><b>' + esc(e.refCodon) + ' → ' + esc(e.altCodon) + '</b></div>' : '') + (e.so ? '<div class="pp-stat"><span>Sequence Ontology term (UNVERIFIED id)</span><b>' + esc(e.so) + '</b></div>' : '') + '</div>';
+        h += '<div class="pp-stats"><div class="pp-stat"><span>Effect</span><b>' + esc(WORDS[e.consequence] || e.consequence) + '</b></div>' + (e.hgvs ? '<div class="pp-stat"><span>Protein change</span><b>' + esc(e.hgvs) + '</b></div>' : '') + (e.refCodon && e.altCodon ? '<div class="pp-stat"><span>Codon</span><b>' + esc(e.refCodon) + ' → ' + esc(e.altCodon) + '</b></div>' : '') + (e.so ? '<div class="pp-stat"><span>Sequence Ontology term</span><b>' + esc(e.so) + '</b></div>' : '') + '</div>';
         if (e.notes.length) h += '<p class="cl-note">' + esc(e.notes.join(' ')) + '</p>';
       } catch (err) { h += '<p class="bl-error">' + esc(err.message) + '</p>'; }
       return h;

@@ -32,12 +32,16 @@
     return 'From measured ligation counts' + (m.condition ? ' for ' + m.condition : '') + (where ? ' (' + where + ')' : '') + '.';
   };
   const BASIS_TEXT = { measured: basisTextOf(DATA), placeholder: PLACEHOLDER_TEXT };
-  // The table to use: one given outright, else the one measured with this assembly's own enzyme, else the usual one.
-  function dataFor(opts) {
-    if (opts && opts.data) return opts.data;
-    if (opts && opts.enzyme && typeof DATA.forEnzyme === 'function') { const d = DATA.forEnzyme(opts.enzyme); if (d) return d; }
-    return DATA;
+  // The table to use, and whether it is the one measured with this assembly's own enzyme. A table given outright is taken as
+  // given. Otherwise the enzyme's own table is used; if there is none for it, the usual table stands in and `substituted` says
+  // so, because counts measured with one enzyme are not a measurement of another.
+  function tableFor(opts) {
+    if (opts && opts.data) return { data: opts.data, asked: null, substituted: false };
+    const asked = (opts && opts.enzyme) || null;
+    if (asked && typeof DATA.forEnzyme === 'function') { const d = DATA.forEnzyme(asked); if (d) return { data: d, asked, substituted: false }; }
+    return { data: DATA, asked, substituted: !!asked };
   }
+  function dataFor(opts) { return tableFor(opts).data; }
 
   const isWobble = (a, b) => (a === 'G' && b === 'T') || (a === 'T' && b === 'G');
   // The signal of overhang x meeting overhang y (both 5' to 3'); the pair that belongs together is y = rc(x).
@@ -72,8 +76,12 @@
   // Fidelity of each overhang of `set` and of the whole set.
   // Returns { fidelity, junctions: [{ overhang, fidelity, correct, wrong, worst: [{ partner, share }] }], problems, basis, basisText, note }.
   function setFidelity(set, opts) {
-    const d = dataFor(opts), { list, problems } = check(set), basis = basisOf(d);
-    const out = { fidelity: 0, junctions: [], problems, basis, basisText: basisTextOf(d), enzyme: (d.meta && d.meta.enzyme) || null, condition: (d.meta && d.meta.condition) || null, weakest: null };
+    const picked = tableFor(opts), d = picked.data, { list, problems } = check(set), basis = basisOf(d);
+    const measuredWith = (d.meta && d.meta.enzyme) || null;
+    const standIn = picked.substituted && basis === 'measured'
+      ? ' No counts have been measured for ' + picked.asked + ', so this is the table for ' + measuredWith + ' standing in; treat it as a guide, not a measurement of ' + picked.asked + '.'
+      : '';
+    const out = { fidelity: 0, junctions: [], problems, basis, basisText: basisTextOf(d) + standIn, enzyme: measuredWith, askedEnzyme: picked.asked, substituted: !!standIn, condition: (d.meta && d.meta.condition) || null, weakest: null };
     if (problems.some(p => p.code === 'not-four-bases')) return out;
     const ends = [...new Set(list.concat(list.map(rc)))];
     let product = 1;
@@ -171,5 +179,5 @@
     return { choices: best.picks, fidelity: result.fidelity, result };
   }
 
-  return { LIMITS, DATA, ALL, affinity, check, setFidelity, risk, designSet, designJunctions, usable, basisOf, basisTextOf, dataFor, BASIS_TEXT };
+  return { LIMITS, DATA, ALL, affinity, check, setFidelity, risk, designSet, designJunctions, usable, basisOf, basisTextOf, dataFor, tableFor, BASIS_TEXT };
 });

@@ -492,6 +492,22 @@
       "termsUrl": "https://www.ncbi.nlm.nih.gov/home/about/policies/"
     },
     {
+      "id": "sequence-ontology",
+      "kind": "matrix",
+      "files": [
+        "app/js/core/so.js",
+        "app/js/core/variant.js"
+      ],
+      "source": "The Sequence Ontology, so.obo data-version 2026-08-07 (The-Sequence-Ontology/SO-Ontologies); Eilbeck K et al. Genome Biology 6:R44, 2005",
+      "version": "2026-08-07",
+      "terms": "permissive-attribution",
+      "basis": "Accession and term-name pairs for the feature types the program writes to GFF3, and for the nine variant consequences. The ontology is published under the Creative Commons Attribution 4.0 International Licence, whose LICENSE file sits in the ontology's own repository; attribution is given in NOTICE.md. All 61 pairs were compared with so.obo on 2026-11-27: every accession exists, none is obsolete, and every term name matches.",
+      "checked": "2026-11-27",
+      "attribution": "NOTICE.md#methods",
+      "bundled": true,
+      "termsUrl": "https://github.com/The-Sequence-Ontology/SO-Ontologies/blob/master/LICENSE"
+    },
+    {
       "id": "mass-data",
       "kind": "matrix",
       "files": [

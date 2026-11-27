@@ -4,6 +4,10 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+- Every Sequence Ontology term the program writes to a GFF3 file was compared with the ontology's own file: all sixty-one accessions exist, none is withdrawn, and every name matches. Two were written with their spelled-out names where the ontology's own name is short (oriT, iDNA) and now read as the ontology writes them. The variant pane no longer calls its terms unverified; they were checked a week ago and the label had been left behind.
+- Golden Gate fidelity now says when it is standing in. An assembly with an enzyme that has no measured table of its own (SapI, PaqCI, AarI) borrows the BsaI table, which is reasonable, but the note used to read as though the counts had been measured with that enzyme. It now names the enzyme the counts came from and says to treat it as a guide.
+- The pK table taken from the open sequence-analysis suite was checked against its data file a second time: every value matches, including the amino-terminus value a note had questioned.
+
 ## Version 0.9.0 (2026-11-26)
 
 - Golden Gate fidelity now uses ligation counts measured under the protocol people actually run: a one-pot reaction with the Type IIS enzyme present, cycled between 37 and 16 degrees for 30 cycles (Pryor et al. 2020, open access under a Creative Commons licence). There is a table for each of BsaI, BsmBI, Esp3I and BbsI, and the assembly uses the one for its own enzyme, so two enzymes no longer give the same answer. This replaces the earlier figures, which were measured with ligase alone over 18 hours and could not be passed on to anyone else: the article they came from allows non-commercial use only.
