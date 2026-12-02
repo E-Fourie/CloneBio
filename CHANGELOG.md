@@ -4,6 +4,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+- The word UNVERIFIED is gone from the screen. It was shorthand from the program's own record, shouted at you in the middle of a sentence. Every place it appeared now says what it meant in plain words: a setting is "the program's own setting, not taken from any published source", a rule is "not checked against a source", an estimate says it is not measured data. Nothing is claimed that was not claimed before, and nothing that was once marked has quietly lost its mark.
+
 - Dark mode is black and grey. The greys had a blue cast that read as navy; red, green and blue are now within a few steps of each other, so the window is neutral and only the accent and the things that carry meaning (primers, sites, errors, features) are coloured. Every text contrast came out the same or better, and the lightest pairing improved from 3.8 to 4.4.
 
 - Every Sequence Ontology term the program writes to a GFF3 file was compared with the ontology's own file: all sixty-one accessions exist, none is withdrawn, and every name matches. Two were written with their spelled-out names where the ontology's own name is short (oriT, iDNA) and now read as the ontology writes them. The variant pane no longer calls its terms unverified; they were checked a week ago and the label had been left behind.

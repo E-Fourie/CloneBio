@@ -37,7 +37,7 @@
   const rc = (/** @type {string} */ s) => dna.reverseComplement(s);
   R.SITES = data.sites;
   R.TOPO = data.topo;
-  R.siteStatus = function (/** @type {string} */ id) { const s = data.sites.find((/** @type {any} */ x) => x.id === id); return s ? { id, verified: s.verified, source: s.source, checkedAgainst: s.checkedAgainst, dateChecked: s.dateChecked, label: s.verified ? 'checked against ' + s.checkedAgainst + ' on ' + s.dateChecked : 'UNVERIFIED' } : null; };
+  R.siteStatus = function (/** @type {string} */ id) { const s = data.sites.find((/** @type {any} */ x) => x.id === id); return s ? { id, verified: s.verified, source: s.source, checkedAgainst: s.checkedAgainst, dateChecked: s.dateChecked, label: s.verified ? 'checked against ' + s.checkedAgainst + ' on ' + s.dateChecked : 'not checked against a source' } : null; };
   /** problems in a data table: a site marked verified needs a source, what it was compared with and a date (the test uses this on a tampered copy too) */
   R.checkData = function (/** @type {any} */ d) {
     const problems = [];
@@ -63,7 +63,7 @@
   const SYSTEMS = { cre: 'loxP', flp: 'FRT' };
   const SYSTEM_NAME = { cre: 'Cre', flp: 'Flp' };
   const siteIdOf = (/** @type {string} */ system) => { const id = SYSTEMS[/** @type {'cre'|'flp'} */ (system)]; if (!id) throw new Error('The system is cre or flp.'); return id; };
-  const unverifiedNote = (/** @type {string} */ id) => { const s = data.sites.find((/** @type {any} */ x) => x.id === id); return s.verified ? null : id + ' is UNVERIFIED: its sequence was written from memory and not compared with its source.'; };
+  const unverifiedNote = (/** @type {string} */ id) => { const s = data.sites.find((/** @type {any} */ x) => x.id === id); return s.verified ? null : id + ' has not been checked: its sequence was written from memory and not compared with its source.'; };
 
   /** @returns {any} */
   R.recombinePlan = function (/** @type {string} */ seq, /** @type {any} */ opts) {
@@ -172,7 +172,7 @@
     const f = String(o.fwd || '').toUpperCase().replace(/[^ACGT]/g, ''), r = String(o.rev || '').toUpperCase().replace(/[^ACGT]/g, ''), notes = [];
     const nums = (o && o.sites) || [1, 2], b1 = siteDef('attB' + nums[0]), b2 = siteDef('attB' + nums[1]);
     if (!f || !r) return { error: 'Give the gene-specific forward and reverse primer sequences.' };
-    for (const b of [b1, b2]) notes.push(b.verified ? b.id + ' was compared with ' + b.source + ' and the supplier primer table on ' + b.dateChecked + '.' : b.id + ' is UNVERIFIED: not compared with its source.');
+    for (const b of [b1, b2]) notes.push(b.verified ? b.id + ' was compared with ' + b.source + ' and the supplier primer table on ' + b.dateChecked + '.' : b.id + ' has not been checked against its source.');
     notes.push('The reading frame across an attB junction is not worked out here: count the bases between the site and the start codon and check the frame yourself.');
     const junction = (/** @type {string} */ s) => s.length % 3;
     return { fwd: b1.seq + f, rev: b2.seq + r, fwdTail: b1.seq, revTail: b2.seq, junction: { fwdTailLengthMod3: junction(b1.seq), revTailLengthMod3: junction(b2.seq) }, notes };
@@ -203,9 +203,9 @@
       else { primers.fwd = ov.seq + fwd; steps.push('Add ' + ov.seq + ' to the 5′ end of the forward primer: ' + primers.fwd + '. ' + ov.id + ' pairs with the vector overhang ' + ov.pairsWith + '.'); }
       if (rev && rev.startsWith(ov.seq)) warnings.push('The reverse primer starts with ' + ov.seq + ' too, which would let the insert enter backwards.');
       if (seq.slice(-ov.seq.length) === ov.seq || rc(seq).slice(-ov.seq.length) === ov.seq) warnings.push('The insert ends in ' + ov.seq + ' at its 3′ end, which can also pair with the vector overhang and let it enter backwards.');
-      steps.push(ov.verified ? 'The overhang ' + ov.seq + ' is the one in the supplier manual (checked ' + ov.dateChecked + '); confirm it against the documentation of the vector you use.' : 'The overhang ' + ov.seq + ' is UNVERIFIED; confirm it against the vector\'s own documentation.');
+      steps.push(ov.verified ? 'The overhang ' + ov.seq + ' is the one in the supplier manual (checked ' + ov.dateChecked + '); confirm it against the documentation of the vector you use.' : 'The overhang ' + ov.seq + ' has not been checked against a source; confirm it against the vector\'s own documentation.');
     }
-    return { ok: true, kind, polymerase: pol, steps, warnings, insertForward: (kind === 'directional' && !seq.startsWith(ov.seq) ? ov.seq + seq : seq), insertReverse: rc(seq), primers, sites: { topoisomerase: data.topo.topoisomeraseSite.seq + (data.topo.topoisomeraseSite.verified ? '' : ' (UNVERIFIED)') } };
+    return { ok: true, kind, polymerase: pol, steps, warnings, insertForward: (kind === 'directional' && !seq.startsWith(ov.seq) ? ov.seq + seq : seq), insertReverse: rc(seq), primers, sites: { topoisomerase: data.topo.topoisomeraseSite.seq + (data.topo.topoisomeraseSite.verified ? '' : ' (not checked against a source)') } };
   };
   /* ---- sites taken from feature annotations ---- */
   const FEATURE_RULES = [

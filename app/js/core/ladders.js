@@ -20,7 +20,7 @@
 })(typeof self !== 'undefined' ? self : this, function (gel, gi) {
   'use strict';
   const L = {};
-  const UNVERIFIED_NOTE = 'UNVERIFIED: typed in from the maker\'s sheet in an earlier version and not re-checked. Compare with the sheet for your lot, or enter your own sizes.';
+  const UNVERIFIED_NOTE = 'Not checked against a source: typed in from the maker\'s sheet in an earlier version and not looked at since. Compare with the sheet for your lot, or enter your own sizes.';
 
   L.problems = function (e) {
     const p = [];

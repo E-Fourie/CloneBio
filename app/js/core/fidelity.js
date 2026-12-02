@@ -25,7 +25,7 @@
   const canonical = x => (x < rc(x) ? x : rc(x));
 
   const basisOf = data => (data && data.meta && data.meta.verified && data.counts ? 'measured' : 'placeholder');
-  const PLACEHOLDER_TEXT = 'An estimate from a simple pairing model, not measured data: the measured table has not been entered yet (UNVERIFIED).';
+  const PLACEHOLDER_TEXT = 'An estimate from a simple pairing model, not measured data: no measured table has been entered for this.';
   const basisTextOf = d => {
     if (basisOf(d) !== 'measured') return PLACEHOLDER_TEXT;
     const m = d.meta, where = m.source && m.source.citation;

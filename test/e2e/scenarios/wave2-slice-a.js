@@ -53,7 +53,7 @@ module.exports = {
       const { first, after } = JSON.parse(html);
       assert.match(first, /1 codon is split across a join/, 'the codon split by the intron is reported');
       assert.match(first, /Effect of a change/);
-      assert.match(first, /Stretches found by simple rules/); assert.match(first, /HEURISTIC/); assert.match(first, /UNVERIFIED/);
+      assert.match(first, /Stretches found by simple rules/); assert.match(first, /HEURISTIC/); assert.match(first, /not taken from a published source/);
       assert.match(after, /Stop lost: the protein runs on/);
       assert.match(after, /p\.Ter3Lysext/);
 

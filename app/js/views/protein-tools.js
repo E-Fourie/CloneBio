@@ -4,12 +4,14 @@
 //   const t = CloneBio.views.createProteinTools(container, { openDoc(doc), notify(text) });
 //   t.render({ seq, name })      draws for this protein (the pane calls it after it draws)
 //
-// Every figure that rests on a published method names it; every set of numbers not checked against its source says UNVERIFIED.
+// Every figure that rests on a published method names it; every set of numbers not checked against its source says so.
 (function (root) {
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d) => (Number.isFinite(n) ? CloneBio.numfmt.format(n, { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d }) : '–');
-  const tag = s => (s === 'verified' ? '' : ' <b>UNVERIFIED</b>');
+  const tag = s => (s === 'verified' ? '' : ' <b>not checked</b>');
+  // The rule's own word for its state, in plain language rather than the code the data file uses.
+  const stateWord = s => (s === 'verified' ? 'checked against a source' : 'not checked against a source');
 
   function createProteinTools(container, options) {
     const K = CB.proteincalc, H = CB.proteincharge, L = CB.proteolysis, G = CB.gelmw, I = CB.proteinimport;
@@ -56,7 +58,7 @@
       let h = '<h3>Charge against pH</h3><p>Isoelectric point <b>' + (Number.isFinite(r.min) ? fmt(r.min, 2) + (r.spread > 0.005 ? ' to ' + fmt(r.max, 2) : '') : '–') + '</b>' + (r.spread > 0.005 ? ' (a spread of ' + fmt(r.spread, 2) + ' pH units across the sets below)' : '') + '</p>' + svg +
         '<div class="cl-grid">' + field('pH', 'ph', 'number', 'step="0.1" min="0" max="14"') + '</div><table class="wb-table"><thead><tr><th>pK set</th><th>pI</th><th>Charge at pH ' + fmt(CloneBio.numfmt.num(st.ph), 1) + '</th><th>Source</th></tr></thead><tbody>' +
         H.sets().map((s, i) => '<tr><td>' + esc(s.name) + tag(s.status) + '</td><td>' + fmt(r.perSet[i].pI, 2) + '</td><td>' + fmt(H.charge(cur.seq, CloneBio.numfmt.num(st.ph), s.id, { disulfides: bonds }), 2) + '</td><td class="cl-note">' + esc(s.source) + '</td></tr>').join('') + '</tbody></table>' +
-        '<p class="cl-note">Published pK sets disagree, so the pI is shown as a range. Sets marked UNVERIFIED were not checked against their source. Cysteines in disulfides (chosen above) carry no charge.</p>';
+        '<p class="cl-note">Published pK sets disagree, so the pI is shown as a range. A set marked "not checked" was not compared with its source. Cysteines in disulfides (chosen above) carry no charge.</p>';
       return h;
     }
 
@@ -74,10 +76,10 @@
       const a = m.direction * Math.PI / 180;
       svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + (R + 8) * Math.sin(a)).toFixed(1) + '" y2="' + (cy - (R + 8) * Math.cos(a)).toFixed(1) + '" stroke="var(--accent)" stroke-width="2"/></svg>';
       return '<h3>Helical wheel and hydrophobic moment</h3><div class="cl-grid"><label>Turn per residue<select class="wb-select" data-t="angle"><option value="100"' + (st.angle == 100 ? ' selected' : '') + '>100° (α-helix)</option><option value="120"' + (st.angle == 120 ? ' selected' : '') + '>120° (3₁₀ helix)</option><option value="160"' + (st.angle == 160 ? ' selected' : '') + '>160°</option><option value="180"' + (st.angle == 180 ? ' selected' : '') + '>180° (β-strand)</option></select></label>' +
-        '<label>Scale<select class="wb-select" data-t="scale">' + Object.keys(K.SCALES).map(k => '<option value="' + k + '"' + (st.scale === k ? ' selected' : '') + '>' + K.SCALES[k].name + (K.SCALES[k].status === 'verified' ? '' : ' (UNVERIFIED)') + '</option>').join('') + '</select></label>' + field('Window (residues)', 'win', 'number', 'min="5" max="40"') + '</div>' +
+        '<label>Scale<select class="wb-select" data-t="scale">' + Object.keys(K.SCALES).map(k => '<option value="' + k + '"' + (st.scale === k ? ' selected' : '') + '>' + K.SCALES[k].name + (K.SCALES[k].status === 'verified' ? '' : ' (not checked)') + '</option>').join('') + '</select></label>' + field('Window (residues)', 'win', 'number', 'min="5" max="40"') + '</div>' +
         '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">' + svg + '<div><p>First ' + Math.min(cur.seq.length, st.win) + ' residues: moment <b>' + fmt(m.mu, 2) + '</b> (' + fmt(m.perResidue, 2) + ' per residue), pointing at ' + fmt(m.direction, 0) + '° on the wheel.</p>' +
         (best ? '<p>Most amphipathic ' + Math.min(st.win, cur.seq.length) + '-residue stretch: residues <b>' + (best.start + 1) + '–' + (best.start + Math.min(st.win, cur.seq.length)) + '</b> (' + fmt(best.perResidue, 2) + ' per residue).</p>' : '') +
-        '<p class="cl-note">Filled circles are hydrophobic residues on the chosen scale; the line is the direction of the moment. The wheel shows the first 18 residues. Moment: ' + esc(m.source) + '. Scale: ' + esc(sc.source) + (sc.status === 'verified' ? '' : ' (UNVERIFIED)') + '.</p></div></div>';
+        '<p class="cl-note">Filled circles are hydrophobic residues on the chosen scale; the line is the direction of the moment. The wheel shows the first 18 residues. Moment: ' + esc(m.source) + '. Scale: ' + esc(sc.source) + (sc.status === 'verified' ? '' : ' (not checked)') + '.</p></div></div>';
     }
 
     function digest() {
@@ -86,7 +88,7 @@
       const p = L.proteases().find(x => x.id === st.protease);
       return '<h3>Digest and peptide masses</h3><div class="cl-grid"><label>Protease<select class="wb-select" data-t="protease">' + L.proteases().map(x => '<option value="' + x.id + '"' + (x.id === st.protease ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' +
         field('Missed cleavages', 'missed', 'number', 'min="0" max="5"') + field('Shortest peptide', 'minLen', 'number', 'min="1" max="50"') + '<label class="wb-check"><input type="checkbox" data-t="alk"' + (st.alk ? ' checked' : '') + '> Cys alkylated (carbamidomethyl)</label></div>' +
-        '<p class="cl-note">' + esc(p.name) + ': ' + esc(p.rule) + '. ' + sites.filter(x => !x.blocked).length + ' cut site' + (sites.filter(x => !x.blocked).length === 1 ? '' : 's') + (sites.some(x => x.blocked) ? ', ' + sites.filter(x => x.blocked).length + ' blocked by a following Pro' : '') + '. Rule status: ' + esc(p.status) + ' (' + esc(p.source) + '). Masses use element masses from the Audi 2003 and Wieser 2006 tables; m/z is [M+zH]z+ from the monoisotopic mass.</p>' +
+        '<p class="cl-note">' + esc(p.name) + ': ' + esc(p.rule) + '. ' + sites.filter(x => !x.blocked).length + ' cut site' + (sites.filter(x => !x.blocked).length === 1 ? '' : 's') + (sites.some(x => x.blocked) ? ', ' + sites.filter(x => x.blocked).length + ' blocked by a following Pro' : '') + '. Rule: ' + esc(stateWord(p.status)) + ' (' + esc(p.source) + '). Masses use element masses from the Audi 2003 and Wieser 2006 tables; m/z is [M+zH]z+ from the monoisotopic mass.</p>' +
         '<div style="max-height:320px;overflow:auto"><table class="wb-table"><thead><tr><th>Residues</th><th>Peptide</th><th>Missed</th><th>Monoisotopic</th><th>Average</th><th>m/z 1+ · 2+ · 3+</th></tr></thead><tbody>' +
         list.slice(0, 400).map(x => '<tr><td>' + (x.from + 1) + '–' + x.to + '</td><td class="mono pp-seq">' + esc(x.seq) + '</td><td>' + x.missed + '</td><td>' + fmt(x.mono, 4) + '</td><td>' + fmt(x.average, 3) + '</td><td>' + [1, 2, 3].map(z => fmt(x.mz[z], 4)).join(' · ') + '</td></tr>').join('') + '</tbody></table></div>' + (list.length > 400 ? '<p class="cl-note">Showing the first 400 of ' + list.length + ' peptides.</p>' : '');
     }
@@ -118,10 +120,10 @@
       for (const m of mods.motifs.slice(0, 200)) rows.push([m.from, m.to, m.name, esc(m.match) + ' (site ' + (m.site + 1) + ')', 'Residue pattern only; it does not show the site is modified']);
       rows.sort((a, b) => a[0] - b[0]);
       const w = dis.whole;
-      let h = '<h3>Stretches found by simple rules</h3><p class="cl-note"><b>HEURISTIC.</b> These are rules of thumb on the sequence alone, not predictions tested against experiment, and most of their settings are UNVERIFIED (each is tagged in its own entry). A hit is a reason to look, never a result.</p>';
+      let h = '<h3>Stretches found by simple rules</h3><p class="cl-note"><b>HEURISTIC.</b> These are rules of thumb on the sequence alone, not predictions tested against experiment, and most of their settings are the program\'s own, not taken from a published source (each entry says which). A hit is a reason to look, never a result.</p>';
       h += Number.isFinite(w.hydropathy) ? '<p>Whole chain: mean hydropathy ' + fmt(w.hydropathy, 3) + ', mean net charge per residue ' + fmt(w.charge, 3) + ', boundary ' + fmt(w.boundary, 3) + ': ' + (w.disordered ? 'on the unfolded side' : 'on the folded side') + ' of the charge-hydropathy rule.</p>' : '';
       h += rows.length ? '<div style="max-height:320px;overflow:auto"><table class="wb-table"><thead><tr><th>Residues</th><th>Kind</th><th>Detail</th><th>Method</th></tr></thead><tbody>' + rows.map(r => '<tr><td>' + (r[0] + 1) + '–' + r[1] + '</td><td>' + esc(r[2]) + '</td><td>' + r[3] + '</td><td>' + esc(r[4]) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="cl-help">No stretch matched any rule.</p>';
-      h += '<p class="cl-note">Consensus patterns used: ' + mods.catalogue.map(c => esc(c.name) + ' (' + esc(c.source) + ')').join('; ') + '. All UNVERIFIED.</p>';
+      h += '<p class="cl-note">Consensus patterns used: ' + mods.catalogue.map(c => esc(c.name) + ' (' + esc(c.source) + ')').join('; ') + '. None of these patterns has been checked against its source.</p>';
       return h;
     }
 

@@ -1,5 +1,5 @@
 // B7: ladder library with a source field, user ladders, and band identification. Spec W1-06 R-B7.1 to R-B7.5.
-// No ladder sizes are invented here: the library is the one the program already had, and every entry says UNVERIFIED.
+// No ladder sizes are invented here: the library is the one the program already had, and an entry with no source says so in plain words.
 const test = require('node:test');
 const assert = require('node:assert');
 const Ld = require('../app/js/core/ladders.js');
@@ -10,7 +10,7 @@ test('R-B7.1 every library entry is well formed, and none is marked verified wit
   for (const e of lib) {
     assert.deepStrictEqual(Ld.problems(e), [], e.id);
     if (e.verified) assert.ok(typeof e.source === 'string' && e.source.trim(), e.id + ' is marked verified with no source');
-    else assert.match(e.note, /^UNVERIFIED/, e.id + ' should say UNVERIFIED');
+    else assert.match(e.note, /^Not checked against a source/, e.id + ' should say it was not checked');
   }
   assert.ok(new Set(lib.map(e => e.id)).size === lib.length, 'ids are unique');
   // exactly these were compared with the maker's sheet (2026-11-18): this fails the day someone flips a flag without recording where, and it fails the day a source is added without updating this list

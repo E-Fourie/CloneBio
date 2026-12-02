@@ -30,7 +30,7 @@
   'use strict';
   /** @type {any} */
   const S = {};
-  const U = (/** @type {number} */ value, /** @type {string} */ note) => ({ value, status: 'UNVERIFIED', source: null, note: note + ' The program\'s own setting, no source exists.' });
+  const U = (/** @type {number} */ value, /** @type {string} */ note) => ({ value, status: 'UNVERIFIED', source: null, note: note + ' The program\'s own setting, not taken from any published source.' });
   S.LIMITS = {
     seed: U(8, 'Bases at the 3\' end that must match exactly for a site to be found.'),
     window: U(10, 'W: mismatches within this many bases of the 3\' end are weighted more.'),
@@ -39,7 +39,7 @@
     maxBases: U(5000000, 'Most bases of target sequence accepted in one check; larger input is refused so that nobody mistakes this for a genome search.'),
     maxSites: U(200, 'Most sites kept for one primer.')
   };
-  S.SCOPE_TEXT = 'This looks only in the sequences you gave. It is not a genome-wide check: a primer that has no other site here can still bind many places in a genome. The scoring and every limit are the program\'s own setting, no source exists (UNVERIFIED); this is not a published or measured model.';
+  S.SCOPE_TEXT = 'This looks only in the sequences you gave. It is not a genome-wide check: a primer that has no other site here can still bind many places in a genome. The scoring and every limit are the program\'s own setting, not taken from any published source; this is not a published or measured model.';
   S.mismatchWeight = function (/** @type {number} */ d) { const W = S.LIMITS.window.value; return d <= W ? 1 + 3 * (W - d + 1) / W : 1; };
   const CODE = { A: 0, C: 1, G: 2, T: 3 };
   const clean = (/** @type {any} */ s) => String(s || '').toUpperCase().replace(/\s+/g, '');

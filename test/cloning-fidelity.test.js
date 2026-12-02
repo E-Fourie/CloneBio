@@ -74,7 +74,7 @@ test('the counts measured with the assembly\'s own enzyme are the ones used', ()
   assert.notStrictEqual(a, b);
 });
 
-test('DATA GUARD: every result carries its basis; measured counts say measured and an estimate says UNVERIFIED', () => {
+test('DATA GUARD: every result carries its basis; measured counts say measured and an estimate says it is not measured', () => {
   const r = F.setFidelity(['AATG', 'ACCT']);
   assert.strictEqual(r.basis, F.basisOf(DATA));
   assert.strictEqual(r.basis, 'measured');
@@ -82,7 +82,8 @@ test('DATA GUARD: every result carries its basis; measured counts say measured a
   const est = F.setFidelity(['AATG', 'ACCT'], { data: HAND });
   assert.strictEqual(est.basis, 'placeholder');
   assert.match(est.basisText, /estimate/);
-  assert.match(est.basisText, /UNVERIFIED/);
+  assert.match(est.basisText, /not measured data/);
+  assert.match(est.basisText, /no measured table has been entered/);
   assert.ok(Object.prototype.hasOwnProperty.call(F.designSet(3).result, 'basis'));
 });
 
