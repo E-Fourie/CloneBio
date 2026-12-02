@@ -4,6 +4,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+- Dark mode is black and grey. The greys had a blue cast that read as navy; red, green and blue are now within a few steps of each other, so the window is neutral and only the accent and the things that carry meaning (primers, sites, errors, features) are coloured. Every text contrast came out the same or better, and the lightest pairing improved from 3.8 to 4.4.
+
 - Every Sequence Ontology term the program writes to a GFF3 file was compared with the ontology's own file: all sixty-one accessions exist, none is withdrawn, and every name matches. Two were written with their spelled-out names where the ontology's own name is short (oriT, iDNA) and now read as the ontology writes them. The variant pane no longer calls its terms unverified; they were checked a week ago and the label had been left behind.
 - Golden Gate fidelity now says when it is standing in. An assembly with an enzyme that has no measured table of its own (SapI, PaqCI, AarI) borrows the BsaI table, which is reasonable, but the note used to read as though the counts had been measured with that enzyme. It now names the enzyme the counts came from and says to treat it as a guide.
 - The pK table taken from the open sequence-analysis suite was checked against its data file a second time: every value matches, including the amino-terminus value a note had questioned.

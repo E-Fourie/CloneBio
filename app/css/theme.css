@@ -1,5 +1,7 @@
 /* Every colour the interface uses. Light is the base; dark applies when the user picks it, or when they
-   leave the theme on System and their computer is in dark mode. */
+   leave the theme on System and their computer is in dark mode.
+   The dark greys are neutral on purpose: red, green and blue within two steps of each other, so the interface reads as
+   black and grey rather than navy. Only the accent and the things that carry meaning (primers, sites, errors) are coloured. */
 :root {
   color-scheme: light dark;
   --bg: #ffffff; --bar: #e9e5d9; --panel: #fffdf8; --ink: #20242a; --muted: #67685f; --line: #dcd7c9;
@@ -11,18 +13,18 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #16181c; --bar: #101215; --panel: #1e2126; --ink: #ebe9e3; --muted: #a09d94; --line: #2f3238;
+  --bg: #121212; --bar: #090909; --panel: #1c1c1c; --ink: #ededeb; --muted: #9b9b97; --line: #333333;
   --accent: #98c6c3; --accent-ink: #12303a;
   --accent-strong: #98c6c3; --hover: rgba(255,255,255,.07); --accent-soft: rgba(152,198,195,.16);
-  --map-track: #272a30; --map-line: #77746b; --map-stroke: rgba(255, 255, 255, .3); --map-text: #ebe9e3; --sel: rgba(152, 198, 195, .30);
-  --primer: #7db8ec; --site-bg: rgba(168, 214, 184, .3); --site: #ebe9e3; --row: #25282e; --row-on: #28443f; --error: #ff8a80;
+  --map-track: #2a2a2a; --map-line: #7a7a76; --map-stroke: rgba(255, 255, 255, .3); --map-text: #ededeb; --sel: rgba(152, 198, 195, .30);
+  --primer: #7db8ec; --site-bg: rgba(168, 214, 184, .3); --site: #ededeb; --row: #232323; --row-on: #263b39; --error: #ff8a80;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
-    --bg: #16181c; --bar: #101215; --panel: #1e2126; --ink: #ebe9e3; --muted: #a09d94; --line: #2f3238;
+    --bg: #121212; --bar: #090909; --panel: #1c1c1c; --ink: #ededeb; --muted: #9b9b97; --line: #333333;
     --accent: #98c6c3; --accent-ink: #12303a;
-  --accent-strong: #98c6c3; --hover: rgba(255,255,255,.07); --accent-soft: rgba(152,198,195,.16);
-    --map-track: #272a30; --map-line: #77746b; --map-stroke: rgba(255, 255, 255, .3); --map-text: #ebe9e3; --sel: rgba(152, 198, 195, .30);
-    --primer: #7db8ec; --site-bg: rgba(168, 214, 184, .3); --site: #ebe9e3; --row: #25282e; --row-on: #28443f; --error: #ff8a80;
+    --accent-strong: #98c6c3; --hover: rgba(255,255,255,.07); --accent-soft: rgba(152,198,195,.16);
+    --map-track: #2a2a2a; --map-line: #7a7a76; --map-stroke: rgba(255, 255, 255, .3); --map-text: #ededeb; --sel: rgba(152, 198, 195, .30);
+    --primer: #7db8ec; --site-bg: rgba(168, 214, 184, .3); --site: #ededeb; --row: #232323; --row-on: #263b39; --error: #ff8a80;
   }
 }
