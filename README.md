@@ -33,6 +33,41 @@ CloneBio offers itself as the program for `.gbk`, `.gb`, `.embl`, `.ddbj`, `.gff
 - **Features and proteins:** detects common elements, peptide tags and coding sequences by their protein (Cas9 and whether it is dead, Cas12a, GFP and others); protein properties and codon tables for 26 organisms.
 - **BLAST:** an optional online search at NCBI, only when you press its button.
 
+## Command line
+
+The same code that draws the window can be run from a terminal, for scripting, pipelines and reproducible records. It comes with the source rather than with the installer: clone this repository, run `npm install`, and call it with Node. There is nothing else to set up, and no Electron is involved.
+
+```bash
+node bin/clonebio.js --help
+node bin/clonebio.js info plasmid.gb
+node bin/clonebio.js digest plasmid.gb --enzymes EcoRI,HindIII
+node bin/clonebio.js tm ACGTAGCTAGCTAGCTAGCA
+```
+
+| Command | What it gives you |
+|---|---|
+| `info <file>` | name, topology, length, GC, feature counts and header summary, for every record in the file |
+| `features <file>` | every annotation with its type, location, 1-based span, Sequence Ontology term and qualifiers |
+| `digest <file> --enzymes A,B [--partial]` | cut positions and fragments of a virtual digest, with the ends each fragment carries |
+| `tm <seq> [--preset id] [--primer-nm n] [--mono-mm n] [--mg-mm n] [--dntp-mm n]` | melting temperature, with the model, the conditions and the assumptions it rests on |
+| `translate <seq-or-file> [--frame 0\|1\|2] [--strand + \| -]` | the protein sequence |
+| `convert <in> <out> [--format id]` | the file written in another format; warnings say what could not be carried over |
+| `formats` | the formats `convert` can write |
+| `api` | the names and arities of the scripting object ([docs/SCRIPTING.md](docs/SCRIPTING.md)) |
+| `version` | the version |
+
+Every command prints one JSON document and nothing else, so the output goes straight into `jq` or a script:
+
+```bash
+node bin/clonebio.js digest plasmid.gb --enzymes EcoRI,HindIII | jq '.result.fragments[].length'
+```
+
+Exit codes are **0** done, **1** the input could not be used, **2** the command was wrong. A result carries its own caveats: `tm`, for instance, returns the nearest-neighbour model it used, the salt and primer concentrations, and a list of what it assumed, so a number can be reported with the conditions it was calculated under. Anything the program could not keep or could not check comes back under `warnings` rather than being dropped quietly.
+
+For a sequence too short for its own file to settle whether it is DNA or protein, pass `--molecule dna` or `--molecule protein`. The command line never stops to ask a question.
+
+To call it as `clonebio` rather than `node bin/clonebio.js`, run `npm link` in the checkout. To use the same functions from your own Node code instead of through the command line, see [docs/SCRIPTING.md](docs/SCRIPTING.md).
+
 ## Privacy
 
 No accounts and no usage data. The only network uses are the update check (about once a day, switchable off in Settings), installing an update when you click for it, and a BLAST search you start yourself and confirm. Links outside github.com and ncbi.nlm.nih.gov ask before they open. Everything CloneBio stores on your computer, and how updates are checked, is in [PRIVACY.md](PRIVACY.md).
