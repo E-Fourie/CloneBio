@@ -76,6 +76,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # a v0 tag is still a beta; from v1 on the release stands on its own
+          case "$GITHUB_REF_NAME" in
+            v0.*) PRE="--prerelease"; TITLE="CloneBio $GITHUB_REF_NAME (v0 beta)"; LEAD="This is a v0 beta for feedback, so please report anything odd." ;;
+            *)    PRE=""; TITLE="CloneBio $GITHUB_REF_NAME"; LEAD="Please report anything odd on the Issues page." ;;
+          esac
           gh release create "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" \
-            --prerelease --title "CloneBio $GITHUB_REF_NAME (v0 beta)" \
-            --notes "This is a v0 beta for feedback, so please report anything odd. CloneBio is released under the Apache License 2.0; see LICENSE and RESPONSIBILITIES.md in this repository. See the README for the one-time steps to open the app the first time (Mac: right-click > Open, or System Settings > Privacy & Security > Open Anyway; Windows: More info > Run anyway). To check your download, compare its SHA-256 with SHA256SUMS.txt: shasum -a 256 <file> on Mac, Get-FileHash <file> in PowerShell on Windows."
+            $PRE --title "$TITLE" \
+            --notes "$LEAD CloneBio is released under the Apache License 2.0; see LICENSE and RESPONSIBILITIES.md in this repository. See the README for the one-time steps to open the app the first time (Mac: right-click > Open, or System Settings > Privacy & Security > Open Anyway; Windows: More info > Run anyway). To check your download, compare its SHA-256 with SHA256SUMS.txt: shasum -a 256 <file> on Mac, Get-FileHash <file> in PowerShell on Windows."

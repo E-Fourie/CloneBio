@@ -1,6 +1,6 @@
 # CloneBio: security and privacy
 
-This page describes the desktop app (the Mac disk image and the Windows installer and portable exe). Every statement below was checked against the program code for version 0.9.0. If something here ever differs from what the app does, that is a mistake in this page: please tell the author.
+This page describes the desktop app (the Mac disk image and the Windows installer and portable exe). Every statement below was checked against the program code for version 1.0.0. If something here ever differs from what the app does, that is a mistake in this page: please tell the author.
 
 **In one paragraph.** CloneBio has no accounts and sends no usage data, crash reports or analytics. Its own code contacts the internet in only three situations: it can ask GitHub whether a newer version exists (about once a day, and you can switch this off in Settings); if you press "Update now" it downloads the new version from CloneBio's GitHub release; and if you press "Send to NCBI and search" in the BLAST tab and then confirm, it sends the sequence you chose to NCBI. Your files stay on your computer unless you send them somewhere yourself.
 
