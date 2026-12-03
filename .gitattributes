@@ -1,0 +1,22 @@
+# Line endings. Git on Windows turns LF into CRLF on checkout by default, which breaks two kinds of test for reasons
+# that have nothing to do with the program: a golden file compared byte for byte with what the program writes (the
+# program writes LF), and a check that matches a pattern spanning a line break against a file in this repository.
+# So: every text file is LF in the repository and in every checkout, on every system.
+* text=auto eol=lf
+
+# Golden files and fixtures are compared byte for byte, and one of them is a GenBank file with CRLF endings on
+# purpose (test/golden/seq/crlf-no-final-newline.gb, which exists to prove CRLF files are read correctly), with its
+# SHA-256 recorded in test/golden/manifest.json. Git must not touch any byte of these, in either direction.
+test/golden/** -text
+test/cli-golden/** -text
+test/regress/** -text
+
+# Binary files, named as well so the intent is on the page rather than left to detection.
+*.png -text
+*.bmp -text
+*.ico -text
+*.icns -text
+*.ab1 -text
+*.bam -text
+*.bai -text
+*.dna -text

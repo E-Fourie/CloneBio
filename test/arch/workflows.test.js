@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const dir = path.join(__dirname, '..', '..', '.github', 'workflows');
-const read = f => fs.readFileSync(path.join(dir, f), 'utf8');
+// line endings are normalised so the checks read the same on a Windows checkout (.gitattributes keeps the repository LF; this is belt and braces)
+const read = f => fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r\n/g, '\n');
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'));
 
 test('the workflows exist and none uses a secret or a personal token', () => {
@@ -43,5 +44,24 @@ test('every workflow file is valid YAML', t => {
   const dir = path.join(__dirname, '..', '..', '.github', 'workflows');
   for (const f of fs.readdirSync(dir).filter(n => /\.ya?ml$/.test(n))) {
     assert.doesNotThrow(() => yaml.load(fs.readFileSync(path.join(dir, f), 'utf8')), f + ' is not valid YAML');
+  }
+});
+
+// A hung step on a paid or slow runner is worse than a failing one: it hides its own log until the job ends. Every job
+// says how long it may take, so a hang stops and prints what it had. The timeout has to be the job's own (four spaces),
+// not a step's (eight): a step timeout leaves the rest of the job free to hang.
+test('every job in every workflow has a timeout of its own', () => {
+  for (const f of ['check.yml', 'build.yml']) {
+    const lines = read(f).split('\n');
+    const jobsAt = lines.indexOf('jobs:');
+    assert.ok(jobsAt >= 0, f + ' has no jobs: line');
+    const starts = [];
+    for (let i = jobsAt + 1; i < lines.length; i++) { const m = /^  ([A-Za-z0-9_-]+):\s*$/.exec(lines[i]); if (m) starts.push([m[1], i]); }
+    assert.ok(starts.length, f + ' declares no jobs');
+    starts.forEach(([name, at], k) => {
+      const end = k + 1 < starts.length ? starts[k + 1][1] : lines.length;
+      const own = lines.slice(at + 1, end).some(l => /^    timeout-minutes: \d+\s*(#.*)?$/.test(l));
+      assert.ok(own, f + ' job ' + name + ' has no timeout-minutes of its own');
+    });
   }
 });
