@@ -30,6 +30,13 @@ function setup(extra) {
   return { base, data, root, roots, rootId: r.rootId, svc, events, done: () => { svc.closeAll(); fs.rmSync(base, { recursive: true, force: true }); } };
 }
 const changes = ev => ev.filter(e => e[0] === 'folder:changed').map(e => e[1]);
+// listDir answers either { entries, next } or { error }. Reading .entries off an error gives "not iterable", which says
+// nothing about what went wrong, so every call goes through here and a failure names the reason the service gave.
+const listed = async (svc, rootId, dir, cursor) => {
+  const r = await svc.listDir(rootId, dir, cursor);
+  assert.ok(r && r.entries, 'listDir(' + JSON.stringify(dir) + ', ' + JSON.stringify(cursor) + ') gave no entries: ' + ((r && r.error) || JSON.stringify(r)));
+  return r;
+};
 
 test('a folder lists in pages with no cap, folders first, names in natural order', async () => {
   const t = setup();
@@ -39,7 +46,7 @@ test('a folder lists in pages with no cap, folders first, names in natural order
     fs.writeFileSync(path.join(t.root, 'notes.txt'), 'x'); fs.writeFileSync(path.join(t.root, '.hidden.gb'), gb('h'));
     fs.mkdirSync(path.join(t.root, 'node_modules'));
     const all = []; let cursor = null, pages = 0;
-    do { const r = await t.svc.listDir(t.rootId, '', cursor); all.push(...r.entries); cursor = r.next; pages++; } while (cursor);
+    do { const r = await listed(t.svc, t.rootId, '', cursor); all.push(...r.entries); cursor = r.next; pages++; } while (cursor);
     assert.strictEqual(pages, 3);
     assert.strictEqual(all.length, 2501);
     assert.deepStrictEqual(all.slice(0, 3).map(e => e.name), ['sub', 'seq1.gb', 'seq2.gb']);
@@ -250,17 +257,20 @@ test('only files inside the folder can be resolved; a link that leaves it cannot
 test('a large folder lists in pages without a cap and without long pauses', async () => {
   const count = process.env.CLONEBIO_HUGE ? 100000 : 10000, dirs = process.env.CLONEBIO_HUGE ? 1000 : 50;
   const t = setup();
+  let spinning = true;
   try {
     const body = gb('x');
     for (let d = 0; d < dirs; d++) fs.mkdirSync(path.join(t.root, 'd' + d));
     for (let i = 0; i < count; i++) fs.writeFileSync(path.join(t.root, 'd' + (i % dirs), 'f' + i + '.gb'), body);
     fs.writeFileSync(path.join(t.root, 'flat0.gb'), body);
-    // the event loop keeps turning while the listing and the background index work: count the turns it gets (no clock is read)
-    let turns = 0, spinning = true; (function spin() { if (spinning) setImmediate(() => { turns++; spin(); }); })();
+    // the event loop keeps turning while the listing and the background index work: count the turns it gets (no clock is read).
+    // The loop is stopped in the finally below: if an assertion between here and there fails, an unstopped setImmediate chain
+    // keeps the process alive and the whole run hangs with nothing printed, instead of failing.
+    let turns = 0; (function spin() { if (spinning) setImmediate(() => { turns++; spin(); }); })();
     const top = await t.svc.listDir(t.rootId, '', null);
     assert.strictEqual(top.entries.length, Math.min(1000, dirs + 1), 'one page');
     let seen = 0;
-    for (let d = 0; d < Math.min(dirs, 5); d++) { let cursor = null; do { const r = await t.svc.listDir(t.rootId, 'd' + d, cursor); seen += r.entries.length; cursor = r.next; } while (cursor); }
+    for (let d = 0; d < Math.min(dirs, 5); d++) { let cursor = null; do { const r = await listed(t.svc, t.rootId, 'd' + d, cursor); seen += r.entries.length; cursor = r.next; } while (cursor); }
     assert.strictEqual(seen, 5 * (count / dirs));
     await t.svc.indexReady(t.rootId);
     spinning = false;
@@ -271,7 +281,7 @@ test('a large folder lists in pages without a cap and without long pauses', asyn
     for (let i = 0; i < 3500; i++) fs.writeFileSync(path.join(t.root, 'flat' + (i + 1) + '.gb'), body);
     let n = 0, pages = 0, cursor = null; const first = await t.svc.listDir(t.rootId, '', null);
     cursor = first.next; n += first.entries.length; pages++;
-    while (cursor) { const r = await t.svc.listDir(t.rootId, '', cursor); n += r.entries.length; cursor = r.next; pages++; }
+    while (cursor) { const r = await listed(t.svc, t.rootId, '', cursor); n += r.entries.length; cursor = r.next; pages++; }
     assert.strictEqual(n, dirs + 3501); assert.ok(pages >= 4);
-  } finally { t.done(); }
+  } finally { spinning = false; t.done(); }
 });

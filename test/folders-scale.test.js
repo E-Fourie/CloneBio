@@ -51,7 +51,7 @@ test('W1-02 P1 to P5: 5,000 files list in pages, read only their starts, and loo
     const before = treeHash(t.root), names = fs.readdirSync(t.root).length;
     // listing: pages of 1,000, no cap, natural order
     let all = [], cursor = null, pages = 0;
-    do { const r = await svc.listDir(t.rootId, '', cursor); all.push(...r.entries); cursor = r.next; pages++; } while (cursor);
+    do { const r = await svc.listDir(t.rootId, '', cursor); assert.ok(r && r.entries, 'listDir gave no entries: ' + ((r && r.error) || JSON.stringify(r))); all.push(...r.entries); cursor = r.next; pages++; } while (cursor);
     assert.strictEqual(all.length, N + 5);
     assert.strictEqual(pages, 6);
     assert.ok(all.findIndex(e => e.name === 'seq2.gb') < all.findIndex(e => e.name === 'seq10.gb'), 'numeric order');

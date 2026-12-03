@@ -95,14 +95,16 @@ test('a draft is a visible file in Documents/CloneBio/Drafts, rewritten in place
 });
 
 test('if Documents cannot be written, drafts go to the app-data folder', () => {
-  const t = host();
+  // Documents is made to point inside an ordinary file, so making CloneBio/Drafts under it fails on every system.
+  // (chmod was used here before: it does nothing to a directory on Windows and nothing at all when run as root.)
+  const blocker = path.join(tmp(), 'not-a-folder');
+  fs.writeFileSync(blocker, 'this is a file, so no folder can be made inside it');
+  const t = host({ documents: () => blocker });
   try {
-    fs.chmodSync(t.docs, 0o500);
     const a = t.h.writeDraft({ name: 'x', text: gb('x', 'ACGT') });
-    fs.chmodSync(t.docs, 0o700);
-    if (process.getuid && process.getuid() === 0) return;
     assert.strictEqual(path.dirname(a.path), path.join(t.user, 'Drafts'));
-  } finally { fs.chmodSync(t.docs, 0o700); t.done(); }
+    assert.strictEqual(fs.readFileSync(a.path, 'utf8'), gb('x', 'ACGT'), 'the draft is written where it fell back to');
+  } finally { t.done(); }
 });
 
 test('recovery copies: kept per file, restored when the file is as it was, cleaned when a save finished, conflict when another program changed it', () => {
@@ -204,7 +206,9 @@ test('killed during a save: before the rename the file is the old one and the ed
           await S.saveFileSafely(file, edited, { baseline: stamp, afterCheck: at === 'before-rename' ? () => process.kill(process.pid, 'SIGKILL') : null });
         })();`;
       const r = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8' });
-      assert.strictEqual(r.signal, 'SIGKILL', at + ': the child was killed there');
+      // Windows has no signals: TerminateProcess leaves signal null and a non-zero exit. Either way the child must not
+      // have finished its work, which is what the rest of this test reads off the files it left behind.
+      assert.ok(r.signal === 'SIGKILL' || (r.signal === null && r.status !== 0), at + ': the child was stopped there (signal ' + r.signal + ', status ' + r.status + ')');
       const now = fs.readFileSync(file, 'utf8');
       const h2 = draftsHost.create({ userData: () => t.user, documents: () => t.user });
       const scan = h2.scan();
