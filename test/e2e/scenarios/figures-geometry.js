@@ -171,7 +171,9 @@ module.exports = {
       await run("[...document.querySelectorAll('#tabbar .sb-item')].find(b => /plasmid-variant/.test(b.textContent)).click()");
       await sleep(500);
       menu(ctx, 'view-features');
-      await waitFor("document.querySelector('[data-tr=\"source\"] option[value]') || document.querySelector('select[data-tr=\"source\"]')");
+      // the tools below the list of annotations are folded away: open the one the guide names, as a person would
+      await run("[...document.querySelectorAll('.wb-tool > summary')].find(s => /Carry annotations/.test(s.textContent)).click()");
+      await waitFor("document.querySelector('.wb-tool[open] [data-tr=\"source\"] option[value]') || document.querySelector('.wb-tool[open] select[data-tr=\"source\"]')");
       await run("(() => { const s = document.querySelector('select[data-tr=\"source\"]'); const o = [...s.options].find(x => /example-plasmid/.test(x.textContent)); s.value = o.value; document.querySelector('[data-tr=\"go\"]').click(); })()");
       await waitFor("document.querySelector('.tr-out table')");
       const rows = await run("[...document.querySelectorAll('.tr-out tbody tr')].map(r => [...r.children].slice(1).map(c => c.textContent.replace(/\\s+/g, ' ').trim()))");

@@ -495,7 +495,7 @@ main.has-doc > .doc[hidden], .doc[hidden] { display: none; }
 .tv-info { font-size: 13px; color: var(--muted); min-height: 20px; }
 
 /* feature detection */
-.wb-fd { padding: 8px 12px 0; border-bottom: 1px solid var(--line); }
+.wb-fd { padding: 8px 12px 0; }
 .fd-bar { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
 .fd-pct { width: 64px; }
 .fd-note { color: var(--muted); font-size: 12px; margin: 4px 0; }
@@ -758,8 +758,20 @@ label.st-grid input[type=email] { width: 100%; min-width: 320px; }
 .fe-seg-size { color: var(--muted); font-size: 12px; text-align: right; }
 .fe-seg input { width: 100%; min-width: 0; }
 .pd-x { color: var(--error, #e05a5a); background: rgba(224, 90, 90, .2); border-radius: 2px; }
+/* The Features tab: the annotation table has the room, and the tools that add annotations fold away below it, shut until wanted.
+   Only the open ones take any height, and the strip as a whole never pushes the table off the screen. */
+.wb-tools { flex: 0 0 auto; max-height: 55%; overflow: auto; border-top: 1px solid var(--line); background: var(--panel); }
+.wb-tool { border-bottom: 1px solid var(--line); }
+.wb-tool:last-child { border-bottom: 0; }
+.wb-tool > summary { padding: 8px 12px; cursor: pointer; font-weight: 600; font-size: 13px; list-style: none; display: flex; align-items: center; gap: 8px; }
+.wb-tool > summary::-webkit-details-marker { display: none; }
+.wb-tool > summary::before { content: '▸'; color: var(--muted); font-size: 11px; }
+.wb-tool[open] > summary::before { content: '▾'; }
+.wb-tool > summary:hover { background: var(--hover); }
+.wb-tool > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wb-tool[open] > summary { border-bottom: 1px solid var(--line); }
+.wb-tool .wb-fd { padding-bottom: 8px; }
 /* the Add / Select buttons of the known-features list stay in view above the status bar */
-.wb-fd { flex: 0 1 auto; max-height: 60%; overflow: auto; padding-bottom: 0; min-height: 0; }
 .wb-fd > .fd-bar:last-child, .wb-fd table + .fd-bar { position: sticky; bottom: 0; margin: 0 -12px; padding: 10px 12px; background: var(--panel); border-top: 1px solid var(--line); z-index: 2; }
 .wb-hist { cursor: pointer; }
 .wb-hist:hover td { background: var(--hover, rgba(0,0,0,.05)); }
@@ -837,7 +849,7 @@ svg.sv-pbox path { fill: color-mix(in srgb, var(--primer) 9%, transparent); stro
   body.cb-printing .cb-print-page svg { width: 100%; height: auto; }
   @page { margin: 0; }
 }
-.tr-box { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.tr-box { padding: 2px 0 6px; }
 .tr-form { display: flex; gap: 8px; align-items: end; margin: 8px 0; }
 .tr-form .wb-field { flex: 1; }
 .tr-warn { color: var(--danger, #a12c2c); }

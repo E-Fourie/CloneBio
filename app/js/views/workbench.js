@@ -620,12 +620,22 @@
     const countText = () => doc.features.length + ' annotation' + (doc.features.length === 1 ? '' : 's');
     featBar.append(featSearch, featCount);
     const featBody = el('div', 'wb-table-wrap');
-    let featureDetect = null;
+    let featureDetect = null, fdFold = null;
     if (isDna) {
-      const fdHost = el('div', 'wb-fd');
-      featPane.append(featBar, fdHost, featBody);
-      featureDetect = V.createFeatureDetect(fdHost, { getDoc: () => doc, addFeatures: feats => commitFeatures(doc.features.concat(feats.map(f => Object.assign({}, f, { id: 0 })))) });
-      if (V.createTransferPane && options && options.getSequences) { const trHost = el('div', 'wb-fd'); featPane.insertBefore(trHost, featBody); transferPane = V.createTransferPane(trHost, { getDoc: () => doc, getSequences: options.getSequences, addFeatures: feats => commitFeatures(doc.features.concat(feats.map(f => Object.assign({}, f, { id: 0 })))) }); }
+      // The list of annotations is what this tab is for, so it sits directly under the search box and takes the room. The three
+      // tools that put annotations into the sequence fold away underneath it, shut until one is wanted, one job to a fold.
+      const tools = el('div', 'wb-tools');
+      const fold = label => {
+        const d = el('details', 'wb-tool'), body = el('div', 'wb-fd');
+        d.append(el('summary', '', esc(label)), body);
+        tools.appendChild(d);
+        return d;
+      };
+      featPane.append(featBar, featBody, tools);
+      const addFeatures = feats => commitFeatures(doc.features.concat(feats.map(f => Object.assign({}, f, { id: 0 }))));
+      fdFold = fold('Find known features');
+      featureDetect = V.createFeatureDetect(fdFold.lastElementChild, { getDoc: () => doc, addFeatures });
+      if (V.createTransferPane && options && options.getSequences) transferPane = V.createTransferPane(fold('Carry annotations from another sequence').lastElementChild, { getDoc: () => doc, getSequences: options.getSequences, addFeatures, fileHost: fold('Add annotations from a file').lastElementChild });
     } else featPane.append(featBar, featBody);
 
     function renderFeatures() {
@@ -1320,7 +1330,12 @@
       focusNote() { showTab('history'); setTimeout(() => { const box = sideEl('text'); if (box) box.focus(); }, 0); },
       // from the menus
       showTab(id) { if (paneEls[id]) showTab(id); },
-      detectFeatures() { if (!featureDetect) return; showTab('features'); featureDetect.run(); },
+      detectFeatures() {                                                   // the fold is opened as well, so the matches are not run into a shut drawer
+        if (!featureDetect) return;
+        showTab('features');
+        if (fdFold) { fdFold.open = true; fdFold.scrollIntoView({ block: 'nearest' }); }
+        featureDetect.run();
+      },
       toggleTopology() { if (isDna) toggleTopology(); },
       exportFigure(kind, format) {
         if (kind === 'map' && !map) return;

@@ -67,7 +67,7 @@
         id: 'transfer', name: 'Example: carry annotations across', blurb: 'A copy with a shortened origin and one changed codon, to carry the annotations onto.',
         steps: [
           'Open plasmid-variant and its Features tab.',
-          'Under "Carry annotations from another sequence" choose example-plasmid and press Compare.',
+          'Open "Carry annotations from another sequence", below the list of annotations, choose example-plasmid and press Compare.',
           'The multiple cloning site arrives whole; the resistance gene arrives with changes (one base differs, and the protein is one amino acid different); the origin arrives cut short, with 40 bases missing at its 5′ end.',
           'Tick what you want and press Add.'
         ],

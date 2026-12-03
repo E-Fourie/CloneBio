@@ -1,7 +1,9 @@
 // Carry annotations from another open sequence onto this one, by alignment (Wave 1 spec 07, S10). The result lists every annotation with what happened
 // to it, in words and with a sign as well as a colour: whole, changed, cut short or not found. Nothing is added until the person ticks and adds.
 //
-//   const t = CloneBio.views.createTransferPane(host, { getDoc() -> doc, getSequences() -> [{ tabId, name, doc }], addFeatures([annotation]) });
+//   const t = CloneBio.views.createTransferPane(host, { getDoc() -> doc, getSequences() -> [{ tabId, name, doc }], addFeatures([annotation]), fileHost });
+// The two jobs are separate panels: the second, reading annotations out of a file, is drawn into options.fileHost when one is given, so each
+// can be folded away on its own. Without one both go in the same host, one after the other.
 //   t.refresh()      the list of sequences to carry from is read again
 (function (root) {
   const CB = root.CloneBio, V = (CB.views = CB.views || {});
@@ -13,15 +15,15 @@
     const box = document.createElement('div');
     box.className = 'tr-box';
     host.appendChild(box);
-    box.innerHTML = '<h4>Carry annotations from another sequence</h4><p class="wb-muted">Lines this sequence up with one that is open and copies its annotations across. Each one says whether it arrived whole, with changes, cut short, or not at all.</p>' +
+    box.innerHTML = '<p class="wb-muted">Lines this sequence up with one that is open and copies its annotations across. Each one says whether it arrived whole, with changes, cut short, or not at all.</p>' +
       '<div class="tr-form"><label class="wb-field"><span>Carry from</span><select class="wb-select" data-tr="source" aria-label="Sequence to carry annotations from"></select></label><button type="button" class="wb-btn" data-tr="go">Compare</button></div><div class="tr-out" aria-live="polite"></div>';
     const sel = box.querySelector('[data-tr="source"]'), out = box.querySelector('.tr-out');
 
     // Annotations from a GTF, BED or VCF file (core/readers.js): the file is read here, checked, and nothing is added until the person presses the button.
     const fbox = document.createElement('div');
     fbox.className = 'tr-box';
-    host.appendChild(fbox);
-    fbox.innerHTML = '<h4>Add annotations from a file</h4><p class="wb-muted">Reads a GTF, BED or VCF file and adds its lines for this sequence as annotations. A line must lie inside the sequence. Positions are read as the format says (GTF and VCF count from 1, BED from 0). Nothing is added until you press the button.</p>' +
+    (options.fileHost || host).appendChild(fbox);
+    fbox.innerHTML = '<p class="wb-muted">Reads a GTF, BED or VCF file and adds its lines for this sequence as annotations. A line must lie inside the sequence. Positions are read as the format says (GTF and VCF count from 1, BED from 0). Nothing is added until you press the button.</p>' +
       '<div class="tr-form"><label class="wb-field"><span>File</span><input type="file" accept=".gtf,.gff,.bed,.vcf,.txt" data-fr="file" aria-label="GTF, BED or VCF file"></label></div><div class="fr-out" aria-live="polite"></div>';
     const fout = fbox.querySelector('.fr-out');
     let pending = null;

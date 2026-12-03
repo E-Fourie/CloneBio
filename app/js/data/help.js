@@ -191,7 +191,7 @@
       <h3>Carry annotations across</h3>
       <ol>
         <li>Open <b>plasmid-variant</b> and its <b>Features</b> tab. It has no annotations. It is the plasmid with 40 bases removed at the start of the origin and one codon of the resistance gene changed.</li>
-        <li>Under <b>Carry annotations from another sequence</b> choose <b>example-plasmid</b> and press <b>Compare</b>.</li>
+        <li>Below the list of annotations, open <b>Carry annotations from another sequence</b>, choose <b>example-plasmid</b> and press <b>Compare</b>.</li>
         <li>The multiple cloning site arrives <b>whole</b>. The resistance gene arrives <b>changed</b>: one base differs, and the protein has one different amino acid. The origin arrives <b>cut short</b>: 40 bases are missing at its 5&prime; end. Each result is written in words as well as marked with a sign.</li>
         <li>Tick the ones you want and press <b>Add</b>. The new annotations carry a note saying where they came from.</li>
       </ol>
