@@ -75,7 +75,7 @@ test('the version on disk is backed up once, not on every save', async () => {
     assert.ok(r.backup);
     r = await S.saveFileSafely(f, 'V3', Object.assign({}, o, { baseline: r.stamp }));
     assert.strictEqual(r.status, 'ok'); assert.strictEqual(r.backup, null);       // V2 was written by us in this run
-    const dir = path.join(o.backupDir, S.fileKey(fs.realpathSync(f)));
+    const dir = path.join(o.backupDir, S.fileKey(fs.realpathSync.native(f)));
     assert.deepStrictEqual(fs.readdirSync(dir).length, 1);
     assert.strictEqual(fs.readFileSync(path.join(dir, fs.readdirSync(dir)[0]), 'utf8'), 'V1');
   } finally { rm(d); }
@@ -91,7 +91,7 @@ test('old backups are pruned to the newest ten', async () => {
       const r = await S.saveFileSafely(f, 'MINE-' + i, Object.assign({}, o, { force: true, now: () => new Date(t += 1000) }));
       assert.strictEqual(r.status, 'ok');
     }
-    const dir = path.join(o.backupDir, S.fileKey(fs.realpathSync(f)));
+    const dir = path.join(o.backupDir, S.fileKey(fs.realpathSync.native(f)));
     assert.ok(fs.readdirSync(dir).length <= S.BACKUP_KEEP);
   } finally { rm(d); }
 });

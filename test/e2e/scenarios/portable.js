@@ -44,7 +44,7 @@ module.exports = {
       await waitFor("document.querySelectorAll('.fp-file[data-key]').length === 1", 12000);
       assert.strictEqual(await run("document.querySelector('.fp-file').textContent.trim()"), 'a.gb', 'the folder on the stick is found again');
       await waitFor("document.querySelectorAll('#tabbar .sb-item').length === 1");
-      assert.ok((await run("document.querySelector('#tabbar .sb-item').title")).startsWith(path.join(fs.realpathSync(base), 'stick-again', 'seqs')) || (await run("document.querySelector('#tabbar .sb-item').title")).includes('stick-again'), 'and so is the open tab');
+      assert.ok((await run("document.querySelector('#tabbar .sb-item').title")).startsWith(path.join(fs.realpathSync.native(base), 'stick-again', 'seqs')) || (await run("document.querySelector('#tabbar .sb-item').title")).includes('stick-again'), 'and so is the open tab');
     }
   ]
 };

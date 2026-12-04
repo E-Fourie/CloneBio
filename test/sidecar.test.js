@@ -93,7 +93,7 @@ test('the first attachment or note makes the folder with its README, info file, 
     fs.writeFileSync(path.join(t.root, 'a.gb'), gb('a', 'ACGT', A));
     const loc = t.host.ensure(t.host.locate(path.join(t.root, 'a.gb')));
     const dir = path.join(t.root, '.clonebio');
-    assert.deepStrictEqual(hidden, [path.join(fs.realpathSync(t.root), '.clonebio')], 'the hidden attribute is asked for when the folder is made');
+    assert.deepStrictEqual(hidden, [path.join(fs.realpathSync.native(t.root), '.clonebio')], 'the hidden attribute is asked for when the folder is made');
     assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['.gitignore', 'README.txt', 'objects', 'records', 'sidecar.json', 'tmp']);
     assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'records')).sort(), ['anchor', 'attachment', 'history', 'note', 'run', 'version']);
     assert.strictEqual(fs.readFileSync(path.join(dir, '.gitignore'), 'utf8'), 'cache/\ntmp/\n');

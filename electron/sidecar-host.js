@@ -57,10 +57,19 @@ function create(o) {
   // makes the folder if it is not there. Throws with `reason` when it cannot (a read-only folder): nothing is left half made.
   function ensure(loc, space) {
     if (isDir(L(loc.dir))) { loc.exists = true; return loc; }
-    try { fs.accessSync(L(loc.rootPath), fs.constants.W_OK); } catch (e) { const err = new Error('CloneBio cannot write in the folder that holds this file.'); err.reason = 'readonly'; throw err; }
     const dir = loc.dir;
+    // Whether a folder can be written is only learned by writing in it. access(W_OK) was asked here first, and it is no
+    // guide on Windows: it looks at the read-only attribute, not at the permissions that decide a folder, so it says yes
+    // about a read-only share and the clean refusal below never happened there. Making the folder is the test, and when
+    // it fails nothing has been made.
+    try { fs.mkdirSync(L(dir), { recursive: true }); }
+    catch (e) {
+      const readonly = e && (e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EROFS');
+      const err = new Error(readonly ? 'CloneBio cannot write in the folder that holds this file.' : 'The folder for notes and attachments could not be made: ' + e.message);
+      err.reason = readonly ? 'readonly' : 'failed';
+      throw err;
+    }
     try {
-      fs.mkdirSync(L(dir), { recursive: true });
       hideFolder(dir);
       writeFileAtomic(L(path.join(dir, 'README.txt')), SC.README_TEXT);
       writeFileAtomic(L(path.join(dir, '.gitignore')), SC.GITIGNORE_TEXT);

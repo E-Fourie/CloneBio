@@ -51,17 +51,19 @@ test('the marker names the folder on its first line, relative to the exe; commen
   } finally { fs.rmSync(exe, { recursive: true, force: true }); }
 });
 
-test('a data folder that cannot be written is said plainly, and the usual place is used for that run', { skip: process.getuid && process.getuid() === 0 ? 'running as the superuser' : false }, () => {
+// An ordinary file stands where CloneBioData has to go, so the folder cannot be made on any system. chmod was used here
+// before: it does nothing to a folder on Windows, where the write then succeeded and this branch was never reached.
+test('a data folder that cannot be written is said plainly, and the usual place is used for that run', () => {
   const exe = tmp('cb-portable-');
   try {
     fs.writeFileSync(path.join(exe, 'CloneBio.portable'), '');
-    fs.chmodSync(exe, 0o555);
+    fs.writeFileSync(path.join(exe, 'CloneBioData'), 'a file, so no folder of that name can be made here');
     const app = fakeApp();
     const st = portable.apply(app, { PORTABLE_EXECUTABLE_DIR: exe });
     assert.strictEqual(st.portable, false);
     assert.match(st.problem, /cannot be written/);
     assert.deepStrictEqual(app.set, {});
-  } finally { fs.chmodSync(exe, 0o755); fs.rmSync(exe, { recursive: true, force: true }); }
+  } finally { fs.rmSync(exe, { recursive: true, force: true }); }
 });
 
 test('a path on the exe\'s drive is kept relative and made whole again, so a changed drive letter does not matter; another drive is kept as it is', () => {
@@ -110,7 +112,8 @@ test('roots.json and device-state.json keep paths on the stick relative, and a c
       assert.deepStrictEqual([onDisk.spaces[0].folders[0].path, onDisk.tabs[0].path, onDisk.pins[0].path], ['rel:../seqs', 'rel:../seqs/a.gb', 'rel:../seqs/a.gb']);
       assert.deepStrictEqual(JSON.parse(await sf.read('device-state.json')), ds, 'the page sees whole paths');
       await sf.write('settings.json', JSON.stringify({ kind: 'settings', schema: 1, settings: { x: seqs } }));
-      assert.ok(fs.readFileSync(path.join(data, 'settings.json'), 'utf8').includes(seqs), 'settings are not touched');
+      // read as JSON, not as a substring of the file: on Windows a path's backslashes are doubled in JSON text, so a raw search for it never matched
+      assert.strictEqual(JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).settings.x, seqs, 'settings are not touched');
       // the whole stick is copied to another drive: the same relative paths lead to the new place
       fs.cpSync(stickA, stickB, { recursive: true });
       const exeB = path.join(stickB, 'tools'), dataB = path.join(exeB, 'CloneBioData');

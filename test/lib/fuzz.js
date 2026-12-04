@@ -42,8 +42,14 @@ function startWorker(heapMb) {
 }
 
 // run(cases): returns { cases, failures: [{ kind, detail, ops, bytes, hash }], hangs, ms }
+//
+// The time ceiling is here to catch an input the code never finishes, not to measure speed. A shared build machine can
+// stall one input for reasons of its own: on the Windows runner a BAM header took more than the 500 ms this allowed, where
+// every one of the same 300 cases finishes in under 30 ms on a developer's machine. So the ceiling is looser wherever CI is
+// set. An input that truly never finishes still trips it, which is the only thing this measurement is for.
+const CEILING_MS = Number(process.env.CB_FUZZ_MS || (process.env.CI ? 2000 : 200));
 async function fuzz(o) {
-  const opt = Object.assign({ target: null, seeds: [], cases: Number(process.env.CB_FUZZ_CASES || 300), seed: Number(process.env.CB_FUZZ_SEED || 1), timeMs: Number(process.env.CB_FUZZ_MS || 200), bigTimeMs: 2000, heapMb: Number(process.env.CB_FUZZ_HEAP_MB || 256), budgetS: Number(process.env.CB_FUZZ_BUDGET_S || 0) }, o);
+  const opt = Object.assign({ target: null, seeds: [], cases: Number(process.env.CB_FUZZ_CASES || 300), seed: Number(process.env.CB_FUZZ_SEED || 1), timeMs: CEILING_MS, bigTimeMs: Math.max(2000, CEILING_MS), heapMb: Number(process.env.CB_FUZZ_HEAP_MB || 256), budgetS: Number(process.env.CB_FUZZ_BUDGET_S || 0) }, o);
   const r = P.mulberry32(opt.seed * 7919 + opt.target.length);
   const failures = [], t0 = now();
   let worker = startWorker(opt.heapMb), id = 0, done = 0;
