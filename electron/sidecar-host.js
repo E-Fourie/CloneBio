@@ -18,7 +18,10 @@ const rules = require('../app/js/core/pathrules.js');
 const { createBatcher } = require('../app/js/store/batcher.js');
 
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', tif: 'image/tiff', tiff: 'image/tiff', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv', ab1: 'application/octet-stream', gb: 'text/plain', gbk: 'text/plain', fa: 'text/plain', fasta: 'text/plain', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
-const real = p => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+// realpathSync.native, not realpathSync: the JavaScript resolver and the operating system's disagree on Windows (the system one
+// turns a short 8.3 component such as RUNNER~1 into its long name). A path resolved by one is compared with, or keyed against,
+// paths resolved by the other, node:fs/promises' realpath among them, which is the system one.
+const real = p => { try { return fs.realpathSync.native(p); } catch (_) { return p; } };
 const isDir = p => { try { return fs.statSync(p).isDirectory(); } catch (_) { return false; } };
 
 // o: { roots, now() -> ms, mintId(), platform, hide(dir), longPath(p), rename, createBatcherTimers }

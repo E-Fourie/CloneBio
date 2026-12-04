@@ -456,7 +456,10 @@ const draftHost = draftsLib.create({
   userData: () => app.getPath('userData'), documents: () => app.getPath('documents'),
   trash: p => shell.trashItem(p), stampOf: p => diskState.get(realKeySync(p)) || null
 });
-const realKeySync = p => { try { return fsSync.realpathSync(p); } catch (_) { return p; } };
+// realpathSync.native, not realpathSync: the JavaScript resolver and the operating system's disagree on Windows (the system one
+// turns a short 8.3 component such as RUNNER~1 into its long name). A path resolved by one is compared with, or keyed against,
+// paths resolved by the other, node:fs/promises' realpath among them, which is the system one.
+const realKeySync = p => { try { return fsSync.realpathSync.native(p); } catch (_) { return p; } };
 let dirtyInfo = { count: 0, names: [] }, closeConfirmed = false, quitting = false;
 ipcMain.on('app:dirty', (_e, info) => { dirtyInfo = { count: Number(info && info.count) || 0, names: Array.isArray(info && info.names) ? info.names.slice(0, 20).map(String) : [] }; });
 ipcMain.handle('drafts:write', (_e, a) => {

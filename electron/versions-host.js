@@ -21,7 +21,10 @@ const TAB_KEY = /^[a-z0-9-]{8,48}$/;
 
 // opts: { userData(), now(), platform, realpath(path) }
 function create(opts) {
-  const o = Object.assign({ now: () => Date.now(), platform: process.platform, realpath: p => { try { return fs.realpathSync(p); } catch (_) { return p; } } }, opts);
+  // realpathSync.native, not realpathSync: the JavaScript resolver and the operating system's disagree on Windows (the system one
+  // turns a short 8.3 component such as RUNNER~1 into its long name). A path resolved by one is compared with, or keyed against,
+  // paths resolved by the other, node:fs/promises' realpath among them, which is the system one.
+  const o = Object.assign({ now: () => Date.now(), platform: process.platform, realpath: p => { try { return fs.realpathSync.native(p); } catch (_) { return p; } } }, opts);
   const base = () => path.join(o.userData(), 'versions');
   const keyOf = q => {
     if (q && typeof q.path === 'string' && q.path) { const full = path.resolve(q.path); return sha(Buffer.from(rules.pathKey(path.join(o.realpath(path.dirname(full)), path.basename(full)), o.platform))).slice(0, 32); }

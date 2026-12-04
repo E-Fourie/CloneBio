@@ -18,7 +18,10 @@ const SHELF_DAYS = 30, TEMP_MIN_AGE = 10 * 60 * 1000;
 
 // opts: { userData(), documents(), now(), platform, trash(path) -> Promise (moves to the system trash), stampOf(path) -> { stamp, style } | null, realpath(path) }
 function create(opts) {
-  const o = Object.assign({ now: () => Date.now(), platform: process.platform, trash: null, stampOf: () => null, realpath: p => { try { return fs.realpathSync(p); } catch (_) { return p; } } }, opts);
+  // realpathSync.native, not realpathSync: the JavaScript resolver and the operating system's disagree on Windows (the system one
+  // turns a short 8.3 component such as RUNNER~1 into its long name). A path resolved by one is compared with, or keyed against,
+  // paths resolved by the other, node:fs/promises' realpath among them, which is the system one.
+  const o = Object.assign({ now: () => Date.now(), platform: process.platform, trash: null, stampOf: () => null, realpath: p => { try { return fs.realpathSync.native(p); } catch (_) { return p; } } }, opts);
   const recDir = () => path.join(o.userData(), 'recovery');
   // the key stays the same when the file is later moved away or deleted: it is built from the folder's real path and the file's name
   const key = p => { const full = path.resolve(String(p)); return sha(Buffer.from(rules.pathKey(path.join(o.realpath(path.dirname(full)), path.basename(full)), o.platform))).slice(0, 32); };

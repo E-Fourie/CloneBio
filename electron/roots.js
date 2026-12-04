@@ -15,7 +15,10 @@ function insideOf(rootReal, fullReal) {
   const rel = path.relative(rootReal, fullReal);
   return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
-const real = p => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+// realpathSync.native, not realpathSync: the JavaScript resolver and the operating system's disagree on Windows (the system one
+// turns a short 8.3 component such as RUNNER~1 into its long name). A path resolved by one is compared with, or keyed against,
+// paths resolved by the other, node:fs/promises' realpath among them, which is the system one.
+const real = p => { try { return fs.realpathSync.native(p); } catch (_) { return p; } };
 
 // opts: { file, mintId(), mapOut(path) -> text, mapIn(text) -> path }
 //   mapOut and mapIn are for the portable exe: a path on the exe's drive is stored as `rel:<path from the exe's folder>` and made whole again here,

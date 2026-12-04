@@ -18,6 +18,12 @@
 // Changes are sent as emit('folder:changed', { rootId, added, removed, changed, renamed, rescan }).
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
+// One way of resolving a real path, used everywhere in this file. node:fs's realpathSync is the JavaScript one and
+// node:fs/promises' realpath is the operating system's, and on Windows they disagree: the system one turns a short
+// 8.3 component such as RUNNER~1 into its long name, the JavaScript one leaves it alone. The folder was opened with
+// one and listed with the other, so comparing the two made every folder look as though it sat outside itself and
+// nothing could be listed. realpathSync.native is the same resolver the promise version uses.
+const realSync = p => fsSync.realpathSync.native(p);
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
@@ -54,7 +60,7 @@ async function defaultIsNetwork(p) {
   return new Promise(resolve => {
     execFile('/sbin/mount', [], { timeout: 3000 }, (err, out) => {
       if (err) return resolve(false);
-      const real = (() => { try { return fsSync.realpathSync(p); } catch (_) { return p; } })();
+      const real = (() => { try { return realSync(p); } catch (_) { return p; } })();
       for (const line of String(out).split('\n')) {
         const m = /^(.*) on (\/.*?) \((\w+)/.exec(line);
         if (m && /^(smbfs|nfs|afpfs|webdav|cifs)$/.test(m[3]) && (real === m[2] || real.startsWith(m[2] + '/'))) return resolve(true);
@@ -190,7 +196,7 @@ function create(opts) {
     if (st) return st;
     const r = o.roots.folder(rootId);
     if (!r) return null;
-    let real = r.path; try { real = fsSync.realpathSync(r.path); } catch (_) { /* a folder that is not there is reported when it is listed */ }
+    let real = r.path; try { real = realSync(r.path); } catch (_) { /* a folder that is not there is reported when it is listed */ }
     st = { rootId, path: r.path, real, index: null, dirSnap: new Map(), snaps: new Map(), listings: new Map(), nextListing: 1, dirty: false, lastSave: 0, lastRescan: 0, indexing: null, indexed: false, watcher: null, poll: null, batcher: null, own: new Map(), closed: false };
     st.index = loadIndex(st);
     states.set(rootId, st);
@@ -211,7 +217,7 @@ function create(opts) {
     const seen = new Set();
     return out.filter(x => { if (seen.has(x.real)) return false; seen.add(x.real); return true; });
   }
-  const realOf = p => { try { return fsSync.realpathSync(p); } catch (_) { return p; } };
+  const realOf = p => { try { return realSync(p); } catch (_) { return p; } };
   function isDuplicate(state, e) { return entriesWithId(e.id).length > 1; }
   function duplicates(rootId) {
     const state = getState(rootId);
@@ -337,7 +343,7 @@ function create(opts) {
     if (!state || typeof rel !== 'string' || !rel || !rules.checkRel(rel)) return null;
     const abs = path.join(state.path, rel);
     try {
-      const rl = fsSync.realpathSync(abs), r = path.relative(state.real, rl);
+      const rl = realSync(abs), r = path.relative(state.real, rl);
       if (!r || r.startsWith('..') || path.isAbsolute(r)) return null;
     } catch (_) { return null; }
     return abs;
@@ -536,7 +542,7 @@ function create(opts) {
   function flush() { for (const s of states.values()) saveIndex(s, true); }
   function noteOwnWrite(file, hash) {
     for (const s of states.values()) {
-      const r = path.relative(s.real, (() => { try { return fsSync.realpathSync(file); } catch (_) { return file; } })());
+      const r = path.relative(s.real, (() => { try { return realSync(file); } catch (_) { return file; } })());
       if (r && !r.startsWith('..') && !path.isAbsolute(r)) s.own.set(path.join(s.path, r), { hash, until: o.now() + 3000 });
     }
   }

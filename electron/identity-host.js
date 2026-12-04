@@ -8,7 +8,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const identity = require('../app/js/store/identity.js');
 
-const real = p => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+// realpathSync.native, not realpathSync: the JavaScript resolver and the operating system's disagree on Windows (the system one
+// turns a short 8.3 component such as RUNNER~1 into its long name). A path resolved by one is compared with, or keyed against,
+// paths resolved by the other, node:fs/promises' realpath among them, which is the system one.
+const real = p => { try { return fs.realpathSync.native(p); } catch (_) { return p; } };
 
 function create(o) {
   async function check(q) {
