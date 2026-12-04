@@ -2,6 +2,8 @@
 
 Free desktop software for sequence work at the bench: plasmid maps, sequence editing, restriction digests and gels, primers and PCR, cloning wizards, alignments, Sanger traces and BAM reads. It runs on Mac and Windows, needs nothing else installed, and sends nothing anywhere unless you press a button for it. The user guide is built into the app (Help > User Guide, or F1).
 
+![The CloneBio workspace: a bench in the sidebar, a plasmid map and its sequence side by side, and the tool dock along the bottom](docs/screenshots/workspace.png)
+
 > **Licence.** CloneBio is free software under the [Apache License 2.0](LICENSE). Anyone may use, change and share it, and you own your files and everything you make with it. It is provided as is, with no warranty: you are responsible for checking every result. It is for research and teaching, not for diagnosis or safety decisions. Please read [RESPONSIBILITIES.md](RESPONSIBILITIES.md), which the app also shows next to the licence. The licences of the software and data inside CloneBio are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and [NOTICE.md](NOTICE.md). The licence does not grant the name or logo of CloneBio: a modified copy should not present itself as CloneBio.
 
 ## Install
@@ -32,6 +34,15 @@ CloneBio offers itself as the program for `.gbk`, `.gb`, `.embl`, `.ddbj`, `.gff
 - **Traces and reads:** Sanger traces with quality and a comparison with a reference; BAM reads shown as coverage, variants and a stacked pileup.
 - **Features and proteins:** detects common elements, peptide tags and coding sequences by their protein (Cas9 and whether it is dead, Cas12a, GFP and others); protein properties and codon tables for 26 organisms.
 - **BLAST:** an optional online search at NCBI, only when you press its button.
+
+Three of those, from the worked example in Help > Open Example: Cut and Run a Gel (a 2,657 bp plasmid cut with EcoRI and HindIII):
+
+| | |
+|---|---|
+| ![The Digest tab: EcoRI and HindIII as chips with their site counts, and a table of the two fragments with their ends](docs/screenshots/digest.png) | ![Simulate Gel: the digest in one lane beside an Invitrogen 1 Kb Plus ladder](docs/screenshots/gel.png) |
+| **Digest.** Every fragment with its size, position and the ends it carries. | **Simulate Gel.** The same digest in a lane next to a ladder, saveable as a picture, SVG or PDF. |
+| ![The Cloning wizards tab: cards for restriction cloning, Golden Gate, overlap assembly, TA/blunt, the ligation calculator and a degenerate library, with a three-step vector-insert-product flow](docs/screenshots/cloning.png) | |
+| **Cloning wizards.** Pick the sequences, choose how to join them, and see the pieces and the result. | |
 
 ## Command line
 
