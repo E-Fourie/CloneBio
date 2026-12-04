@@ -106,7 +106,25 @@ test('the first attachment or note makes the folder with its README, info file, 
   } finally { t.done(); }
 });
 
-test('a folder that cannot be written refuses cleanly and leaves nothing behind', { skip: process.getuid && process.getuid() === 0 ? 'running as the superuser' : false }, () => {
+// The part that must hold on every system: it refuses, and it leaves nothing behind. An ordinary file stands where the
+// folder has to go, which no system can make a folder out of. (chmod cannot do this: it does nothing to a folder on
+// Windows, so there the folder was simply made and nothing was thrown.)
+test('a folder that cannot be made refuses cleanly and leaves nothing behind', () => {
+  const t = setup();
+  try {
+    fs.writeFileSync(path.join(t.root, 'a.gb'), gb('a', 'ACGT', A));
+    const inTheWay = path.join(t.root, '.clonebio');
+    fs.writeFileSync(inTheWay, 'a file, so no folder of that name can be made here');
+    assert.throws(() => t.host.ensure(t.host.locate(path.join(t.root, 'a.gb'))), e => e.reason === 'failed');
+    assert.ok(fs.statSync(inTheWay).isFile(), 'what stood in the way is untouched');
+  } finally { t.done(); }
+});
+
+// Which refusal it is, when the folder itself is read-only, can only be set up where chmod means something.
+test('a read-only folder is refused as read-only', {
+  skip: process.platform === 'win32' ? 'chmod does not make a folder read-only on Windows'
+    : process.getuid && process.getuid() === 0 ? 'running as the superuser' : false,
+}, () => {
   const t = setup();
   try {
     fs.writeFileSync(path.join(t.root, 'a.gb'), gb('a', 'ACGT', A));
