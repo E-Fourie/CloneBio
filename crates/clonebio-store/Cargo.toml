@@ -1,0 +1,15 @@
+[package]
+name = "clonebio-store"
+description = "CloneBio's pure store layer: the Rust port of app/js/store, checked against the JavaScript it replaces. It decides; the host does the writing."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+clonebio-core = { path = "../clonebio-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+
+[lints]
+workspace = true

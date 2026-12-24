@@ -40,11 +40,6 @@
       "summarise": 2,
       "barcodeReport": 3,
       "parseBarcodes": 1
-    },
-    "inventory": {
-      "entry": 2,
-      "filter": 2,
-      "toCsv": 1
     }
   }
 }

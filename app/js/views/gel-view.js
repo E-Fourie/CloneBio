@@ -119,7 +119,7 @@
         for (const b of lane.bands) {
           const y = gelTop + b.y * GEL_H;
           const inten = Math.max(0, Math.min(1, b.intensity * (g.exposure || 1)));
-          const t = 2 + 3.2 * inten, alpha = Math.min(1, 0.25 + 0.75 * Math.pow(inten, 0.8));
+          const t = 2 + 3.2 * Math.max(0, Math.min(1, b.intensity)), alpha = Math.min(1, 0.25 + 0.75 * Math.pow(inten, 0.8));
           const bx = lx + 8, bw = LANE_W - 16;
           ctx.save();
           if (S.glow) { ctx.shadowColor = 'rgba(' + S.band.join(',') + ',' + (0.55 * alpha) + ')'; ctx.shadowBlur = 5 + 9 * inten; }

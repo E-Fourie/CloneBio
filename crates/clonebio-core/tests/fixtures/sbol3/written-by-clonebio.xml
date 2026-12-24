@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rdf:RDF
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:sbol="http://sbols.org/v3#"
+>
+  <rdf:Description rdf:about="https://example.org/clonebio/hairpin_RNA">
+    <sbol:displayId>hairpin_RNA</sbol:displayId>
+    <sbol:name>hairpin RNA</sbol:name>
+    <rdf:type rdf:resource="http://sbols.org/v3#Component"/>
+    <sbol:hasNamespace rdf:resource="https://example.org/clonebio"/>
+    <sbol:type rdf:resource="https://identifiers.org/SBO:0000250"/>
+    <sbol:type rdf:resource="https://identifiers.org/SO:0000987"/>
+    <sbol:hasSequence rdf:resource="https://example.org/clonebio/hairpin_RNA_seq"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/hairpin_RNA_seq">
+    <sbol:displayId>hairpin_RNA_seq</sbol:displayId>
+    <rdf:type rdf:resource="http://sbols.org/v3#Sequence"/>
+    <sbol:hasNamespace rdf:resource="https://example.org/clonebio"/>
+    <sbol:elements>GGAUCCAUUGACGUA</sbol:elements>
+    <sbol:encoding rdf:resource="https://identifiers.org/edam:format_1207"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo">
+    <sbol:displayId>pDemo</sbol:displayId>
+    <sbol:name>pDemo</sbol:name>
+    <sbol:description>A demo plasmid</sbol:description>
+    <rdf:type rdf:resource="http://sbols.org/v3#Component"/>
+    <sbol:hasNamespace rdf:resource="https://example.org/clonebio"/>
+    <sbol:type rdf:resource="https://identifiers.org/SBO:0000251"/>
+    <sbol:type rdf:resource="https://identifiers.org/SO:0000988"/>
+    <sbol:hasSequence rdf:resource="https://example.org/clonebio/pDemo_seq"/>
+    <sbol:hasFeature rdf:resource="https://example.org/clonebio/pDemo/SequenceFeature1"/>
+    <sbol:hasFeature rdf:resource="https://example.org/clonebio/pDemo/SequenceFeature2"/>
+    <sbol:hasFeature rdf:resource="https://example.org/clonebio/pDemo/SequenceFeature3"/>
+    <sbol:hasFeature rdf:resource="https://example.org/clonebio/pDemo/SequenceFeature4"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo/SequenceFeature1/Range1">
+    <sbol:displayId>Range1</sbol:displayId>
+    <rdf:type rdf:resource="http://sbols.org/v3#Range"/>
+    <sbol:orientation rdf:resource="http://sbols.org/v3#inline"/>
+    <sbol:hasSequence rdf:resource="https://example.org/clonebio/pDemo_seq"/>
+    <sbol:start rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">5</sbol:start>
+    <sbol:end rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">20</sbol:end>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo/SequenceFeature1">
+    <sbol:displayId>SequenceFeature1</sbol:displayId>
+    <sbol:name>pTest</sbol:name>
+    <rdf:type rdf:resource="http://sbols.org/v3#SequenceFeature"/>
+    <sbol:role rdf:resource="https://identifiers.org/SO:0000167"/>
+    <sbol:hasLocation rdf:resource="https://example.org/clonebio/pDemo/SequenceFeature1/Range1"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo/SequenceFeature2/Range1">
+    <sbol:displayId>Range1</sbol:displayId>
+    <rdf:type rdf:resource="http://sbols.org/v3#Range"/>
+    <sbol:orientation rdf:resource="http://sbols.org/v3#reverseComplement"/>
+    <sbol:hasSequence rdf:resource="https://example.org/clonebio/pDemo_seq"/>
+    <sbol:start rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">25</sbol:start>
+    <sbol:end rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">40</sbol:end>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo/SequenceFeature2">
+    <sbol:displayId>SequenceFeature2</sbol:displayId>
+    <sbol:name>cdsRev</sbol:name>
+    <rdf:type rdf:resource="http://sbols.org/v3#SequenceFeature"/>
+    <sbol:role rdf:resource="https://identifiers.org/SO:0000316"/>
+    <sbol:hasLocation rdf:resource="https://example.org/clonebio/pDemo/SequenceFeature2/Range1"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo/SequenceFeature3/Range1">
+    <sbol:displayId>Range1</sbol:displayId>
+    <rdf:type rdf:resource="http://sbols.org/v3#Range"/>
+    <sbol:hasSequence rdf:resource="https://example.org/clonebio/pDemo_seq"/>
+    <sbol:start rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">1</sbol:start>
+    <sbol:end rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">3</sbol:end>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo/SequenceFeature3/Range2">
+    <sbol:displayId>Range2</sbol:displayId>
+    <rdf:type rdf:resource="http://sbols.org/v3#Range"/>
+    <sbol:orientation rdf:resource="http://sbols.org/v3#inline"/>
+    <sbol:hasSequence rdf:resource="https://example.org/clonebio/pDemo_seq"/>
+    <sbol:start rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">45</sbol:start>
+    <sbol:end rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">50</sbol:end>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo/SequenceFeature3">
+    <sbol:displayId>SequenceFeature3</sbol:displayId>
+    <sbol:name>two parts</sbol:name>
+    <rdf:type rdf:resource="http://sbols.org/v3#SequenceFeature"/>
+    <sbol:role rdf:resource="https://identifiers.org/SO:0000139"/>
+    <sbol:hasLocation rdf:resource="https://example.org/clonebio/pDemo/SequenceFeature3/Range1"/>
+    <sbol:hasLocation rdf:resource="https://example.org/clonebio/pDemo/SequenceFeature3/Range2"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo/SequenceFeature4/Range1">
+    <sbol:displayId>Range1</sbol:displayId>
+    <rdf:type rdf:resource="http://sbols.org/v3#Range"/>
+    <sbol:hasSequence rdf:resource="https://example.org/clonebio/pDemo_seq"/>
+    <sbol:start rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">41</sbol:start>
+    <sbol:end rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">44</sbol:end>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo/SequenceFeature4">
+    <sbol:displayId>SequenceFeature4</sbol:displayId>
+    <sbol:name>unmapped role</sbol:name>
+    <rdf:type rdf:resource="http://sbols.org/v3#SequenceFeature"/>
+    <sbol:role rdf:resource="https://identifiers.org/SO:0000001"/>
+    <sbol:hasLocation rdf:resource="https://example.org/clonebio/pDemo/SequenceFeature4/Range1"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/pDemo_seq">
+    <sbol:displayId>pDemo_seq</sbol:displayId>
+    <rdf:type rdf:resource="http://sbols.org/v3#Sequence"/>
+    <sbol:hasNamespace rdf:resource="https://example.org/clonebio"/>
+    <sbol:elements>ACGTACGTAAGGCCTTAACCGGTTAAAACCCCGGGGTTTTACGTACGTAA</sbol:elements>
+    <sbol:encoding rdf:resource="https://identifiers.org/edam:format_1207"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/small_protein">
+    <sbol:displayId>small_protein</sbol:displayId>
+    <sbol:name>small protein</sbol:name>
+    <rdf:type rdf:resource="http://sbols.org/v3#Component"/>
+    <sbol:hasNamespace rdf:resource="https://example.org/clonebio"/>
+    <sbol:type rdf:resource="https://identifiers.org/SBO:0000252"/>
+    <sbol:hasSequence rdf:resource="https://example.org/clonebio/small_protein_seq"/>
+    <sbol:hasFeature rdf:resource="https://example.org/clonebio/small_protein/SequenceFeature1"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/small_protein/SequenceFeature1/Range1">
+    <sbol:displayId>Range1</sbol:displayId>
+    <rdf:type rdf:resource="http://sbols.org/v3#Range"/>
+    <sbol:hasSequence rdf:resource="https://example.org/clonebio/small_protein_seq"/>
+    <sbol:start rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">2</sbol:start>
+    <sbol:end rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">6</sbol:end>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/small_protein/SequenceFeature1">
+    <sbol:displayId>SequenceFeature1</sbol:displayId>
+    <sbol:name>motif</sbol:name>
+    <rdf:type rdf:resource="http://sbols.org/v3#SequenceFeature"/>
+    <sbol:role rdf:resource="https://identifiers.org/SO:0000001"/>
+    <sbol:hasLocation rdf:resource="https://example.org/clonebio/small_protein/SequenceFeature1/Range1"/>
+  </rdf:Description>
+  <rdf:Description rdf:about="https://example.org/clonebio/small_protein_seq">
+    <sbol:displayId>small_protein_seq</sbol:displayId>
+    <rdf:type rdf:resource="http://sbols.org/v3#Sequence"/>
+    <sbol:hasNamespace rdf:resource="https://example.org/clonebio"/>
+    <sbol:elements>MKVLAAGIVGLLLAQ</sbol:elements>
+    <sbol:encoding rdf:resource="https://identifiers.org/edam:format_1208"/>
+  </rdf:Description>
+</rdf:RDF>

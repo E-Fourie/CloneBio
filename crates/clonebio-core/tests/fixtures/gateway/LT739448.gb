@@ -1,0 +1,168 @@
+LOCUS       LT739448                3930 bp    DNA     circular SYN 14-APR-2017
+DEFINITION  Human ORFeome Gateway entry vector pENTR223-KCNJ10, complete
+            sequence.
+ACCESSION   LT739448
+VERSION     LT739448.2
+KEYWORDS    .
+SOURCE      Human ORFeome Gateway entry vector
+  ORGANISM  Human ORFeome Gateway entry vector
+            other sequences; artificial sequences; vectors.
+REFERENCE   1
+  AUTHORS   Rual,J.F., Hirozane-Kishikawa,T., Hao,T., Bertin,N., Li,S.,
+            Dricot,A., Li,N., Rosenberg,J., Lamesch,P., Vidalain,P.O.,
+            Clingingsmith,T.R., Hartley,J.L., Esposito,D., Cheo,D., Moore,T.,
+            Simmons,B., Sequerra,R., Bosak,S., Doucette-Stamm,L., Le Peuch,C.,
+            Vandenhaute,J., Cusick,M.E., Albala,J.S., Hill,D.E. and Vidal,M.
+  TITLE     Human ORFeome version 1.1: a platform for reverse proteomics
+  JOURNAL   Genome Res. 14 (10B), 2128-2135 (2004)
+   PUBMED   15489335
+  REMARK    This publication describes the construction of the original ORFeome
+            v1.1 library
+REFERENCE   2
+  AUTHORS   Yang,X., Boehm,J.S., Yang,X., Salehi-Ashtiani,K., Hao,T., Shen,Y.,
+            Lubonja,R., Thomas,S.R., Alkan,O., Bhimdi,T., Green,T.M.,
+            Johannessen,C.M., Silver,S.J., Nguyen,C., Murray,R.R.,
+            Hieronymus,H., Balcha,D., Fan,C., Lin,C., Ghamsari,L., Vidal,M.,
+            Hahn,W.C., Hill,D.E. and Root,D.E.
+  TITLE     A public genome-scale lentiviral expression library of human ORFs
+  JOURNAL   Nat. Methods 8 (8), 659-661 (2011)
+   PUBMED   21706014
+  REMARK    This publication describes the construction of the ORFeome v8.1
+            library
+REFERENCE   3
+  AUTHORS   De Schamphelaire,W., Olbrechts,A., Meert,J., Verhelst,K., Roggeman
+            Fonseca,M., Vanhoucke,M. and Beyaert,R.
+  TITLE     BCCM/LMBP Plasmid collection
+  JOURNAL   Unpublished
+REFERENCE   4
+  AUTHORS   De Schamphelaire,W.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (06-FEB-2017) BCCM/LMBP, Universiteit Gent,
+            Technologiepark 927, 9052, BELGIUM
+  REMARK    revised by [5]
+REFERENCE   5  (bases 1 to 3930)
+  AUTHORS   De Schamphelaire,W.
+  TITLE     Direct Submission
+  JOURNAL   Submitted (13-APR-2017) BCCM/LMBP, Universiteit Gent,
+            Technologiepark 927, 9052, BELGIUM
+COMMENT     On Apr 14, 2017 this sequence version replaced LT739448.1.
+FEATURES             Location/Qualifiers
+     source          1..3930
+                     /organism="Human ORFeome Gateway entry vector"
+                     /mol_type="other DNA"
+                     /db_xref="taxon:1958742"
+                     /note="vector pENTR223-KCNJ10;
+                     BCCM/LMBP Plasmid collection (Ghent University,Belgium)
+                     accession number LMBP ORF81073-E12."
+     regulatory      complement(88..115)
+                     /regulatory_class="terminator"
+                     /note="T2 terminator"
+     regulatory      247..290
+                     /regulatory_class="terminator"
+                     /note="T1 terminator"
+     regulatory      390..487
+                     /regulatory_class="attenuator"
+                     /note="Gateway recombination site attL1"
+     CDS             491..>1629
+                     /note="unnamed protein product; hKCNJ10;
+                     incomplete termination codon for C-terminal fusion"
+                     /codon_start=1
+                     /transl_table=11
+                     /protein_id="SJX37358.1"
+                     /translation="MTSVAKVYYSQTTQTESRPLMGPGIRRRRVLTKDGRSNVRMEHI
+                     ADKRFLYLKDLWTTFIDMQWRYKLLLFSATFAGTWFLFGVVWYLVAVAHGDLLELDPP
+                     ANHTPCVVQVHTLTGAFLFSLESQTTIGYGFRYISEECPLAIVLLIAQLVLTTILEIF
+                     ITGTFLAKIARPKKRAETIRFSQHAVVASHNGKPCLMIRVANMRKSLLIGCQVTGKLL
+                     QTHQTKEGENIRLNQVNVTFQVDTASDSPFLILPLTFYHVVDETSPLKDLPLRSGEGD
+                     FELVLILSGTVESTSATCQVRTSYLPEEILWGYEFTPAISLSASGKYIADFSLFDQVV
+                     KVASPSGLRDSTVRYGDPEKLKLEESLREQAEKEGSALSVRISNV"
+     regulatory      complement(1630..1727)
+                     /regulatory_class="attenuator"
+                     /note="Gateway recombination site attL2"
+     regulatory      complement(1748..1764)
+                     /regulatory_class="promoter"
+                     /note="T7 promoter"
+     CDS             <1998..3008
+                     /note="unnamed protein product; streptomycin/spectinomycin
+                     resistance (aadA)"
+                     /codon_start=3
+                     /transl_table=11
+                     /protein_id="SJX37359.2"
+                     /translation="RSRNWSRTLTERSGGNGAVAVFMACYDCFFGVQSMPRASKQQAR
+                     YAVGRCLMLWSSNDVTQQGSRPKTKLNIMREAVIAEVSTQLSEVVGVIERHLEPTLLA
+                     VHLYGSAVDGGLKPHSDIDLLVTVTVRLDETTRRALINDLLETSASPGESEILRAVEV
+                     TIVVHDDIIPWRYPAKRELQFGEWQRNDILAGIFEPATIDIDLAILLTKAREHSVALV
+                     GPAAEELFDPVPEQDLFEALNETLTLWNSPPDWAGDERNVVLTLSRIWYSAVTGKIAP
+                     KDVAADWAMERLPAQYQPVILEARQAYLGQEEDRLASRADQLEEFVHYVKGEITKVVG
+                     K"
+     rep_origin      3470..3872
+                     /note="pMB1 ori"
+ORIGIN      
+        1 cgacaggttt cccgactgga aagcgggcag tgagcgcaac gcaattaata cgcgtaccgc
+       61 tagccaggaa gagtttgtag aaacgcaaaa aggccatccg tcaggatggc cttctgctta
+      121 gtttgatgcc tggcagttta tggcgggcgt cctgcccgcc accctccggg ccgttgcttc
+      181 acaacgttca aatccgctcc cggcggattt gtcctactca ggagagcgtt caccgacaaa
+      241 caacagataa aacgaaaggc ccagtcttcc gactgagcct ttcgttttat ttgatgcctg
+      301 gcagttccct actctcgcgt taacgctagc atggatgttt tcccagtcac gacgttgtaa
+      361 aacgacggcc agtcttaagc tcgggcccca aataatgatt ttattttgac tgatagtgac
+      421 ctgttcgttg caacaaattg atgagcaatg cttttttata atgccaactt tgtacaaaaa
+      481 agttggccac atgacgtcag ttgccaaggt gtattacagt cagaccactc agacagaaag
+      541 ccggccccta atgggcccag ggatacgacg gcggagagtc ctgacaaaag atggtcgcag
+      601 caacgtgaga atggagcaca ttgccgacaa gcgcttcctc tacctcaagg acctgtggac
+      661 aaccttcatt gacatgcagt ggcgctacaa gcttctgctc ttctctgcga cctttgcagg
+      721 cacatggttc ctctttggcg tggtgtggta tctggtagct gtggcacatg gggacctgct
+      781 ggagctggac cccccggcca accacacccc ctgtgtggta caggtgcaca cactcactgg
+      841 agccttcctc ttctcccttg aatcccaaac caccattggc tatggcttcc gctacatcag
+      901 tgaggaatgt ccactggcca ttgtgcttct tattgcccag ctggtgctca ccaccatcct
+      961 ggaaatcttc atcacaggta ccttcctggc gaagattgcc cggcccaaga agcgggctga
+     1021 gaccattcgt ttcagccagc atgcagttgt ggcctcccac aatggcaagc cctgcctcat
+     1081 gatccgagtt gccaatatgc gcaaaagcct cctcattggc tgccaggtga caggaaaact
+     1141 gcttcagacc caccaaacca aggaagggga gaacatccgg ctcaaccagg tcaatgtgac
+     1201 tttccaagta gacacagcct ctgacagccc cttccttatt ctacccctta ccttctatca
+     1261 tgtggtagat gagaccagtc ccttgaaaga tctccctctt cgcagtggtg agggtgactt
+     1321 tgagctggtg ctgatcctaa gtgggacagt ggagtccacc agtgccacct gtcaggtgcg
+     1381 cacttcctac ctgccagagg agatcctttg gggctacgag ttcacacctg ccatctcact
+     1441 gtcagccagt ggtaaataca tagctgactt tagccttttt gaccaagttg tgaaagtggc
+     1501 ctctcctagt ggcctccgtg acagcactgt acgctacgga gaccctgaaa agctcaagtt
+     1561 ggaggagtca ttaagggagc aagctgagaa ggagggcagt gcccttagtg tgcgcatcag
+     1621 caatgtcttc ccaactttct tgtacaaagt tggcattata agaaagcatt gcttatcaat
+     1681 ttgttgcaac gaacaggtca ctatcagtca aaataaaatc attatttgcc atccagctga
+     1741 tatcccctat agtgagtcgt attacatggt catagctgtt tcctggcagc tctggcccgt
+     1801 gtctcaaaat ctctgatgtt acattgcaca agataaaaat atatcatcat gcctcctcta
+     1861 gaccagccag gacagaaatg cctcgacttc gctgctgccc aaggttgccg ggtgacgcac
+     1921 accgtggaaa cggatgaagg cacgaaccca gtggacataa gcctgttcgg ttcgtaagct
+     1981 gtaatgcaag tagcgtatgc gctcacgcaa ctggtccaga accttgaccg aacgcagcgg
+     2041 tggtaacggc gcagtggcgg ttttcatggc ttgttatgac tgtttttttg gggtacagtc
+     2101 tatgcctcgg gcatccaagc agcaagcgcg ttacgccgtg ggtcgatgtt tgatgttatg
+     2161 gagcagcaac gatgttacgc agcagggcag tcgccctaaa acaaagttaa acatcatgag
+     2221 ggaagcggtg atcgccgaag tatcgactca actatcagag gtagttggcg tcatcgagcg
+     2281 ccatctcgaa ccgacgttgc tggccgtaca tttgtacggc tccgcagtgg atggcggcct
+     2341 gaagccacac agtgatattg atttgctggt tacggtgacc gtaaggcttg atgaaacaac
+     2401 gcggcgagct ttgatcaacg accttttgga aacttcggct tcccctggag agagcgagat
+     2461 tctccgcgct gtagaagtca ccattgttgt gcacgacgac atcattccgt ggcgttatcc
+     2521 agctaagcgc gaactgcaat ttggagaatg gcagcgcaat gacattcttg caggtatctt
+     2581 cgagccagcc acgatcgaca ttgatctggc tatcttgctg acaaaagcaa gagaacatag
+     2641 cgttgccttg gtaggtccag cggcggagga actctttgat ccggttcctg aacaggatct
+     2701 atttgaggcg ctaaatgaaa ccttaacgct atggaactcg ccgcccgact gggctggcga
+     2761 tgagcgaaat gtagtgctta cgttgtcccg catttggtac agcgcagtaa ccggcaaaat
+     2821 cgcgccgaag gatgtcgctg ccgactgggc aatggagcgc ctgccggccc agtatcagcc
+     2881 cgtcatactt gaagctagac aggcttatct tggacaagaa gaagatcgct tggcctcgcg
+     2941 cgcagatcag ttggaagaat ttgtccacta cgtgaaaggc gagatcacca aggtagtcgg
+     3001 caaataaccc tcgagccacc catgaccaaa atcccttaac gtgagttacg cgtcgttcca
+     3061 ctgagcgtca gaccccgtag aaaagatcaa aggatcttct tgagatcctt tttttctgcg
+     3121 cgtaatctgc tgcttgcaaa caaaaaaacc accgctacca gcggtggttt gtttgccgga
+     3181 tcaagagcta ccaactcttt ttccgaaggt aactggcttc agcagagcgc agataccaaa
+     3241 tactgtcctt ctagtgtagc cgtagttagg ccaccacttc aagaactctg tagcaccgcc
+     3301 tacatacctc gctctgctaa tcctgttacc agtggctgct gccagtggcg ataagtcgtg
+     3361 tcttaccggg ttggactcaa gacgatagtt accggataag gcgcagcggt cgggctgaac
+     3421 ggggggttcg tgcacacagc ccagcttgga gcgaacgacc tacaccgaac tgagatacct
+     3481 acagcgtgag cattgagaaa gcgccacgct tcccgaaggg agaaaggcgg acaggtatcc
+     3541 ggtaagcggc agggtcggaa caggagagcg cacgagggag cttccagggg gaaacgcctg
+     3601 gtatctttat agtcctgtcg ggtttcgcca cctctgactt gagcgtcgat ttttgtgatg
+     3661 ctcgtcaggg gggcggagcc tatggaaaaa cgccagcaac gcggcctttt tacggttcct
+     3721 ggccttttgc tggccttttg ctcacatgtt ctttcctgcg ttatcccctg attctgtgga
+     3781 taaccgtatt accgcctttg agtgagctga taccgctcgc cgcagccgaa cgaccgagcg
+     3841 cagcgagtca gtgagcgagg aagcggaaga gcgcccaata cgcaaaccgc ctctccccgc
+     3901 gcgttggccg attcattaat gcagctggca
+//
+

@@ -1,0 +1,18 @@
+[package]
+name = "clonebio-net"
+description = "CloneBio's network and binary-format half of the old Electron main process: BLAST, protein fetch, update check and staging, BAM reading."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+clonebio-core = { path = "../clonebio-core" }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+# inflate only, pure Rust (miniz_oxide), no C code
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# the real HTTP client: blocking, rustls, no OpenSSL; the Transport trait keeps it out of every test
+ureq = { version = "2", default-features = false, features = ["tls"] }
+
+[lints]
+workspace = true

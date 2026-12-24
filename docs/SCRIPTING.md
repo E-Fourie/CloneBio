@@ -115,13 +115,3 @@ Every failure is an `Error` with a string `code` (for example `BAD_ARGUMENT`, `N
 ### `reads.parseBarcodes`
 `reads.parseBarcodes(text)` reads one `name,sequence` per line (comma, tab or space) into `[{ name, seq }]`.
 
-## inventory
-
-### `inventory.entry`
-`inventory.entry(doc, { rel })` describes one document: name, length, topology, identifier, feature types and names, notes and the location kept in the file as `/clonebio_location` on the source.
-
-### `inventory.filter`
-`inventory.filter(entries, { text, feature, location })` returns the entries that match; an empty query returns all.
-
-### `inventory.toCsv`
-`inventory.toCsv(entries)` writes a CSV with every field quoted and a leading `=`, `+`, `-` or `@` neutralised.

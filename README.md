@@ -25,7 +25,7 @@ CloneBio offers itself as the program for `.gbk`, `.gb`, `.embl`, `.ddbj`, `.gff
 ## What it does
 
 - **Workspace:** a sidebar of benches (projects) and open items, a stage that shows the map and the sequence together, a dock of tools along the bottom, a command box (Cmd/Ctrl K), and cloning wizards in a window.
-- **Sequences:** GenBank, EMBL, DDBJ, GFF3, FASTA, plain text, protein, `.dna` (read only) and `.ab1`. Circular and linear maps, an editable sequence view with amino acids, annotations, undo and redo. Saves GenBank by default, and EMBL, DDBJ, GFF3, FASTA or plain text from Save As; never writes `.dna`.
+- **Sequences:** GenBank, EMBL, DDBJ, GFF3, FASTA, plain text, protein, SnapGene `.dna`, `.rna` and `.prot` (read and written) and `.ab1`. Circular and linear maps, an editable sequence view with amino acids, annotations, undo and redo. Saves GenBank by default, and EMBL, DDBJ, GFF3, FASTA, plain text or SnapGene `.dna`, `.rna` and `.prot` from Save As. A `.dna` file opened and saved without edits comes back byte for byte; edited, the parts CloneBio does not understand (history, enzyme sets, display settings) are kept as they were.
 - **Cell Counter:** count cells, nuclei or protoplasts in pictures (fluorescence, FDA live/dead, green or clear cells on a bright field), draw a counting area for a counting chamber, and get cells per mL; several pictures can be counted and exported as one table.
 - **Enzymes, digests and gels:** a virtual digest with several enzymes (Dam and Dcm blocking optional) and a gel simulator (Simulate Gel), plus a Gel Image Editor for real gel photographs: levels, crop, automatic lane and band finding, and markup.
 - **Primers and PCR:** primer checks, PCR products, pair design with tails, mutagenesis primers.
@@ -91,7 +91,26 @@ If you use CloneBio in work you publish or present, please cite it (see [CITATIO
 
 Please also cite the sources behind what you used: REBASE for enzymes, SantaLucia (1998) for melting temperatures, and NCBI BLAST if you used it. Full references and credits are in [NOTICE.md](NOTICE.md).
 
-## Develop
+## The native app (version 2)
+
+CloneBio 2 is a ground-up rewrite as a native program: one small executable in Rust (egui), with no web view and no JavaScript. It looks and behaves like version 1 and reads and writes the same files. Beyond version 1 it adds:
+
+- **Files:** SnapGene (`.dna`, `.rna`, `.prot`, with edit history), ApE, Geneious, `.xdna`, SBOL 2 and 3, Clustal, Stockholm, PHYLIP, GCG, FASTQ, GTF and feature CSV.
+- **Design tools:** Cas9, Cas13, prime-editing and Sanger/NGS (ICE and amplicon) analysis, qPCR and LAMP primer design, RNA folding, Gateway (BP and LR) cloning, a codon optimiser, silent domestication and a synthesis check.
+- **Structure Viewer** for PDB and mmCIF files.
+- **An agent server** (`clonebio mcp`) that lets an AI assistant such as Claude Desktop or Claude Code run the same analyses on your files, locally and read-only unless you allow writes. See [docs/AGENT.md](docs/AGENT.md).
+
+Build and run it with a current stable Rust:
+
+```bash
+cargo run -p clonebio-app --release     # the app
+cargo test --workspace                  # the tests
+bash scripts/package-native.sh          # a Mac .app and .dmg in dist/
+```
+
+Windows packaging is in [docs/rust-rewrite/PACKAGING.md](docs/rust-rewrite/PACKAGING.md) and has not been run on a Windows machine yet. What is verified, and against which tools, is in [docs/rust-rewrite/VERIFICATION.md](docs/rust-rewrite/VERIFICATION.md); the plan and status are in [docs/rust-rewrite/PLAN.md](docs/rust-rewrite/PLAN.md).
+
+## Develop (version 1, Electron)
 
 Needs Node 20 or later.
 

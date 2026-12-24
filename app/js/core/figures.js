@@ -238,7 +238,7 @@
       if (heads[i]) items.push({ t: 'text', x: lx + LANE_W / 2, y: y0 - 8, s: heads[i], size: 13, bold: true, anchor: 'middle', fill: INK });
       items.push({ t: 'rect', x: lx + 6, y: gelTop - 20, w: LANE_W - 12, h: 14, rx: 3, fill: st.well });
       for (const b of lane.bands) {
-        const y = gelTop + b.y * GEL_H, inten = Math.max(0, Math.min(1, (b.intensity == null ? 0.75 : b.intensity) * (g.exposure || 1))), t = 2 + 3.2 * inten, alpha = Math.min(1, 0.25 + 0.75 * Math.pow(inten, 0.8));
+        const y = gelTop + b.y * GEL_H, inten = Math.max(0, Math.min(1, (b.intensity == null ? 0.75 : b.intensity) * (g.exposure || 1))), t = 2 + 3.2 * Math.max(0, Math.min(1, b.intensity == null ? 0.75 : b.intensity)), alpha = Math.min(1, 0.25 + 0.75 * Math.pow(inten, 0.8));
         const where = (heads[i] === 'MW' ? 'ladder' : 'lane ' + heads[i]);
         items.push({ t: 'rect', x: lx + 5, y: y - t, w: LANE_W - 10, h: 2 * t, rx: t, fill: hexOf(st.band), opacity: 0.18 * alpha });
         items.push({ t: 'rect', x: lx + 8, y: y - t / 2, w: LANE_W - 16, h: t, rx: t / 2, fill: hexOf(st.band), opacity: alpha, title: fmt(b.size) + ' bp' + ((b.count || 1) > 1 ? ' (x' + b.count + ')' : '') + ' · ' + where });

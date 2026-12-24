@@ -17,7 +17,7 @@ test('A1.2 the surface equals the snapshot (UPDATE_SURFACE=1 rewrites it on purp
 });
 test('A1.1 the object has a version, an API version and the listed namespaces', () => {
   assert.strictEqual(api.apiVersion, 1); assert.strictEqual(api.version, require('../package.json').version);
-  assert.deepStrictEqual(Object.keys(surface().namespaces), ['parse', 'dna', 'digest', 'thermo', 'stats', 'image', 'reads', 'inventory']);
+  assert.deepStrictEqual(Object.keys(surface().namespaces), ['parse', 'dna', 'digest', 'thermo', 'stats', 'image', 'reads']);
 });
 test('A1.3 every function is documented in docs/SCRIPTING.md, and the document says what is stable, read-only and how errors look', () => {
   const doc = fs.readFileSync(path.join(__dirname, '../docs/SCRIPTING.md'), 'utf8');
@@ -31,7 +31,7 @@ test('A1.4 the object and its namespaces are frozen', () => {
   assert.throws(() => { 'use strict'; api.parse = null; }, TypeError); assert.throws(() => { 'use strict'; api.stats.summarise = null; }, TypeError);
 });
 test('A1.4 a wrong kind of argument is an Error with a code, never a bare TypeError', () => {
-  const calls = [() => api.digest.run(null, ['EcoRI']), () => api.digest.run({ seq: 'ACGT' }, 'EcoRI'), () => api.reads.summarise(null), () => api.inventory.entry(null), () => api.parse.sequence('x.gb', null), () => api.stats.summarise([1, 2], { level: 5 })];
+  const calls = [() => api.digest.run(null, ['EcoRI']), () => api.digest.run({ seq: 'ACGT' }, 'EcoRI'), () => api.reads.summarise(null), () => api.parse.sequence('x.gb', null), () => api.stats.summarise([1, 2], { level: 5 })];
   for (const f of calls) assert.throws(f, e => !(e instanceof TypeError) && typeof e.code === 'string' && e.message.length > 0, String(f));
 });
 test('A1.1 read-mostly: inputs are not changed, results are new values', () => {

@@ -1,0 +1,23 @@
+Fonts embedded in the native app (THIRD-PARTY-NOTICES style)
+
+- Inter (weights 400, 600, 700; Latin subset, instanced from the variable font at opsz 14, hinting removed)
+    source: Inter by Rasmus Andersson, https://rsms.me/inter/ , taken from the Google Fonts copy (ofl/inter)
+    terms: SIL Open Font License 1.1 (full text: LICENSES/OFL-Inter.txt; copyright line: "Copyright 2020 The Inter Project Authors"). Embedded subset is a Modified Version; the reserved font name rule is
+           met because it is only embedded in the program, not distributed as a font file.
+    used for: all interface text. Stands in for `system-ui` (San Francisco on macOS, Segoe UI on Windows), which cannot be embedded.
+
+- Hack Regular (Latin subset)
+    source: Hack by the Source Foundry (copy bundled in the epaint_default_fonts crate)
+    terms: MIT (Hack) over Bitstream Vera / DejaVu (full text: LICENSES/LICENSE-Hack-Vera.txt; copyright: Source Foundry Authors 2018 and Bitstream, Inc. 2003)
+    used for: monospace text. Stands in for `ui-monospace, Menlo, Consolas`; Menlo is derived from the same Vera/DejaVu design.
+
+- CloneBio-Fallback (15 symbols; made by scripts/gen-fallback-font.py)
+    parts: two glyphs (U+26A0 warning sign, U+2702 scissors) cut out of Google's Noto Emoji (SIL Open Font License 1.1; full text and copyright line, "Copyright 2013 Google Inc. All Rights Reserved.", in LICENSES/OFL-NotoEmoji.txt);
+           U+2717, U+24D8 and U+2080/2081 are drawn from Inter's own glyphs (OFL, as above); the prime, Greek alpha/beta and super/subscript
+           signs are taken from the full Hack (MIT over Bitstream Vera / DejaVu, text in LICENSES/LICENSE-Hack-Vera.txt).
+    used for: the few symbols the interface uses that neither Inter nor the Hack subset has. Embedded in the program only, never offered as a font file.
+
+The licence texts in LICENSES/ are copied into the packaged app (Contents/Resources/font-licences/ on macOS, font-licences\ in the Windows zip).
+
+Size: the four subset files together are about 165 KB; egui's default_fonts feature (Ubuntu-Light, Hack, NotoEmoji, emoji-icon-font) is off.
+Regenerate with fontTools: `fonttools varLib.instancer Inter[opsz,wght].ttf wght=600 opsz=14`, then `pyftsubset --unicodes=... --no-hinting`.

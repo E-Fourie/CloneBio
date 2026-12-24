@@ -6,7 +6,7 @@
 //   clonebio.parse.sequence(name, textOrBytes) / .gtf / .bed / .vcf / .fastq
 //   clonebio.dna.reverseComplement / .translate / .gcFraction
 //   clonebio.digest.run(doc, enzymeNames, opts)       clonebio.thermo.tm(sequence, conditions)
-//   clonebio.stats.*   clonebio.image.*   clonebio.reads.*   clonebio.inventory.*
+//   clonebio.stats.*   clonebio.image.*   clonebio.reads.*
 //   clonebio.describe() -> { apiVersion, namespaces: { name: { fn: declaredLength } } }       the surface, as a snapshot test reads it
 //
 // Read-mostly means: every function returns new values and changes nothing it was given, and none of them touches a file, the clock or the network. Functions take
@@ -15,7 +15,7 @@
 // declared length changes only with a new apiVersion.
 (/** @param {any} root @param {Function} factory */ function (root, factory) {
   const load = (/** @type {string} */ n) => ((typeof module === 'object' && module.exports) ? require('./' + n + '.js') : root.CloneBio[n]);
-  const api = factory(['formats', 'dna', 'digest', 'thermo', 'readers', 'cellstats', 'repstats', 'imagecal', 'fastqreport', 'inventory'].reduce((/** @type {any} */ m, n) => { m[n] = load(n); return m; }, {}));
+  const api = factory(['formats', 'dna', 'digest', 'thermo', 'readers', 'cellstats', 'repstats', 'imagecal', 'fastqreport'].reduce((/** @type {any} */ m, n) => { m[n] = load(n); return m; }, {}));
   if (typeof module === 'object' && module.exports) module.exports = api;
   // @ts-ignore the UMD attach line builds the namespace object on first use
   else (root.CloneBio = root.CloneBio || {}).scripting = api;
@@ -81,11 +81,6 @@
       summarise: [(/** @type {any} */ text, /** @type {any} */ o) => M.fastqreport.summarise(text, o), 2],
       barcodeReport: [(/** @type {any} */ text, /** @type {any[]} */ barcodes, /** @type {any} */ o) => M.fastqreport.barcodeReport(text, barcodes, o), 3],
       parseBarcodes: [(/** @type {string} */ text) => M.fastqreport.parseBarcodes(text), 1]
-    };
-    t.inventory = {
-      entry: [(/** @type {any} */ doc, /** @type {any} */ meta) => M.inventory.entry(doc, meta), 2],
-      filter: [(/** @type {any[]} */ entries, /** @type {any} */ q) => M.inventory.filter(entries, q), 2],
-      toCsv: [(/** @type {any[]} */ entries) => M.inventory.toCsv(entries), 1]
     };
     void io;
     return t;

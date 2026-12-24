@@ -1,0 +1,16 @@
+[package]
+name = "clonebio-host"
+description = "The filesystem half of CloneBio's main process, as plain Rust: atomic writes, saves, path grants, folders, drafts, sidecars, versions, crash reports. No window code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+clonebio-core = { path = "../clonebio-core" }
+clonebio-store = { path = "../clonebio-store" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+
+[lints]
+workspace = true

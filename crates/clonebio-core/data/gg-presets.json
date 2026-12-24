@@ -1,0 +1,58 @@
+{
+  "about": "Overhang sets of modular Golden Gate standards, read from the papers that define them. Each overhang below was read from the published text or figure, on the date given, not from memory or from another program. Presets with no paper-read overhangs are listed under gaps and no data is shipped for them.",
+  "presets": [
+    {
+      "id": "moclo-l0-secreted",
+      "standard": "MoClo",
+      "label": "MoClo level 0 to level 1: secreted protein transcription unit",
+      "enzyme": "BsaI",
+      "parts": ["Promoter", "5' UTR", "Signal peptide", "Coding sequence", "Terminator"],
+      "junctions": ["GGAG", "TACT", "AATG", "AGGT", "GCTT", "CGCT"],
+      "note": "Level 0 modules are flanked by these fusion sites and released with BsaI into a level 1 vector. AATG carries the start codon; AGGT is the signal peptide / coding sequence junction (GGT is glycine at position -1).",
+      "source": "Weber E, Engler C, Gruetzner R, Werner S, Marillonnet S. A modular cloning system for standardized assembly of multigene constructs. PLoS ONE 2011;6(2):e16765, doi:10.1371/journal.pone.0016765, Figure 1B (fusion sites per module type) and text of Results; open access, CC BY 4.0",
+      "read": "2026-12-18"
+    },
+    {
+      "id": "moclo-l0-cytosolic",
+      "standard": "MoClo",
+      "label": "MoClo level 0 to level 1: cytosolic protein transcription unit",
+      "enzyme": "BsaI",
+      "parts": ["Promoter", "5' UTR", "Coding sequence", "Terminator"],
+      "junctions": ["GGAG", "TACT", "AATG", "GCTT", "CGCT"],
+      "note": "A coding sequence module flanked by AATG and GCTT replaces the signal peptide and coding sequence modules.",
+      "source": "Weber et al. 2011 PLoS ONE 6(2):e16765, doi:10.1371/journal.pone.0016765, Figure 1C and text; CC BY 4.0",
+      "read": "2026-12-18"
+    },
+    {
+      "id": "moclo-l1-l2",
+      "standard": "MoClo",
+      "label": "MoClo level 1 to level 2: transcription units in forward orientation",
+      "enzyme": "BbsI",
+      "enzymeAlias": "BpiI",
+      "parts": ["Transcription unit (position 1)", "Transcription unit (position 2)", "Transcription unit (position 3)", "Transcription unit (position 4)", "Transcription unit (position 5)", "Transcription unit (position 6)", "Transcription unit (position 7)"],
+      "chain": ["TGCC", "GCAA", "ACTA", "TTAC", "CAGA", "TGTG", "GAGC"],
+      "closing": "GGGA",
+      "junctionRule": "For n transcription units, the junctions are the first n+1 of the chain, then an end-linker joins the next one to the closing site, so the set is chain[0..n+1] followed by the closing site (n+2 overhangs; the destination vector supplies the first and the last).",
+      "note": "Position k uses the k-th and (k+1)-th fusion site; the seventh position is followed by TGCC again (the order is circular, so up to six units fit in one step). Reverse-orientation level 1 vectors use AGCG and CTCC at the level 1 ends and the same level 2 sites.",
+      "source": "Weber et al. 2011 PLoS ONE 6(2):e16765, doi:10.1371/journal.pone.0016765, Figure 5 (level 1 and level 2 destination vectors, end-linkers) and text on level 1 position 1 (TGCC, GCAA) and the level 2 downstream site GGGA; CC BY 4.0",
+      "read": "2026-12-18"
+    },
+    {
+      "id": "loop-sapi",
+      "standard": "Loop",
+      "label": "Loop assembly: SapI three-base overhangs",
+      "enzyme": "SapI",
+      "parts": ["alpha", "beta", "gamma", "epsilon", "omega"],
+      "junctions": ["ATG", "GCA", "TAC", "CAG", "GGT"],
+      "threeBase": true,
+      "note": "SapI leaves three-base overhangs. The ligation data CloneBio has (Pryor et al. 2020) are for four-base overhangs, so no fidelity or heatmap is shown for this set. The BsaI overhangs of Loop follow the plant common syntax (MoClo level 0 above).",
+      "source": "Pollak B et al. 2019 New Phytol 222:628 (Loop assembly), as quoted in: Pollak B et al. Universal loop assembly: open, efficient and cross-kingdom DNA fabrication. Synth Biol 2020;5(1):ysaa001, doi:10.1093/synbio/ysaa001, Figure 1C legend (open access, PMC7052795): overhangs alpha(ATG), beta(GCA), gamma(TAC), epsilon(CAG) and omega(GGT)",
+      "read": "2026-12-18"
+    }
+  ],
+  "gaps": [
+    { "standard": "GoldenBraid 2.0", "reason": "Sarrion-Perdigones et al. 2013 (Plant Physiol, doi:10.1104/pp.113.217661) is not open access and its overhang table could not be read on 2026-12-18; no overhangs are shipped. The owner can supply the table or a copy of the paper." },
+    { "standard": "Yeast Toolkit (YTK)", "reason": "Lee ME et al. 2015 (ACS Synth Biol, doi:10.1021/sb500366v) is not open access and its part-type overhangs could not be read on 2026-12-18; no overhangs are shipped." },
+    { "standard": "MoClo plant common syntax (Patron 2015) and Engler 2014 expanded part types", "reason": "Both papers are behind a publisher bot check; their tables could not be read on 2026-12-18. Only the overhangs of Weber 2011 (open access) are shipped. NEB's page 'Expanded assembly standards' lists further sets, but it is a vendor page, not a paper, and is not used as a source." }
+  ]
+}

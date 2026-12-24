@@ -1,0 +1,44 @@
+CRISPR data and constants (clean-room: re-derived from primary sources, except the twenty Hsu weights, which came from pStash, see below). Accessed 2026-12-18.
+
+crispr-cfd.json
+  Doench et al. 2016, Nat Biotechnol 34:184, doi:10.1038/nbt.3437, Supplementary Code (MOESM9_ESM.zip) -> Code/CFD_Score.tar.gz ->
+  CFD_Scoring/mismatch_score.pkl and pam_scores.pkl, the authors' CFD calculator. Byte-identical to the copy in
+  github.com/maximilianh/crisporWebsite/CFD_Scoring. No licence is stated for the supplement; the numbers are published for use with
+  the score. OWNER DECISION (2026-12-24): keep. The tables are published numeric results, cited here and in the About page; to remove, delete the file and the CFD score reports "pending".
+
+MIT / Hsu 2013 specificity (src/crispr.rs, HSU_WEIGHTS)
+  Formula: Hsu PD et al. 2013, Nat Biotechnol 31:827, doi:10.1038/nbt.2647, Supplementary Figure 11 (product of per-position
+  mismatch frequencies, times a minimum-pairwise-distance factor, times 1/n^2; distance divided by 18) and the MIT web tool's
+  "Scores of single hits" (crispr.mit.edu/about, now offline): S = prod(1 - W[i]) / (((19 - d)/19) * 4 + 1) / n^2, d = mean distance
+  between adjacent mismatches; guide specificity = 100 / (100 + sum of off-target hit scores).
+  The twenty weights W are NOT printed in the paper or its supplement (the supplement has only the aggregate position means of Fig. 2c,
+  Supplementary Table 5 file "Figure 2 Data"), so they cannot be read from the paper. TAKEN FROM: pStash (github.com/jameshyojaelee/pStash,
+  MIT licence, Copyright (c) 2026 pStash Contributors; licence text reproduced in NOTICE.md), packages/bio-core/src/crispr/offtarget.ts
+  MIT_POSITION_WEIGHTS (a local download, pStash-main, checked 2026-12-24) and the same array in packages/crispr-index/src/lib.rs; both are
+  identical to ours, value for value. Earlier revisions of this file named CRISPOR's crispor.py (hitScoreM) as the source; that project's
+  licence is restricted to academic / non-profit use, so it is NOT used as a source any more and is not cited as one. Whether pStash's numbers
+  agree with the original MIT web tool was not re-checked (crispr.mit.edu is offline) and could not be checked against the paper.
+  Verified status: provenance is now a permissively licensed source; the values are not verifiable against Hsu 2013 itself.
+
+PAM lists (src/crispr.rs, NUCLEASES), re-checked 2026-12-24 against the papers' own text (NCBI PMC / Europe PMC) or abstracts. Each entry has a
+  `verified` flag; the app marks the others "[unverified PAM]" and the MCP server returns verified:false.
+  VERIFIED in the text: SpCas9 NGG and the weak NAG PAM (about one-fifth the efficiency), Hsu 2013, PMC3969858.
+    SaCas9 NNGRRT most efficient (NNGRR all cleavable), guide 21-23 nt, Ran 2015, PMC4393360 (cut 3 bp from the PAM is the paper's general statement for Cas9 orthologues).
+    Cas12a: Zetsche 2015 (PMC4638220) gives the FnCpf1 PAM as TTN, cuts after the 18th base of the non-target strand and the 23rd of the target strand, 23-25 nt of spacer in
+    vivo; the TTTV PAM used for AsCpf1/LbCpf1 is from the abstract of Gao 2017 (Nat Biotechnol 35:789, doi:10.1038/nbt.3900), which also gives AsCpf1 S542R/K607R = TYCV and
+    S542R/K548V/N552R = TATV (the "RR" and "RVR" names are the variants' usual names, not read in that abstract). Abstract only.
+    SpCas9-NG recognises NG, Nishimasu 2018 (abstract). SpG NGN, SpRY NRN and to a lesser extent NYN, Walton 2020 (abstract). SaCas9-KKH NNNRRT, Kleinstiver 2015 Nat Biotechnol
+    33:1293 (abstract). CjCas9 5'-NNNNRYAC-3' with a 22-nt target (GX22 guide), Kim 2017 Nat Commun 8:14500, PMC5473640 (full text).
+  CORRECTED: CjCas9 PAM was entered as NNNVRYAC; the paper's text says NNNNRYAC, so the entry is now NNNNRYAC.
+  NOT VERIFIED (full text not reachable on 2026-12-24; entered from memory and flagged unverified): SpCas9-VQR NGAN, -VRER NGCG, -EQR NGAG (Kleinstiver 2015 Nature 523:481, doi:10.1038/nature14592; its abstract
+    names none of the three PAMs); St1Cas9 spacer length 20. St1 NNAGAAW is quoted as a known constraint in Esvelt 2013 (PMC3844869, citing earlier work), so the PAM itself was seen but the primary study (Horvath 2008 / Deveau 2008) was not.
+  Müller 2016 (cited earlier for St1) was not read and is no longer cited.
+  Cas12a spacer length 23 and the 18-from-PAM cut position are from Zetsche 2015 as above.
+
+Guide-vector overhangs (src/crispr.rs, VECTORS): Ran et al. 2013, Nat Protoc 8:2281 (pX330/pX458/pX459, BbsI: top CACC(G), bottom AAAC);
+  Sanjana et al. 2014, Nat Methods 11:783 (lentiCRISPRv2, lentiGuide-Puro, BsmBI: same overhangs).
+
+Editing-design tools (src/crispr/{cas13,prime,ice,amplicon}.rs), added 2026-12: see NOTICE.md for the papers behind each rule.
+  Not sourced and therefore NOT included: Cas13 direct-repeat sequences, epegRNA 3' motif sequences, any trained efficiency model
+  (Wessels 2020, PRIDICT, DeepPrime). The SpCas9 sgRNA scaffold (76 nt) was checked on 2026-12-24 against NCBI records PQ243184.1, PQ243183.1, MP527395.1, MP585007.1, MP585008.1 and MP585010.1: exact match in all six.
+  Everything that ranks or scores in these tools is a heuristic of ours and is labelled as one.
