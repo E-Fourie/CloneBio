@@ -80,6 +80,9 @@ def main():
     if "--check" in sys.argv:
         cur = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
         if cur != text:
+            import difflib
+            d = list(difflib.unified_diff(cur.splitlines(), text.splitlines(), "committed", "generated here", lineterm="", n=1))
+            sys.stderr.write("\n".join(d[:80]) + ("\n... (%d more diff lines)\n" % (len(d) - 80) if len(d) > 80 else "\n"))
             sys.exit("THIRD-PARTY-NOTICES-RUST.txt is stale: run python3 scripts/gen-rust-notices.py")
         return
     with open(OUT, "w", encoding="utf-8") as fh: fh.write(text)

@@ -136,7 +136,10 @@ fn shell_controls_sit_where_they_do_in_the_real_app() {
     r.settle();
     let ws = r.widgets();
     let mut bad = vec![];
-    for (what, x, y, w, h) in [
+    // Windows and Linux put their own window controls at the right edge, so the save button sits further left there: its place is only
+    // known from the real app on a Mac
+    let save: &[(&str, f32, f32, f32, f32)] = if cfg!(target_os = "macos") { &[("save", 1236.0, 8.0, 30.0, 30.0)] } else { &[] };
+    for &(what, x, y, w, h) in save.iter().chain([
         ("hide-sidebar button", 229.0, 8.0, 30.0, 30.0),
         ("search box", 10.0, 46.0, 247.0, 35.5),
         ("new-sequence +", 223.0, 109.5, 30.0, 30.0),
@@ -144,8 +147,7 @@ fn shell_controls_sit_where_they_do_in_the_real_app() {
         ("first bench dot", 10.0, 786.0, 16.0, 16.0),
         ("open files", 10.0, 810.0, 30.0, 30.0),
         ("settings", 227.0, 810.0, 30.0, 30.0),
-        ("save", 1236.0, 8.0, 30.0, 30.0),
-    ] {
+    ].iter()) {
         if let Err(e) = has(&ws, what, x, y, w, h, 0.9) { bad.push(e) }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
