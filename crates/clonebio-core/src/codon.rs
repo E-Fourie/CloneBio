@@ -1,5 +1,5 @@
 //! Codon usage: how well a coding sequence suits a host organism, and turning a protein into DNA for one. Port of
-//! `app/js/core/codon.js`.
+//! `main:app/js/core/codon.js`.
 //!
 //! Modes for back-translation: `most` uses the most frequent codon for every amino acid; `weighted` picks codons at random in
 //! proportion to how often the host uses them, ignoring very rare ones (a fixed seed gives the same answer every time). `avoid` is a

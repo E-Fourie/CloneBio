@@ -1,12 +1,13 @@
-//! Runs the compiled `clonebio` binary over every case of test/cli.test.js and requires the output to be byte-identical
-//! to the committed files in test/cli-golden, then compares more cases against `node bin/clonebio.js` when node exists.
+//! Runs the compiled `clonebio` binary over the committed cases and requires the output to be byte-identical
+//! to the committed files in crates/clonebio-core/tests/corpus/cli-golden (frozen: they were produced by the
+//! JavaScript CLI, see docs/rust-rewrite/TESTING.md).
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn root() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap() }
-fn seq(name: &str) -> String { root().join("test/golden/seq").join(name).to_string_lossy().into_owned() }
-fn gold(name: &str) -> String { std::fs::read_to_string(root().join("test/cli-golden").join(name)).unwrap() }
+fn seq(name: &str) -> String { root().join("crates/clonebio-core/tests/corpus/golden/seq").join(name).to_string_lossy().into_owned() }
+fn gold(name: &str) -> String { std::fs::read_to_string(root().join("crates/clonebio-core/tests/corpus/cli-golden").join(name)).unwrap() }
 
 struct Run { code: i32, out: String, json: Value }
 fn run(args: &[&str]) -> Run {
@@ -132,49 +133,5 @@ fn convert_cases() {
     let multi = run(&["convert", &seq("multirecord.gb"), &p("m.fa")]);
     assert!(multi.json["warnings"].as_array().unwrap().iter().any(|w| w["code"] == "RECORDS_SKIPPED"));
     assert_eq!(run(&["info", &out]).json["result"]["items"][0]["length"], 2657);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-fn node_available() -> bool { Command::new("node").arg("--version").output().is_ok_and(|o| o.status.success()) }
-
-/// The same arguments through `node bin/clonebio.js` and the binary: same exit code, same bytes.
-#[test]
-fn differential_against_node() {
-    if !node_available() { eprintln!("node is not available; skipping the differential cases"); return }
-    let (sc, ml, lj, gf, gp) = (seq("small-circular.gb"), seq("multirecord.gb"), seq("linear-joins.gb"), seq("with-fasta.gff3"), seq("genpept.gp"));
-    let mut cases: Vec<Vec<String>> = Vec::new();
-    let mut add = |v: &[&str]| cases.push(v.iter().map(|s| s.to_string()).collect());
-    add(&[]); add(&["help"]); add(&["-h"]); add(&["--version"]); add(&["api"]); /* "formats" is not compared: the Rust CLI also writes SnapGene files, which the Node one never did */ add(&["nope"]);
-    add(&["info", &sc, "--bogus"]); add(&["info", &sc, "--record"]); add(&["info", &sc, "--molecule", "rna"]);
-    add(&["info", &ml]); add(&["features", &gf]); add(&["info", &gp]); add(&["info", &lj]);
-    add(&["features", &ml, "--record", "2"]); add(&["features", &ml, "--record", "9"]); add(&["features", &lj]); add(&["features", &gp]);
-    add(&["digest", &sc, "--enzymes", "BsaI,EcoRI"]); add(&["digest", &lj, "--enzymes", "EcoRI, BamHI+NotI", "--partial"]);
-    add(&["digest", &ml, "--enzymes", "EcoRI", "--record=2"]); add(&["digest", &sc, "--enzymes", ""]);
-    add(&["tm", "ATGCGTACGTTAGCCTAGG", "--mono-mm", "100", "--mg-mm", "0", "--dntp-mm", "0"]);
-    add(&["tm", "ATGCGTACGTTAGCCTAGG", "--preset", "generic-proofreading"]); add(&["tm", "ATGC", "--preset", "nope"]);
-    add(&["tm", "GCGCGC"]); add(&["tm", "ACGTNNNACGT"]); add(&["tm", "ATGCGTACGTTAGCCTAGG", "--primer-nm", "-3"]);
-    add(&["translate", "AUGGCCUGA"]); add(&["translate", "ATGGCCUGA"]); add(&["translate", "ATG---GCC"]); add(&["translate", "12345"]);
-    add(&["translate", &lj, "--strand", "-"]); add(&["translate", "ATG", "--strand", "x"]); add(&["translate", "ATGGCC", "--frame", "2"]);
-    add(&["translate", "ACGT", "--", "--frame"]);
-    let mut n = 0;
-    for argv in cases {
-        let node = Command::new("node").arg(root().join("bin/clonebio.js")).args(&argv).output().unwrap();
-        let rs = Command::new(env!("CARGO_BIN_EXE_clonebio")).args(&argv).output().unwrap();
-        assert_eq!(String::from_utf8_lossy(&rs.stdout), String::from_utf8_lossy(&node.stdout), "output differs for {argv:?}");
-        assert_eq!(rs.status.code(), node.status.code(), "exit code differs for {argv:?}");
-        n += 1;
-    }
-    eprintln!("{n} differential cases agree with node");
-    // convert, both writing into their own folders, then compare the reports and the files
-    let dir = tempdir("diff");
-    for (i, (src, name, extra)) in [(&sc, "a.embl", vec![]), (&sc, "b.fa", vec![]), (&ml, "c.gff3", vec![]), (&lj, "d.out", vec!["--format", "gbk"]), (&sc, "e.txt", vec![])].into_iter().enumerate() {
-        let (nd, rd) = (dir.join(format!("node{i}")), dir.join(format!("rust{i}")));
-        std::fs::create_dir_all(&nd).unwrap();
-        std::fs::create_dir_all(&rd).unwrap();
-        let a = Command::new("node").arg(root().join("bin/clonebio.js")).arg("convert").arg(src).arg(nd.join(name)).args(&extra).output().unwrap();
-        let b = Command::new(env!("CARGO_BIN_EXE_clonebio")).arg("convert").arg(src).arg(rd.join(name)).args(&extra).output().unwrap();
-        assert_eq!(String::from_utf8_lossy(&a.stdout), String::from_utf8_lossy(&b.stdout), "convert report differs for {name}");
-        assert_eq!(std::fs::read(nd.join(name)).unwrap(), std::fs::read(rd.join(name)).unwrap(), "converted file differs for {name}");
-    }
     let _ = std::fs::remove_dir_all(&dir);
 }

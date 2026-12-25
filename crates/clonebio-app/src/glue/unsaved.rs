@@ -1,5 +1,5 @@
 //! Unsaved work is never only in memory (`app.js`: `writeUnsaved`, `restoreTabs`, `flushUnsavedNow`, the quit question of
-//! `electron/main.js`). A new document with content is a real file in the Drafts folder; edits to an existing file are kept as a
+//! `main:electron/main.js`). A new document with content is a real file in the Drafts folder; edits to an existing file are kept as a
 //! recovery copy; both come back at the next start. The list of open tabs is kept in `device-state.json` (which file each one is, not
 //! what is in it).
 use super::{base_name, native, open_paths, with_view, with_workbench_of, FileInfo};

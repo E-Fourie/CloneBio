@@ -1,5 +1,5 @@
 //! Trace quality work on a Sanger read: the trimming window, dye blobs, mixed peaks, and an editor for base calls that keeps a
-//! change log. Port of `app/js/core/trace-qc.js`.
+//! change log. Port of `main:app/js/core/trace-qc.js`.
 //!
 //! A trace is what the ABIF reader returns: bases, quality, peaks (one scan position per base) and the four channels of
 //! fluorescence. Positions are 0-based base indexes; a range is half-open. Screens show 1-based numbers.

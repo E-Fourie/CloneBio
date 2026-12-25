@@ -1,4 +1,4 @@
-//! The command palette (`app/js/palette.js`, `.cmd*` in app.css): Cmd/Ctrl+K, type to filter, arrows and Enter.
+//! The command palette (`main:app/js/palette.js`, `.cmd*` in app.css): Cmd/Ctrl+K, type to filter, arrows and Enter.
 //! The command list is a stub: open items, the five tools, and a few shell actions. Add real commands to [`items`].
 use crate::{icons::Icon, state::{AppCtx, TabId}, theme::{self, pal, px}, view::ViewKind, widgets::{self, kbd_sized, TextInput}};
 use eframe::egui::{self, vec2, Area, Color32, Context, CornerRadius, Frame, Id, Key, Margin, Order, Sense, Stroke};

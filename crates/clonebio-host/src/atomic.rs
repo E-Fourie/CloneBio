@@ -1,4 +1,4 @@
-//! Writing a small file so that a crash or a full disk never leaves it half written. Port of `electron/atomic.js`.
+//! Writing a small file so that a crash or a full disk never leaves it half written. Port of `main:electron/atomic.js`.
 //! The text goes to a hidden temporary file in the same folder, is flushed to disk, and only then replaces the real file in one
 //! step. If anything fails, the old file is still there untouched and the temporary file is removed. On Windows another program
 //! (a virus scanner, a sync tool) can hold the file for a moment, so the final step is tried again a few times before giving up.

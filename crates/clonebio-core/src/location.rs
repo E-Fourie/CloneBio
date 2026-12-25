@@ -1,5 +1,5 @@
 //! Feature locations: reading and writing the INSDC feature-table location syntax, and keeping the model they map to valid.
-//! Port of `app/js/core/location.js`.
+//! Port of `main:app/js/core/location.js`.
 //!
 //! A feature's locations are its parts in READING ORDER: the order of the INSDC text once the outer complement( ) is undone.
 //! `join(a,b)` is `[a,b]`; `complement(join(a,b))` is `[b,a]`, both minus strand; `join(a,complement(b))` is `[a,b]` with strands + and -.

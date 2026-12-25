@@ -1,5 +1,5 @@
 //! Putting an identifier into a file that is otherwise unchanged, by adding or replacing only the lines it needs.
-//! Port of `app/js/core/idpatch.js`.
+//! Port of `main:app/js/core/idpatch.js`.
 //!
 //! Every other byte of the file (byte-order mark, encoding, line ends, header layout, unknown blocks) stays exactly as it was.
 //!

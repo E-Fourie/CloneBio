@@ -1,4 +1,4 @@
-//! The sequence workbench (`app/js/views/workbench.js` + `views.css`): one document's window. A bar with the layout switch, Find and Display, the stage
+//! The sequence workbench (`main:app/js/views/workbench.js` + `views.css`): one document's window. A bar with the layout switch, Find and Display, the stage
 //! (map and sequence, which are views of another group and plug in through [`StagePane`]), the dock of tools along the bottom (Cuts, Digest, Primers,
 //! Align, Features, History, Protein), details of what is selected, and the status bar.
 //!

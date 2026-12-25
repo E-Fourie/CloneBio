@@ -1,5 +1,5 @@
 //! Reads a BAM file (BGZF blocks holding the BAM records) and summarises the reads that fall on one reference: coverage, base counts for
-//! variant calling, and a sample of reads for the pileup. Port of `electron/bam.js` and `electron/bam-worker.js`. Inflate is `flate2` with the
+//! variant calling, and a sample of reads for the pileup. Port of `main:electron/bam.js` and `main:electron/bam-worker.js`. Inflate is `flate2` with the
 //! pure-Rust miniz_oxide backend.
 //!
 //! A read is used when it is mapped and is not secondary, supplementary or a duplicate. Coverage counts the reference positions a read's

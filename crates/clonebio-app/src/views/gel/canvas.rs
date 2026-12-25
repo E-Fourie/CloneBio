@@ -1,4 +1,4 @@
-//! The gel picture (port of `app/js/views/gel-view.js`): numbers first ([`compute`], testable), then painting with egui's painter.
+//! The gel picture (port of `main:app/js/views/gel-view.js`): numbers first ([`compute`], testable), then painting with egui's painter.
 //! The same numbers drive the saved SVG/PDF through `clonebio_core::figures::gel_scene`.
 use super::model::{Band, Resolved};
 use crate::theme;

@@ -1,5 +1,5 @@
 //! Sample states for the screenshot harness (`--view align`, `align-global`, `trace`, `bam`, `sanger`) and for the tests: a synthetic
-//! ABIF trace written byte by byte (like `test/helpers/synthtrace.js`), a synthetic BAM analysis, and tabs with results in them.
+//! ABIF trace written byte by byte (like `main:test/helpers/synthtrace.js`), a synthetic BAM analysis, and tabs with results in them.
 use super::{alignment::{self, AlignmentTab, Job, Mode, Scoring, Seq}, bam::{BamFile, BamView, RefDoc}, sanger::SangerTab, trace::TraceView};
 use crate::{state::{AppCtx, Tab}, view::{View, ViewKind}};
 use clonebio_core::{examples, formats};

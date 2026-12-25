@@ -1,5 +1,5 @@
 //! Editing a sequence: insert, delete and replace, with every feature and primer binding site moved so it
-//! keeps marking the same bases, plus an undo history. Port of `app/js/core/edit.js`.
+//! keeps marking the same bases, plus an undo history. Port of `main:app/js/core/edit.js`.
 //!
 //! Documents are never changed in place; each edit returns a new document.
 //!
@@ -42,7 +42,7 @@ pub fn u16_slice(s: &str, a: usize, b: usize) -> String {
 // ── the document model ──────────────────────────────────────────────────────
 
 /// One part of a feature's location: `{ from, to, strand, ... }` (0-based, half open; `from > to` is one part over
-/// the origin of a circular record). See `app/js/core/location.js` for the meaning of the optional fields.
+/// the origin of a circular record). See `main:app/js/core/location.js` for the meaning of the optional fields.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Location {
     pub from: i64,

@@ -1,5 +1,5 @@
 //! The hidden .clonebio folder beside a person's sequence files: what the records look like, how they are written as text, how
-//! untrusted text is read back, and how a report of what is inside is put together. Port of `app/js/store/sidecar.js`. Nothing
+//! untrusted text is read back, and how a report of what is inside is put together. Port of `main:app/js/store/sidecar.js`. Nothing
 //! here touches a disk. Records are plain JSON objects (a record from a newer version keeps what this one does not know).
 
 use crate::js::{is_finite, is_integer, is_integer_opt, to_s, trim, truthy, truthy_opt, utf16_len};

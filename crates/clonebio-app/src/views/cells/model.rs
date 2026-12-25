@@ -1,4 +1,4 @@
-//! The state and logic of the Cell Counter (`app/js/views/cellcount-tab.js`), without any drawing, so it can be tested.
+//! The state and logic of the Cell Counter (`main:app/js/views/cellcount-tab.js`), without any drawing, so it can be tested.
 //!
 //! Counting runs on a background thread (the JS runs it in `core/cellcount-worker.js`); results come back through a channel that
 //! [`Counter::poll`] drains. All numbers come from `clonebio_core::{cellcount, cellstats, imagecal, calc}`.

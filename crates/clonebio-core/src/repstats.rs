@@ -1,4 +1,4 @@
-//! Replicate statistics with a biological-versus-technical question. Port of `app/js/core/repstats.js`.
+//! Replicate statistics with a biological-versus-technical question. Port of `main:app/js/core/repstats.js`.
 //!
 //! Student's t distribution function is the regularised incomplete beta function: for t > 0,
 //! F(t) = 1 - I_x(df/2, 1/2) / 2 with x = df / (df + t^2). The incomplete beta is evaluated by the continued fraction of Lentz's

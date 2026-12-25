@@ -1,6 +1,12 @@
 # Testing the Rust app
 
-`test/e2e` (Electron + a driver that clicks the real page) can only start `electron/main.js`, so it cannot run against the native app. It stays in the repo because `main` still uses it. This file says what covers the Rust app instead, and which e2e behaviours have no Rust counterpart yet.
+The Electron app's end-to-end suite (`main:test/e2e`, Electron plus a driver that clicked the real page) could only start `electron/main.js`; it was removed with the Electron app in 2.0.0 and lives in git history. This file says what covers the Rust app, and which e2e behaviours have no Rust counterpart.
+
+## Frozen fixtures: the JavaScript oracle is history
+
+The parity fixtures (`crates/*/tests/fixtures/parity-*.json.gz`, `crates/clonebio-net/tests/fixtures/js-*.json`, `crates/clonebio-host/tests/fixtures/js-*.txt`) and the corpora (`crates/clonebio-core/tests/corpus/{golden,cli-golden,fixtures,regress}`) are **frozen**: they hold what the Electron app's JavaScript produced, and they are the contract the Rust must keep. Nothing regenerates them. `scripts/rust-parity-gen.js` and the oracle scripts under `scripts/parity/` that made them are deleted; the Electron app's JavaScript is on `main` (tip `bd002f8`), and the generator scripts are in commit `d415f88` of the `rust-rewrite` branch (the last commit before they were removed). To regenerate a fixture on purpose, check out that commit, run the generator there, and copy the new fixture in with a note of why.
+
+When the Electron app was removed, the tests that ran the JS beside the Rust (`differential` / `matches the js`) were handled so no test went silent: the net crate's five comparisons (updates, Mac update, the online sequence search, protein fetch, BAM) kept their cases and compare against the JS output committed as `js-*.json`; the CLI's `differential_against_node` and eight host differentials (`drafts`, `folders`, `legacy`, `portable` x2, `roots`, `savefile` x2, `sidecar`, `versions`) were **dropped** because their outputs depend on temporary paths and files the JS wrote, so they could not be frozen. The host behaviours they compared are still covered by the other tests in those files, but the byte-for-byte comparison with the JS for them is gone. Two host comparisons (`crash`, `links`) are kept, frozen.
 
 Run everything with `cargo test --workspace --no-fail-fast`. Clippy: `cargo clippy --workspace --all-targets` (also with `--features clonebio-app/screenshots`).
 
@@ -8,8 +14,8 @@ Run everything with `cargo test --workspace --no-fail-fast`. Clippy: `cargo clip
 
 | Layer | Where | What it proves |
 |---|---|---|
-| Parity with the JavaScript | `crates/clonebio-core/tests/parity*.rs`, `crates/clonebio-store/tests`, `crates/clonebio-net/tests`, `crates/clonebio-host/tests`; fixtures made by `scripts/rust-parity-gen.js` | The Rust gives the same results, strings, errors, counts and positions as the JS (stated tolerance where `exp`, `ln`, `pow`, trig differ in the last digit) |
-| Project corpora | `crates/clonebio-core/tests/golden_corpus.rs` (`test/golden`), `crates/clonebio-cli/tests/cli_golden.rs` (`test/cli-golden`) | Same input files, same output bytes as the JS app and CLI |
+| Parity with the JavaScript | `crates/clonebio-core/tests/parity*.rs`, `crates/clonebio-store/tests`, `crates/clonebio-net/tests`, `crates/clonebio-host/tests`; fixtures made once by `scripts/rust-parity-gen.js` (deleted, see above) | The Rust gives the same results, strings, errors, counts and positions as the JS (stated tolerance where `exp`, `ln`, `pow`, trig differ in the last digit) |
+| Project corpora | `crates/clonebio-core/tests/golden_corpus.rs` (`tests/corpus/golden`), `crates/clonebio-cli/tests/cli_golden.rs` (`tests/corpus/cli-golden`) | Same input files, same output bytes as the JS app and CLI |
 | Independent oracles (features not in the JS) | `crates/clonebio-core/tests/` (`rnafold`, `crispr`, `gateway_real`, `sbol2`, `sbol3`, `snapgene_*`, `xdna_write`, `alignments`, `structure`, `tracefiles` and more) | Checked against Biopython, Staden io_lib, pySBOL2, RNAfold 2.7.0, published worked examples or brute-force references, each named beside the test |
 | Host behaviour | `crates/clonebio-host/tests` (`atomic`, `drafts`, `folders`, `identity`, `legacy`, `portable`, `savefile`, `sidecar`, `versions`, `conflicts`, `crash`, ...) | Atomic writes, drafts and recovery copies, identity stamping, sidecars, conflicts, portable mode, legacy import, with scripted dialogs and a manual clock |
 | App logic through the real glue | `crates/clonebio-app/tests/app_parity.rs`, `glue.rs`, `open_real.rs` | Save writes an identifier once; copies with the same identifier are asked about; unsaved work and tab order come back; the quit question; sync conflicts; open, drop, folder pane, recent files; menu shortcuts are unique and every command runs |
@@ -19,7 +25,7 @@ Run everything with `cargo test --workspace --no-fail-fast`. Clippy: `cargo clip
 | Screenshot scenes | `cargo build -p clonebio-app --features screenshots`, then `target/debug/clonebio-app --screenshot out.png --view <scene> --size 1280x850 --scale 1 [--dark]`; scenes are named in `crates/clonebio-app/src/demo.rs` and the `views/*/demo.rs` files; reference pictures and notes in `docs/rust-rewrite/ui/<group>/` | A person (or an agent) can look at every screen in both themes. These are looked at, not diffed automatically, except the three scenes compared pixel by pixel to the Electron app with `scripts/ui-compare.py` |
 | MCP / agent server | `crates/clonebio-cli/tests/mcp.rs`, `mcp_tools.rs`, `mcp_golden.json` | The tool list, argument handling and results of `clonebio mcp` |
 
-## Electron e2e scenarios and their Rust status
+## Electron e2e scenarios (removed) and their Rust status
 
 "Logic only" means the behaviour is tested through the app's glue with scripted dialogs and a temporary data folder, not by driving a real window and real OS dialogs.
 
@@ -42,8 +48,8 @@ Run everything with `cargo test --workspace --no-fail-fast`. Clippy: `cargo clip
 ## Behaviours with no Rust equivalent yet
 
 - Driving the real built app (window, native menu bar, OS open/save dialogs, drag from Finder). The shell is exercised headless with injected events; the real windowing layer is not.
-- Accessibility: names, roles, focus order and keyboard reach as a screen reader sees them (`test/e2e/a11y-checks.js`).
+- Accessibility: names, roles, focus order and keyboard reach as a screen reader sees them (`main:test/e2e/a11y-checks.js`).
 - Anything on Windows. The Windows build has not been made or run (`PACKAGING.md`).
 - Pixel comparison against the Electron app for most screens (only the empty Alignment tab, digest tab and workspace were compared).
 - Restart-with-the-real-binary tests (`state-restart`, `portable`, `upgrade` as launches of the built executable).
-- Performance runs (`scripts/run-perf.js`, `test/perf`).
+- Performance runs (`main:scripts/run-perf.js`, `main:test/perf`).

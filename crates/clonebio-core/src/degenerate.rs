@@ -1,5 +1,5 @@
 //! Degenerate-codon library design: what a degenerate codon encodes, how many clones to pick, and which codon to
-//! use. Port of `app/js/core/degenerate.js`.
+//! use. Port of `main:app/js/core/degenerate.js`.
 //!
 //! Coverage maths (uniform library, N equally likely variants, T clones picked): P(one given variant present) =
 //! 1 - (1 - 1/N)^T, so for a chosen probability P the clones needed are T = ln(1 - P) / ln(1 - 1/N) (Bosley and

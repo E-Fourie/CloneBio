@@ -1,4 +1,4 @@
-//! Sync conflicts, on the host side. Port of `electron/conflicts-host.js`. When a sync tool or a shared drive finds two versions of
+//! Sync conflicts, on the host side. Port of `main:electron/conflicts-host.js`. When a sync tool or a shared drive finds two versions of
 //! one file, it leaves an extra copy beside it ("x (conflicted copy).gb", "x-DESKTOP-ABC.gb", "x (1).gb"). This finds such pairs (the
 //! name rules are in `clonebio_store::conflictnames`), describes how the two differ (`clonebio_store::seqcompare`) and carries out the
 //! person's choice. It decides nothing by itself and never merges:

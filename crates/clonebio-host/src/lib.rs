@@ -1,4 +1,4 @@
-//! CloneBio's host: the filesystem half of what the Electron main process did, as plain Rust. Port of `electron/*.js` (except the
+//! CloneBio's host: the filesystem half of what the Electron main process did, as plain Rust. Port of `main:electron/*.js` (except the
 //! window, menu and updater code). Everything takes a [`platform::Platform`] (data folders, platform name, environment, clock, ids) so
 //! it runs on temporary folders in tests. Native dialogs, message boxes and "open in the browser" are the [`dialogs::Dialogs`] trait,
 //! which the window crate implements.

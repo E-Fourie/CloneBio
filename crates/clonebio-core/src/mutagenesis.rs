@@ -1,5 +1,5 @@
 //! Site-directed mutagenesis: which method suits a change, the primers for each method, and a saturation wizard.
-//! Port of `app/js/core/mutagenesis.js`.
+//! Port of `main:app/js/core/mutagenesis.js`.
 //!
 //! A change is one of (all coordinates 0-based, half-open as everywhere in CloneBio):
 //!   substitution  `{ from, to, replacement }`  bases `[from, to)` become `replacement` (may contain IUPAC codes)

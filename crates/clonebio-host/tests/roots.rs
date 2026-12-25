@@ -1,4 +1,4 @@
-//! Port of test/statefiles.test.js (roots and the fixed-name state files).
+//! Port of main:test/statefiles.test.js (roots and the fixed-name state files).
 mod common;
 use clonebio_host::portable::PathMap;
 use clonebio_host::roots::Roots;
@@ -128,25 +128,3 @@ fn the_list_of_granted_files_is_capped_at_500_newest_kept() {
     assert_eq!(make_roots(data.p(), &n).files().len(), 500);
 }
 
-#[test]
-fn differential_roots_json_is_the_same_text_as_the_js_writes() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
-    let (tj, tr) = (Tmp::new("roots-js"), Tmp::new("roots-rs"));
-    for t in [&tj, &tr] { std::fs::create_dir_all(t.join("lab")).unwrap(); std::fs::write(t.join("one.gb"), "x").unwrap(); }
-    let script = r#"
-      const R=require(ROOT+'/electron/roots.js'); const path=require('path'); let n=0;
-      const r=R.create({file:path.join(process.cwd(),'data','roots.json'),mintId:()=>'id'+(++n)}).load();
-      r.addFolder(path.join(process.cwd(),'lab')); r.addFile(path.join(process.cwd(),'one.gb')); r.addFile(path.join(process.cwd(),'one.gb'));
-      console.log(JSON.stringify(r.folders().map(f=>[f.rootId,path.relative(process.cwd(),f.path),f.name,f.exists])));"#;
-    let js = node(script, tj.p()).unwrap();
-    let n = Arc::new(AtomicUsize::new(0));
-    let r = make_roots(&tr.join("data"), &n);
-    r.add_folder(&tr.join("lab"));
-    r.add_file(&tr.join("one.gb"));
-    r.add_file(&tr.join("one.gb"));
-    let fl: Vec<_> = r.folders().into_iter().map(|f| serde_json::json!([f.root_id, "lab", f.name, f.exists])).collect();
-    assert_eq!(js.trim(), serde_json::Value::Array(fl).to_string());
-    // the files on disk differ only in the (different) temp folder prefix
-    let norm = |t: &Tmp| std::fs::read_to_string(t.join("data/roots.json")).unwrap().replace(&t.p().to_string_lossy().to_string(), "<T>");
-    assert_eq!(norm(&tj), norm(&tr));
-}

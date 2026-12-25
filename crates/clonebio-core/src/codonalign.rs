@@ -1,4 +1,4 @@
-//! Codon-aware alignment of coding sequences. Port of `app/js/core/codonalign.js`.
+//! Codon-aware alignment of coding sequences. Port of `main:app/js/core/codonalign.js`.
 //!
 //! The coding sequences are translated (any genetic code of `gencode`), the translations are aligned as proteins with a progressive
 //! alignment (BLOSUM62 scores), and each column is then written back as the codon that gave it, so every gap in the DNA alignment is

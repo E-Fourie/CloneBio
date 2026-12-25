@@ -1,6 +1,6 @@
 //! The figures group must give exactly what the JavaScript gives: scene (SVG and PDF text), figures, layout, charts, qr, explain, benchreport,
-//! onboarding, examples, protocol, scripting, a11y, i18n and diagnostic. Fixtures come from `node scripts/rust-parity-gen.js`
-//! (the generator is scripts/parity/figures.js).
+//! onboarding, examples, protocol, scripting, a11y, i18n and diagnostic. Fixtures come from `node d415f88:scripts/rust-parity-gen.js`
+//! (the generator is d415f88:scripts/parity/figures.js).
 mod common;
 
 use clonebio_core::scene::{self, Scene};

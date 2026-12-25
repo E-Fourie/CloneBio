@@ -79,7 +79,7 @@ pub fn scene(name: &str) -> Option<AppCtx> {
                     "wb-primers-list" | "wb-primers-pcr-primers" => { v.demo_design(true, true); v.primers.sub = if n == "wb-primers-list" { Sub::List } else { Sub::Pcr }; }
                     "wb-protein-sel" => v.demo_select_type("CDS"),
                     "wb-blast-results" | "wb-blast-results-open" => {
-                        let f: serde_json::Value = serde_json::from_str(include_str!("../../../../../scripts/fixtures/blast-fake-hits.json")).unwrap();
+                        let f: serde_json::Value = serde_json::from_str(include_str!("../../../assets/blast-fake-hits.json")).unwrap();
                         let hits = f["hits"].as_array().cloned().unwrap_or_default();
                         let o = clonebio_net::blast::Outcome { rid: "FAKE0001".into(), query: clonebio_net::blast::Clean { program: "blastn".into(), database: "core_nt".into(), seq: v.model.doc.seq.clone(), megablast: true, hits: 3.0 },
                             none: false, results: Some(clonebio_net::blast::Results { query_length: f["queryLength"].clone(), hits, program: f["program"].clone(), database: f["database"].clone() }) };

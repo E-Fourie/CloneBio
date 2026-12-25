@@ -1,4 +1,4 @@
-//! A synthetic gel photograph for the screenshot scene and the tests: a port of the `gel()` helper of `test/gel-image.test.js`
+//! A synthetic gel photograph for the screenshot scene and the tests: a port of the `gel()` helper of `main:test/gel-image.test.js`
 //! (N lanes, a row of wells, bands at known rows, optional tilt and inversion, a little noise). Lane 1 holds a six-band ladder.
 use super::decode::Decoded;
 

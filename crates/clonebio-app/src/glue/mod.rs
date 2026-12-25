@@ -1,4 +1,4 @@
-//! The application glue: what `app/js/app.js` and the menus of `electron/main.js` did around the views. Commands ([`Cmd`]) come from the
+//! The application glue: what `main:app/js/app.js` and the menus of `main:electron/main.js` did around the views. Commands ([`Cmd`]) come from the
 //! menu, the keyboard, the buttons and the command box; [`run`] carries them out with the host ([`crate::native::Native`]): opening and
 //! saving files, closing tabs, new tabs of every kind, the benches kept between runs. Views ask for things through the queues they already
 //! have (`Request`, `Outgoing`); [`pump`] answers them. Nothing here draws a view.
@@ -32,7 +32,7 @@ use clonebio_host::dialogs::{BoxKind, FileFilter, MessageBox, OpenDialog};
 use serde_json::{json, Value};
 use std::{collections::HashMap, path::{Path, PathBuf}, sync::{Arc, Mutex}};
 
-/// Every command of the menus (`sendMenu` ids of `electron/main.js`).
+/// Every command of the menus (`sendMenu` ids of `main:electron/main.js`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cmd {
     New, NewProtein, Open, OpenFolder, OpenRecent(usize), ClearRecent, Save, SaveAs, ExportFasta, CloseTab, Settings, About, Quit,

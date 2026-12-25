@@ -1,9 +1,9 @@
 //! Name and path rules for the two desktop systems, as pure functions (the platform is a parameter, so both can be tested
-//! anywhere). Port of `app/js/core/pathrules.js`. A platform is any text; only `"win32"` is treated as Windows, as in the JS.
+//! anywhere). Port of `main:app/js/core/pathrules.js`. A platform is any text; only `"win32"` is treated as Windows, as in the JS.
 //!
 //! JS `String.normalize('NFC')` is done by `nfc()` below without a Unicode library: Hangul syllables by arithmetic, and
 //! every other composition by the table `data/nfc_pairs.json` (all base + combining mark pairs of the Basic Multilingual Plane
-//! that compose, written from Node by `scripts/parity/formats-misc.js`). Not done: reordering of marks that sit in the wrong
+//! that compose, written from Node by `d415f88:scripts/parity/formats-misc.js`). Not done: reordering of marks that sit in the wrong
 //! order, and compositions outside the BMP. For file names these are the rare cases.
 
 use crate::numfmt::is_js_space as is_js_ws;

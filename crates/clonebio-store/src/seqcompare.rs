@@ -1,4 +1,4 @@
-//! Putting two versions of a sequence file side by side. Port of `app/js/store/seqcompare.js`.
+//! Putting two versions of a sequence file side by side. Port of `main:app/js/store/seqcompare.js`.
 //! Documents are the plain parsed objects (`seq`, `circular`, `features`, `name`, `molecule`, `meta`).
 
 use crate::js::{join_s, num_str, to_s, truthy, truthy_opt};

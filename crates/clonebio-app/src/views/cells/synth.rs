@@ -1,4 +1,4 @@
-//! Pictures made from scratch with a known number of cells, for the tests and the screenshot scenes. Ported from `test/cellcount.test.js`
+//! Pictures made from scratch with a known number of cells, for the tests and the screenshot scenes. Ported from `main:test/cellcount.test.js`
 //! (`picture`, `centres`, `chamber`), with the same seeded generator, so the counts mean what they mean there.
 //! The chamber photos of the owner have squares 323 px wide (a block of 16 squares is a third of a 2584 x 1936 frame), so the grid
 //! pitch of [`chamber`] is a parameter and [`CHAMBER_SQUARE_PX`] is the real one.

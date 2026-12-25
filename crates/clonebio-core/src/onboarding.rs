@@ -1,6 +1,6 @@
 //! First-run help: sample benches made from the project's own example plasmid, a short checklist that ticks itself off as things are done, and
 //! worked explanations whose numbers are checked by tests against the code. Pure; the page decides where the checklist is kept and what
-//! happens when a bench is opened. Port of `app/js/core/onboarding.js`.
+//! happens when a bench is opened. Port of `main:app/js/core/onboarding.js`.
 //!
 //! The example plasmid is the document `formats::parse` makes of `examples::PLASMID_GB`. Documents are JSON values shaped like the `formats` documents.
 

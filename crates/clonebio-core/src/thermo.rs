@@ -1,4 +1,4 @@
-//! The one place that evaluates a melting temperature (Tm). Port of `app/js/core/thermo.js`.
+//! The one place that evaluates a melting temperature (Tm). Port of `main:app/js/core/thermo.js`.
 //!
 //! Model: unified nearest-neighbour parameters of SantaLucia (1998), two-state Tm equation, the salt correction of
 //! that paper applied to an effective monovalent concentration that counts magnesium after the dNTPs have bound

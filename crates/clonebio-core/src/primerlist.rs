@@ -1,4 +1,4 @@
-//! The primers a sequence carries. Port of `app/js/core/primerlist.js`.
+//! The primers a sequence carries. Port of `main:app/js/core/primerlist.js`.
 //!
 //! A primer on a sequence is a `primer_bind` feature. Its full sequence (5' to 3', including any tail that does not
 //! pair) is kept in the feature's note as "primer ACGT..."; without one, the sequence is read off the template.

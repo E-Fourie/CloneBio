@@ -1,7 +1,7 @@
 //! CloneBio, native: the egui application foundation.
 //!
-//! * [`theme`]   colours, sizes, fonts and `apply()` (translation of `app/css/theme.css`)
-//! * [`icons`]   the icon set of `app/js/icons.js`, drawn as vectors
+//! * [`theme`]   colours, sizes, fonts and `apply()` (translation of `main:app/css/theme.css`)
+//! * [`icons`]   the icon set of `main:app/js/icons.js`, drawn as vectors
 //! * [`widgets`] buttons, chips, tabs, inputs, dropdowns, menus, dialogs, toasts, tables, scroll areas
 //! * [`shell`]   the window layout: title bar, sidebar, top bar, stage, dock, status line
 //! * [`state`]   [`AppCtx`]: tabs, benches, sidebar, theme, toasts

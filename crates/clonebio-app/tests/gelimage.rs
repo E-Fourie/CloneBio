@@ -1,5 +1,5 @@
-//! Non-visual tests of the Gel Image Editor: what each operation does to the document. Port of the intent of `test/gel-image.test.js` and
-//! `test/e2e/gel-image*.js` (lanes found, bands found, undo, rotate, crop, size standard, decoding, export).
+//! Non-visual tests of the Gel Image Editor: what each operation does to the document. Port of the intent of `main:test/gel-image.test.js` and
+//! `main:test/e2e/gel-image*.js` (lanes found, bands found, undo, rotate, crop, size standard, decoding, export).
 use clonebio_app::views::gelimage::{decode, export, model::*, synth};
 
 fn loaded(s: &synth::Synth) -> (Model, Vec<synth::Truth>) {
@@ -164,7 +164,7 @@ fn write_demo_png() {
     buf.save(path).unwrap();
 }
 
-// ---- measuring (port of the intent of test/blot-ui.test.js, blot-totalprotein.test.js and the e2e blot-total-protein scenario) ----
+// ---- measuring (port of the intent of main:test/blot-ui.test.js, blot-totalprotein.test.js and the e2e blot-total-protein scenario) ----
 fn measured() -> Model {
     let (mut m, _) = loaded(&synth::Synth::default());
     m.detect_lanes(0.0).unwrap(); m.detect_bands().unwrap(); m

@@ -1,7 +1,7 @@
 //! The in-app self-test: runs checks of the program's own scientific code against answers that were made elsewhere, and reports each.
 //!
 //! Where the answers come from (every check names its oracle):
-//! * Primer3 melting temperatures (`test/fixtures/primer3-tm.json`, the reference oligos of the Tm parity suite),
+//! * Primer3 melting temperatures (`data/primer3-tm.json`, the reference oligos of the Tm parity suite),
 //! * Biopython translations, reverse complements, Codon Adaptation Index (`data/selftest-oracle.json`, made by
 //!   `scripts/oracles/gen-design-fixtures.py`),
 //! * identities that must hold for any input (a digest's pieces add up to the sequence, silent domestication and the codon optimiser
@@ -43,7 +43,7 @@ pub fn run() -> Outcome {
     let mut c: Vec<Check> = Vec::new();
 
     c.push(check("Melting temperature of reference oligos", "Primer3", (|| {
-        let v: Vec<Value> = serde_json::from_str(include_str!("../../../test/fixtures/primer3-tm.json")).map_err(|e| e.to_string())?;
+        let v: Vec<Value> = serde_json::from_str(include_str!("../data/primer3-tm.json")).map_err(|e| e.to_string())?;
         let mut worst = 0f64;
         for x in &v {
             // Primer3 uses the von Ahsen salt correction, so the oracle is compared with that model (as the JS test does)

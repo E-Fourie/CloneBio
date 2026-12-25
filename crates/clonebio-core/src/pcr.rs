@@ -1,4 +1,4 @@
-//! Where primers bind, what a PCR would make, and designing primers. Port of `app/js/core/pcr.js`.
+//! Where primers bind, what a PCR would make, and designing primers. Port of `main:app/js/core/pcr.js`.
 //!
 //! Conventions (positions as in `dna`, 0-based half-open on the top strand): a forward primer has the same sequence
 //! as the top strand and extends to the right; a reverse primer has the same sequence as the bottom strand and

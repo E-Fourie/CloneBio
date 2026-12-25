@@ -1,5 +1,5 @@
 //! The images group (imagecal, cellstats, cellcount, gel_image) must give what the JavaScript gives.
-//! Fixtures come from `node scripts/rust-parity-gen.js` (scripts/parity/images.js): seeded synthetic pictures
+//! Fixtures come from `node d415f88:scripts/rust-parity-gen.js` (d415f88:scripts/parity/images.js): seeded synthetic pictures
 //! (blobs, lanes with bands, noise, chamber grids) written as base64 bytes, and what the JS made of them.
 //!
 //! Comparison rule (`close`): strings, booleans, nulls, array lengths, object keys and every number the JS gave as an

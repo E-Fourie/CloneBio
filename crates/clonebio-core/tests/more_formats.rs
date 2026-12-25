@@ -4,7 +4,7 @@
 use clonebio_core::{ape, archive, formats, geneious, interchange, readers, seqfiles};
 
 fn fx(sub: &str, n: &str) -> Vec<u8> { std::fs::read(format!("{}/tests/fixtures/{sub}/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap() }
-fn golden(n: &str) -> String { std::fs::read_to_string(format!("{}/../../test/golden/seq/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap() }
+fn golden(n: &str) -> String { std::fs::read_to_string(format!("{}/tests/corpus/golden/seq/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap() }
 
 // ───────── gzip and BGZF ─────────
 

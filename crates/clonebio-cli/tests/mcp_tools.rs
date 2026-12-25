@@ -29,7 +29,7 @@ fn folder(name: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     let d = d.canonicalize().unwrap();
-    std::fs::copy(repo().join("test/golden/seq/small-circular.gb"), d.join("small-circular.gb")).unwrap();
+    std::fs::copy(repo().join("crates/clonebio-core/tests/corpus/golden/seq/small-circular.gb"), d.join("small-circular.gb")).unwrap();
     std::fs::copy(repo().join("crates/clonebio-core/tests/fixtures/structure/1CRN.pdb"), d.join("1CRN.pdb")).unwrap();
     let g = lcg_genome(6000);
     std::fs::write(d.join("genome.fa"), format!(">chr1\n{}GATTACAGATTACAGATTACAGG{}\n", &g[..3000], &g[3000..])).unwrap();

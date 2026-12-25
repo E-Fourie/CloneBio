@@ -1,4 +1,4 @@
-//! Protease digests, peptide masses, cleavage-site finding and intact mass with modifications. Port of `app/js/core/proteolysis.js`.
+//! Protease digests, peptide masses, cleavage-site finding and intact mass with modifications. Port of `main:app/js/core/proteolysis.js`.
 //!
 //! Masses come from element counts: the sum of the residue formulae plus one water per chain, plus the change for each modification.
 //! Monoisotopic and average masses use the element masses in `data/mass-data.json` (cited there). m/z for charge z is

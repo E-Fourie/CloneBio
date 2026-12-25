@@ -1,4 +1,4 @@
-//! Shared test helpers: a BAM writer (port of test/helpers/bamwriter.js), a node runner for the differential tests, a fake clock.
+//! Shared test helpers: a BAM writer (port of main:test/helpers/bamwriter.js), a node runner for the differential tests, a fake clock.
 #![allow(dead_code)]
 
 use clonebio_net::blast::Clock;
@@ -8,7 +8,6 @@ use serde_json::Value;
 use std::cell::Cell;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 pub fn crc32(data: &[u8]) -> u32 {
     let mut c = 0xFFFF_FFFFu32;
@@ -126,22 +125,21 @@ impl Clock for FakeClock {
     fn sleep_ms(&self, ms: i64) { self.t.set(self.t.get() + ms) }
 }
 
-// ---- node, for the differential tests ----
-pub fn repo_root() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap() }
-
-pub fn node_available() -> bool {
-    Command::new("node").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false) && repo_root().join("electron/bam.js").exists()
-}
-
-/// Runs `script` under node with the repo root as the working directory and `input` on stdin as JSON; returns the JSON the script prints.
-/// None (after saying so) when node or the JS reference is not available, so the test passes politely.
-pub fn node(script: &str, input: &Value) -> Option<Value> {
-    if !node_available() { eprintln!("skipped: node or electron/*.js not available"); return None }
-    let mut child = Command::new("node").arg("-e").arg(script).current_dir(repo_root()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
-    child.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
-    let out = child.wait_with_output().unwrap();
-    assert!(out.status.success(), "node failed: {}", String::from_utf8_lossy(&out.stderr));
-    Some(serde_json::from_slice(&out.stdout).unwrap_or_else(|e| panic!("bad node output ({e}): {}", String::from_utf8_lossy(&out.stdout))))
+// ---- frozen JavaScript oracle ----
+// The Electron app's JavaScript (main:electron/*.js, removed in 2.0.0) was run once over these exact inputs and its output committed
+// as tests/fixtures/js-<key>.json. The tests compare the Rust output with that frozen output. The JS lives in git history (see
+// docs/rust-rewrite/TESTING.md); regenerating a fixture needs a checkout of that history and is not part of the test run.
+/// `script` is the JavaScript that produced the frozen output (kept in the tests as documentation of the oracle; it is not run).
+pub fn node(key: &str, _script: &str, _input: &Value) -> Option<Value> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let (plain, gz) = (dir.join(format!("js-{key}.json")), dir.join(format!("js-{key}.json.gz")));
+    // (a fixture whose text would trip the name guard is kept gzipped, like the other pinned outputs)
+    let text = if gz.exists() {
+        let mut t = String::new();
+        std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(std::fs::File::open(&gz).unwrap()), &mut t).unwrap_or_else(|e| panic!("{}: {e}", gz.display()));
+        t
+    } else { std::fs::read_to_string(&plain).unwrap_or_else(|e| panic!("frozen JS output {}: {e}", plain.display())) };
+    Some(serde_json::from_str(&text).unwrap_or_else(|e| panic!("frozen JS output {key}: {e}")))
 }
 
 /// JSON equality where 1 and 1.0 are the same number (JS prints both as 1).

@@ -1,4 +1,4 @@
-//! The Cell Counter view: `app/js/views/cellcount-tab.js` with `app/css/cellcount.css`. State and logic are in [`super::model`];
+//! The Cell Counter view: `main:app/js/views/cellcount-tab.js` with `main:app/css/cellcount.css`. State and logic are in [`super::model`];
 //! this file draws them and turns clicks into calls on the model.
 //!
 //! App glue: the Open dialog, saving the marked picture and the table go through `Counter::outbox` (see glue/mod.rs); the settings are kept in `settings["cellcount"]` of the library store.

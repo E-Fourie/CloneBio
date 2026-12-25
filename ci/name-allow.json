@@ -6,13 +6,7 @@
       "label": "reference library named as value-check source",
       "paths": [
         "NOTICE.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/js/core/protein.js",
-        "app/js/data/protein-constants.js",
-        "licences/inventory.json",
-        "test/align.test.js",
-        "test/fixtures/*.json",
-        "test/protein.test.js"
+        "crates/clonebio-core/tests/corpus/fixtures/*.json"
       ],
       "kind": "factual-test-source",
       "reviewed": "2026-11-26"
@@ -22,8 +16,7 @@
       "label": "reference calculator named as value-check source",
       "paths": [
         "NOTICE.md",
-        "test/fixtures/*.json",
-        "test/primers.test.js"
+        "crates/clonebio-core/tests/corpus/fixtures/*.json"
       ],
       "kind": "factual-test-source",
       "reviewed": "2026-11-12"
@@ -32,11 +25,7 @@
       "hash": "c06714ebe927433cc35b58747d318ebab243d739213526d0db335c9bb55426fe",
       "label": "reference suite named as source",
       "paths": [
-        "NOTICE.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/js/core/align.js",
-        "licences/inventory.json",
-        "scripts/gen-enzymes.js"
+        "NOTICE.md"
       ],
       "kind": "factual-source",
       "reviewed": "2026-11-26"
@@ -45,10 +34,7 @@
       "hash": "0a16133508c7376f03fac9df3b5c7663d111e6ad13504c741f86393b6c8cae61",
       "label": "bioinformatics server named in a citation",
       "paths": [
-        "NOTICE.md",
-        "app/js/core/protein.js",
-        "app/js/views/protein-pane.js",
-        "test/worked/w11-peptide-mass.test.js"
+        "NOTICE.md"
       ],
       "kind": "factual-source",
       "reviewed": "2026-11-12"
@@ -57,49 +43,17 @@
       "hash": "55c6a51f90a7c7ccde9ac0d9c26a31d5622f9f5f7080094190b449e7b70f3442",
       "label": "reference calculator named as source of a formula",
       "paths": [
-        "NOTICE.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/js/core/protein.js",
-        "app/js/data/protein-constants.js",
-        "app/js/views/protein-pane.js",
-        "licences/inventory.json",
-        "test/protein.test.js"
+        "NOTICE.md"
       ],
       "kind": "factual-source",
       "reviewed": "2026-11-26"
-    },
-    {
-      "hash": "6fca9c9a4a58052191d4dc58bcd4b1c5059e5ebf0eb4dd6586dd7c1fc257337a",
-      "label": "alignment method named in a comment",
-      "paths": [
-        "app/js/core/align.js"
-      ],
-      "kind": "factual-source",
-      "reviewed": "2026-11-12"
     },
     {
       "hash": "9bb39f53f4f1aef0a052c6b79541b8844d81482912acf1e4879bfaa71db9cdd6",
       "label": "sequence-search service (feature name)",
       "paths": [
         "PRIVACY.md",
-        "README.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/css/views.css",
-        "app/index.html",
-        "app/js/app.js",
-        "app/js/data/help.js",
-        "app/js/defaults.js",
-        "app/js/host.js",
-        "app/js/views/blast-pane.js",
-        "app/js/views/settings-dialog.js",
-        "app/js/views/workbench.js",
-        "electron/blast.js",
-        "electron/links.js",
-        "electron/main.js",
-        "electron/preload.js",
-        "licences/inventory.json",
-        "test/blast.test.js",
-        "test/links.test.js"
+        "README.md"
       ],
       "kind": "factual-service",
       "reviewed": "2026-11-26"
@@ -109,15 +63,7 @@
       "label": "enzyme database cited as data source",
       "paths": [
         "NOTICE.md",
-        "README.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/js/core/enzymes.js",
-        "app/js/data/enzymes.js",
-        "app/js/views/settings-dialog.js",
-        "licences/inventory.json",
-        "scripts/gen-enzymes.js",
-        "test/worked/w02-compatible-ends.test.js",
-        "test/worked/w03-methylation.test.js"
+        "README.md"
       ],
       "kind": "factual-source",
       "reviewed": "2026-11-12"
@@ -126,24 +72,9 @@
       "hash": "9f2abd77545b2c0db403fb1a2bc16a9e3146e17183c056115ee90e9e40a84393",
       "label": "protein database cited as data source",
       "paths": [
-        "NOTICE.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/js/data/protein-features.js",
-        "licences/inventory.json",
-        "scripts/gen-proteins.js"
+        "NOTICE.md"
       ],
       "kind": "factual-source",
-      "reviewed": "2026-11-12"
-    },
-    {
-      "hash": "3d9722ee3cd2ce5bf4ca400d70ae2c6b0a018473106c5f3ed806408d530898fb",
-      "label": "protein database section named in the search feature",
-      "paths": [
-        "app/js/defaults.js",
-        "app/js/views/blast-pane.js",
-        "electron/blast.js"
-      ],
-      "kind": "factual-service",
       "reviewed": "2026-11-12"
     },
     {
@@ -240,14 +171,13 @@
         "scripts/fixtures/tracefiles/mkfixtures.c",
         "scripts/fixtures/xdna_check.py",
         "scripts/oracles/gen-design-fixtures.py",
-        "scripts/parity/align.js",
         "scripts/verify/amplicon_check.py",
         "scripts/verify/design_check.py",
         "scripts/verify/ice_check.py",
         "scripts/verify/lamp_check.py",
         "scripts/verify/snapgene_check.py",
-        "test/fixtures/align-biopython.json",
-        "test/fixtures/protein-biopython.json"
+        "crates/clonebio-core/tests/corpus/fixtures/align-biopython.json",
+        "crates/clonebio-core/tests/corpus/fixtures/protein-biopython.json"
       ],
       "kind": "factual-test-source",
       "reviewed": "2026-12-25"
@@ -401,10 +331,9 @@
         "docs/AGENT.md",
         "docs/rust-rewrite/LEGAL-AUDIT.md",
         "docs/rust-rewrite/PLAN.md",
-        "scripts/fixtures/blast-fake-hits.json",
+        "crates/clonebio-app/assets/blast-fake-hits.json",
         "scripts/ui-audit-tools-cmp.sh",
-        "scripts/ui-audit-tools-native.sh",
-        "scripts/ui-capture-real-tools.js"
+        "scripts/ui-audit-tools-native.sh"
       ],
       "kind": "factual-service",
       "reviewed": "2026-12-25"
@@ -418,9 +347,7 @@
         "crates/clonebio-core/data/enzymes.json",
         "crates/clonebio-core/src/enzymes.rs",
         "docs/AGENT.md",
-        "docs/rust-rewrite/LEGAL-AUDIT.md",
-        "scripts/parity/formats-readers.js",
-        "scripts/rust-parity-gen.js"
+        "docs/rust-rewrite/LEGAL-AUDIT.md"
       ],
       "kind": "factual-source",
       "reviewed": "2026-12-25"
@@ -439,12 +366,11 @@
         "crates/clonebio-core/tests/verify_primer3.rs",
         "docs/rust-rewrite/LEGAL-AUDIT.md",
         "docs/rust-rewrite/VERIFICATION.md",
-        "scripts/parity/primers.js",
         "scripts/verify/hd_check.py",
         "scripts/verify/lamp_check.py",
         "scripts/verify/tm_check.py",
-        "test/fixtures/primer3-structure.json",
-        "test/fixtures/primer3-tm.json"
+        "crates/clonebio-core/tests/corpus/fixtures/primer3-structure.json",
+        "crates/clonebio-core/data/primer3-tm.json"
       ],
       "kind": "factual-test-source",
       "reviewed": "2026-12-25"

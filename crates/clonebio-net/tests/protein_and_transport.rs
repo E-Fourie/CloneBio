@@ -64,7 +64,7 @@ fn the_host_list_is_exactly_what_the_app_uses() {
 #[test]
 fn the_request_url_matches_the_js_module() {
     let accs = ["NP_000509.1", "np_000509", "AAA12345.1", "P68871", "bad", "XP_123456789.12"];
-    let js = node(r#"
+    let js = node("protein-fetch", r#"
       const F = require('./electron/protein-fetch.js'); const I = require('./app/js/core/protein-import.js');
       const accs = JSON.parse(require('fs').readFileSync(0, 'utf8'));
       (async () => {

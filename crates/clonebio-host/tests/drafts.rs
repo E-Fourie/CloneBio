@@ -1,4 +1,4 @@
-//! Port of the host half of test/drafts.test.js (the pure rules are tested in clonebio-store).
+//! Port of the host half of main:test/drafts.test.js (the pure rules are tested in clonebio-store).
 mod common;
 use clonebio_host::drafts::*;
 use clonebio_host::fsutil::sha256;
@@ -234,34 +234,3 @@ fn killed_during_a_save_before_the_rename_the_edits_come_back_after_it_the_copy_
     }
 }
 
-#[test]
-fn differential_recovery_key_meta_and_scan_match_the_js() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
-    let f = plain();
-    let file = f.t.join("lab").join("p.gb");
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    let orig = "LOCUS orig\n";
-    std::fs::write(&file, orig).unwrap();
-    let user_js = f.t.join("user-js");
-    let script = format!(r#"
-      const H=require(ROOT+'/electron/drafts-host.js'); const crypto=require('crypto');
-      const h=H.create({{userData:()=>{user:?},documents:()=>{docs:?},now:()=>1794000000000,platform:'darwin',
-        stampOf:()=>({{stamp:{{size:11,mtimeMs:1,sha256:crypto.createHash('sha256').update({orig:?}).digest('hex')}},style:{{eol:'\n',bom:false}}}})}});
-      const r=h.writeRecovery({{path:{file:?},text:'LOCUS edited\n'}});
-      console.log(JSON.stringify({{r, scan:h.scan().map(x=>[x.key,x.status,x.text,x.name])}}));"#,
-        user = user_js.to_string_lossy(), docs = f.t.join("docs").to_string_lossy(), orig = orig, file = file.to_string_lossy());
-    let js: serde_json::Value = serde_json::from_str(node(&script, f.t.p()).unwrap().trim()).unwrap();
-    // the Rust side with the same facts
-    f.stamps.lock().unwrap().insert(file.clone(), DiskState { stamp: Stamp { size: 11.0, mtime_ms: 1.0, sha256: Some(sha256(orig.as_bytes())) }, style: Some(Style { eol: "\n".into(), bom: false }) });
-    let k = f.h.write_recovery(&WriteRecovery { path: file.clone(), text: "LOCUS edited\n".into(), dirty_since: None }).unwrap();
-    assert_eq!(js["r"]["key"], k.as_str());
-    let scan = f.h.scan();
-    assert_eq!(js["scan"][0][0], scan[0].key.as_str());
-    assert_eq!(js["scan"][0][1], scan[0].status.as_str());
-    assert_eq!(js["scan"][0][2], scan[0].text.as_str());
-    // the meta files are the same text
-    let (a, b) = (std::fs::read_to_string(user_js.join("recovery").join(format!("{k}.json"))).unwrap(), std::fs::read_to_string(f.p.user_data().join("recovery").join(format!("{k}.json"))).unwrap());
-    let (a, b): (serde_json::Value, serde_json::Value) = (serde_json::from_str(&a).unwrap(), serde_json::from_str(&b).unwrap());
-    assert_eq!(a, b);
-    assert_eq!(std::fs::read_to_string(user_js.join("recovery").join(format!("{k}.json"))).unwrap().lines().count(), std::fs::read_to_string(f.p.user_data().join("recovery").join(format!("{k}.json"))).unwrap().lines().count());
-}

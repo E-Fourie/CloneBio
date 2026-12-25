@@ -1,5 +1,5 @@
 //! Restriction enzymes: finding sites and working out where each strand is cut.
-//! Port of `app/js/core/enzymes.js`. The table is REBASE 610, exported from `app/js/data/enzymes.js`.
+//! Port of `main:app/js/core/enzymes.js`. The table is REBASE 610, exported from `main:app/js/data/enzymes.js`.
 
 use crate::dna;
 use serde::{Deserialize, Serialize};

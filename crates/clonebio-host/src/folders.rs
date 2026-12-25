@@ -1,6 +1,6 @@
 //! Folders as the library: lists a folder a page at a time, reads only the start of each sequence file, keeps a rebuildable index of
 //! what it found, and tells the page what changed. Merely looking at a folder never writes anything inside it.
-//! Port of `electron/folders.js`.
+//! Port of `main:electron/folders.js`.
 //!
 //! The JS watched folders with `fs.watch` and a debounce, and polled network folders on a timer. The standard library has no watcher
 //! and this crate has no event loop, so the same work is done by explicit calls the window crate makes from whatever watcher or timer

@@ -1,4 +1,4 @@
-//! The rules about a sequence's identifier, as pure functions. Port of `app/js/store/identity.js`.
+//! The rules about a sequence's identifier, as pure functions. Port of `main:app/js/store/identity.js`.
 
 use serde::Serialize;
 use serde_json::Value;

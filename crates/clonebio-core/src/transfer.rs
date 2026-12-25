@@ -1,6 +1,6 @@
 //! Annotation transfer: aligns a sequence that has annotations to a sequence that has none, or fewer, and carries each
 //! annotation across, saying for every one whether it arrived whole, arrived with changes, arrived cut short, or did not arrive
-//! at all. Port of `app/js/core/transfer.js`.
+//! at all. Port of `main:app/js/core/transfer.js`.
 //!
 //! Nothing is added to a document here; the caller decides which of the carried annotations to keep.
 //!

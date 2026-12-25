@@ -1,4 +1,4 @@
-//! Replaces the installed CloneBio with the one in a newer release, without a signed app. Port of `electron/macupdate.js`.
+//! Replaces the installed CloneBio with the one in a newer release, without a signed app. Port of `main:electron/macupdate.js`.
 //!
 //! The new file is downloaded from CloneBio's own GitHub release, checked against the release's SHA256SUMS.txt, and (on a Mac) a small helper script
 //! then waits for CloneBio to quit, copies the new app over the old one (keeping the old one until the copy is in place) and opens it. Nothing is

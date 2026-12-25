@@ -1,4 +1,4 @@
-//! Recognising the extra copies that sync tools leave beside a file. Port of `app/js/store/conflictnames.js`.
+//! Recognising the extra copies that sync tools leave beside a file. Port of `main:app/js/store/conflictnames.js`.
 //! The JS uses regular expressions; they are written out by hand here (no regex crate), each with the JS pattern beside it.
 
 use crate::js::is_line_term;

@@ -1,6 +1,6 @@
 //! Records of what was run: for a PCR, a cloning wizard, an assembly or a digest, the inputs, the settings, the version of
 //! the tool and what came out, in a form that fits the sidecar's "run" record, and a way to run it again and compare.
-//! Port of `app/js/core/provenance.js`.
+//! Port of `main:app/js/core/provenance.js`.
 //!
 //! The settings never hold sequences. Inputs are named by a fingerprint (SHA-256 of the molecule, shape and letters), the
 //! settings point at them by position, and the outputs are fingerprints too, so a record stays small and the person's

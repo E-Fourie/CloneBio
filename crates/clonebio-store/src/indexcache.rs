@@ -1,4 +1,4 @@
-//! The optional folder index, as text in and text out. Port of `app/js/store/indexcache.js`.
+//! The optional folder index, as text in and text out. Port of `main:app/js/store/indexcache.js`.
 
 use crate::js::is_finite_opt;
 use serde_json::{json, Map, Value};

@@ -1,4 +1,4 @@
-//! Size-marker ladders and band identification. Port of `app/js/core/ladders.js`.
+//! Size-marker ladders and band identification. Port of `main:app/js/core/ladders.js`.
 //!
 //! A ladder is `{ id, name, unit: bp | kDa, sizes: [largest first], verified, source, note? }`.
 //! RULE: no size in this program is presented as checked against a maker's sheet unless the entry says where it was

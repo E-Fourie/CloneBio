@@ -1,4 +1,4 @@
-//! Automatic snapshots, on the host side. Port of `electron/versions-host.js`. Before an edit that removes a lot (see
+//! Automatic snapshots, on the host side. Port of `main:electron/versions-host.js`. Before an edit that removes a lot (see
 //! `clonebio_store::versions`), the page sends the sequence as it is, and a copy is kept in the app-data folder:
 //!
 //! ```text

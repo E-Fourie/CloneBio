@@ -26,7 +26,7 @@ fn colours_are_read_and_written() {
 
 #[test]
 fn a_document_from_another_format_survives_a_trip_through_xdna() {
-    let gb = std::fs::read_to_string(format!("{}/../../test/golden/seq/small-circular.gb", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let gb = std::fs::read_to_string(format!("{}/tests/corpus/golden/seq/small-circular.gb", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let doc = formats::parse("small-circular.gb", gb.as_bytes(), None).unwrap().docs.remove(0);
     let out = interchange::export("xdna", std::slice::from_ref(&doc), None).unwrap();
     // kept so that scripts/fixtures/xdna_check.py can load it with Biopython

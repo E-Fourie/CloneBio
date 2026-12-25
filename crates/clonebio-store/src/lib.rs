@@ -1,4 +1,4 @@
-//! CloneBio's pure store layer: the Rust port of `app/js/store/*.js` (and the state logic of `app/js/library-store.js`).
+//! CloneBio's pure store layer: the Rust port of `main:app/js/store/*.js` (and the state logic of `main:app/js/library-store.js`).
 //! These modules decide; the host does the writing. Nothing here reads a file, a clock or a random source: those are given in,
 //! exactly as the JavaScript takes them. Each module is checked against the JavaScript by `tests/parity_store.rs`.
 

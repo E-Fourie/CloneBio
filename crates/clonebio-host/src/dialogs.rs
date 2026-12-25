@@ -1,4 +1,4 @@
-//! What `electron/main.js` asks of the operating system's own windows, as a trait the window crate implements: message boxes, the
+//! What `main:electron/main.js` asks of the operating system's own windows, as a trait the window crate implements: message boxes, the
 //! open and save dialogs, "open in the web browser", "show in the folder", "open with the system's viewer" and the trash.
 //! The host code only calls these; it never draws anything. [`ScriptedDialogs`] answers from a list, for tests.
 

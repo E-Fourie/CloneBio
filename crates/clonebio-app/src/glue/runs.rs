@@ -1,5 +1,5 @@
 //! "Record run": a PCR or a wizard's run is kept with the sequence in the hidden `.clonebio` folder beside the file
-//! (`recordRunFor` of app.js and the `sidecar:run` handler of electron/main.js).
+//! (`recordRunFor` of app.js and the `sidecar:run` handler of main:electron/main.js).
 use super::native;
 use crate::state::{AppCtx, TabId};
 use clonebio_host::dialogs::{BoxKind, MessageBox};

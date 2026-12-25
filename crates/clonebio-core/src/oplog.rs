@@ -1,5 +1,5 @@
 //! Operation log: every change to a document is an operation record, and undo, redo and "go back to step N" are
-//! worked out from the log. Port of `app/js/core/oplog.js`.
+//! worked out from the log. Port of `main:app/js/core/oplog.js`.
 //!
 //! A record holds the change in both directions, so a document can be rebuilt from the file as it was opened plus
 //! the records, and any step can be walked back without keeping a second copy of the document.

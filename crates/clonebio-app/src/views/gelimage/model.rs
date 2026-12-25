@@ -1,5 +1,5 @@
 //! The state and every operation of the Gel Image Editor, with no drawing in it (port of the `S` object and the functions around it in
-//! `app/js/views/gel-image-tab.js`). All the numerical work is `clonebio_core::{gel_image, sizecal, ladders, gel, blot}`; this file keeps the
+//! `main:app/js/views/gel-image-tab.js`). All the numerical work is `clonebio_core::{gel_image, sizecal, ladders, gel, blot}`; this file keeps the
 //! document (picture, lanes, bands, markup, undo) and the small geometry the editor adds on top. Tested in `tests/gelimage.rs`.
 use clonebio_core::{blot, gel, gel_image as A, ladders, sizecal};
 use std::{cell::OnceCell, collections::HashMap, rc::Rc};

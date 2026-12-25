@@ -1,4 +1,4 @@
-//! Acceptance: the committed golden corpus (`test/golden`, pinned by the JavaScript project and checked by
+//! Acceptance: the committed golden corpus (`crates/clonebio-core/tests/corpus/golden`, pinned by the JavaScript project and checked by
 //! SHA-256 in its manifest) must come out of the Rust readers and digester unchanged. The expected files here are
 //! the project's own, not fixtures generated for this crate.
 
@@ -7,7 +7,7 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-fn golden() -> PathBuf { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../test/golden") }
+fn golden() -> PathBuf { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/golden") }
 fn read_json(p: &std::path::Path) -> Value { serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap() }
 
 fn sorted(m: &Map<String, Value>) -> Value {

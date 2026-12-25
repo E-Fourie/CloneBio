@@ -1,5 +1,5 @@
 //! A report of a gel or blot measurement that a reviewer can follow. Pure functions; no clock (a time stamp, if any, comes from the edit log).
-//! Port of `app/js/core/benchreport.js`.
+//! Port of `main:app/js/core/benchreport.js`.
 //!
 //! The input and the report are JSON values, because the JS reads loose objects (a missing field prints as "undefined", an unknown setting is
 //! listed as it came). `input.provenance` is the provenance of the original file; `input.log` is the entries of the edit log (an array);

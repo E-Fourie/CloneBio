@@ -1,0 +1,26 @@
+{
+  "hashes": [
+    "0123456789abcdefabcdef0123456789abcdefabcdef0123456789abcdefabcd",
+    "0123456789abcdefabcdef0123456789abcdefabcdef0123456789abcdefabcd",
+    "0123456789abcdefabcdef0123456789abcdefabcdef0123456789abcdefabcd",
+    null,
+    null,
+    "0123456789abcdefabcdef0123456789abcdefabcdef0123456789abcdefabcd",
+    null,
+    "0123456789abcdefabcdef0123456789abcdefabcdef0123456789abcdefabcd",
+    "0123456789abcdefabcdef0123456789abcdefabcdef0123456789abcdefabcd"
+  ],
+  "targets": [
+    "/Users/x/Applications/CloneBio.app",
+    "/Applications/CloneBio.app",
+    "/Applications/CloneBio.app",
+    "/Applications/CloneBio.app",
+    "/Applications/CloneBio.app",
+    "/Applications/CloneBio.app",
+    "/Applications/CloneBio.app",
+    "/opt/CloneBio.APP",
+    "/Users/x/Applications/CloneBio.app"
+  ],
+  "script": "#!/bin/sh\nPID=\"$1\"; DMG=\"$2\"; TARGET=\"$3\"; OPEN=\"$4\"\n# wait for CloneBio to quit; if it is still open after a minute, leave everything as it is\ni=0\nwhile kill -0 \"$PID\" 2>/dev/null; do\n  i=$((i+1)); [ \"$i\" -gt 120 ] && { rm -rf \"$(dirname \"$DMG\")\"; exit 1; }\n  sleep 0.5\ndone\nMNT=$(mktemp -d /tmp/clonebio-mnt.XXXXXX) || exit 1\nif hdiutil attach -nobrowse -readonly -noverify -mountpoint \"$MNT\" \"$DMG\" >/dev/null 2>&1; then\n  SRC=\"$MNT/CloneBio.app\"\n  STAGE=\"$(dirname \"$TARGET\")/.CloneBio-update.app\"\n  if [ -d \"$SRC\" ]; then\n    rm -rf \"$STAGE\"\n    # copy the new app next to the old one first; the old one only moves aside once the copy is whole\n    if ditto \"$SRC\" \"$STAGE\"; then\n      if [ -d \"$TARGET\" ]; then mv \"$TARGET\" \"$TARGET.old\" || { rm -rf \"$STAGE\"; hdiutil detach \"$MNT\" -quiet -force; [ \"$OPEN\" = noopen ] || open \"$TARGET\"; exit 1; }; fi\n      if mv \"$STAGE\" \"$TARGET\"; then\n        rm -rf \"$TARGET.old\"\n        xattr -dr com.apple.quarantine \"$TARGET\" 2>/dev/null\n      else\n        [ -d \"$TARGET.old\" ] && mv \"$TARGET.old\" \"$TARGET\"\n      fi\n    fi\n    rm -rf \"$STAGE\"\n  fi\n  hdiutil detach \"$MNT\" -quiet -force\nfi\nrmdir \"$MNT\" 2>/dev/null\nrm -rf \"$(dirname \"$DMG\")\"\n[ \"$OPEN\" = noopen ] || open \"$TARGET\"\n",
+  "prefix": "https://github.com/E-Fourie/CloneBio/releases/download/"
+}

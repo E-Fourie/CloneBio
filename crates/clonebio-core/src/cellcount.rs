@@ -1,5 +1,5 @@
 //! Counting cells (or nuclei) in a picture: quick, every step in one or two passes over arrays. Port of
-//! `app/js/core/cellcount.js`, with the logic of `cellcount-worker.js` (hold one picture, run counts against it) as
+//! `main:app/js/core/cellcount.js`, with the logic of `cellcount-worker.js` (hold one picture, run counts against it) as
 //! `CellCounter`; the thread and message plumbing of that file belongs to the app, not to the core.
 //!
 //! What it does, in order: picks the signal that marks a cell for the kind of picture (a colour channel, darkness,

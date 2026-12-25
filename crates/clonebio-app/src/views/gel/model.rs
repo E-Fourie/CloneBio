@@ -1,4 +1,4 @@
-//! The state and logic of the Simulate Gel tab (port of the state half of `app/js/views/gel-tab.js`): lanes, what each lane turns
+//! The state and logic of the Simulate Gel tab (port of the state half of `main:app/js/views/gel-tab.js`): lanes, what each lane turns
 //! into (bands and a note about any problem with it), importing the open sequences, digests sent from other tools, and the scene for saving.
 //! No drawing here; everything is plain data so it can be tested.
 use clonebio_core::{

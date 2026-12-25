@@ -1,4 +1,4 @@
-//! The parts of `electron/main.js` that are not windows, menus or the network: what is read and written, and what the person is asked
+//! The parts of `main:electron/main.js` that are not windows, menus or the network: what is read and written, and what the person is asked
 //! first. Port of the file handling in main.js: the recent list, `readPath`, the open queue, `pathsFromArgv`, the save flows with their
 //! ask loop, the id patch, image and binary export, `files:check`, the disk-state carry for renamed files, and the recovery scan.
 //! Native dialogs are the [`Dialogs`] trait; the window code calls these methods where the JS called `ipcMain.handle`.

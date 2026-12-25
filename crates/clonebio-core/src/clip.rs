@@ -1,4 +1,4 @@
-//! What a copy carries. Port of `app/js/core/clip.js`.
+//! What a copy carries. Port of `main:app/js/core/clip.js`.
 //!
 //! On the clipboard the text is only DNA letters, so it pastes anywhere. Alongside it CloneBio keeps the annotations that
 //! lay inside the copied stretch, positioned relative to its start, so that pasting into another sequence brings them too.

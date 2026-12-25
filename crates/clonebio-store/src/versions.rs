@@ -1,5 +1,5 @@
 //! Versions of a sequence, as pure rules: when an edit is destructive enough to deserve a snapshot, how snapshots are named and
-//! thinned. Port of `app/js/store/versions.js`. Documents are the plain parsed objects (`seq`, `features`, `primers`, `name`).
+//! thinned. Port of `main:app/js/store/versions.js`. Documents are the plain parsed objects (`seq`, `features`, `primers`, `name`).
 
 use crate::js::{to_s, truthy_opt};
 use crate::time::{fields, parse_iso, time_value};

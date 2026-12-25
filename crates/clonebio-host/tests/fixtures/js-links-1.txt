@@ -1,0 +1,1 @@
+["open","open","open","open","ask","ask","ask","ask","refuse","refuse","refuse","refuse","refuse","refuse","open","refuse","refuse","open","open","open","refuse","open","refuse","ask","open","open","open","ask","refuse","open","ask","open","open","open","refuse","refuse","ask","ask","ask","ask"]

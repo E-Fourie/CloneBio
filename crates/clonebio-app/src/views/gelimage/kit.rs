@@ -1,4 +1,4 @@
-//! The small controls of `app/css/gel-image.css` that the shared widgets do not have: `.card`, `h4`, `.note`, `.val`, the range slider,
+//! The small controls of `main:app/css/gel-image.css` that the shared widgets do not have: `.card`, `h4`, `.note`, `.val`, the range slider,
 //! `details`, the buttons of the panel (`.btn`, `.btn.sm`, `.btn.dark`, `.btn.on`), the segmented `.seg`, the swatches, number boxes.
 use super::gi_icons::{self, G};
 use crate::theme::{self, mix, pal, Palette};

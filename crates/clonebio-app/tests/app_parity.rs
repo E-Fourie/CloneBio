@@ -1,4 +1,4 @@
-//! App-level scenarios of `test/e2e` run without a window: identifiers on save, notes and attachments, drafts and recovery, the quit
+//! App-level scenarios of `main:test/e2e` run without a window: identifiers on save, notes and attachments, drafts and recovery, the quit
 //! question, restored tabs and pins, sync conflicts, crash reports, the sidecar report.
 use clonebio_app::glue::{self, Cmd};
 use clonebio_app::native::Native;

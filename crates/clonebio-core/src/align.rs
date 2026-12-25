@@ -1,6 +1,6 @@
 //! Sequence alignment: two sequences at a time (global, local, or "overlap" with free end gaps for reads against a reference),
 //! several sequences at once (a star alignment around a chosen centre, or a guide tree with profile alignment), and the
-//! differences from a reference. Port of `app/js/core/align.js`.
+//! differences from a reference. Port of `main:app/js/core/align.js`.
 //!
 //! Gaps: a gap of k bases costs `gap_open + (k - 1) * gap_extend`, the convention of EMBOSS needle and water. The defaults for
 //! DNA are +5 / -4 with open 10, extend 0.5; for protein BLOSUM62 with open 10, extend 0.5. Ranges are half-open and 0-based;

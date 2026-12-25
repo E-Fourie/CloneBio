@@ -1,11 +1,11 @@
-//! Numbers typed by a person and numbers shown to a person. Port of `app/js/core/numfmt.js`.
+//! Numbers typed by a person and numbers shown to a person. Port of `main:app/js/core/numfmt.js`.
 //!
 //! One place decides what "1,5", "1.5", "1 234,5" and "1,234.5" mean (the rules are written at the top of the JS file and
 //! pinned by the parity fixtures). `parse` reads typed text; `Numfmt::format` writes text for display.
 //!
 //! The JS uses the platform's `Intl.NumberFormat` for display. Here the layout is done by hand: shortest-digits rounding with
 //! halves going away from zero (what ICU does), the grouping and decimal marks of a table of locales
-//! (`data/numfmt_locales.json`; the third column, minimum grouping digits, is not used: the JS always forces grouping on or off; written from Node's ICU by `scripts/parity/formats-misc.js`). A locale that is not in the table
+//! (`data/numfmt_locales.json`; the third column, minimum grouping digits, is not used: the JS always forces grouping on or off; written from Node's ICU by `d415f88:scripts/parity/formats-misc.js`). A locale that is not in the table
 //! falls back to its language, then to en-US (as Node does with no default locale set). Lakh grouping (en-IN) and non-Latin
 //! digits are not done.
 

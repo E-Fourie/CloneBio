@@ -1,5 +1,5 @@
 //! Which web links the app opens without asking. Only https addresses are ever opened; the hosts below open at once, any other
-//! host needs the person's confirmation. Pure. Port of `electron/links.js`.
+//! host needs the person's confirmation. Pure. Port of `main:electron/links.js`.
 //!
 //! The JS leans on `new URL`; the part of the WHATWG rules that matters for an `https:` address is written out here (skipped
 //! slashes, user name and password, host characters, port). Checked against Node on a list of awkward addresses.

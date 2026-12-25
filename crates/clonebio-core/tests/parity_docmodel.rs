@@ -1,6 +1,6 @@
 //! The document-model modules must give exactly what the JavaScript gives: edit, oplog, idpatch, docdiff, records, rows,
 //! find, orfs, featuredetect, clip, transfer, session, provenance. Fixtures come from
-//! `scripts/parity/docmodel.js` (run by `node scripts/rust-parity-gen.js`).
+//! `d415f88:scripts/parity/docmodel.js` (run by `node d415f88:scripts/rust-parity-gen.js`).
 //!
 //! JSON compares exactly, except that a whole number written as a float (`2.0`) equals the integer (`2`): JS has one number type.
 mod common;

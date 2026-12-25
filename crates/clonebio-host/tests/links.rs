@@ -1,4 +1,4 @@
-//! Port of test/links.test.js, plus the dialog flow of main.js `openLink` and a differential run against `new URL`.
+//! Port of main:test/links.test.js, plus the dialog flow of main.js `openLink` and a differential run against `new URL`.
 mod common;
 use clonebio_host::dialogs::{Asked, ScriptedDialogs};
 use clonebio_host::links::*;
@@ -43,7 +43,6 @@ fn the_flow_opens_listed_hosts_asks_for_others_and_ignores_refused_addresses() {
 
 #[test]
 fn differential_classification_matches_the_js() {
-    if !common::have_node() { eprintln!("node is not installed: skipped"); return }
     let urls = [
         "https://github.com/E-Fourie/CloneBio", "https://www.ncbi.nlm.nih.gov/nuccore/J01749", "https://blast.ncbi.nlm.nih.gov/Blast.cgi", "HTTPS://GITHUB.COM/x",
         "https://example.org/", "https://github.com.evil.example/", "https://evilgithub.com/", "https://ncbi.nlm.nih.gov.evil.example/", "http://github.com/", "file:///etc/passwd",
@@ -54,7 +53,7 @@ fn differential_classification_matches_the_js() {
     ];
     let list = serde_json::to_string(&urls[..]).unwrap();
     let t = common::Tmp::new("links");
-    let out = common::node(&format!("const L=require(ROOT+'/electron/links.js'); console.log(JSON.stringify({list}.map(u=>L.classify(u))));"), t.p()).unwrap();
+    let out = common::node("links-1", &format!("const L=require(ROOT+'/electron/links.js'); console.log(JSON.stringify({list}.map(u=>L.classify(u))));"), t.p()).unwrap();
     let js: Vec<String> = serde_json::from_str(out.trim()).unwrap();
     let mut diffs = vec![];
     for (u, j) in urls.iter().zip(js) {

@@ -1,5 +1,5 @@
 //! Primer specificity against sequences the person supplies: where else a primer could bind, how well, and what
-//! products a pair could make. Port of `app/js/core/primerspec.js`.
+//! products a pair could make. Port of `main:app/js/core/primerspec.js`.
 //!
 //! NOT genome-wide: it looks only in the sequences it is given, and a primer with no other site here may still have
 //! many elsewhere.

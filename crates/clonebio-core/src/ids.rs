@@ -1,4 +1,4 @@
-//! Identifiers: time-ordered UUIDs (version 7, RFC 9562 section 5.7), as lower-case text. Port of `app/js/core/ids.js`.
+//! Identifiers: time-ordered UUIDs (version 7, RFC 9562 section 5.7), as lower-case text. Port of `main:app/js/core/ids.js`.
 //!
 //! The clock and the random source are given by the caller (this module never reads either), so tests are exact.
 

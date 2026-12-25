@@ -1,4 +1,4 @@
-//! Compare two sequences, with their features. Port of `app/js/core/compare.js`.
+//! Compare two sequences, with their features. Port of `main:app/js/core/compare.js`.
 //!
 //! Documents are read as JSON values (`seq`, `name`, `circular`, `molecule`, `features`, `primers`), the way the JS reads its plain
 //! objects. Sequences are compared as UTF-16 units, like the JS `charCodeAt` and `slice`. The result is a JSON value shaped like the JS

@@ -1,4 +1,4 @@
-//! The Protein pane (`app/js/views/protein-pane.js`): what a protein is like (mass, charge, hydropathy, ...) and moving between protein
+//! The Protein pane (`main:app/js/views/protein-pane.js`): what a protein is like (mass, charge, hydropathy, ...) and moving between protein
 //! and DNA. In a protein file: properties, hydropathy plot, back-translation to DNA for a chosen host. In a DNA file: pick a coding
 //! feature, its protein's properties, how well the codons suit a host, the protein as a new tab, a re-coded DNA, and the effect of a change.
 use super::{kit, protein_tools::ProteinTools, pane_page, Pane, PaneHost};

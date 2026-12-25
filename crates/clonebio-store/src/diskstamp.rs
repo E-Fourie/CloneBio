@@ -1,4 +1,4 @@
-//! Has a file changed on disk since it was last read or written? Port of `app/js/store/diskstamp.js`.
+//! Has a file changed on disk since it was last read or written? Port of `main:app/js/store/diskstamp.js`.
 
 use serde::{Deserialize, Serialize};
 

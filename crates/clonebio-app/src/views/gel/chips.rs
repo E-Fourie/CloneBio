@@ -1,4 +1,4 @@
-//! The enzyme picker of `app/js/views/enzyme-chips.js`: chips for the chosen enzymes and a box to type another; a menu of up to eight
+//! The enzyme picker of `main:app/js/views/enzyme-chips.js`: chips for the chosen enzymes and a box to type another; a menu of up to eight
 //! matches; Enter or a comma adds, Backspace on an empty box removes the last chip, Escape clears the box, pasting adds the names.
 use super::model::parse_enzymes;
 use crate::theme::{self, pal, px};

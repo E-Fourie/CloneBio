@@ -1,4 +1,4 @@
-//! Sequence Ontology typing for feature types. Port of `app/js/core/so.js`.
+//! Sequence Ontology typing for feature types. Port of `main:app/js/core/so.js`.
 //!
 //! GFF3 names a feature's type with a term of the Sequence Ontology (or its accession). Flat files name it with a key of the
 //! INSDC feature table. This module is the one small table that connects the two. Every row was checked against the

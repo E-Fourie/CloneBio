@@ -1,5 +1,5 @@
 //! A quality summary of a read file and a per-barcode report of a multiplexed run. Nothing is mapped and nothing is called.
-//! Port of `app/js/core/fastqreport.js`.
+//! Port of `main:app/js/core/fastqreport.js`.
 //!
 //! Qualities are Phred scores read as Phred+33 (Sanger-style FASTQ; Cock PJA et al. 2010 Nucleic Acids Res 38:1767-1771). Q20 and
 //! Q30 are the shares of bases at or above those scores (Phred, Ewing B and Green P 1998, Genome Res 8:186-194). The per-position

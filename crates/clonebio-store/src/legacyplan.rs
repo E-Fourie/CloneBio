@@ -1,5 +1,5 @@
 //! The one-time rescue of what the old versions kept only in the browser's own storage, planned as pure functions.
-//! Port of `app/js/store/legacy-plan.js`. The main process does the writing; this decides what to write and what the new device
+//! Port of `main:app/js/store/legacy-plan.js`. The main process does the writing; this decides what to write and what the new device
 //! state should hold. Nothing in the old data is ever deleted by this.
 
 use crate::js::{to_s, truthy_opt};

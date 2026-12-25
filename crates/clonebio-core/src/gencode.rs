@@ -1,4 +1,4 @@
-//! Genetic codes and intron-aware translation. Port of `app/js/core/gencode.js`.
+//! Genetic codes and intron-aware translation. Port of `main:app/js/core/gencode.js`.
 //!
 //! The NCBI tables 1-6, 9-16 and 21-25 (`data/genetic-codes.json`; `status` says whether each was checked against the NCBI page).
 //! A coding feature may be a join of parts (exons). The coding sequence is the parts joined in the order the feature lists them

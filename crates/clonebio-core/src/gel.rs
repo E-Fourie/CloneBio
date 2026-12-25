@@ -1,5 +1,5 @@
 //! The numbers behind a simulated agarose gel: standard ladders, how far a fragment of a given size runs in a
-//! given gel, and how bright its band is. Port of `app/js/core/gel.js`. Drawing is done elsewhere.
+//! given gel, and how bright its band is. Port of `main:app/js/core/gel.js`. Drawing is done elsewhere.
 //!
 //! A band's position is a fraction of the gel's length: 0 at the well, 1 at the front. Real gels depend on
 //! voltage, buffer and stain, so this is a guide to what to expect, not a measurement.

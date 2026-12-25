@@ -1,4 +1,4 @@
-//! Rules for keeping unsaved work as real files. Port of `app/js/store/drafts.js`.
+//! Rules for keeping unsaved work as real files. Port of `main:app/js/store/drafts.js`.
 //! No files, no clock of its own: the date, the random text, and the clock and timers of the scheduler are all given.
 
 use crate::js::Timers;

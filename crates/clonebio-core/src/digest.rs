@@ -1,4 +1,4 @@
-//! Virtual restriction digests. Port of `app/js/core/digest.js`.
+//! Virtual restriction digests. Port of `main:app/js/core/digest.js`.
 //!
 //! A fragment's length is counted along the top strand between cuts, the way sizes are read from a gel.
 

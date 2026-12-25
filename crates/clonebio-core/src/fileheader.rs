@@ -1,5 +1,5 @@
 //! Reading only the start of a sequence file, enough to list it: its name, length, kind of molecule, shape, definition line and,
-//! when the file carries them, its identifier and the identifier of the file it was copied from. Port of `app/js/core/fileheader.js`.
+//! when the file carries them, its identifier and the identifier of the file it was copied from. Port of `main:app/js/core/fileheader.js`.
 //!
 //! Nothing past the first record's header is parsed, so a folder of tens of thousands of files can be listed without opening each in
 //! full. The JS uses multi-line regular expressions; they are written out here by hand, keeping their rules exactly: a line starts at

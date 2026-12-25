@@ -1,4 +1,4 @@
-//! Unsaved work kept as real files, on the host side. Port of `electron/drafts-host.js`.
+//! Unsaved work kept as real files, on the host side. Port of `main:electron/drafts-host.js`.
 //!
 //!   Drafts     a new document with content is an ordinary file in Documents/CloneBio/Drafts, visible to the person. It is the app's
 //!              own file (the person never chose to put anything there), so it is rewritten after each burst of edits.

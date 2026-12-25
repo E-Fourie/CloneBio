@@ -32,7 +32,7 @@ Records scanned: 206 NCBI nucleotide records found by searching titles and text 
 
 ## The one-base discrepancy: what was found
 
-Earlier work (CHANGELOG 0.7.x, `app/js/data/recombinase-data.js`) found two printed copies of attL1 that differ by one base and did not ship any long att site. Resolved by counting real records:
+Earlier work (CHANGELOG 0.7.x, `main:app/js/data/recombinase-data.js`) found two printed copies of attL1 that differ by one base and did not ship any long att site. Resolved by counting real records:
 
 - Records scanned: 206 distinct NCBI nucleotide records, of which 81 hold at least one Gateway P arm (the 15-base run around `CAACAAATTG` plus `GCAATGC`). Counting the arm of site 1 (`...TTGATGAGCAATGCTTTTTTATAATGCC`): **43 records read CAACAAATTG and 3 read CAACACATTG**. In the arm of site 2 (`...TTGATAAGCAATGCTTTCTTATAATGCC`) all **80 read CAACAAATTG**; none has the variant. Phage lambda J02459 reads CAACAAATTG at the matching place (reverse strand, 20717; its natural attP differs from the engineered Gateway arm elsewhere, so this only supports the plain `CAACAAATTG` run).
 - The 3 records with **CAACACATTG** are LC217877 (an entry vector, pDONR Zeo-derived), GQ231553 (pDONRamp) and JA808045 (a patent record, sequence 2). In each of them the same record's other site (attP2 or attL2) carries the common form. All three belong to the pDONR lineage.

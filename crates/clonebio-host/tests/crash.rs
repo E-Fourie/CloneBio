@@ -1,5 +1,5 @@
-//! Port of C5 to C9 of test/crashreport.test.js (C1 to C4 are the pure rules in clonebio-store), plus a differential test of the file
-//! names and texts against electron/crashhost.js.
+//! Port of C5 to C9 of main:test/crashreport.test.js (C1 to C4 are the pure rules in clonebio-store), plus a differential test of the file
+//! names and texts against main:electron/crashhost.js.
 mod common;
 use clonebio_host::crash::*;
 use clonebio_host::platform::Clock;
@@ -99,7 +99,6 @@ fn c9_nothing_in_the_crash_code_can_send_anything() {
 
 #[test]
 fn differential_against_the_js_module() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
     let script = r#"
 const fs=require('fs'),path=require('path'),crashhost=require(ROOT+'/electron/crashhost.js');
 const dir=path.join(process.cwd(),'CrashReports'); let t=Date.UTC(2026,10,12,9,0,0);
@@ -112,7 +111,7 @@ const out={}; for(const n of fs.readdirSync(dir).sort()) out[n]=fs.readFileSync(
 console.log(JSON.stringify(out));
 "#;
     let tj = Tmp::new("crash-js");
-    let js: serde_json::Value = serde_json::from_str(node(script, tj.p()).unwrap().trim()).unwrap();
+    let js: serde_json::Value = serde_json::from_str(node("crash-1", script, tj.p()).unwrap().trim()).unwrap();
     let t = Tmp::new("crash");
     let dir = t.join("CrashReports");
     let h = CrashHost::new(&dir, clock(T0, 1000.0), base());

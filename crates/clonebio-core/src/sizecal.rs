@@ -1,5 +1,5 @@
 //! Size calibration for gels and blots: a choice of model, the residuals, and a warning when a band lies outside
-//! the markers. Port of `app/js/core/sizecal.js`.
+//! the markers. Port of `main:app/js/core/sizecal.js`.
 //!
 //! `fit(markers, model, degree)` gives a [`Fit`] with `predict(rfs)`, residuals, a leave-one-out check and warnings, or an
 //! error. `rf` is how far down the lane a band ran (0 to 1); `size` is bp or kDa, larger at the top. All models work on the

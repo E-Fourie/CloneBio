@@ -1,4 +1,4 @@
-//! Readers for annotation and read files: GTF, BED (3 to 12 columns), VCF 4.x and FASTQ. Port of `app/js/core/readers.js`.
+//! Readers for annotation and read files: GTF, BED (3 to 12 columns), VCF 4.x and FASTQ. Port of `main:app/js/core/readers.js`.
 //!
 //! Positions in GTF and VCF are 1-based and inclusive in the file; in the records returned here GTF start/end stay as written
 //! and VCF pos stays as written. BED is 0-based, half open, as written. The feature converters produce CloneBio's own 0-based

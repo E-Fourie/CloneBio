@@ -1,6 +1,6 @@
 //! CloneBio's sequence logic, ported from `app/js/core` one module at a time.
 //!
-//! Every module here is checked against the JavaScript it replaces: `scripts/rust-parity-gen.js` runs the
+//! Every module here is checked against the JavaScript it replaces: `d415f88:scripts/rust-parity-gen.js` runs the
 //! JS and pins its output, and `tests/parity.rs` requires this crate to match it exactly.
 //!
 //! Coordinates are the same as in the JS: a position is a 0-based index, a range is half-open, and on a

@@ -1,5 +1,5 @@
 //! Properties of a protein sequence: mass, charge and isoelectric point, extinction coefficient, hydropathy, stability.
-//! Port of `app/js/core/protein.js`.
+//! Port of `main:app/js/core/protein.js`.
 //!
 //! Letters that are not one of the 20 standard amino acids (X, B, Z, U, * and so on) are left out of every figure by [`clean`]
 //! and reported in `unknown`, so a number is never quietly wrong because of them. The methods follow ExPASy ProtParam and
@@ -359,7 +359,7 @@ pub fn properties(text: &str) -> Properties {
 }
 
 /// The long texts that live inside the JavaScript modules (sources, rules, method sentences), taken from the real output by
-/// `scripts/parity/protein.js` into `data/protein-texts.json`.
+/// `d415f88:scripts/parity/protein.js` into `data/protein-texts.json`.
 pub(crate) fn texts() -> &'static serde_json::Value {
     static T: OnceLock<serde_json::Value> = OnceLock::new();
     T.get_or_init(|| serde_json::from_str(include_str!("../data/protein-texts.json")).expect("protein-texts.json is valid"))

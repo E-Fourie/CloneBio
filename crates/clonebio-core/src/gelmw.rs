@@ -1,4 +1,4 @@
-//! Port of `app/js/core/gelmw.js`: a size estimate for a protein on an SDS gel that knows about modifications, with flags for
+//! Port of `main:app/js/core/gelmw.js`: a size estimate for a protein on an SDS gel that knows about modifications, with flags for
 //! sequences known to run at the wrong size.
 //!
 //! Calibration: SDS-polyacrylamide gels separate by size so that log10(mass) falls roughly linearly with relative mobility

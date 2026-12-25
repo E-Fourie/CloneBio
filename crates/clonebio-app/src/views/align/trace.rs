@@ -1,6 +1,6 @@
 //! The trace viewer: the four fluorescence traces of a Sanger read with the base calls above their peaks and a quality bar for each
 //! base. Scroll sideways, zoom, turn channels off, view the reverse complement, trim the weak ends, compare with a reference, edit
-//! the base calls (every change logged and undoable). Port of `app/js/views/trace-view.js` and the `.tv-*` CSS.
+//! the base calls (every change logged and undoable). Port of `main:app/js/views/trace-view.js` and the `.tv-*` CSS.
 //!
 //! The window of bases to trust is automatic until a start and end are typed; it is kept in the shared `window` so the Sanger reads
 //! tab uses it (the JS `trimState.window`). Dye blobs can be hidden and mixed peaks marked with their ambiguity codes.

@@ -1,5 +1,5 @@
 //! The text of a local crash report: what went wrong and on what kind of computer, and nothing about the person's work.
-//! Port of `app/js/store/crashreport.js`. Facts in, text out; nothing is written or sent here.
+//! Port of `main:app/js/store/crashreport.js`. Facts in, text out; nothing is written or sent here.
 //!
 //! The JS scrubs with regular expressions; each is written out by hand here (no regex crate), with the pattern beside it.
 //! Text is handled as characters; a character outside the Basic Multilingual Plane is one character here and two units in JS, which

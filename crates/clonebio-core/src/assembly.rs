@@ -1,4 +1,4 @@
-//! Port of `app/js/core/assembly.js`: modelling DNA pieces with their real ends and joining them, for restriction cloning,
+//! Port of `main:app/js/core/assembly.js`: modelling DNA pieces with their real ends and joining them, for restriction cloning,
 //! Golden Gate, TA / blunt cloning and homology (overlap) assembly.
 //!
 //! A fragment is double-stranded DNA with explicit single-stranded ends:

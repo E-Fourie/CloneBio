@@ -1,5 +1,5 @@
 //! Non-visual tests of the Cell Counter view logic: what a click, a setting or a key does, and the text produced.
-//! Ports the intent of `test/cellcount*.test.js` and the chamber-photo notes (323 px squares, 16 squares = a third of the frame).
+//! Ports the intent of `main:test/cellcount*.test.js` and the chamber-photo notes (323 px squares, 16 squares = a third of the frame).
 use clonebio_app::views::cells::model::*;
 use clonebio_app::views::cells::synth::*;
 

@@ -1,10 +1,10 @@
-//! Port of test/savefile.test.js, plus a differential check of the style functions and the backup file naming against the JS.
+//! Port of main:test/savefile.test.js, plus a differential check of the style functions and the backup file naming against the JS.
 mod common;
 use clonebio_host::savefile::*;
 use clonebio_store::diskstamp::Stamp;
 use common::*;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 fn sha(b: &[u8]) -> String { clonebio_core::sha256::sha256_hex(b) }
 fn stamp(f: &Path) -> Stamp { let b = fs::read(f).unwrap(); stamp_file(f, &b).unwrap() }
@@ -233,74 +233,4 @@ fn a_file_locked_for_good_reports_locked_and_leaves_the_old_file() {
 }
 
 // ── differential: the JS and the Rust agree on style detection, the style applied, the backup key and file name ──
-#[test]
-fn differential_style_key_and_backup_name_match_the_js() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
-    let t = Tmp::new("save-diff");
-    let samples: Vec<&[u8]> = vec![b"a\nb\n", b"a\r\nb\r\nc\n", b"a\rb\rc\r", "\u{feff}LOCUS x\r\nORIGIN\r\n".as_bytes(), b"", b"x", b"\r\n\n\n\r\n\r"];
-    let js_in: Vec<String> = samples.iter().map(|b| b.iter().map(|x| format!("{x:02x}")).collect()).collect();
-    let script = format!(r#"
-      const S=require(ROOT+'/electron/savefile.js');
-      const out=[];
-      for (const h of {:?}) {{ const b=Buffer.from(h,'hex'); const st=S.styleOf(b); out.push({{st, applied: S.applyStyle('p\nq\r\nr\rs', st).toString('hex'), plain: S.applyStyle('p\nq', null).toString('hex')}}); }}
-      out.push({{key:S.fileKey('/some/real/path.gb')}});
-      console.log(JSON.stringify(out));"#, js_in);
-    let got = node(&script, t.p()).unwrap();
-    let v: serde_json::Value = serde_json::from_str(got.trim()).unwrap();
-    for (i, b) in samples.iter().enumerate() {
-        let st = style_of(b);
-        assert_eq!(v[i]["st"]["bom"], st.bom, "sample {i}");
-        assert_eq!(v[i]["st"]["eol"], st.eol.as_str(), "sample {i}");
-        assert_eq!(v[i]["applied"].as_str().unwrap(), clonebio_host::fsutil::hex(&apply_style("p\nq\r\nr\rs", Some(&st))), "sample {i}");
-        assert_eq!(v[i]["plain"].as_str().unwrap(), clonebio_host::fsutil::hex(&apply_style("p\nq", None)));
-    }
-    assert_eq!(v[samples.len()]["key"], file_key(&PathBuf::from("/some/real/path.gb")).as_str());
-}
 
-#[test]
-fn differential_a_plain_save_and_a_forced_save_leave_the_same_tree_as_the_js() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
-    // JS side
-    let tj = Tmp::new("save-js");
-    let script = r#"
-      const S=require(ROOT+'/electron/savefile.js'); const fs=require('fs'); const path=require('path');
-      (async()=>{
-        const d=process.cwd(); const f=path.join(d,'a.gb'); fs.writeFileSync(f,'OLD');
-        const o={backupDir:path.join(d,'backups'),session:{known:new Map()},now:()=>new Date(Date.UTC(2026,10,12,9,32,0))};
-        const st=()=>{const b=fs.readFileSync(f),s=fs.statSync(f);return {size:s.size,mtimeMs:s.mtimeMs,sha256:S.sha256(b)};};
-        let r=await S.saveFileSafely(f,'NEW',Object.assign({},o,{baseline:st()}));
-        console.log(r.status, path.basename(r.backup));
-        fs.writeFileSync(f,'THEIRS');
-        r=await S.saveFileSafely(f,'MINE',Object.assign({},o,{baseline:null,force:true}));
-        console.log(r.status, path.basename(r.backup));
-        r=await S.saveFileSafely(path.join(d,'b.gb'),'FRESH',o);
-        console.log(r.status, r.backup);
-      })();"#;
-    let js_out = node(script, tj.p()).unwrap();
-    // Rust side
-    let tr = Tmp::new("save-rs");
-    let s = Session::new();
-    let f = tr.join("a.gb"); fs::write(&f, "OLD").unwrap();
-    let clock = || clonebio_store::time::parse_iso("2026-11-12T09:32:00.000Z").unwrap();
-    let o = |baseline: Option<Stamp>, force: bool| SaveOpts { baseline, force, backup_dir: Some(tr.join("backups")), session: Some(&s), now: Some(&clock), ..Default::default() };
-    let mut rs_out = String::new();
-    let r = save_file_safely(&f, b"NEW", o(Some(stamp(&f)), false));
-    rs_out += &format!("{} {}\n", r.status, clonebio_host::fsutil::basename(r.backup.as_ref().unwrap()));
-    fs::write(&f, "THEIRS").unwrap();
-    let r = save_file_safely(&f, b"MINE", o(None, true));
-    rs_out += &format!("{} {}\n", r.status, clonebio_host::fsutil::basename(r.backup.as_ref().unwrap()));
-    let r = save_file_safely(&tr.join("b.gb"), b"FRESH", o(None, false));
-    rs_out += &format!("{} {}\n", r.status, if r.backup.is_none() { "null" } else { "?" });
-    assert_eq!(js_out, rs_out);
-    // the trees match, apart from the key folder name (derived from the real path, which differs between the two temp folders)
-    let norm = |t: &Tmp| -> Vec<(String, String)> {
-        tree(t.p()).into_iter().map(|(k, v)| {
-            let parts: Vec<&str> = k.split('/').collect();
-            let k = if parts[0] == "backups" && parts.len() > 1 { let mut p = parts.clone(); p[1] = "<key>"; p.join("/") } else { k };
-            (k, v)
-        }).collect()
-    };
-    let (mut a, mut b) = (norm(&tj), norm(&tr));
-    a.sort(); b.sort();
-    assert_eq!(a, b);
-}

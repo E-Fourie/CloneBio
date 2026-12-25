@@ -122,7 +122,7 @@ fn short_blastn_queries_use_the_short_settings() {
     assert!(b.ends_with("HITLIST_SIZE=20&WORD_SIZE=7&EXPECT=1000"), "{b}");
 }
 
-// ---- differential against electron/blast.js ----
+// ---- differential against main:electron/blast.js ----
 
 const JS_RUN: &str = r#"
 const blast = require('./electron/blast.js');
@@ -189,7 +189,7 @@ fn same_inputs_same_requests_and_results_as_the_js_client() {
     ]);
     let parses = json!([ serde_json::from_str::<Value>(RESULTS).unwrap(), fancy, {}, { "BlastOutput2": [] }, { "BlastOutput2": [{ "report": {} }] },
         { "BlastOutput2": [{ "report": { "results": { "search": { "hits": [] } } } }] } ]);
-    let Some(js) = node(JS_RUN, &json!({ "scenarios": scenarios, "cleans": cleans, "parses": parses })) else { return };
+    let Some(js) = node("search", JS_RUN, &json!({ "scenarios": scenarios, "cleans": cleans, "parses": parses })) else { return };
 
     for (i, sc) in scenarios.as_array().unwrap().iter().enumerate() {
         let clock = Rc::new(FakeClock::default());

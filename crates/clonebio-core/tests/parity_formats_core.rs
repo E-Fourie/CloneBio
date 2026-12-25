@@ -1,5 +1,5 @@
 //! coords, location, so, docid and formats must give exactly what the JavaScript gives.
-//! Fixtures: `scripts/parity/formats-core.js` (run by `node scripts/rust-parity-gen.js`). Big results are pinned by the SHA-256 of their
+//! Fixtures: `d415f88:scripts/parity/formats-core.js` (run by `node d415f88:scripts/rust-parity-gen.js`). Big results are pinned by the SHA-256 of their
 //! canonical JSON (keys sorted, as `serde_json::Value` keeps them); small ones are compared whole.
 mod common;
 
@@ -20,7 +20,7 @@ fn fixture_typed<T: serde::de::DeserializeOwned>(name: &str) -> T {
     serde_json::from_str(&common::read_fixture(&p)).unwrap()
 }
 fn root_file(rel: &str) -> Vec<u8> {
-    let p = format!("{}/../../{rel}", env!("CARGO_MANIFEST_DIR"));
+    let p = format!("{}/tests/corpus/{}", env!("CARGO_MANIFEST_DIR"), rel.strip_prefix("test/").unwrap_or(rel));
     std::fs::read(&p).unwrap_or_else(|e| panic!("{p}: {e}"))
 }
 fn u16len(s: &str) -> usize { s.encode_utf16().count() }

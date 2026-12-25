@@ -1,4 +1,4 @@
-//! Port of `app/js/core/cloning.js`: cloning methods built on the assembly engine (`assembly.rs`): what each one needs, what it makes,
+//! Port of `main:app/js/core/cloning.js`: cloning methods built on the assembly engine (`assembly.rs`): what each one needs, what it makes,
 //! and what to look out for.
 //!
 //!   `restriction_clone`      cut a vector and one or more inserts with enzymes and ligate

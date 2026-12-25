@@ -1,4 +1,4 @@
-//! The right-click menus of the sidebar (`tabMenu`, `spaceMenu`, the folder pane's `onContext` in `app/js/app.js`) and what they do.
+//! The right-click menus of the sidebar (`tabMenu`, `spaceMenu`, the folder pane's `onContext` in `main:app/js/app.js`) and what they do.
 //! A menu only queues an [`Act`]; [`run`] carries it out with the frame's other commands, so no menu holds a borrow of the app.
 use super::{close_tab, Cmd, Modal};
 use crate::{state::{hsl, AppCtx, TabId}, theme::{self, pal}, views::workbench::Request as WbRequest, widgets::{self, ctx_item, ctx_sep, Btn, Dialog, TextInput}};

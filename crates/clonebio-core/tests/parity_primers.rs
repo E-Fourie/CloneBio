@@ -1,6 +1,6 @@
 //! The primers group (thermo, fold, primers, primeralign, pcr, primerdesign, primerspec, primerlist, degenerate,
 //! mutagenesis, overlapdesign, calc) must give exactly what the JavaScript gives. Fixtures come from
-//! `node scripts/rust-parity-gen.js` (scripts/parity/primers.js).
+//! `node d415f88:scripts/rust-parity-gen.js` (d415f88:scripts/parity/primers.js).
 //!
 //! Floating point: the arithmetic is performed in the same order as the JS, so results are expected to be
 //! bit-identical. The one place a difference can arise is the maths library (`ln`, `log10`, `log2`, `powf`: V8 uses
@@ -121,7 +121,7 @@ fn thermo_tm_matches_js() {
     run(&fx, "tm", TOL_LIBM, |i| v(thermo::tm(s(&i["seq"]), &i["cond"], &tm_opts(&i["opts"]))));
 }
 
-/// The Primer3 reference oligos (test/fixtures/primer3-tm.json): same value as the JS, and within 0.01 C of Primer3.
+/// The Primer3 reference oligos (data/primer3-tm.json): same value as the JS, and within 0.01 C of Primer3.
 #[test]
 fn thermo_agrees_with_primer3() {
     let fx = load("thermo");

@@ -205,7 +205,7 @@ fn real_a_mismatch_or_an_unlisted_file_is_not_installed() {
     let _ = std::fs::remove_dir_all(&fx.root);
 }
 
-// ---- differential against electron/macupdate.js ----
+// ---- differential against main:electron/macupdate.js ----
 
 const JS: &str = r#"
 const U = require('./electron/macupdate.js');
@@ -227,7 +227,7 @@ fn same_inputs_same_answers_as_the_js_module() {
         "/private/var/folders/ab/T/AppTranslocation/X/d/CloneBio.app/Contents/MacOS/CloneBio", "/Users/x/CloneBio/Contents/MacOS/CloneBio", "/CloneBio", "/a/b/c/d/e", "/opt/CloneBio.APP/Contents/MacOS/CloneBio",
         "/Users/x/./Apps/../Applications/CloneBio.app/Contents/MacOS/CloneBio",
     ];
-    let Some(js) = node(JS, &json!({ "hashes": hashes, "targets": targets })) else { return };
+    let Some(js) = node("macupdate", JS, &json!({ "hashes": hashes, "targets": targets })) else { return };
     for (i, hh) in hashes.iter().enumerate() {
         assert_eq!(u::hash_for(hh[0].as_str().unwrap(), hh[1].as_str().unwrap()).as_deref(), js["hashes"][i].as_str(), "hash case {i}");
     }

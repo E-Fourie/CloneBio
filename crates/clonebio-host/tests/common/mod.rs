@@ -65,17 +65,12 @@ pub fn tree(root: &Path) -> BTreeMap<String, String> {
     out
 }
 
-/// Runs the JS (`node -e`) in `cwd`; `None` when node is not there. The script gets the repo root as `ROOT`.
-pub fn node(script: &str, cwd: &Path) -> Option<String> {
-    if !have_node() { return None }
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let root = std::fs::canonicalize(root).ok()?;
-    let full = format!("const ROOT={:?};\n{script}", root.to_string_lossy());
-    let out = std::process::Command::new("node").arg("-e").arg(full).current_dir(cwd).output().ok()?;
-    if !out.status.success() { panic!("node failed: {}", String::from_utf8_lossy(&out.stderr)) }
-    Some(String::from_utf8_lossy(&out.stdout).into_owned())
+/// The frozen output of the removed Electron JavaScript for this key (tests/fixtures/js-<key>.txt). The script is kept in
+/// the test as documentation of what produced it; it is not run (see docs/rust-rewrite/TESTING.md).
+pub fn node(key: &str, _script: &str, _cwd: &Path) -> Option<String> {
+    let fx = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(format!("js-{key}.txt"));
+    Some(std::fs::read_to_string(&fx).unwrap_or_else(|e| panic!("frozen JS output {}: {e}", fx.display())))
 }
-pub fn have_node() -> bool { std::process::Command::new("node").arg("--version").output().map(|o| o.status.success()).unwrap_or(false) }
 
 /// A GenBank text for a small document, as the JS tests make with the format writer.
 pub fn gb(name: &str, seq: &str, circular: bool, features: Vec<serde_json::Value>) -> String {

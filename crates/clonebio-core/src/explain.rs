@@ -1,5 +1,5 @@
 //! Plain-language explanations of a digest and of a cloning construct, by fixed rules. No model, no network, no guessing.
-//! Port of `app/js/core/explain.js`.
+//! Port of `main:app/js/core/explain.js`.
 //!
 //! Every sentence is a fixed template filled from the computed result. Each number in a sentence is written together with the path to where it
 //! lives in `{ doc, result }` (or `{ spec, result }`); the writer reads the value from that path itself and gives an error if it ever disagrees.

@@ -1,5 +1,5 @@
-//! The protein group must give exactly what the JavaScript gives. Fixtures come from `node scripts/rust-parity-gen.js`
-//! (`scripts/parity/protein.js`): each is a list of calls { fn, args, out | err } recorded from the real modules.
+//! The protein group must give exactly what the JavaScript gives. Fixtures come from `node d415f88:scripts/rust-parity-gen.js`
+//! (`d415f88:scripts/parity/protein.js`): each is a list of calls { fn, args, out | err } recorded from the real modules.
 //!
 //! Numbers are compared as numbers (JSON has no integer/float split, so 5 and 5.0 are equal) and exactly, except where `TOL` says
 //! otherwise: see the comment there.
@@ -231,7 +231,7 @@ fn protein_import_matches_js() {
     });
 }
 
-// Values the existing JavaScript tests pin (test/protein.test.js, proteolysis.test.js, gencode.test.js), kept as plain checks.
+// Values the existing JavaScript tests pin (main:test/protein.test.js, proteolysis.test.js, gencode.test.js), kept as plain checks.
 #[test]
 fn pinned_values() {
     // human beta-globin mass and the monoisotopic mass of a short peptide are exercised across the fixtures; these are direct reads

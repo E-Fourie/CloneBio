@@ -1,5 +1,5 @@
 //! numfmt, pathrules, ids, hash and sha256 must give exactly what the JavaScript gives.
-//! Fixtures: `scripts/parity/formats-misc.js` (run by `node scripts/rust-parity-gen.js`).
+//! Fixtures: `d415f88:scripts/parity/formats-misc.js` (run by `node d415f88:scripts/rust-parity-gen.js`).
 mod common;
 
 use clonebio_core::numfmt::{self, FormatOpts, Numfmt};

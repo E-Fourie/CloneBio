@@ -1,5 +1,5 @@
 //! The scripting object: one stable, read-mostly set of functions over the same core modules the window and the command line use.
-//! Port of `app/js/core/scripting.js`.
+//! Port of `main:app/js/core/scripting.js`.
 //!
 //! `Scripting::create(version)` gives the object; `call(namespace, name, args)` runs one function of the surface; `describe()` gives the surface as a snapshot
 //! test reads it: `{ apiVersion, namespaces: { name: { fn: declaredLength } } }`. The surface (every namespace, function name and declared length) is

@@ -1,4 +1,4 @@
-//! Port of test/atomic.test.js.
+//! Port of main:test/atomic.test.js.
 mod common;
 use clonebio_host::atomic::*;
 use common::*;

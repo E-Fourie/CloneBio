@@ -1,5 +1,5 @@
 //! Simulate Gel: lanes, ladders, bands, labels, and saving as a picture, SVG or PDF.
-//! Port of `app/js/views/gel-tab.js` (controls and state) and `gel-view.js` (the picture); logic is `clonebio_core::{gel, digest, figures, scene}`.
+//! Port of `main:app/js/views/gel-tab.js` (controls and state) and `gel-view.js` (the picture); logic is `clonebio_core::{gel, digest, figures, scene}`.
 //! `model` is the state and logic, `canvas` the picture, `chips` the enzyme picker, this file the layout of the tab.
 pub mod canvas;
 pub mod chips;

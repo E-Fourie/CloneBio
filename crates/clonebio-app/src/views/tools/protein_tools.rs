@@ -1,4 +1,4 @@
-//! The calculators at the foot of the Protein tab (`app/js/views/protein-tools.js`): concentration from absorbance, charge against pH
+//! The calculators at the foot of the Protein tab (`main:app/js/views/protein-tools.js`): concentration from absorbance, charge against pH
 //! and pI range, helical wheel and moment, protease digest, intact mass with modifications, a gel size estimate, rule-of-thumb stretches,
 //! and importing a protein by accession. Every figure that rests on a published method names it.
 use super::{kit::{self, Cell}, PaneHost};

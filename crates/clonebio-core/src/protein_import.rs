@@ -1,4 +1,4 @@
-//! Bringing a protein in by accession from the public protein database. Port of `app/js/core/protein-import.js`.
+//! Bringing a protein in by accession from the public protein database. Port of `main:app/js/core/protein-import.js`.
 //!
 //! This file holds only the parts that need no network: checking an accession, describing the request, and reading the records that
 //! come back or that a person pastes. The network call itself lives in the app shell and runs only when the person asks.

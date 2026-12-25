@@ -1,4 +1,4 @@
-//! Protein features by simple rules, each labelled as a heuristic. Port of `app/js/core/protein-heuristics.js`.
+//! Protein features by simple rules, each labelled as a heuristic. Port of `main:app/js/core/protein-heuristics.js`.
 //!
 //! NOTHING HERE IS A PREDICTION IN THE USUAL SENSE. Every result carries `label: "HEURISTIC"`, the rule in words (`method`), its
 //! parameters and a status per parameter set. Positions are 0-based and half open. The sentences that describe each rule, and the

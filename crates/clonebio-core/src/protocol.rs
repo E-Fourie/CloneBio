@@ -1,4 +1,4 @@
-//! Simple protocol cards with amounts worked out from the open construct. Pure functions. Port of `app/js/core/protocol.js`.
+//! Simple protocol cards with amounts worked out from the open construct. Pure functions. Port of `main:app/js/core/protocol.js`.
 //!
 //! A card holds only the arithmetic and a plain reminder; times, temperatures, buffers and volumes are for the person to take from their own enzyme or kit
 //! sheet. Every card says so (a generic starting point). A field is never given a default: a card that needs a number the person has not typed refuses, and

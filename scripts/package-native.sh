@@ -1,7 +1,11 @@
 #!/bin/bash
 # Package the native (Rust) CloneBio for macOS: dist/CloneBio.app (unsigned, with the CLI/MCP server inside at
-# Contents/Resources/clonebio), dist/CloneBio-<version>-native.dmg, dist/clonebio (CLI, same binary).
-# Only built-in macOS tools (sips, iconutil, hdiutil, plutil). No code signing, nothing is uploaded.
+# Contents/Resources/clonebio), dist/CloneBio-<version>-mac-<arch>.dmg with CloneBio.app at the disk image's ROOT (that is where the
+# updater of the installed app copies it from), dist/clonebio (CLI, same binary) and dist/SHA256SUMS.txt.
+#   bash scripts/package-native.sh                     this Mac's architecture; the dmg is called CloneBio-<ver>-mac-arm64.dmg (or -x64)
+#   UNIVERSAL=1 bash scripts/package-native.sh         arm64 + x86_64 joined with lipo; CloneBio-<ver>-mac-universal.dmg (what releases ship;
+#                                                      needs both rust targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin)
+# Only built-in macOS tools (sips, iconutil, hdiutil, plutil, lipo, shasum). No code signing, nothing is uploaded.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -10,13 +14,24 @@ VERSION=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version *= *"\(.*\)"/\1/p;}'
 [ -n "$VERSION" ] || { echo "no version in Cargo.toml" >&2; exit 1; }
 DIST=dist
 APP="$DIST/CloneBio.app"
-DMG="$DIST/CloneBio-$VERSION-native.dmg"
+if [ "${UNIVERSAL:-0}" = 1 ]; then ARCHLABEL=universal; else case "$(uname -m)" in arm64) ARCHLABEL=arm64;; *) ARCHLABEL=x64;; esac; fi
+DMG="$DIST/CloneBio-$VERSION-mac-$ARCHLABEL.dmg"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 echo "== build (release) $VERSION"
-cargo build --release -p clonebio-app -p clonebio-cli
-BIN=target/release/clonebio-app
+if [ "${UNIVERSAL:-0}" = 1 ]; then
+  for T in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release --locked --target $T -p clonebio-app -p clonebio-cli; done
+  mkdir -p "$WORK/u"
+  for B in clonebio-app clonebio; do
+    lipo -create -output "$WORK/u/$B" target/aarch64-apple-darwin/release/$B target/x86_64-apple-darwin/release/$B
+    lipo -archs "$WORK/u/$B" | grep -q arm64 && lipo -archs "$WORK/u/$B" | grep -q x86_64 || { echo "$B is not universal" >&2; exit 1; }
+  done
+  BIN="$WORK/u/clonebio-app"; CLIBIN="$WORK/u/clonebio"
+else
+  cargo build --release -p clonebio-app -p clonebio-cli
+  BIN=target/release/clonebio-app; CLIBIN=target/release/clonebio
+fi
 [ -x "$BIN" ] || { echo "missing $BIN" >&2; exit 1; }
 
 echo "== icons"
@@ -29,23 +44,23 @@ make_icns() { # svg out.icns
   done
   iconutil -c icns "$set" -o "$2"
 }
-# the Electron app's own icon files, byte for byte; only rebuilt from the SVG if they are missing
+# build/icon.icns and build/doc.icns are not committed (git-ignored): they are made from the SVGs unless someone put them there
 for n in icon doc; do if [ -f "build/$n.icns" ]; then cp "build/$n.icns" "$WORK/$n.icns"; else make_icns "build/$n.svg" "$WORK/$n.icns"; fi; done
 
 echo "== bundle"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/CloneBio"
 # the command line and local AI-agent (MCP) server ride inside the app, so one install gives both. NOT in Contents/MacOS: macOS is case-insensitive, so MacOS/clonebio would overwrite the app executable MacOS/CloneBio
-cp target/release/clonebio "$APP/Contents/Resources/clonebio"
+cp "$CLIBIN" "$APP/Contents/Resources/clonebio"
 cp "$WORK/icon.icns" "$WORK/doc.icns" "$APP/Contents/Resources/"
-cp LICENSE NOTICE.md THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES-RUST.txt RESPONSIBILITIES.md "$APP/Contents/Resources/"
+cp LICENSE NOTICE.md THIRD-PARTY-NOTICES-RUST.txt RESPONSIBILITIES.md "$APP/Contents/Resources/"
 # the Rust crate notices must be current for the lockfile being shipped, and the font licence texts (Inter, Hack/Vera, Noto Emoji) ride along
 python3 -I scripts/gen-rust-notices.py --check || exit 1
 mkdir -p "$APP/Contents/Resources/font-licences"
 cp crates/clonebio-app/assets/fonts/LICENSES/* crates/clonebio-app/assets/fonts/NOTICE.txt "$APP/Contents/Resources/font-licences/"
 cp crates/clonebio-core/data/LICENSE-ViennaRNA.txt "$APP/Contents/Resources/"
 
-# Extensions and type declarations are the same as the Electron build (package.json "build").
+# The bundle identifier (au.clonebio.app) and the extension list are the Electron 1.x app's, so file associations and the update path carry over.
 SEQ_EXT="gbk gb gbff genbank gp fa fas fasta fna faa prot protein embl ddbj gff3 gff dna rna ape geneious aln sto phy fastq fq gcg"
 TRACE_EXT="ab1 scf ztr xdna xprt ftrs"
 exts() { for e in $1; do echo "          <string>$e</string>"; done; }
@@ -133,10 +148,10 @@ plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 echo "== CLI"
-cp target/release/clonebio "$DIST/clonebio"
+cp "$CLIBIN" "$DIST/clonebio"
 
 # the app executable must be the GUI, not the CLI (they differ in size by megabytes); a case-insensitive filesystem once merged them
-cmp -s "$APP/Contents/MacOS/CloneBio" target/release/clonebio-app || { echo "Contents/MacOS/CloneBio is not the app binary" >&2; exit 1; }
+cmp -s "$APP/Contents/MacOS/CloneBio" "$BIN" || { echo "Contents/MacOS/CloneBio is not the app binary" >&2; exit 1; }
 "$APP/Contents/Resources/clonebio" version >/dev/null || { echo "the bundled clonebio does not run" >&2; exit 1; }
 
 echo "== dmg"
@@ -145,6 +160,10 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
 hdiutil create -volname "CloneBio $VERSION" -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=9 "$DMG" >/dev/null
+
+echo "== checksums"
+# the updater of the installed app looks the dmg up in SHA256SUMS.txt by its exact file name: "<sha256>  <name>"
+( cd "$DIST" && shasum -a 256 "$(basename "$DMG")" > SHA256SUMS.txt && cat SHA256SUMS.txt )
 
 echo "== done (unsigned)"
 ls -lh "$DIST/clonebio" "$DMG"; du -sh "$APP"

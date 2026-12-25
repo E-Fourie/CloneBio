@@ -1,4 +1,4 @@
-//! Port of test/portable.test.js (the host parts: marker, mapping, device-state paths, stick copied to another drive).
+//! Port of main:test/portable.test.js (the host parts: marker, mapping, device-state paths, stick copied to another drive).
 //! The file-name and long-path rules in that JS file belong to core/pathrules and are tested there.
 mod common;
 use clonebio_host::portable::*;
@@ -99,20 +99,6 @@ fn windows_path_arithmetic_matches_node_on_awkward_inputs() {
     }
 }
 
-#[test]
-fn differential_windows_path_arithmetic_against_node() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
-    let cases: Vec<(&str, &str)> = vec![("E:\\tools\\CloneBio", "E:\\seqs\\x"), ("C:\\a\\b", "C:\\a\\b"), ("C:\\a\\b", "c:\\A\\B\\c.gb"), ("\\\\srv\\share\\x", "\\\\srv\\share\\x\\y\\z"), ("C:\\a", "D:\\a"), ("C:/a/b", "C:/a/c/../d"), ("C:\\", "C:\\x"), ("C:\\a\\b\\c", "C:\\")];
-    let list = serde_json::to_string(&cases).unwrap();
-    let script = format!("const p=require('path').win32; console.log(JSON.stringify({list}.map(([a,b])=>[p.relative(a,b), p.resolve(a,'..','x','y'), p.isAbsolute(a)])));");
-    let t = Tmp::new("win");
-    let v: Value = serde_json::from_str(node(&script, t.p()).unwrap().trim()).unwrap();
-    for (i, (f, to)) in cases.iter().enumerate() {
-        assert_eq!(v[i][0].as_str().unwrap(), winpath::relative(f, to), "relative {f} {to}");
-        assert_eq!(v[i][1].as_str().unwrap(), winpath::resolve(f, &["..", "x", "y"]), "resolve {f}");
-        assert_eq!(v[i][2].as_bool().unwrap(), winpath::is_absolute(f), "isAbsolute {f}");
-    }
-}
 
 #[test]
 fn every_path_in_the_saved_arrangement_is_mapped_and_the_input_is_not_changed() {
@@ -186,27 +172,3 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
-#[test]
-fn differential_portable_plan_and_mapping_match_the_js() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
-    let exe = Tmp::new("portable-diff");
-    let marker = "\u{feff}# c\r\n\r\nlab data\r\nsecond\r\n";
-    std::fs::write(exe.join("CloneBio.portable"), marker).unwrap();
-    let script = format!(r#"
-      const P=require(ROOT+'/electron/portable.js');
-      const plan=P.plan({{PORTABLE_EXECUTABLE_DIR:{exe:?}}});
-      const m=P.mapper({{portable:true,exeDir:{exe:?}}},{{sameVolume:()=>true}});
-      const inp=[{a:?},{b:?},'relative.gb'];
-      console.log(JSON.stringify({{plan,out:inp.map(m.mapOut),back:inp.map(x=>m.mapIn(m.mapOut(x)))}}));"#,
-        exe = exe.p().to_string_lossy(), a = exe.join("seqs").join("a.gb").to_string_lossy(), b = exe.p().parent().unwrap().join("other").to_string_lossy());
-    let v: Value = serde_json::from_str(node(&script, exe.p()).unwrap().trim()).unwrap();
-    let p = plan(&env(exe.p()));
-    assert_eq!(v["plan"]["dir"].as_str().unwrap(), p.dir.unwrap().to_string_lossy());
-    assert_eq!(v["plan"]["sessionDir"].as_str().unwrap(), p.session_dir.unwrap().to_string_lossy());
-    let m = PathMap::new(&State { portable: true, exe_dir: Some(exe.p().to_path_buf()), ..Default::default() }, clonebio_host::platform::system_os(), Some(Arc::new(|_, _| true)));
-    let inp = [exe.join("seqs").join("a.gb").to_string_lossy().into_owned(), exe.p().parent().unwrap().join("other").to_string_lossy().into_owned(), "relative.gb".to_string()];
-    for (i, x) in inp.iter().enumerate() {
-        assert_eq!(v["out"][i].as_str().unwrap(), m.map_out(x), "{x}");
-        assert_eq!(v["back"][i].as_str().unwrap(), m.map_in(&m.map_out(x)), "{x}");
-    }
-}

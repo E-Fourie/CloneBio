@@ -1,5 +1,5 @@
 //! The cloning group (enzymelists, gel, ladders, sizecal, ...) must give exactly what the JavaScript gives.
-//! Fixtures come from `node scripts/rust-parity-gen.js` (scripts/parity/cloning.js).
+//! Fixtures come from `node d415f88:scripts/rust-parity-gen.js` (d415f88:scripts/parity/cloning.js).
 //!
 //! Comparison is on `serde_json::Value`, with numbers compared as numbers (so 3 and 3.0 agree). Where a case uses
 //! `ln`, `exp`, `tanh` or `log10`, the JS engine and the system maths library may differ in the last digit, so those

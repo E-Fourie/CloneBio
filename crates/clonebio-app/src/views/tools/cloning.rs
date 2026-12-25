@@ -1,4 +1,4 @@
-//! The Cloning wizards (`app/js/views/cloning-tab.js`, `clone-extra.css`): restriction cloning, Golden Gate, overlap assembly, TA / blunt
+//! The Cloning wizards (`main:app/js/views/cloning-tab.js`, `clone-extra.css`): restriction cloning, Golden Gate, overlap assembly, TA / blunt
 //! insertion, the ligation calculator and the degenerate library calculator. Nothing here changes an open sequence: each product is
 //! offered as a new, unsaved sequence.
 use super::{figs, kit::{self, Cell}};

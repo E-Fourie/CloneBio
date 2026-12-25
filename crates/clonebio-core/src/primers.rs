@@ -1,5 +1,5 @@
 //! Primer maths: melting temperature, quality checks, and estimates of hairpin and dimer stability (from the fold in
-//! `fold.rs`). Port of `app/js/core/primers.js`.
+//! `fold.rs`). Port of `main:app/js/core/primers.js`.
 //!
 //! Melting temperature is computed in `thermo` (the only place that evaluates it); `tm` here is a number-only
 //! wrapper. Hairpin and dimer free energies are estimates from a nearest-neighbour fold, for ranking and flagging;

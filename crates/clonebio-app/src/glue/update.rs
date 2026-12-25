@@ -15,7 +15,15 @@ pub fn packaged() -> bool {
     !exe.contains("/target/debug/") && !exe.contains("/target/release/") || exe.contains(".app/Contents/MacOS")
 }
 
-pub fn portable(app: &AppCtx) -> bool { native(app).is_some_and(|n| n.portable.portable) }
+/// A Windows exe that is not an installed copy (the installer puts `Uninstall CloneBio.exe` beside it) is the portable download: it never
+/// runs the setup file, it opens the release page. A copy with the `CloneBio.portable` marker is portable too.
+pub fn portable(app: &AppCtx) -> bool {
+    native(app).is_some_and(|n| n.portable.portable) || (cfg!(windows) && !installed_copy())
+}
+
+fn installed_copy() -> bool {
+    std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("Uninstall CloneBio.exe").is_file())).unwrap_or(false)
+}
 
 /// What the button of an available update does here.
 pub fn action(app: &AppCtx, c: &Check) -> Action {

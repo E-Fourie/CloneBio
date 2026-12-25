@@ -1,4 +1,4 @@
-//! The menu table of `electron/main.js` (`buildMenu`): labels, shortcuts and the command each runs. One table makes both the in-window
+//! The menu table of `main:electron/main.js` (`buildMenu`): labels, shortcuts and the command each runs. One table makes both the in-window
 //! menu bar (opened from the logo in the sidebar, or with Alt) and the keyboard shortcuts, so the two cannot disagree.
 use super::{Cmd, GlueState};
 use crate::{state::AppCtx, views::workbench::Tab};
@@ -121,7 +121,7 @@ fn collect(entries: &[Entry], out: &mut Vec<(Cmd, Accel)>) {
     for e in entries { match e { Item(_, c, Some(ac), true) => out.push((c.clone(), *ac)), Sub(_, es) => collect(es, out), _ => {} } }
 }
 
-/// Shortcuts the real app also answers but does not show (`visible: false` in `electron/main.js`).
+/// Shortcuts the real app also answers but does not show (`visible: false` in `main:electron/main.js`).
 pub fn hidden() -> Vec<(Cmd, Accel)> {
     let shift = |k| Accel { key: k, shift: true, alt: false, ctrl_only: false, bare: false };
     let c = |k| Accel { key: k, shift: false, alt: false, ctrl_only: true, bare: false };

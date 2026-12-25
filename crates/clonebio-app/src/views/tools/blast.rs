@@ -1,4 +1,4 @@
-//! The BLAST pane (`app/js/views/blast-pane.js`): search NCBI's public database with the whole sequence or the selected part.
+//! The BLAST pane (`main:app/js/views/blast-pane.js`): search NCBI's public database with the whole sequence or the selected part.
 //! Pressing "Send to NCBI and search" is the only thing that sends anything. The search runs through `clonebio_net::blast` on a
 //! background thread; this view only shows its stages and its results.
 use super::{kit::{self, Cell, Detail}, pane_page, Pane, PaneHost};

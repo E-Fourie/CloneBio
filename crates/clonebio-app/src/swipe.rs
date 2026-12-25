@@ -1,4 +1,4 @@
-//! The bench swipe of `app/js/app.js`: a two-finger sideways swipe (or a sideways mouse wheel) over the sidebar moves between benches.
+//! The bench swipe of `main:app/js/app.js`: a two-finger sideways swipe (or a sideways mouse wheel) over the sidebar moves between benches.
 //!
 //! * A trackpad gesture is the run of wheel events up to a short pause. The bench it started on is fixed for the whole gesture; the lists
 //!   follow the fingers side by side and the sidebar colour fades between the two benches. On release, past a third of the way the new

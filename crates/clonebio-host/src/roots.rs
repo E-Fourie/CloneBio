@@ -1,6 +1,6 @@
 //! `roots.json`: the folders and single files the person chose in a native dialog (or opened by double-click). Only the host writes
 //! it, never the page. It is what lets a restored tab be saved straight away and a folder bench be listed again after a restart,
-//! while a page still cannot name any path of its own. Port of `electron/roots.js`.
+//! while a page still cannot name any path of its own. Port of `main:electron/roots.js`.
 //!
 //! ```text
 //! { "kind": "roots", "schema": 1, "folders": [{ "rootId": "r-…", "path": "/abs/dir" }], "files": ["/abs/file.gb", …] }

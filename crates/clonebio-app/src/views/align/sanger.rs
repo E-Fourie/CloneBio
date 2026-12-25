@@ -1,5 +1,5 @@
 //! The Sanger reads tab: put several sequencing reads together, check them against the sequence you expect, and plan primers for what is
-//! left. Port of `app/js/views/sanger-tab.js`.
+//! left. Port of `main:app/js/views/sanger-tab.js`.
 //!
 //! 1. tick the open traces (or add .ab1 files); each read is trimmed and its dye blobs are hidden (the window is set in the trace's tab)
 //! 2. Assemble: a contig with a quality-weighted consensus and a list of places where reads disagree

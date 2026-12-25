@@ -1,4 +1,4 @@
-//! The map as the running app draws it (`drawCircular` and `drawLinear` of `app/js/views/map-view.js`), as a [`Scene`].
+//! The map as the running app draws it (`drawCircular` and `drawLinear` of `main:app/js/views/map-view.js`), as a [`Scene`].
 //! `clonebio_core::figures::map_scene` is the print-figure layout (title block, plain feature names, light grey leaders); the live map has its
 //! own: no title, the sequence's name in the ring, enzyme names, annotation pills and primer callouts in two label columns, bold unique cutters.
 //! Colours are the figure tokens `scene_paint::colour` maps to the live theme, so the scene paints in light and dark alike.

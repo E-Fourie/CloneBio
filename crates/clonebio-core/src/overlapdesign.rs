@@ -1,6 +1,6 @@
 //! Overlap design for homology-based assembly: kit presets and an optimiser that chooses, for every joint, how long
 //! the shared stretch is and how much of it each side contributes, then writes the primers.
-//! Port of `app/js/core/overlapdesign.js`.
+//! Port of `main:app/js/core/overlapdesign.js`.
 //!
 //! The presets are GENERIC parameter sets (a length range and a melting-temperature target for the overlap). They
 //! are not any manufacturer's protocol. The table is `data/overlap-presets.json`, exported from the JS (with the

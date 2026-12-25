@@ -1,4 +1,4 @@
-//! Crash reports, written on this computer and nowhere else. Port of `electron/crashhost.js`. When the program hits an unexpected
+//! Crash reports, written on this computer and nowhere else. Port of `main:electron/crashhost.js`. When the program hits an unexpected
 //! error it writes one small readable text file into `<app data>/CrashReports` (see `clonebio_store::crashreport` for what the text
 //! holds and what it leaves out). Nothing is sent: there is no network code in this file.
 //!

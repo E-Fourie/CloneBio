@@ -1,5 +1,5 @@
 //! Amino acid letter codes: one-letter to three-letter and back, for copying a protein (or a translation) in either form.
-//! Port of `app/js/core/aacodes.js`.
+//! Port of `main:app/js/core/aacodes.js`.
 //!
 //! ```text
 //! to_three("MAG*", "")      -> "MetAlaGlyTer"      to_three("MAG", "-") -> "Met-Ala-Gly"

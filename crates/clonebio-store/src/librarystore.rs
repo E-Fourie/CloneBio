@@ -1,4 +1,4 @@
-//! Settings and the PCR conditions, as the state logic of `app/js/library-store.js`: which object a value lives in, what is dirty,
+//! Settings and the PCR conditions, as the state logic of `main:app/js/library-store.js`: which object a value lives in, what is dirty,
 //! and what has to be saved. The JS keeps this in a module-level object on `self` and calls the state store itself; here the
 //! caller owns the value, the 400 ms timer is the caller's ([`Timers`]; call [`LibraryStore::flush`] when it fires) and the
 //! saves are returned as [`Job`]s for the host to hand to the state store.

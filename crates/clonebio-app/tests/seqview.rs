@@ -1,5 +1,5 @@
 //! Non-visual tests of the sequence workbench logic: what keys, clicks and windows do to the document and the selection.
-//! Ports the intent of `test/e2e` scenarios about typing, deleting, undo and annotation editing.
+//! Ports the intent of `main:test/e2e` scenarios about typing, deleting, undo and annotation editing.
 use clonebio_app::views::seqview::dialogs::{FeatureDialog, InsertDialog};
 use clonebio_app::views::seqview::editor::{insert_where, Editor, PlanKind, Range};
 use clonebio_app::views::seqview::map_view::{cap_note, capped};
@@ -248,7 +248,7 @@ fn undo_history_survives_several_edits() {
 }
 
 // ── parity with workbench.js: copy with annotations, paste, the edit window's lists ──
-// (test/e2e "copy-paste annotations": a copied stretch carries the annotations inside it; pasting over a stretch replaces those that were wholly inside it)
+// (main:test/e2e "copy-paste annotations": a copied stretch carries the annotations inside it; pasting over a stretch replaces those that were wholly inside it)
 
 #[test]
 fn copy_carries_annotations_and_paste_places_them() {

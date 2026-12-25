@@ -1,5 +1,5 @@
 //! The alignment group: the Alignment tab (pairwise, multiple and reads-as-lines, plus the BAM mode), the Sanger reads tab, the trace
-//! viewer and the BAM view. Ports of `app/js/views/{alignment-tab,sanger-tab,trace-view,bam-view}.js` and `app/css/align-extra.css`.
+//! viewer and the BAM view. Ports of `app/js/views/{alignment-tab,sanger-tab,trace-view,bam-view}.js` and `main:app/css/align-extra.css`.
 //!
 //! * `alignment`: [`alignment::AlignmentTab`] (registered for `ViewKind::Align`)
 //! * `trace`:     [`trace::TraceView`] (registered for `ViewKind::Trace`; opened with a trace by [`trace::TraceView::new`])

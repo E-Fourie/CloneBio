@@ -1,6 +1,6 @@
 //! Accessibility helpers that need no window: a colour palette that stays readable for the common kinds of colour-blindness, the order in which
 //! the keyboard walks through annotations, and a sentence that says what an annotation is, so that nothing is told by colour alone.
-//! Port of `app/js/core/a11y.js`.
+//! Port of `main:app/js/core/a11y.js`.
 
 use crate::enzymes::locale_compare;
 use crate::figures::{Doc, Feature};

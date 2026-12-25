@@ -1,5 +1,5 @@
 //! Protein calculators: extinction coefficient and concentration, and the sequence indices with a helical wheel and moment.
-//! Port of `app/js/core/protein-calc.js`.
+//! Port of `main:app/js/core/protein-calc.js`.
 //!
 //! Extinction coefficient at 280 nm, Pace CN, Vajdos F, Fee L, Grimsley G, Gray T (1995) Protein Sci 4:2411-2423, who refined the
 //! method of Gill SC, von Hippel PH (1989) Anal Biochem 182:319-326:  e280 = nTrp x 5500 + nTyr x 1490 + nCystine x 125 (M-1 cm-1),

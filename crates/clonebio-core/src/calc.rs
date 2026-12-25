@@ -1,4 +1,4 @@
-//! Unit-aware bench calculators and a seeding and passaging planner. Port of `app/js/core/calc.js`.
+//! Unit-aware bench calculators and a seeding and passaging planner. Port of `main:app/js/core/calc.js`.
 //! Pure functions; every unit is checked, none is guessed.
 //!
 //! Dimensions and base units: volume L, mass g, amount mol, time s, molarity mol/L, mass concentration g/L, cell

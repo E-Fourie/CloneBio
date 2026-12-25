@@ -1,4 +1,4 @@
-//! A sequence's identity as the files carry it. Port of `app/js/core/docid.js`.
+//! A sequence's identity as the files carry it. Port of `main:app/js/core/docid.js`.
 //!
 //! `/clonebio_id` (and `/clonebio_parent`, the sequence it was copied from) travel on the source feature of GenBank, EMBL and DDBJ
 //! files, and as a comment line plus an attribute in GFF3. Pure: documents in, documents out.

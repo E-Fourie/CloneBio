@@ -1,5 +1,5 @@
 //! The state store's file side: reads and writes the app's own small files in its data folder, only under fixed names, each write
-//! atomic. The page never names a path; it can only ask for one of these names. Port of `electron/statefiles.js`.
+//! atomic. The page never names a path; it can only ask for one of these names. Port of `main:electron/statefiles.js`.
 
 use crate::atomic::write_file_atomic;
 use crate::error::{HostError, Result};

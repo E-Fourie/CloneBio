@@ -1,4 +1,4 @@
-//! Blot and gel measurement that can be defended. Pure functions, no clock. Port of `app/js/core/blot.js`.
+//! Blot and gel measurement that can be defended. Pure functions, no clock. Port of `main:app/js/core/blot.js`.
 //!
 //!   `provenance(bytes, meta)`      the original file, identified by SHA-256
 //!   `EditLog`                      append-only list of what was done to the picture; refuses edits that would falsify a measurement

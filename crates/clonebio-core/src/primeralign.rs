@@ -1,4 +1,4 @@
-//! Lines a primer's own letters up against the DNA it is said to bind. Port of `app/js/core/primeralign.js`.
+//! Lines a primer's own letters up against the DNA it is said to bind. Port of `main:app/js/core/primeralign.js`.
 //!
 //! `primer` is 5' to 3'. `template` is the bound stretch read in the primer's direction (for a reverse primer, the
 //! reverse complement of the top strand between the primer's two ends). The whole template stretch is used, the

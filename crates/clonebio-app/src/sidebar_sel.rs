@@ -1,4 +1,4 @@
-//! Picking several sidebar tabs and rearranging them, as `app/js/app.js` does (`picked`, `pickClick`, `itemRow`'s drag handlers, the bench dots'
+//! Picking several sidebar tabs and rearranging them, as `main:app/js/app.js` does (`picked`, `pickClick`, `itemRow`'s drag handlers, the bench dots'
 //! `ondragover`). The state machines here have no egui in them, so the tests can drive them; `shell.rs` only feeds them clicks and the pointer.
 //!
 //! * Shift-click picks the stretch of the list between the anchor (the last tab clicked) and the clicked one; Cmd/Ctrl-click toggles one

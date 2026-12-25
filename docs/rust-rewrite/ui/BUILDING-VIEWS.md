@@ -60,7 +60,7 @@ Never keep `&AppCtx` across frames; the shell takes your view out of its tab whi
   letter-spaced capitals: `widgets::tracked` or `widgets::section_label`. egui's default row height is NOT the CSS `line-height: 1.5`,
   so for exact vertical rhythm allocate rows yourself (`ui.allocate_exact_size`) and paint, as the widgets do.
 * Icons: `icons::icon(ui, Icon::Gear, 17.0, color)` or `icons::paint(painter, rect, icon, color)`. To add an icon, add a variant and its path
-  strings in `icons.rs` (copy from `app/js/icons.js`; the parser handles M m L l H h V v C c S s A a Z z).
+  strings in `icons.rs` (copy from `main:app/js/icons.js`; the parser handles M m L l H h V v C c S s A a Z z).
 
 ## 3. Use the widgets
 
@@ -111,8 +111,7 @@ Compare with a reference (a docs screenshot, or the real app):
 python3 scripts/ui-compare.py docs/screenshots/digest.png out.png compare.png [--crop X,Y,W,H]    # reference | native | amplified difference
 ```
 
-To capture the real Electron app at the same size (needs `node_modules`; works from this repo because the worktree sits inside the checkout):
-copy the capture recipe in `docs/rust-rewrite/ui/README.md` ("Capturing the real app").
+The Electron app can no longer be captured from this tree (removed in 2.0.0); see "Capturing the real app - historical" in `docs/rust-rewrite/ui/README.md`. The committed `docs/screenshots/*.png` are its captures.
 Compare by looking at the images (the amplified third panel shows every misplaced pixel) and by measuring: the CSS gives exact px
 numbers, the screenshot gives pixels / 1.09375 (or / 2 for retina). Fix layout by measuring, not by eye.
 

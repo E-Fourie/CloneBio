@@ -14,7 +14,7 @@ Crate `crates/clonebio-app` (egui via eframe, glow, no webview, no JavaScript). 
   bench switching and creating, theme following the OS.
 * `palette`: Cmd/Ctrl+K command box with filter, arrows, Enter, Esc, stub command list.
 * `view::View`, `state::AppCtx` (depends only on `clonebio_core::formats::Doc`).
-* Screenshot harness (feature `screenshots`), `scripts/ui-compare.py`, `scripts/ui-capture-real.js`.
+* Screenshot harness (feature `screenshots`), `scripts/ui-compare.py`, `d415f88:scripts/ui-capture-real.js` (removed).
 
 ## How close (measured against the real Electron app captured at the same size, and against `docs/screenshots/workspace.png`)
 
@@ -52,7 +52,9 @@ the Tools list has no trailing gap.
 egui's `default_fonts` (about 800 KB) is replaced by about 165 KB of subset fonts, and the whole shell, widgets and icons add little.
 The `screenshots` feature adds the `image` crate (png only) and is never in a release build.
 
-## Capturing the real app (for comparison)
+## Capturing the real app (for comparison) - historical
+
+The Electron app and its capture script (`scripts/ui-capture-real.js`) were removed in 2.0.0; to repeat this, check out `main` (the app) and commit `d415f88` of this branch (the script) and run it there. The committed reference pictures in `docs/screenshots/` are Electron captures.
 
 ```
 ELECTRON=<repo checkout>/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron

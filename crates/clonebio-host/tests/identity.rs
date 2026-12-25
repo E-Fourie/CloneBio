@@ -1,4 +1,4 @@
-//! Port of the host cases of test/identity.test.js (the pure rules, `resolveDuplicates`, `planId` and `planPatchOrFull`, are tested in
+//! Port of the host cases of main:test/identity.test.js (the pure rules, `resolveDuplicates`, `planId` and `planPatchOrFull`, are tested in
 //! clonebio-store). The watcher-driven cases use `notify_changed` as the watcher.
 mod common;
 use clonebio_host::folders::FolderService;

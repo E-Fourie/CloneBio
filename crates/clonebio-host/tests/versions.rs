@@ -1,4 +1,4 @@
-//! Port of the host tests of test/versions.test.js (R-33 to R-35; R-36 and R-37 are in tests/sidecar.rs).
+//! Port of the host tests of main:test/versions.test.js (R-33 to R-35; R-36 and R-37 are in tests/sidecar.rs).
 mod common;
 use clonebio_host::versions::*;
 use common::*;
@@ -83,40 +83,3 @@ fn old_folders_of_never_saved_sequences_are_swept_and_saved_files_snapshots_are_
     assert_eq!(host.list(&Key::path(&file)).len(), 1, "a saved file's snapshots stay");
 }
 
-#[test]
-fn differential_snapshot_ids_files_and_listing_match_the_js() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
-    let (t, host, clock) = fx();
-    let t_js = Tmp::new("ver-js");
-    let script = format!(r#"
-      const V=require(ROOT+'/electron/versions-host.js'); let t=Date.parse('2026-11-12T09:00:00Z');
-      const h=V.create({{userData:()=>{ud:?},now:()=>(t+=1000),platform:'darwin'}});
-      const a=h.snapshot({{tabKey:'sabc123-4',text:'LOCUS x',reason:'why',label:'L',length:7,features:2}});
-      const b=h.snapshot({{tabKey:'sabc123-4',text:'LOCUS y'}});
-      const c=h.snapshot({{tabKey:'sabc123-4',text:'LOCUS y'}});
-      console.log(JSON.stringify({{a,b,c,list:h.list({{tabKey:'sabc123-4'}}),key:h.keyOf({{path:{f:?}}})}}));"#, ud = t_js.p().to_string_lossy(), f = t.join("zzz.gb").to_string_lossy());
-    let js: serde_json::Value = serde_json::from_str(node(&script, t_js.p()).unwrap().trim()).unwrap();
-    tick(&clock);
-    let a = host.snapshot(&Snapshot { key: Key::tab("sabc123-4"), text: "LOCUS x".into(), reason: Some("why".into()), label: Some("L".into()), length: 7.0, features: 2.0 }).unwrap();
-    tick(&clock);
-    tick(&clock); // the JS reads its clock a second time to thin the snapshots after one is kept
-    let b = host.snapshot(&Snapshot { key: Key::tab("sabc123-4"), text: "LOCUS y".into(), ..Default::default() }).unwrap();
-    let c = host.snapshot(&Snapshot { key: Key::tab("sabc123-4"), text: "LOCUS y".into(), ..Default::default() }).unwrap();
-    assert_eq!((js["a"]["id"].as_str().unwrap(), js["a"]["kept"].as_bool().unwrap()), (a.id.as_str(), a.kept));
-    assert_eq!((js["b"]["id"].as_str().unwrap(), js["b"]["kept"].as_bool().unwrap()), (b.id.as_str(), b.kept));
-    assert_eq!((js["c"]["id"].as_str().unwrap(), js["c"]["kept"].as_bool().unwrap()), (c.id.as_str(), c.kept));
-    let list = host.list(&Key::tab("sabc123-4"));
-    for (i, it) in list.iter().enumerate() {
-        assert_eq!(js["list"][i]["id"], it.id.as_str());
-        assert_eq!(js["list"][i]["created"], it.created.as_str());
-        assert_eq!(js["list"][i]["reason"], it.reason.as_str());
-        assert_eq!(js["list"][i]["length"].as_f64().unwrap(), it.length);
-    }
-    assert_eq!(js["list"].as_array().unwrap().len(), list.len());
-    let rel = |t: &Tmp| tree(&t.join("userData")).into_iter().collect::<Vec<_>>();
-    let rel_js = tree(&t_js.join("versions")).into_iter().map(|(k, v)| (format!("versions/{k}"), v)).chain(std::iter::once(("versions".to_string(), "<dir>".to_string()))).collect::<std::collections::BTreeMap<_, _>>();
-    let rel_rs: std::collections::BTreeMap<_, _> = rel(&t).into_iter().filter(|(k, _)| k.starts_with("versions")).collect();
-    assert_eq!(rel_js, rel_rs, "the same files with the same bytes (the meta file is compact JSON in both)");
-    // the same path gives the same key (it hashes the real path, which is where the temp folders agree)
-    assert_eq!(js["key"].as_str().unwrap().len(), 32);
-}

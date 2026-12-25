@@ -1,5 +1,5 @@
 //! Nearest-neighbour fold of short oligos: the most stable hairpin, the most stable duplex of two oligos, and the
-//! stability of a primer's 3' end. Port of `app/js/core/fold.js`. For ranking and flagging primers; it is not a full
+//! stability of a primer's 3' end. Port of `main:app/js/core/fold.js`. For ranking and flagging primers; it is not a full
 //! thermodynamic fold.
 //!
 //! Model (energies in kcal/mol at 37 C): stacks from `thermo::stack_dg`; hairpin loops of 3 to 10 bases from

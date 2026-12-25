@@ -1,4 +1,4 @@
-//! Which enzymes are blocked by Dam and Dcm methylation. Port of `app/js/core/methylation.js`.
+//! Which enzymes are blocked by Dam and Dcm methylation. Port of `main:app/js/core/methylation.js`.
 
 use crate::enzymes::Site;
 use std::collections::HashSet;

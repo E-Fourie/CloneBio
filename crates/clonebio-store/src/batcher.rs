@@ -1,4 +1,4 @@
-//! Gathers a burst of "something changed here" hints into one pass. Port of `app/js/store/batcher.js`.
+//! Gathers a burst of "something changed here" hints into one pass. Port of `main:app/js/store/batcher.js`.
 //!
 //! The JS takes timers and a clock; here the host passes the clock (`now`, ms) on each call and a [`Timers`], and calls
 //! [`Batcher::flush_now`] when the timer it was given fires (the JS timer callback is exactly `run`).

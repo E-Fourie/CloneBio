@@ -1,4 +1,4 @@
-//! Gel Image Editor: the native view of `app/js/views/gel-image-tab.js` and `app/css/gel-image.css`.
+//! Gel Image Editor: the native view of `main:app/js/views/gel-image-tab.js` and `main:app/css/gel-image.css`.
 //!
 //! * [`model`]  the document and every operation on it (no drawing), over `clonebio_core::{gel_image, sizecal, ladders, gel, blot}`
 //! * [`decode`] PNG, JPEG and TIFF (8 and 16 bit) into 16-bit pixels, by the `image` crate

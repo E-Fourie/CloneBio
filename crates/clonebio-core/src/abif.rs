@@ -1,5 +1,5 @@
 //! Reads Sanger sequencing trace files in the ABIF format (`.ab1`): the called bases, their quality values, where each peak is, and
-//! the four fluorescence traces. Read only. Port of `app/js/core/abif.js`.
+//! the four fluorescence traces. Read only. Port of `main:app/js/core/abif.js`.
 //!
 //! File layout (ABIF 1.0): the text "ABIF", a version, then a directory entry that says where the list of entries is. Every entry
 //! names a tag such as "PBAS", gives a type, an element size and count, and where its data is; data of 4 bytes or fewer is held in

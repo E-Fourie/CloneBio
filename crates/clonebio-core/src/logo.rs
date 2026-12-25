@@ -1,4 +1,4 @@
-//! Sequence logos and conservation from an alignment. Port of `app/js/core/logo.js`.
+//! Sequence logos and conservation from an alignment. Port of `main:app/js/core/logo.js`.
 //!
 //! Information content of a column is R = log2(s) - (H + e), where s is the alphabet size (4 or 20), H = -sum f log2 f over the
 //! letters seen in the column, and e = (s - 1) / (2 ln2 n) is the small-sample correction for n sequences (Schneider TD,

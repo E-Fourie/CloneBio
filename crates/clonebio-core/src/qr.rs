@@ -1,5 +1,5 @@
 //! QR Code encoder for the labels of tubes and plates: byte mode, versions 1 to 10, error correction levels L, M, Q and H.
-//! Port of `app/js/core/qr.js`, written from the symbology specification (ISO/IEC 18004): Reed-Solomon over GF(256) with the polynomial 0x11D,
+//! Port of `main:app/js/core/qr.js`, written from the symbology specification (ISO/IEC 18004): Reed-Solomon over GF(256) with the polynomial 0x11D,
 //! the block structure of table 9, the format and version information with their BCH codes, the eight masks and the four penalty rules.
 //! The matrices are bit-for-bit the ones the JS makes.
 

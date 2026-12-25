@@ -1,5 +1,5 @@
 //! Aligned reads drawn under a reference: turns an alignment of a read to the reference (two gapped rows) into one cell per
-//! reference base. Port of `app/js/core/tracks.js`.
+//! reference base. Port of `main:app/js/core/tracks.js`.
 
 use serde::Serialize;
 

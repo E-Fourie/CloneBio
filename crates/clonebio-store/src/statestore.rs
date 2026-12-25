@@ -1,5 +1,5 @@
 //! Loads and saves device-state.json and settings.json through a small file interface that is given in.
-//! Port of `app/js/store/statestore.js`. Nothing here touches the disk, the clock or a random source on its own.
+//! Port of `main:app/js/store/statestore.js`. Nothing here touches the disk, the clock or a random source on its own.
 //! A newer-schema file is never rewritten, a damaged file is kept aside under another name (never deleted), and settings.json keeps its
 //! five previous versions as settings.1.json ... settings.5.json.
 //!

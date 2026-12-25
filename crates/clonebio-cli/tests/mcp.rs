@@ -20,7 +20,7 @@ fn tmp(name: &str) -> PathBuf {
 fn folder(name: &str) -> PathBuf {
     let d = tmp(name);
     for f in ["small-circular.gb", "multirecord.gb", "linear-joins.gb", "with-fasta.gff3"] {
-        std::fs::copy(repo().join("test/golden/seq").join(f), d.join(f)).unwrap();
+        std::fs::copy(repo().join("crates/clonebio-core/tests/corpus/golden/seq").join(f), d.join(f)).unwrap();
     }
     d
 }

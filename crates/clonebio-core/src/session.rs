@@ -1,4 +1,4 @@
-//! Choosing what fits in the saved session. Port of `app/js/core/session.js`.
+//! Choosing what fits in the saved session. Port of `main:app/js/core/session.js`.
 //!
 //! The open items are kept for the next start in a small store that has a size limit. When the open documents together are
 //! too big, something has to be left out. This decides what, in a way that never throws away the only copy of someone's work

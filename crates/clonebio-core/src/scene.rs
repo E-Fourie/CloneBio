@@ -1,4 +1,4 @@
-//! A figure as a list of drawing items, written out as SVG or as PDF. Port of `app/js/core/scene.js`.
+//! A figure as a list of drawing items, written out as SVG or as PDF. Port of `main:app/js/core/scene.js`.
 //!
 //! Text stays text in both formats: SVG `<text>`, and PDF text in the standard Helvetica and Courier faces (no font is embedded and nothing is
 //! turned into outlines). The PDF writer is a few dozen lines of the published PDF 1.4 syntax and the Helvetica widths are the published Adobe

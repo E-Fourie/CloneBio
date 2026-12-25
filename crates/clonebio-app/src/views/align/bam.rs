@@ -1,5 +1,5 @@
 //! The BAM view: reads from a BAM file shown against a reference sequence. Coverage on top, then variant calls, the reference bases
-//! (when zoomed in), and the reads stacked below with their differences coloured. Port of `app/js/views/bam-view.js` (+ `.bv-*` CSS).
+//! (when zoomed in), and the reads stacked below with their differences coloured. Port of `main:app/js/views/bam-view.js` (+ `.bv-*` CSS).
 //!
 //! The reading runs on a background thread through `clonebio_net::bam::work` (the JS did it in a worker in the main process); the view
 //! shows "Reading the BAM file…" until the answer arrives and ignores an answer that a newer reading has made out of date.

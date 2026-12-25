@@ -1,4 +1,4 @@
-//! File formats. Port of `app/js/core/formats.js`.
+//! File formats. Port of `main:app/js/core/formats.js`.
 //!
 //! Reads GenBank, EMBL, GFF3, FASTA, plain text and the legacy binary `.dna` format. Writes only open formats: GenBank, DDBJ,
 //! EMBL, GFF3, FASTA and plain text (never the legacy `.dna` format).

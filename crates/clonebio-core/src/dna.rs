@@ -1,4 +1,4 @@
-//! Sequence basics: cleaning, complements, translation, ranges. Port of `app/js/core/dna.js`.
+//! Sequence basics: cleaning, complements, translation, ranges. Port of `main:app/js/core/dna.js`.
 //! Sequences are ASCII, so everything works on bytes.
 
 use serde::Serialize;

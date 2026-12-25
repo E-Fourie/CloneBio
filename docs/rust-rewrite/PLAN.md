@@ -1,12 +1,12 @@
 # The Rust branch: what it is now
 
-Branch `rust-rewrite`. `main` still ships the Electron app (`app/`, `electron/`), and those folders stay on this branch as the reference until the owner accepts the rewrite. Nothing on this branch is pushed or merged.
+Version 2.0.0 ships the native app only. By the owner's decision it **replaces** the Electron app: `app/`, `electron/`, `bin/`, `test/`, `types/`, `package.json` and the npm tooling are removed from this branch (the Electron source stays in the git history of `main`, and the last commit that still had it on this branch is `d415f88`; the Electron app itself is on `main`). Where this file and the other documents here say "the JavaScript", "parity with the JS" or "the Electron app", they describe what the Rust was ported from and checked against; that is history now, and the comparisons survive as frozen fixtures (`TESTING.md`).
 
 This file replaces the original plan. It describes what exists; for details see `PACKAGING.md`, `ui/README.md` and `TESTING.md`.
 
 ## What it is
 
-A native app with no webview and no JavaScript: Rust, drawn with egui/eframe (MIT / Apache-2.0). The decision, taken when the owner asked for the smallest and fastest result, was against Electron (about 198 MB dmg) and against Tauri (still starts a web engine). Slint was rejected for its licence. The window, widgets, theme and icons are rebuilt by hand from `app/css/theme.css` and `app/js/icons.js`; the fonts (Inter, Hack, and a 15-symbol fallback) are embedded (`crates/clonebio-app/assets/fonts/NOTICE.txt`).
+A native app with no webview and no JavaScript: Rust, drawn with egui/eframe (MIT / Apache-2.0). The decision, taken when the owner asked for the smallest and fastest result, was against Electron (about 198 MB dmg) and against Tauri (still starts a web engine). Slint was rejected for its licence. The window, widgets, theme and icons are rebuilt by hand from the Electron app's `app/css/theme.css` and `app/js/icons.js` (`main:` in git); the fonts (Inter, Hack, and a 15-symbol fallback) are embedded (`crates/clonebio-app/assets/fonts/NOTICE.txt`).
 
 Owner decisions that apply: freeware, no code signing, no telemetry, the library is the user's own files.
 
@@ -25,7 +25,7 @@ Line counts are of `src/` only (tests and data not counted). Measured on this br
 
 ## How correctness is checked
 
-- **Parity with the JavaScript.** `scripts/rust-parity-gen.js` runs the JS and pins its output as gzip-compressed fixtures under `crates/clonebio-core/tests/fixtures/`; the Rust must match exactly. Results, strings, error messages, counts and positions are exact. Numbers that pass through `exp`, `ln`, `pow`, `sin`, `cos` or `log2` can differ from V8 in the last digit; those comparisons use a stated tolerance written beside each test. The project's own `test/golden` and `test/cli-golden` corpora are reused.
+- **Parity with the JavaScript (historical, now frozen).** `scripts/rust-parity-gen.js` (deleted; in git history) ran the JS and pinned its output as gzip-compressed fixtures under `crates/clonebio-core/tests/fixtures/`; the Rust must match exactly. Results, strings, error messages, counts and positions are exact. Numbers that pass through `exp`, `ln`, `pow`, `sin`, `cos` or `log2` can differ from V8 in the last digit; those comparisons use a stated tolerance written beside each test. The project's own `golden` and `cli-golden` corpora (now under `crates/clonebio-core/tests/corpus/`) are reused.
 - **Independent oracles for new features.** Each addition beyond the JS app is checked against something other than itself: a published worked example, a format specification, a brute-force reference inside the test, or an external tool's output stored as a fixture with its source named (Biopython, Staden io_lib, pySBOL2, RNAfold 2.7.0).
 - **Layout and screenshot tests** for the app; see `TESTING.md`.
 - `cargo clippy --workspace --all-targets` is clean. The deliberate style exceptions (index loops that mirror the JS, NaN-aware comparisons and so on) are listed with reasons in the root `Cargo.toml` under `[workspace.lints.clippy]`.
@@ -34,7 +34,7 @@ Line counts are of `src/` only (tests and data not counted). Measured on this br
 
 - **Core:** all 92 modules of `app/js/core` (formats, readers, edit/oplog/idpatch, digest, thermo, primers, PCR, cloning, assembly, alignment, gel, traces, cell counter, gel image, figures, QR and the rest).
 - **Store and host:** the modules of `app/js/store` and the file-system half of `electron/`.
-- **CLI:** byte-identical to `test/cli-golden`, plus argument lines run through both the Node CLI and the Rust binary.
+- **CLI:** byte-identical to the committed `cli-golden` files (made by the Node CLI). The extra comparison that ran argument lines through both the Node CLI and the Rust binary needed Node and was dropped with it.
 - **App:** map and sequence views, workbench (Cuts, Digest, Features, History), Primers, Protein, Transfer, BLAST, Cloning, Simulate Gel, Gel Image Editor, Cell Counter, Alignment, Sanger, Trace, BAM; open/save, drafts and recovery, disk-change handling, sidecars, inventory, folder pane, saved benches, update bar, menus (in-window everywhere, native menu bar on macOS), settings, help.
 - **Packaging:** macOS `.app` and dmg from `scripts/package-native.sh` into `dist/` (done, unsigned). Windows script exists (`scripts/package-windows.ps1`).
 
@@ -61,11 +61,11 @@ Taken from the owner's request (2026-12-18) to cover the feature set seen in the
 
 ## Not done
 
-- **Windows:** nothing has been built or run on Windows by this project's machines. The build and packaging script are untested; the custom title bar, dialogs, recycle bin, hidden sidecar folder, DPI and file associations are unverified; there is no installer or file-association registration (`PACKAGING.md`).
-- **macOS universal binary** (arm64 only today).
-- **Accessibility:** egui exposes AccessKit, but no screen-reader test pass has been done.
+- **Windows:** nothing has been built or run on Windows by this project's machines. The build, the packaging script and the NSIS installer (which must also remove an installed Electron 1.x) are untested and the installer has never been compiled; the custom title bar, dialogs, recycle bin, hidden sidecar folder, DPI and file associations are unverified (`PACKAGING.md`).
+- **macOS universal binary:** `UNIVERSAL=1 scripts/package-native.sh` exists (needed so installed Mac 1.x copies can update into it) but has not been run.
+- **Accessibility:** egui exposes AccessKit, but it is not enabled in this build, so screen readers cannot read the window (a regression from version 1); see `docs/ACCESSIBILITY.md`.
 - **Pixel comparison:** only the empty Alignment tab, digest tab and workspace were compared with the real app pixel by pixel; the rest were checked by eye.
 - **Real file dialogs and the menu bar** have been driven in logic (scripted dialogs) and key tests, not exhaustively by hand.
 - Recording a digest as a run in the History tab was only just wired (see `AUDIT-BUGS.md`) and has no test yet.
-- **Electron end-to-end scenarios** have no Rust replacement for several behaviours; see `TESTING.md`.
-- **Retiring `app/` and `electron/`** waits for the owner's acceptance.
+- **Electron end-to-end scenarios** (`main:test/e2e`) have no Rust replacement for several behaviours; see `TESTING.md`.
+- **Electron removal is done** (this change); what still mentions it is history (comments `main:...`, these documents, `CHANGELOG.md`).

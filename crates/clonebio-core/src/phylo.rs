@@ -1,4 +1,4 @@
-//! Distance trees from an alignment: distances, neighbour-joining, Newick text and a drawing. Port of `app/js/core/phylo.js`.
+//! Distance trees from an alignment: distances, neighbour-joining, Newick text and a drawing. Port of `main:app/js/core/phylo.js`.
 //!
 //! Distances. `p` is the share of compared columns where the two rows differ; a column is compared when neither row has a gap
 //! there and, for DNA, both letters are A, C, G or T. `jc` corrects p for repeated changes at one site: DNA, Jukes and Cantor

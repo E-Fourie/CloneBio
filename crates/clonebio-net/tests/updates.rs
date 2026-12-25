@@ -102,7 +102,7 @@ fn the_request_names_the_tool_and_goes_to_the_release_feed_only() {
     assert!(c[0].body.is_none());
 }
 
-// ---- differential against electron/updates.js ----
+// ---- differential against main:electron/updates.js ----
 
 const JS: &str = r#"
 const up = require('./electron/updates.js');
@@ -154,7 +154,7 @@ fn same_inputs_same_answers_as_the_js_module() {
         json!({ "assets": [{ "name": 5, "browser_download_url": format!("{base}a.dmg") }, null, { "name": "b.DMG" }], "platform": "darwin" }),
         json!({ "assets": "nope", "platform": "darwin" }),
     ];
-    let Some(js) = node(JS, &json!({ "pairs": pairs, "checks": checks, "picks": picks })) else { return };
+    let Some(js) = node("updates", JS, &json!({ "pairs": pairs, "checks": checks, "picks": picks })) else { return };
     for (i, p) in pairs.iter().enumerate() {
         assert_eq!(up::compare(p[0].as_str().unwrap(), p[1].as_str().unwrap()) as i64, js["compares"][i].as_i64().unwrap(), "compare {p}");
     }

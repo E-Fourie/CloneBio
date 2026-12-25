@@ -1,5 +1,5 @@
 //! Sanger reads put together: a contig with a quality-weighted consensus, a verdict on whether reads match an expected plasmid,
-//! and a plan for primers that close the gaps. Port of `app/js/core/contig.js`.
+//! and a plan for primers that close the gaps. Port of `main:app/js/core/contig.js`.
 //!
 //! Positions are 0-based; ranges are half-open; on a circular reference a range with `from > to` runs over the origin.
 //! The column rule uses `ln`, `exp`, `powf` and `log10`, which may differ from the JS engine in the last digit; the parity test

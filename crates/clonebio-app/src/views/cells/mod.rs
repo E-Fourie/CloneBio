@@ -1,4 +1,4 @@
-//! The cell counting group: the Cell Counter (`app/js/views/cellcount-tab.js`).
+//! The cell counting group: the Cell Counter (`main:app/js/views/cellcount-tab.js`).
 pub mod cellcount;
 pub mod marked;
 pub mod model;

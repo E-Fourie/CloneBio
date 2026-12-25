@@ -1,5 +1,5 @@
 //! Figures for saving and printing: the map, the rows and the gel as scenes (see `scene`), ready to be written as SVG or PDF.
-//! Port of `app/js/core/figures.js`.
+//! Port of `main:app/js/core/figures.js`.
 //!
 //! These are drawn from the document's numbers, not from the screen, so a figure comes out the same size whatever the window is, and every
 //! name, number and label is real text. Nothing here touches the page.

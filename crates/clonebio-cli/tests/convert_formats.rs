@@ -13,7 +13,7 @@ fn run(args: &[&str]) -> Value {
 fn convert_writes_the_export_formats_and_reads_them_back() {
     let dir = std::env::temp_dir().join(format!("clonebio-convert-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let src = root().join("test/golden/seq/small-circular.gb").to_string_lossy().into_owned();
+    let src = root().join("crates/clonebio-core/tests/corpus/golden/seq/small-circular.gb").to_string_lossy().into_owned();
     let want = run(&["info", &src])["result"].clone();
     let len = want["records"][0]["length"].clone();
     for ext in ["xdna", "ape", "sbol", "gtf", "csv", "fastq", "gcg", "bed"] {

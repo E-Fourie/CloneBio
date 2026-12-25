@@ -1,4 +1,4 @@
-//! Finding a short sequence inside a longer one. Port of `app/js/core/find.js`.
+//! Finding a short sequence inside a longer one. Port of `main:app/js/core/find.js`.
 //!
 //! DNA: the query may use ambiguity codes (N matches any base, R is A or G, and so on) and is searched on both strands
 //! unless told otherwise; a circular sequence is searched across its origin. Protein: plain letters, with X matching any

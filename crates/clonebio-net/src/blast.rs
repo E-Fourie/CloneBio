@@ -1,4 +1,4 @@
-//! Online BLAST through NCBI's public BLAST URL API. Port of `electron/blast.js`.
+//! Online BLAST through NCBI's public BLAST URL API. Port of `main:electron/blast.js`.
 //!
 //! It runs only when the person presses the button and agrees to it. NCBI's rules: no more than one request every 10 seconds, no polling one
 //! search more than once a minute, and say which tool is calling. The pacing is enforced here, so a caller cannot get it wrong.

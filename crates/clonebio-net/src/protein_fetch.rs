@@ -1,4 +1,4 @@
-//! Fetches one protein record from NCBI's public protein database (Entrez efetch). Port of `electron/protein-fetch.js`.
+//! Fetches one protein record from NCBI's public protein database (Entrez efetch). Port of `main:electron/protein-fetch.js`.
 //! It runs only after the person has pressed a button and agreed in a confirmation box, and sends one accession and the tool name.
 
 use crate::transport::{NetError, Request, Transport};

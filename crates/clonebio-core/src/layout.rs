@@ -1,5 +1,5 @@
 //! Layout helpers shared by the views and the figures: lanes, spreading labels apart, tick steps, primer room, part overlaps.
-//! Port of `app/js/core/layout.js`. Pure functions. Positions are `f64` because the JS takes any number (a label's room along a map is fractional).
+//! Port of `main:app/js/core/layout.js`. Pure functions. Positions are `f64` because the JS takes any number (a label's room along a map is fractional).
 
 use crate::scene::{JsMath, js_max, js_min, js_sort};
 use serde::{Deserialize, Serialize};

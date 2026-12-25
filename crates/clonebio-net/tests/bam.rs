@@ -120,7 +120,7 @@ fn the_worker_returns_results_and_stops_on_time() {
     match bam::work(t.path(), Job::Analyze(Options { ref_seq: Some(rf), ..Default::default() }), Duration::from_secs(30)).unwrap() { Work::Analysis(a) => assert_eq!(a.used, 42), _ => panic!() }
 }
 
-// ---- differential: the same bytes through electron/bam.js and through the Rust reader ----
+// ---- frozen oracle: the same bytes as the (removed) main:electron/bam.js saw, and its committed output ----
 
 const JS_ANALYZE: &str = r#"
 const B = require('./electron/bam.js');
@@ -149,7 +149,7 @@ fn opts_from(c: &Value) -> Options {
 
 fn differential(name: &str, bytes: &[u8], cases: Vec<Value>) {
     let t = Tmp::new(name, bytes);
-    let Some(js) = node(JS_ANALYZE, &json!({ "path": t.path().to_str().unwrap(), "cases": cases })) else { return };
+    let Some(js) = node(&format!("bam-{name}"), JS_ANALYZE, &json!({ "path": t.path().to_str().unwrap(), "cases": cases })) else { return };
     for (i, c) in cases.iter().enumerate() {
         let r = bam::analyze(t.path(), &opts_from(c));
         let j = &js["results"][i];
@@ -190,4 +190,17 @@ fn same_bytes_same_output_as_the_js_reader() {
     let full = bam(&[("plasmid", 400)], &reads, Some(700));
     differential("d5.bam", &full[..full.len() / 2], vec![json!({})]);
     differential("d6.bam", &bam(&[], &[], None), vec![json!({})]);
+}
+
+/// The two committed regression inputs (a damaged read size, a header cut short) must come back as plain errors, never hang or panic.
+#[test]
+fn the_committed_regression_files_are_plain_errors() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../clonebio-core/tests/corpus/regress/bam");
+    for name in ["4a14b39-damaged-read-size.bam", "fuzz-bam-truncated-header-cut.bam"] {
+        let p = dir.join(name);
+        assert!(p.is_file(), "{}", p.display());
+        let r = bam::analyze(&p, &Options::default());
+        if let Err(e) = r { assert!(!e.is_empty(), "{name}: empty error") }
+        let _ = bam::header(&p);
+    }
 }

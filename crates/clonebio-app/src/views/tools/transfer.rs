@@ -1,4 +1,4 @@
-//! The Transfer pane (`app/js/views/transfer-pane.js`): carry annotations from another open sequence onto this one by alignment, and read
+//! The Transfer pane (`main:app/js/views/transfer-pane.js`): carry annotations from another open sequence onto this one by alignment, and read
 //! annotations from a GTF, BED or VCF file. Nothing is added until the person ticks and presses the button.
 use super::{kit::{self, Cell}, Pane, PaneHost};
 use crate::{theme::{self, pal}, widgets::{self, Btn}};

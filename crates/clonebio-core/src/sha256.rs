@@ -1,4 +1,4 @@
-//! SHA-256 of text (as UTF-8) or of bytes. Port of `app/js/core/sha256.js`.
+//! SHA-256 of text (as UTF-8) or of bytes. Port of `main:app/js/core/sha256.js`.
 //!
 //! Written out in full (no dependency) so the core stays small. Checked against the JavaScript and the
 //! published vectors. One difference by construction: a JS string can hold a lone surrogate, which the JS

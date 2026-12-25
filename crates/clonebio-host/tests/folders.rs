@@ -1,6 +1,6 @@
-//! Port of test/folders.test.js and test/folders-scale.test.js, plus the folder cases of test/sidecar.test.js, against
+//! Port of main:test/folders.test.js and main:test/folders-scale.test.js, plus the folder cases of main:test/sidecar.test.js, against
 //! clonebio-host's folder service. The JS waited for the file watcher; here the test plays the watcher: it tells the service which
-//! paths changed (`notify_changed`) or asks for a full look (`rescan`). A differential test runs electron/folders.js over the same folder.
+//! paths changed (`notify_changed`) or asks for a full look (`rescan`). A differential test runs main:electron/folders.js over the same folder.
 mod common;
 use clonebio_host::folders::*;
 use clonebio_host::fsutil::sha256 as sha;
@@ -321,7 +321,7 @@ fn a_large_folder_lists_in_pages_without_a_cap() {
     assert!(pages >= 4);
 }
 
-// ── test/folders-scale.test.js ──
+// ── main:test/folders-scale.test.js ──
 
 fn scale_body(i: &str, extra: &str) -> String {
     format!("LOCUS       s{i}                 120 bp    DNA     linear   UNK 01-JAN-1980\nDEFINITION  synthetic {i}\nFEATURES             Location/Qualifiers\n     source          1..120\n{extra}ORIGIN\n        1 {}\n//\n", "acgtacgtac ".repeat(12))
@@ -410,7 +410,7 @@ fn w1_02_p6_to_p9_the_index_is_cache_only() {
     assert!(other.stats().scans >= 5000, "another computer's index is not used");
 }
 
-// ── the folder cases of test/sidecar.test.js ──
+// ── the folder cases of main:test/sidecar.test.js ──
 
 #[test]
 fn the_folder_service_works_with_and_without_the_sidecar_and_never_brings_it_back() {
@@ -450,73 +450,5 @@ fn the_sidecar_never_appears_in_a_listing_or_in_the_file_list_events() {
     assert!(changes(&s.events).is_empty(), "the file list heard nothing about the records");
 }
 
-// ── differential: electron/folders.js over the same folder ──
+// ── differential: main:electron/folders.js over the same folder ──
 
-#[test]
-fn differential_against_the_js_module() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
-    let s = setup();
-    let a = "0192f4a8-3c1e-7a52-b8d4-5e0c1f2a9b73";
-    std::fs::create_dir_all(s.root.join("sub/deep")).unwrap();
-    for i in 1..=15 { write(&s.root.join(format!("seq{i}.gb")), &gb(&format!("s{i}"), &"ACGT".repeat(i))); }
-    write(&s.root.join("seq3 (conflicted copy).gb"), &gb("s3", "ACGTACGTACGT"));
-    write(&s.root.join("withid.gb"), &gb_id("withid", "ACGTAC", Some(a)));
-    write(&s.root.join("sub/copy of withid.gb"), &gb_id("withid", "ACGTAC", Some(a)));
-    write(&s.root.join("sub/deep/z.fa"), ">z\nACGTACGT\n");
-    write(&s.root.join("notes.txt"), "x");
-    write(&s.root.join("Upper.GB"), &gb("up", "ACGT"));
-    write(&s.root.join("seq5-DESKTOP-QX7P1.gb"), &gb("s5", "ACGTACGTACGTACGTACGT"));
-    let jsdata = s.t.join("jsdata");
-    std::fs::create_dir_all(&jsdata).unwrap();
-    let script = format!(r#"
-const fs=require('fs'),path=require('path');
-const rootsLib=require(ROOT+'/electron/roots.js'), folders=require(ROOT+'/electron/folders.js');
-const data={data:?}, root={root:?}; let n=0;
-const roots=rootsLib.create({{file:path.join(data,'roots.json'),mintId:()=>'id'+(++n)}}).load(); const r=roots.addFolder(root);
-const svc=folders.create({{roots,userData:()=>data,deviceId:()=>'abcd1234ffff',emit(){{}},saveEvery:0,isNetwork:async()=>false}});
-(async()=>{{
- const out={{}};
- const top=await svc.listDir(r.rootId,'',null); out.top=top.entries.map(e=>[e.name,e.rel,e.kind,e.size,e.conflict||null]); out.total=top.total;
- const sub=await svc.listDir(r.rootId,'sub',null); out.sub=sub.entries.map(e=>e.rel);
- await svc.indexReady(r.rootId);
- out.details=await svc.details(r.rootId,['seq1.gb','withid.gb','sub/copy of withid.gb','sub/deep/z.fa','Upper.GB']);
- out.find=svc.find(r.rootId,'withid').matches; out.conflicts=svc.conflicts(r.rootId); out.dups=svc.duplicates(r.rootId).sort();
- out.ids=svc.entriesWithId({a:?}).map(x=>[x.rel,x.ft]).sort();
- svc.flush(); svc.closeAll();
- const cache=fs.readdirSync(path.join(data,'cache')); out.cache=fs.readFileSync(path.join(data,'cache',cache[0]),'utf8').split('\n').slice(1).filter(Boolean).sort();
- console.log(JSON.stringify(out));
-}})();
-"#, data = jsdata.to_string_lossy(), root = s.root.to_string_lossy(), a = a);
-    let js: Value = serde_json::from_str(node(&script, s.t.p()).unwrap().trim()).unwrap();
-    let top = s.svc.list_dir(&s.root_id, "", None);
-    let top_rows: Vec<Value> = top.entries.iter().map(|e| json!([e["name"], e["rel"], e["kind"], e["size"], e.get("conflict").cloned().unwrap_or(Value::Null)])).collect();
-    assert_eq!(js["top"], json!(top_rows));
-    assert_eq!(js["total"], json!(top.total));
-    assert_eq!(js["sub"], json!(s.svc.list_dir(&s.root_id, "sub", None).entries.iter().map(|e| e["rel"].clone()).collect::<Vec<_>>()));
-    s.svc.index_ready(&s.root_id);
-    let det = s.svc.details(&s.root_id, &["seq1.gb".into(), "withid.gb".into(), "sub/copy of withid.gb".into(), "sub/deep/z.fa".into(), "Upper.GB".into()]);
-    let mut jd: Vec<Value> = js["details"].as_array().unwrap().clone();
-    let mut rd = det;
-    jd.sort_by_key(|v| v["rel"].to_string());
-    rd.sort_by_key(|v| v["rel"].to_string());
-    assert_eq!(Value::Array(jd), Value::Array(rd));
-    assert_eq!(js["find"], json!(s.svc.find(&s.root_id, "withid", None).0));
-    assert_eq!(js["conflicts"], json!(s.svc.conflicts(&s.root_id)));
-    let mut dups = s.svc.duplicates(&s.root_id);
-    dups.sort();
-    assert_eq!(js["dups"], json!(dups));
-    let mut ids: Vec<Value> = s.svc.entries_with_id(a).iter().map(|x| json!([x.rel, x.ft as i64])).collect();
-    ids.sort_by_key(|v| v.to_string());
-    assert_eq!(js["ids"], Value::Array(ids));
-    s.svc.flush();
-    let cache = std::fs::read_dir(s.data.join("cache")).unwrap().flatten().next().unwrap().path();
-    let mut lines: Vec<String> = std::fs::read_to_string(cache).unwrap().lines().skip(1).filter(|l| !l.is_empty()).map(String::from).collect();
-    lines.sort();
-    // the JS wrote the same files with the same stamps (the same folder); compare as values so key order does not matter
-    let to_vals = |v: Vec<String>| -> Vec<Value> { v.iter().map(|l| serde_json::from_str(l).unwrap()).collect() };
-    let jl: Vec<String> = js["cache"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
-    let (mut a_, mut b_) = (to_vals(jl), to_vals(lines));
-    a_.sort_by_key(|v| v["rel"].to_string());
-    b_.sort_by_key(|v| v["rel"].to_string());
-    assert_eq!(a_, b_);
-}

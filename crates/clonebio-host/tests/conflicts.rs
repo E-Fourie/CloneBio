@@ -1,4 +1,4 @@
-//! Port of test/conflicts-host.test.js.
+//! Port of main:test/conflicts-host.test.js.
 mod common;
 use clonebio_host::conflicts::*;
 use clonebio_host::drafts::TrashFn;

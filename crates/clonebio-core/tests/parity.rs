@@ -1,4 +1,4 @@
-//! The Rust core must give exactly what the JavaScript gives. Fixtures come from `node scripts/rust-parity-gen.js`.
+//! The Rust core must give exactly what the JavaScript gives. Fixtures come from `node d415f88:scripts/rust-parity-gen.js`.
 mod common;
 
 use clonebio_core::{digest, dna, enzymes};

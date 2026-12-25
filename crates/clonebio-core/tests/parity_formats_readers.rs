@@ -1,5 +1,5 @@
 //! readers (GTF, BED, VCF, FASTQ), fileheader and abif must give exactly what the JavaScript gives.
-//! Fixtures: `scripts/parity/formats-readers.js` (run by `node scripts/rust-parity-gen.js`).
+//! Fixtures: `d415f88:scripts/parity/formats-readers.js` (run by `node d415f88:scripts/rust-parity-gen.js`).
 //! Every refusal is compared by error code, line number and message.
 mod common;
 

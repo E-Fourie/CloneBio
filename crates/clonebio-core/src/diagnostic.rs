@@ -1,4 +1,4 @@
-//! A "what could go wrong" list for an assembly. Port of `app/js/core/diagnostic.js`.
+//! A "what could go wrong" list for an assembly. Port of `main:app/js/core/diagnostic.js`.
 //!
 //! `assembly_risks` reads a finished design and lists, in plain words, what might go wrong at the bench. The thresholds are in `LIMITS`, are rules of
 //! thumb, and are open to change by the owner (spec 04 section 8).

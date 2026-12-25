@@ -1,4 +1,4 @@
-//! Charge against pH and the isoelectric point as a range over several sets of pK values. Port of `app/js/core/protein-charge.js`.
+//! Charge against pH and the isoelectric point as a range over several sets of pK values. Port of `main:app/js/core/protein-charge.js`.
 //!
 //! Each ionisable group contributes a fraction of a charge by the Henderson-Hasselbalch relation: a group with pK, positive when
 //! protonated (N-end, Lys, Arg, His), is +1 / (1 + 10^(pH - pK)); a group that is negative when deprotonated (C-end, Asp, Glu, Cys,

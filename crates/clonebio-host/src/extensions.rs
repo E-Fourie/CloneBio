@@ -1,5 +1,5 @@
 //! File types CloneBio opens. One list, used by the open dialog, by launches from the operating system, and (checked by a test)
-//! by the installer's file associations. Port of `electron/extensions.js`.
+//! by the installer's file associations. Port of `main:electron/extensions.js`.
 
 pub const PRIMARY: [&str; 18] = ["gb", "gbk", "gbff", "genbank", "gp", "fa", "fas", "fasta", "fna", "faa", "prot", "protein", "embl", "ddbj", "gff3", "gff", "dna", "rna"];
 /// Plain text is opened from the Open dialog but not registered with the system, which would take every .txt file.

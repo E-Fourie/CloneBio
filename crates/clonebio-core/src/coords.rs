@@ -1,4 +1,4 @@
-//! The one place where positions move between conventions. Port of `app/js/core/coords.js`.
+//! The one place where positions move between conventions. Port of `main:app/js/core/coords.js`.
 //!
 //! Inside CloneBio a range is `{ from, to }`, 0-based and half open (`from` included, `to` excluded); `from == to` is a site
 //! between two bases, and on a circular sequence `from > to` runs over the origin. Files and screens count differently

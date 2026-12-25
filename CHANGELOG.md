@@ -1,12 +1,14 @@
 # What changed in CloneBio
 
-Each version lists what is new, what works better and what was fixed, in plain words. Older versions are shorter because their notes were written afterwards from the project's own record; where that record did not say, nothing is claimed. Release notes for a download page are made from this file with `node scripts/release-notes.js 0.6.0`.
+Each version lists what is new, what works better and what was fixed, in plain words. Older versions are shorter because their notes were written afterwards from the project's own record; where that record did not say, nothing is claimed. The release workflow points the draft release at this file; copy the version's section into the release text by hand.
 
 ## Unreleased
 
 ## Version 2.0.0 (2026-12-24)
 
 CloneBio is now a native program written in Rust, with the same look and files as version 1 and many additions (see the README). Highlights of this release:
+
+- The Electron app is replaced. Version 2 is the native program only: the Electron, JavaScript and npm code, its tests and its build tooling are removed from the repository (the version 1 source stays in the git history of the `main` branch). Installed version 1 copies are offered the new release by their own update check: on a Mac the `.dmg` replaces the app, on Windows the new setup program removes the old Electron install and keeps your data folder. Releases are now built by `.github/workflows/release.yml` (a Mac `.dmg` for Intel and Apple silicon, a Windows setup program, portable exe and zip, with `SHA256SUMS.txt`); the name guard now runs as `scripts/scan_names.py`.
 
 
 - Housekeeping on the Rust build: the code analyser (clippy) now reports nothing across the whole workspace, with the few deliberate style exceptions listed with their reasons in `Cargo.toml`; no behaviour or drawing changed. Settings > About now credits the Turner 2004 RNA folding parameters (Vienna RNA Package 2.7.0, under its own licence), the Noto Emoji glyphs in the fallback font, and the published sources of the CRISPR off-target scores (Doench 2016 CFD tables, Hsu 2013). `docs/rust-rewrite/PLAN.md` was rewritten as a status document and `docs/rust-rewrite/TESTING.md` added, listing what tests the native app in place of the Electron end-to-end scenarios. SnapGene `.ftrs` files stay read-only: a document cannot be saved as one without dropping most of it, so it is not offered in Save As.

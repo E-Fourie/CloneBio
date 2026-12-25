@@ -1,4 +1,4 @@
-//! The user guide (Help > User Guide), generated from `app/js/data/help.js`: plain text, `## ` starts a heading, `- ` a bullet.
+//! The user guide (Help > User Guide), generated from `main:app/js/data/help.js`: plain text, `## ` starts a heading, `- ` a bullet.
 pub const TOPICS: &[(&str, &str, &str)] = &[
     (r####"start"####, r####"Getting started"####, r####"CloneBio opens each sequence as an item in the sidebar and shows it as a plasmid map and an editable sequence side by side, with a dock of tools below (cuts, digest, primers, aligned reads, features, protein). Nothing needs to be installed beside it.
 

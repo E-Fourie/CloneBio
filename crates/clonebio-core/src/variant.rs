@@ -1,4 +1,4 @@
-//! What a sequence change does to a coding feature. Port of `app/js/core/variant.js`.
+//! What a sequence change does to a coding feature. Port of `main:app/js/core/variant.js`.
 //!
 //! A change is `{ pos, ref, alt }` with `pos` 0-based on the record, `ref` the bases there now and `alt` the bases that replace them
 //! (either may be empty). The coding sequence is read through `gencode` (joins, strands, codon_start,

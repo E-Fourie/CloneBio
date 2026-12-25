@@ -1,4 +1,4 @@
-//! Looks for a newer CloneBio on GitHub Releases. Port of `electron/updates.js`.
+//! Looks for a newer CloneBio on GitHub Releases. Port of `main:electron/updates.js`.
 //!
 //! Releases are not signed and carry no signed manifest: the feed is GitHub's public release list, and a download is trusted only after it matches
 //! the SHA256SUMS file of the same release (see `macupdate`). Anyone can build and publish their own copy the same way.

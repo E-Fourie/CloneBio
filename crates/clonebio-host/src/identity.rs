@@ -1,6 +1,6 @@
 //! What to do when a file about to be saved carries the same identifier as another file (a copy made in the file manager). Neither
 //! file is changed, renamed or removed by this: the person is asked only when nothing says which one is the original, and a copy that
-//! is saved then gets an identifier of its own (see `clonebio_store::identity` for the rules). Port of `electron/identity-host.js`.
+//! is saved then gets an identifier of its own (see `clonebio_store::identity` for the rules). Port of `main:electron/identity-host.js`.
 
 use crate::folders::IdIndex;
 use crate::fsutil::{basename, real, resolve};

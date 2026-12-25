@@ -1,5 +1,5 @@
 //! The desktop half of the application: the operating system's own windows ([`SystemDialogs`], over `rfd` on the Mac and Windows),
-//! and [`Native`], which holds what `electron/main.js` kept in the main process (the host's file handling, the folder service, the
+//! and [`Native`], which holds what `main:electron/main.js` kept in the main process (the host's file handling, the folder service, the
 //! saved arrangement and settings). The views never touch it; the glue in [`crate::glue`] does.
 use clonebio_host::{
     app::App as HostApp, conflicts::ConflictsHost, crash::CrashHost, dialogs::{BoxKind, Dialogs, MessageBox, OpenDialog, SaveDialog}, drafts::{DraftHost, TrashFn}, folders::FolderService,
@@ -129,7 +129,12 @@ impl Native {
     pub fn system() -> Native {
         // a portable exe with its marker keeps everything beside itself (decided before anything reads the data folder)
         let mut dirs = system_dirs();
-        let env: std::collections::BTreeMap<String, String> = std::env::vars().collect();
+        let mut env: std::collections::BTreeMap<String, String> = std::env::vars().collect();
+        // the Electron portable launcher set this; the native exe is its own launcher: the folder it sits in decides, and only a
+        // `CloneBio.portable` marker there turns portable mode on (`portable::plan`)
+        if cfg!(windows) && !env.contains_key("PORTABLE_EXECUTABLE_DIR") {
+            if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_string_lossy().into_owned())) { env.insert("PORTABLE_EXECUTABLE_DIR".into(), dir); }
+        }
         let state = clonebio_host::portable::apply(&mut dirs, &env);
         let mut p = Platform::system(dirs);
         p.local_offset_min = 0;

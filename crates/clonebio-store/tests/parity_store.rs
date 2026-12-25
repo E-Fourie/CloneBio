@@ -1,5 +1,5 @@
-//! The store modules must give exactly what the JavaScript gives. Fixtures come from `scripts/parity/store.js`
-//! (run by `node scripts/rust-parity-gen.js`, or alone: `TZ=UTC node scripts/parity/store.js`).
+//! The store modules must give exactly what the JavaScript gives. Fixtures come from `d415f88:scripts/parity/store.js`
+//! (run by `node d415f88:scripts/rust-parity-gen.js`, or alone: `TZ=UTC node d415f88:scripts/parity/store.js`).
 //!
 //! JSON compares exactly, except that a whole number written as a float (`2.0`) equals the integer (`2`): JS has one number type.
 //! `serde_json` keeps key order here, but objects compare without it; where text is compared (canonical, stringify) the order counts.

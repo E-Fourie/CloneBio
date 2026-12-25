@@ -1,5 +1,5 @@
 //! Non-visual tests of the tools views: the state and the pure helpers behind Primers, Protein, Transfer, BLAST and the Cloning wizards
-//! (the intent of `test/e2e/primers.js`, `cloning.js` and friends, without a window).
+//! (the intent of `main:test/e2e/primers.js`, `cloning.js` and friends, without a window).
 use clonebio_app::views::tools::{blast, cloning::{self, CloningView, Src}, demo::example_doc, primers::{self, PrimersPane}, protein_tools::parse_mods, transfer, LocalHost, PaneHost};
 use clonebio_core::formats::Doc;
 use serde_json::json;

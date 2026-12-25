@@ -1,4 +1,4 @@
-//! Open reading frames: a start codon followed in frame by a stop codon, on either strand. Port of `app/js/core/orfs.js`.
+//! Open reading frames: a start codon followed in frame by a stop codon, on either strand. Port of `main:app/js/core/orfs.js`.
 //!
 //! With `circular: true`, ORFs that run over the origin are found too (their `from` is then greater than `to`).
 //! Sequences are ASCII, as everywhere in the core.

@@ -1,4 +1,4 @@
-//! Saving over a person's own file without ever losing it. Port of `electron/savefile.js`.
+//! Saving over a person's own file without ever losing it. Port of `main:electron/savefile.js`.
 //!
 //! The rules, in order (this is what the storage specification calls the atomic write):
 //!   1. the real file is found (a link is followed, so a link is never replaced by a plain file);

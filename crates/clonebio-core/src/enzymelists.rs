@@ -1,5 +1,5 @@
 //! The named lists of enzymes the Cut sites view can show: the built-in ones, and lists people make themselves.
-//! Port of `app/js/core/enzymelists.js`, plus the "Common Lab Set" table from `app/js/data/enzyme-sets.js`.
+//! Port of `main:app/js/core/enzymelists.js`, plus the "Common Lab Set" table from `main:app/js/data/enzyme-sets.js`.
 
 use crate::enzymes;
 use crate::gel::split_tokens;
@@ -53,7 +53,7 @@ pub fn options(hidden: &[String], custom: &[CustomList]) -> Vec<(String, String)
     out
 }
 
-/// A named set of enzymes from `app/js/data/enzyme-sets.js` (the "Common Lab Set").
+/// A named set of enzymes from `main:app/js/data/enzyme-sets.js` (the "Common Lab Set").
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct EnzymeSet { pub id: String, pub name: String, pub enzymes: Vec<String> }
 

@@ -1,15 +1,20 @@
 <#
-  Package the native (Rust) CloneBio for Windows x64:
-    dist\CloneBio-<version>-windows-x64.exe     the app, portable (one file; add an empty CloneBio.portable beside it to keep all data beside it)
-    dist\clonebio.exe                           the command line and local AI-agent (MCP) server; keep it beside the app
-    dist\CloneBio-<version>-windows-x64.zip     both, with the licence files
+  Package the native (Rust) CloneBio for Windows x64 into dist\ :
+    CloneBio-<version>-win-x64-setup.exe      per-user NSIS installer (scripts\installer.nsi). This is the file installed Electron 1.x copies
+                                              download and run when they self-update; it removes the old Electron install first.
+    CloneBio-<version>-win-x64-portable.exe   the app exe alone, under the name the updaters tell "portable" by (add an empty
+                                              CloneBio.portable beside it to keep all data beside it; without it, it uses %APPDATA%\CloneBio)
+    CloneBio-<version>-win-x64.zip            app, the command line (bin\clonebio.exe) and the licence files, for people who do not want an installer
+  scripts\release_files.py (run by the release workflow once the Mac file is there too) then writes SHA256SUMS.txt and latest.yml.
 
-  !! UNTESTED. This was written on a Mac that cannot run Windows or build for it: nothing in this script has been run. Read it and
-  !! run it step by step the first time; the places most likely to need a fix are marked "UNTESTED:".
+  !! NEVER RUN. Written on a Mac that cannot run Windows: nothing in this script has been executed, and scripts\installer.nsi has
+  !! never been compiled. The first run on Windows (or the windows-latest job of .github/workflows/release.yml) is the first test.
+  !! docs/rust-rewrite/PACKAGING.md lists what is unverified.
 
-  Needs: Windows 10/11 x64, rustup with the default MSVC toolchain and the "Desktop development with C++" build tools (they bring
-  the Windows SDK, and with it rc.exe, which puts the icon into the exe). Node.js is needed only if build\icon.png / build\doc.ico
-  are missing (npm run icons). No code signing, no installer, nothing is uploaded, no binary is committed (dist\ and build\*.ico are ignored).
+  Needs: Windows 10/11 x64, rustup with the MSVC toolchain and the "Desktop development with C++" build tools (they bring the Windows
+  SDK, and with it rc.exe, which puts the icon into the exe), NSIS 3 (makensis; preinstalled on GitHub's windows-latest runners,
+  else `choco install nsis`). build\icon.ico and build\doc.ico are committed (made on a Mac by scripts\make_ico.py).
+  No code signing, nothing is uploaded, no build output is committed (dist\ is ignored).
 
   Usage (PowerShell, from anywhere):   powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1
 #>
@@ -23,41 +28,7 @@ $Version = $Matches[1]
 $Dist = Join-Path $Root 'dist'
 New-Item -ItemType Directory -Force $Dist | Out-Null
 
-# ---- icons: build\icon.ico (16/32/48/256, PNG inside) from build\icon.png; build\doc.ico comes from scripts\make-icons.js -------------
-function New-Ico([string]$Png, [string]$Out) {
-  Add-Type -AssemblyName System.Drawing
-  $src = [System.Drawing.Image]::FromFile($Png)
-  $entries = @()
-  foreach ($s in 16, 32, 48, 256) {
-    $bmp = New-Object System.Drawing.Bitmap $s, $s
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.InterpolationMode = 'HighQualityBicubic'; $g.SmoothingMode = 'HighQuality'; $g.PixelOffsetMode = 'HighQuality'
-    $g.DrawImage($src, 0, 0, $s, $s); $g.Dispose()
-    $ms = New-Object System.IO.MemoryStream; $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
-    $entries += , @($s, $ms.ToArray())
-  }
-  $src.Dispose()
-  $fs = [System.IO.File]::Create($Out); $w = New-Object System.IO.BinaryWriter $fs
-  $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$entries.Count)
-  $offset = 6 + 16 * $entries.Count
-  foreach ($e in $entries) {
-    $s = $e[0]; $d = $e[1]
-    $w.Write([byte]($s % 256)); $w.Write([byte]($s % 256)); $w.Write([byte]0); $w.Write([byte]0)
-    $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$d.Length); $w.Write([uint32]$offset)
-    $offset += $d.Length
-  }
-  foreach ($e in $entries) { $w.Write($e[1]) }
-  $w.Close(); $fs.Close()
-}
-if (-not (Test-Path build\icon.ico) -or -not (Test-Path build\doc.ico)) {
-  if (-not (Test-Path build\icon.png) -or -not (Test-Path build\doc.ico)) {
-    # UNTESTED: scripts\make-icons.js uses @resvg/resvg-js from node_modules
-    if (-not (Test-Path node_modules\@resvg)) { npm ci --ignore-scripts; if ($LASTEXITCODE) { throw 'npm ci failed' } }
-    node scripts\make-icons.js; if ($LASTEXITCODE) { throw 'make-icons failed' }
-  }
-  if (-not (Test-Path build\icon.ico)) { New-Ico (Join-Path $Root 'build\icon.png') (Join-Path $Root 'build\icon.ico') }
-}
-Write-Host "icons: build\icon.ico, build\doc.ico"
+foreach ($f in 'build\icon.ico', 'build\doc.ico', 'scripts\installer.nsi') { if (-not (Test-Path $f)) { throw "missing $f" } }
 
 # ---- rc.exe (embeds build\icon.ico and the version into the exe; crates\clonebio-app\build.rs runs it) -------------------------
 if (-not $env:CLONEBIO_RC) {
@@ -78,23 +49,47 @@ if ($LASTEXITCODE) { throw 'cargo build failed' }
 $app = 'target\release\clonebio-app.exe'; $cli = 'target\release\clonebio.exe'
 foreach ($f in $app, $cli) { if (-not (Test-Path $f)) { throw "missing $f" } }
 
-# ---- dist -------------------------------------------------------------------------------------------------------------------------
-$exe = Join-Path $Dist "CloneBio-$Version-windows-x64.exe"
-Copy-Item $app $exe -Force
-Copy-Item $cli (Join-Path $Dist 'clonebio.exe') -Force
-$zipDir = Join-Path $Dist "zip-$Version"
-Remove-Item $zipDir -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory $zipDir | Out-Null
-Copy-Item $app (Join-Path $zipDir 'CloneBio.exe'); Copy-Item $cli (Join-Path $zipDir 'clonebio.exe')
-foreach ($f in 'LICENSE', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES-RUST.txt', 'RESPONSIBILITIES.md') { Copy-Item $f $zipDir }
-Copy-Item crates\clonebio-core\data\LICENSE-ViennaRNA.txt $zipDir
-$fl = Join-Path $zipDir 'font-licences'; New-Item -ItemType Directory -Force $fl | Out-Null
-Copy-Item crates\clonebio-app\assets\fonts\LICENSES\* $fl; Copy-Item crates\clonebio-app\assets\fonts\NOTICE.txt $fl
-$zip = Join-Path $Dist "CloneBio-$Version-windows-x64.zip"
-Remove-Item $zip -Force -ErrorAction SilentlyContinue
-Compress-Archive -Path (Join-Path $zipDir '*') -DestinationPath $zip
-Remove-Item $zipDir -Recurse -Force
+# ---- the folder that is installed (and zipped) ---------------------------------------------------------------------------------
+# The app is CloneBio.exe and the command line bin\clonebio.exe: Windows file names are case-insensitive, so the two cannot share a folder.
+python3 -I scripts\gen-rust-notices.py --check
+if ($LASTEXITCODE) { throw 'THIRD-PARTY-NOTICES-RUST.txt is stale' }
+$stage = Join-Path $Dist "stage-$Version"
+Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory $stage, (Join-Path $stage 'bin'), (Join-Path $stage 'font-licences') | Out-Null
+Copy-Item $app (Join-Path $stage 'CloneBio.exe'); Copy-Item $cli (Join-Path $stage 'bin\clonebio.exe')
+foreach ($f in 'LICENSE', 'NOTICE.md', 'THIRD-PARTY-NOTICES-RUST.txt', 'RESPONSIBILITIES.md') { Copy-Item $f $stage }
+Copy-Item crates\clonebio-core\data\LICENSE-ViennaRNA.txt $stage
+Copy-Item crates\clonebio-app\assets\fonts\LICENSES\* (Join-Path $stage 'font-licences'); Copy-Item crates\clonebio-app\assets\fonts\NOTICE.txt (Join-Path $stage 'font-licences')
 
-Write-Host "built:"; Get-Item $exe, (Join-Path $Dist 'clonebio.exe'), $zip | ForEach-Object { "  {0}  {1:N1} MB" -f $_.FullName, ($_.Length / 1MB) }
+# ---- the file types: the same list as the Mac bundle, read from scripts/package-native.sh (SEQ_EXT and TRACE_EXT) -----------------
+$mac = Get-Content scripts\package-native.sh -Raw
+$exts = @()
+foreach ($name in 'SEQ_EXT', 'TRACE_EXT') {
+  if ($mac -notmatch "(?m)^$name=`"([^`"]+)`"") { throw "no $name in scripts\package-native.sh" }
+  $exts += $Matches[1].Trim() -split '\s+'
+}
+$extsNsh = Join-Path $Dist "exts-$Version.nsh"
+$nsh = @('!macro ForEachExt MACRO') + ($exts | ForEach-Object { "  !insertmacro `${MACRO} $_" }) + @('!macroend')
+Set-Content -Path $extsNsh -Value $nsh -Encoding ASCII
+
+# ---- installer ------------------------------------------------------------------------------------------------------------------
+$makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
+if (-not $makensis) { $p = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'; if (Test-Path $p) { $makensis = $p } }
+if (-not $makensis) { throw 'makensis not found: install NSIS 3 (choco install nsis)' }
+$setup = Join-Path $Dist "CloneBio-$Version-win-x64-setup.exe"
+Remove-Item $setup -Force -ErrorAction SilentlyContinue
+& $makensis /V2 "/DVERSION=$Version" "/DOUTFILE=$setup" "/DSTAGE=$stage" "/DICON=$Root\build\icon.ico" "/DSIDEBAR=$Root\build\installer-sidebar.bmp" "/DEXTS_NSH=$extsNsh" scripts\installer.nsi
+if ($LASTEXITCODE -or -not (Test-Path $setup)) { throw 'makensis failed' }
+
+# ---- portable exe and zip ---------------------------------------------------------------------------------------------------------
+$portable = Join-Path $Dist "CloneBio-$Version-win-x64-portable.exe"
+Copy-Item $app $portable -Force
+$zip = Join-Path $Dist "CloneBio-$Version-win-x64.zip"
+Remove-Item $zip -Force -ErrorAction SilentlyContinue
+Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+Remove-Item $stage -Recurse -Force
+Remove-Item $extsNsh -Force
+
+Write-Host "built:"; Get-Item $setup, $portable, $zip | ForEach-Object { "  {0}  {1:N1} MB" -f $_.FullName, ($_.Length / 1MB) }
 Write-Host "Unsigned: Windows SmartScreen will warn on first run (More info, Run anyway)."
-Write-Host "No installer is made: none is defined in this repo for the native app (package.json's NSIS settings are the Electron build's)."
+Write-Host "Next (the release workflow does this): python3 scripts\release_files.py dist   writes SHA256SUMS.txt and latest.yml"

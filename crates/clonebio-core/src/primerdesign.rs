@@ -1,4 +1,4 @@
-//! Primer pair design on a template with limits the person sets. Port of `app/js/core/primerdesign.js`.
+//! Primer pair design on a template with limits the person sets. Port of `main:app/js/core/primerdesign.js`.
 //!
 //! The limits: a target the product must contain, a product size range, primer length, Tm and GC limits, a G or C
 //! clamp, and masks (regions no primer may touch) and variants (known differences between individuals that a primer

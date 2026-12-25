@@ -1,7 +1,7 @@
 //! Recombinase-type cloning planners: Cre-lox and FLP-FRT (the products are written out), Gateway-style att
 //! recombination (a plan of which sites react and what each product holds, never the att site sequences that
-//! recombination forms) and topoisomerase-type ends (TA, blunt, directional). Port of `app/js/core/recombinase.js`,
-//! with the recognition sequences of `app/js/data/recombinase-data.js` as `data/recombinase.json`.
+//! recombination forms) and topoisomerase-type ends (TA, blunt, directional). Port of `main:app/js/core/recombinase.js`,
+//! with the recognition sequences of `main:app/js/data/recombinase-data.js` as `data/recombinase.json`.
 //!
 //! (The Gateway reactions themselves, with att site detection and the BP and LR products, are in `gateway.rs`; this module keeps
 //! the plan-only planner that the JavaScript parity tests pin.)

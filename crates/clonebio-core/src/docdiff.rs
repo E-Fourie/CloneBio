@@ -1,4 +1,4 @@
-//! A feature-aware comparison of two versions of a sequence document. Port of `app/js/core/docdiff.js`.
+//! A feature-aware comparison of two versions of a sequence document. Port of `main:app/js/core/docdiff.js`.
 //!
 //! [`diff`] gives `{ same, document, sequence, features, primers, counts, lines }`. Features have no stable identity
 //! across versions (an identifier is only a counter inside one document), so they are paired by what they are: type and

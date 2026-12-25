@@ -1,5 +1,5 @@
 //! Parity tests for the `align` group: align, phylo, contig, variant, tracks, trace_qc, fastqreport, repstats, logo, compare.
-//! The fixtures are written by `scripts/parity/align.js` (run `node scripts/rust-parity-gen.js`) from the JavaScript the Rust replaces.
+//! The fixtures are written by `d415f88:scripts/parity/align.js` (run `node d415f88:scripts/rust-parity-gen.js`) from the JavaScript the Rust replaces.
 //! Each case holds the JS result (`out`) or the JS error message (`err`); the Rust must give the same value, or the same message.
 mod common;
 

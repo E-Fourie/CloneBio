@@ -1,4 +1,4 @@
-//! Files with many records, and windows onto long sequences. Port of `app/js/core/records.js`.
+//! Files with many records, and windows onto long sequences. Port of `main:app/js/core/records.js`.
 //!
 //!   - [`scan`] lists the records of a GenBank (LOCUS), EMBL (ID) or FASTA (>) file by their record-start lines, in one pass
 //!     and without parsing features. `start` and `end` are offsets into the text counted in UTF-16 units (as JS counts them).

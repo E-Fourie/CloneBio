@@ -1,4 +1,4 @@
-//! Picture scale, scale bars, z-projection and regions of interest. Port of `app/js/core/imagecal.js`.
+//! Picture scale, scale bars, z-projection and regions of interest. Port of `main:app/js/core/imagecal.js`.
 //! Pure functions on bytes and numbers.
 //!
 //! What is read, from the published format descriptions: PNG `pHYs` (pixels per unit in X and Y, unit 1 = metre);

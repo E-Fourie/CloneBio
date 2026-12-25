@@ -1,6 +1,6 @@
 //! Golden Gate overhang fidelity: how well a set of four-base overhangs keeps each part joining only its true neighbour,
-//! and the design of a good set. Port of `app/js/core/fidelity.js`, with the measured ligation counts of
-//! `app/js/data/ligation-data.js` as `data/ligation.json`.
+//! and the design of a good set. Port of `main:app/js/core/fidelity.js`, with the measured ligation counts of
+//! `main:app/js/data/ligation-data.js` as `data/ligation.json`.
 //!
 //! Formula (Potapov et al. 2018, ACS Synth Biol 7:2665, doi:10.1021/acssynbio.8b00333): the fidelity of one overhang is
 //! the share of its ligation events that pair with its true partner, correct / (correct + all incorrect), where

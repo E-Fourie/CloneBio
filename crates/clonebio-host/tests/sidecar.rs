@@ -1,5 +1,5 @@
-//! Port of the host cases of test/sidecar.test.js (the canonical-record and hostile-JSON cases belong to clonebio-store) and the named
-//! versions cases of test/versions.test.js (R-36, R-37), plus a differential test against the JS module.
+//! Port of the host cases of main:test/sidecar.test.js (the canonical-record and hostile-JSON cases belong to clonebio-store) and the named
+//! versions cases of main:test/versions.test.js (R-36, R-37), plus a differential test against the JS module.
 mod common;
 use clonebio_host::fsutil::sha256 as sha;
 use clonebio_host::portable::PathMap;
@@ -295,7 +295,7 @@ fn the_records_have_their_own_watcher() {
     assert!(!s.host.watch(&loc.root_path, None));
 }
 
-// R-36 / R-37 of test/versions.test.js: named versions live in the sidecar, by hash.
+// R-36 / R-37 of main:test/versions.test.js: named versions live in the sidecar, by hash.
 #[test]
 fn named_versions_are_stored_once_by_hash_verified_and_listed_with_the_sequence() {
     let s = setup("darwin");
@@ -355,69 +355,3 @@ fn remove_attachment_keeps_shared_bytes_until_the_last_record_goes() {
     assert!(SidecarHost::is_viewable("x.PNG") && !SidecarHost::is_viewable("x.ab1") && !SidecarHost::is_viewable("noext"));
 }
 
-#[test]
-fn differential_against_the_js_module() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
-    let script = r#"
-const fs=require('fs'),path=require('path');
-const rootsLib=require(ROOT+'/electron/roots.js'), side=require(ROOT+'/electron/sidecar-host.js');
-const base=process.cwd(), root=path.join(base,'lab'); fs.mkdirSync(root); fs.mkdirSync(path.join(base,'data'));
-let n=0,t=1700000000000;
-const mintId=()=>{n++;return '0192f4a8-'+String(1000+n).padStart(4,'0')+'-7a52-b8d4-5e0c1f2a9b'+String(n).padStart(2,'0');};
-const roots=rootsLib.create({file:path.join(base,'data','roots.json'),mintId:()=>'r1'}).load(); roots.addFolder(root);
-const host=side.create({roots,now:()=>t,mintId,platform:'darwin'});
-const A='0192f4a8-3c1e-7a52-b8d4-5e0c1f2a9b73',B='0192f4a9-1111-7a52-b8d4-5e0c1f2a9b74';
-fs.writeFileSync(path.join(root,'a.gb'),'LOCUS a\nACGT\n');
-(async()=>{
-const loc=host.ensure(host.locate(path.join(root,'a.gb')));
-const gel=path.join(base,'gel.tif'); fs.writeFileSync(gel,'II* gel '+'x'.repeat(3000));
-const o={id:A};
-const out={};
-out.a1=await host.addAttachment(loc.dir,o,gel,'Gel'); t+=1000;
-out.n1=host.addNote(loc.dir,o,'','First line\nsecond'); t+=1000;
-out.v1=host.addVersion(loc.dir,o,{name:' Named ',text:'LOCUS v\n',note:'why',length:8,features:2}); t+=1000;
-out.h=host.saveHistory(loc.dir,o,{ops:[{id:1,label:'x',kind:'edit',at:1,patch:{seq:null,set:{}}}],at:1,seqSha256:'a'.repeat(64)}); t+=1000;
-out.anchor=host.touchAnchor(loc.dir,{id:A},{lastRelPath:'a.gb',lastSha256:'b'.repeat(64),label:'a'}); t+=1000;
-out.copied=host.copyRecords(loc.dir,A,B);
-out.items=host.forOwner(loc.dir,{id:A}).items.length;
-const rep=host.report(loc,ow=>ow.id===A);
-out.rep={lines:rep.lines,counts:rep.counts};
-console.log(JSON.stringify(out));
-})();
-"#;
-    let t_js = Tmp::new("side-js");
-    let js: Value = serde_json::from_str(node(script, t_js.p()).unwrap().trim()).unwrap();
-    // the same steps in Rust
-    let s = setup("darwin");
-    std::fs::write(s.root.join("a.gb"), "LOCUS a\nACGT\n").unwrap();
-    let loc = s.host.ensure(s.host.locate(&s.root.join("a.gb")).unwrap(), None).unwrap();
-    let gel = s.t.join("gel.tif");
-    std::fs::write(&gel, format!("II* gel {}", "x".repeat(3000))).unwrap();
-    let o = json!({ "id": A });
-    let a1 = s.host.add_attachment(&loc.dir, &o, &gel, "Gel").unwrap();
-    s.tick();
-    let n1 = s.host.add_note(&loc.dir, &o, "", "First line\nsecond").unwrap();
-    s.tick();
-    let v1 = s.host.add_version(&loc.dir, &o, &NamedVersion { name: " Named ".into(), text: "LOCUS v\n".into(), note: Some("why".into()), length: 8.0, features: 2.0 }).unwrap();
-    s.tick();
-    let h = s.host.save_history(&loc.dir, &o, &HistoryIn { ops: vec![json!({ "id": 1, "label": "x", "kind": "edit", "at": 1, "patch": { "seq": null, "set": {} } })], at: 1.0, seq_sha256: Some("a".repeat(64)) }).unwrap();
-    s.tick();
-    let anchor = s.host.touch_anchor(&loc.dir, &who(Some(A), None), &json!({ "lastRelPath": "a.gb", "lastSha256": "b".repeat(64), "label": "a" })).unwrap().unwrap();
-    s.tick();
-    let copied = s.host.copy_records(&loc.dir, A, B).unwrap();
-    let live = |ow: &Value| ow["id"] == A;
-    let (rep, _) = s.host.report(&loc, Some(&live));
-    assert_eq!(js["copied"].as_u64().unwrap() as usize, copied);
-    assert_eq!(js["items"].as_u64().unwrap() as usize, s.host.for_owner(&loc.dir, &who(Some(A), None)).0.len());
-    assert_eq!(js["rep"]["lines"], json!(rep.lines));
-    assert_eq!(js["rep"]["counts"], Value::Object(rep.counts));
-    // the JS and the Rust mint the same identifiers in the same order, and the clock steps are the same, so the records match whole
-    for (k, r) in [("a1", &a1), ("n1", &n1), ("v1", &v1), ("h", &h), ("anchor", &anchor)] {
-        assert_eq!(&js[k], r, "{k}");
-    }
-    // the stored files are byte for byte the same
-    let jd = t_js.p().join("lab/.clonebio");
-    let (a, b) = (tree(&loc.dir), tree(&jd));
-    let keep = |m: std::collections::BTreeMap<String, String>| m.into_iter().filter(|(k, _)| k != "sidecar.json").collect::<std::collections::BTreeMap<_, _>>();
-    assert_eq!(keep(a), keep(b));
-}

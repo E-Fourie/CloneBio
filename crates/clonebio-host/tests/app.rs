@@ -1,4 +1,4 @@
-//! The file handling of electron/main.js. main.js cannot be loaded without Electron, so there is no differential run here: the
+//! The file handling of main:electron/main.js. main.js cannot be loaded without Electron, so there is no differential run here: the
 //! pieces it calls (savefile, drafts, idpatch, diskstamp) are differential-tested in their own files, and these tests pin the flow
 //! (what is asked, in what order, what ends up on disk) from reading main.js.
 mod common;

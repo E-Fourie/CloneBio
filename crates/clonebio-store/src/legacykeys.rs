@@ -1,5 +1,5 @@
 //! What the old versions kept in the browser's own storage, read by each key's own codec and turned into the new device state
-//! and settings. Port of `app/js/store/legacy-keys.js`. Pure: the raw keys are given in (`{ 'clonebio.x': '<raw text>' }`).
+//! and settings. Port of `main:app/js/store/legacy-keys.js`. Pure: the raw keys are given in (`{ 'clonebio.x': '<raw text>' }`).
 
 use crate::devicestate as ds;
 use crate::js::{is_integer, is_line_term, number_of, num_value, to_s, truthy_opt};

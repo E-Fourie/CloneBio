@@ -1,7 +1,7 @@
 //! The portable Windows exe: an empty file called `CloneBio.portable` beside the exe opts in to keeping everything CloneBio remembers
 //! on the same drive, in a folder next to it (`CloneBioData`, or the folder named on the first line of the marker). Without the marker
 //! the portable exe behaves like the installed one. The exe never writes next to itself unless the marker is there. Port of
-//! `electron/portable.js`.
+//! `main:electron/portable.js`.
 //!
 //!   [`plan`]           -> not portable, or `{ exe_dir, dir, session_dir }`
 //!   [`prepare`]        -> the data folder is made and tried with a small write

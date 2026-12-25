@@ -1,4 +1,4 @@
-//! The Primers pane (`app/js/views/primers-pane.js`): the primers on a sequence, a check-and-add form, PCR simulation, primer design for a
+//! The Primers pane (`main:app/js/views/primers-pane.js`): the primers on a sequence, a check-and-add form, PCR simulation, primer design for a
 //! region, and mutagenesis primers. The pop-up "New primer" / "Edit primer" / primer view is an in-window dialog.
 use super::{kit::{self, Cell, Tone}, Pane, PaneHost};
 use crate::{theme::{self, mix, pal}, widgets::{self, Btn, Dialog}};

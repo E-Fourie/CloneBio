@@ -1,4 +1,4 @@
-//! The look of CloneBio: a translation of `app/css/theme.css` and the control rules in `app/css/app.css`.
+//! The look of CloneBio: a translation of `main:app/css/theme.css` and the control rules in `main:app/css/app.css`.
 //!
 //! * Colours: [`Palette`] has one field per CSS variable (`--bg` is `Palette::bg`, `--accent-strong` is `accent_strong`, ...).
 //!   Get the live one with [`pal`]`(ui.ctx())`; it follows light/dark. `color-mix(in srgb, X p%, Y)` is [`mix`].
@@ -17,7 +17,7 @@ use std::{collections::BTreeMap, sync::{Arc, OnceLock}};
 /// Sizes and numbers from the stylesheets, in CSS px = egui points.
 pub mod px {
     pub const SIDEBAR_W: f32 = 268.0;
-    /// `TITLEBAR_H` in electron/main.js and `.topbar`/`.sb-top` height.
+    /// `TITLEBAR_H` in main:electron/main.js and `.topbar`/`.sb-top` height.
     pub const TITLEBAR_H: f32 = 46.0;
     /// Room for the macOS traffic lights (`.sb-top { padding-left: 84px }` on darwin).
     pub const TRAFFIC_LIGHTS_W: f32 = 84.0;

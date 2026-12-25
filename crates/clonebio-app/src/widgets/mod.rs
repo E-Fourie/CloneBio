@@ -1,4 +1,4 @@
-//! Reusable controls that reproduce the CSS look (`app/css/app.css`, `views.css`). Use these, not egui's own `ui.button()`, so every
+//! Reusable controls that reproduce the CSS look (`main:app/css/app.css`, `views.css`). Use these, not egui's own `ui.button()`, so every
 //! screen has the same buttons, chips, tabs and inputs.
 //!
 //! | CSS | here |

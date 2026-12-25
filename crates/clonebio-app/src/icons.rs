@@ -1,4 +1,4 @@
-//! The icons of `app/js/icons.js`, drawn as vectors with egui's painter (no SVG library, no image files).
+//! The icons of `main:app/js/icons.js`, drawn as vectors with egui's painter (no SVG library, no image files).
 //!
 //! Every icon is a 24x24 line drawing with stroke width 1.8, round caps and round joins, taking the colour of the text around it,
 //! exactly as in the JavaScript. The path strings below are copied from `icons.js`; [`paint`] parses them (M m L l H h V v C c S s A a Z z)

@@ -1,5 +1,5 @@
 //! Gel image analysis for the Gel Image Editor: lane and band finding on a grey image (`&[u16]`, 0..65535), plus
-//! size standards. Port of `app/js/core/gel-image.js`. Pure functions, no drawing.
+//! size standards. Port of `main:app/js/core/gel-image.js`. Pure functions, no drawing.
 //!
 //! Float32 and float64: the JS keeps most pictures and profiles in `Float32Array`s and does the sums in doubles.
 //! Here the same arrays are `Vec<f32>`; every store into one rounds to f32 exactly where the JS's store does

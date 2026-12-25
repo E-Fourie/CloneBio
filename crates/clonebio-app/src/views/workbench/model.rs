@@ -1,5 +1,5 @@
 //! What the workbench knows about one document, with no drawing: the selection, the enzyme lists and what is shown, the scan of every enzyme,
-//! the digest set-up, find, and the history. Port of the state and logic in `app/js/views/workbench.js`. The tests in `tests/workbench.rs`
+//! the digest set-up, find, and the history. Port of the state and logic in `main:app/js/views/workbench.js`. The tests in `tests/workbench.rs`
 //! drive this directly.
 use clonebio_core::{
     digest::{self, DigestOpts, DigestResult},

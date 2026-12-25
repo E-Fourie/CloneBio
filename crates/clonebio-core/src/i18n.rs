@@ -1,5 +1,5 @@
 //! Localisation framework: a message catalogue loader and a pseudo-locale for testing. Nothing here translates the interface.
-//! Port of `app/js/core/i18n.js`.
+//! Port of `main:app/js/core/i18n.js`.
 //!
 //! - `Catalogue::new(catalogues, fallback)`: `t("key", params)` gives the message with `{placeholders}` filled; `key_one` / `key_other` (and the other plural
 //!   categories) are chosen by the plural rules of the locale for `params.n`; a key missing everywhere comes back as the key in square brackets and is listed

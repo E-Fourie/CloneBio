@@ -1,5 +1,5 @@
 //! What this computer remembers between runs: the benches, the open tabs, the pins, the window and the settings.
-//! Port of `app/js/store/devicestate.js`. Pure: no files, no clock, no randomness; new identifiers come from `mint_id`.
+//! Port of `main:app/js/store/devicestate.js`. Pure: no files, no clock, no randomness; new identifiers come from `mint_id`.
 //! States are plain JSON objects, because a file from a newer version keeps the fields this one does not know.
 
 use crate::js::{is_integer, truthy_opt};

@@ -1,4 +1,4 @@
-//! What changed in a folder, and which "removed" and "added" files are really one renamed file. Port of `app/js/store/folderdiff.js`.
+//! What changed in a folder, and which "removed" and "added" files are really one renamed file. Port of `main:app/js/store/folderdiff.js`.
 //! Entries are the plain objects the host lists (`name`, `size`, `mtimeMs`, `kind`, and for renames `id` and `fp`).
 
 use crate::js::{is_finite, truthy_opt};

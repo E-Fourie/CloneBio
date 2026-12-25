@@ -1,6 +1,6 @@
 //! Counting statistics for the Cell Counter: an exact interval on a count, the chamber rules, cells per mL with
 //! every input required, and a flag when the counts of several squares scatter more than counting alone explains.
-//! Port of `app/js/core/cellstats.js`.
+//! Port of `main:app/js/core/cellstats.js`.
 //!
 //! The interval is the one of Garwood (1936): the lower limit is the mean for which a count of k or more has
 //! probability alpha/2, the upper limit the mean for which a count of k or fewer has probability alpha/2. It is

@@ -1,5 +1,5 @@
 //! The one-time rescue of what the old versions kept only in the browser's own storage (localStorage), before anything else happens.
-//! Port of `electron/legacy-import.js` (and, in [`cleanup`], `electron/legacy-cleanup.js`).
+//! Port of `main:electron/legacy-import.js` (and, in [`cleanup`], `main:electron/legacy-cleanup.js`).
 //!
 //! The page reads its old keys and hands them over in one snapshot; this writes everything. Every unsaved or path-less document
 //! becomes a GenBank file in `Documents/CloneBio/Recovered/<bench name>/`, verified by reading it back. The person's own files are
@@ -215,7 +215,7 @@ pub fn run(o: &LegacyOpts) -> Result<Outcome> {
 
 /// The cleanup step of the move from browser storage: after the one-time rescue is done, the person may delete the old copy. Only
 /// the folder `legacy/` inside the app-data folder is ever removed here, and only when the journal says the rescue finished; the
-/// recovered files in Documents and every file of the person's own are never touched. Port of `electron/legacy-cleanup.js`.
+/// recovered files in Documents and every file of the person's own are never touched. Port of `main:electron/legacy-cleanup.js`.
 pub mod cleanup {
     use super::read_json;
     use serde_json::Value;

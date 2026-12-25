@@ -1,5 +1,5 @@
 //! Finds known features (promoters, origins, resistance genes, ...) in a sequence by matching a library of feature
-//! sequences. Port of `app/js/core/featuredetect.js`.
+//! sequences. Port of `main:app/js/core/featuredetect.js`.
 //!
 //!   - [`detect`]: a library entry is `{ name, type, seq, source? }`, its sequence written in the feature's own direction. A
 //!     match is the whole entry found on either strand with a few substitutions (no insertions or deletions), at or above
@@ -11,7 +11,7 @@
 //!   - [`learn`]: library entries made from the annotations of sequences you already have. [`merge`]: two libraries as one.
 //!
 //! The built-in tables ([`feature_library`], [`protein_features`], [`protein_tags`]) are the JSON files in `data/`, made from
-//! `app/js/data` by `scripts/parity/docmodel.js`. Sequences are ASCII, as everywhere in the core.
+//! `app/js/data` by `d415f88:scripts/parity/docmodel.js`. Sequences are ASCII, as everywhere in the core.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -75,19 +75,19 @@ fn table<T: serde::de::DeserializeOwned>(cell: &'static OnceLock<Vec<T>>, text: 
     cell.get_or_init(|| serde_json::from_str(text).expect("the built-in table is valid JSON"))
 }
 
-/// The built-in library of common plasmid features (`app/js/data/feature-library.js`).
+/// The built-in library of common plasmid features (`main:app/js/data/feature-library.js`).
 pub fn feature_library() -> &'static [LibraryEntry] {
     static C: OnceLock<Vec<LibraryEntry>> = OnceLock::new();
     table(&C, include_str!("../data/feature-library.json"))
 }
 
-/// The built-in reference proteins (`app/js/data/protein-features.js`).
+/// The built-in reference proteins (`main:app/js/data/protein-features.js`).
 pub fn protein_features() -> &'static [ProteinEntry] {
     static C: OnceLock<Vec<ProteinEntry>> = OnceLock::new();
     table(&C, include_str!("../data/protein-features.json"))
 }
 
-/// The built-in peptide tags and protease sites (`app/js/data/protein-tags.js`).
+/// The built-in peptide tags and protease sites (`main:app/js/data/protein-tags.js`).
 pub fn protein_tags() -> &'static [TagEntry] {
     static C: OnceLock<Vec<TagEntry>> = OnceLock::new();
     table(&C, include_str!("../data/protein-tags.json"))

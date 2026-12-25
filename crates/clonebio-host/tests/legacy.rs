@@ -1,4 +1,4 @@
-//! Port of test/legacy-import.test.js and test/legacy-cleanup.test.js (and test/helpers/legacy-fixtures.js).
+//! Port of main:test/legacy-import.test.js and main:test/legacy-cleanup.test.js (and main:test/helpers/legacy-fixtures.js).
 mod common;
 use clonebio_core::formats::{self, make_doc, DocParts, Feature};
 use clonebio_host::fsutil::sha256 as sha;
@@ -333,42 +333,3 @@ fn a_file_in_recovered_that_the_person_edited_is_never_overwritten() {
     assert!(dir.join("a (2).gb").exists());
 }
 
-#[test]
-fn differential_against_the_js_module() {
-    if !have_node() { eprintln!("node is not installed: skipped"); return }
-    let items = vec![item("p1", doc("p1", &seq(), false, vec![feature("g", 0, 30)]), json!({ "space": "s1" })), item("p1", doc("p1", "GGGGAAAA", true, vec![]), json!({ "space": "s1" })), json!({ "k": "gel", "name": "Gel", "space": "s1" })];
-    let k = keys(&[("clonebio.session", session(items, json!({ "active": 1 }))), ("clonebio.spaces", json!([{ "id": "s1", "name": "Bench", "hue": 40 }]).to_string()), ("clonebio.theme", "light".into()), ("clonebio.setting.dam", "true".into())]);
-    let tj = Tmp::new("legacy-js");
-    std::fs::create_dir_all(tj.join("userData")).unwrap();
-    std::fs::create_dir_all(tj.join("Documents")).unwrap();
-    std::fs::write(tj.join("keys.json"), Value::Object(k.clone()).to_string()).unwrap();
-    let script = r#"
-const fs=require('fs'),path=require('path');
-const li=require(ROOT+'/electron/legacy-import.js'), rootsLib=require(ROOT+'/electron/roots.js'), ids={create:require(ROOT+'/test/helpers/idgen.js')};
-const base=process.cwd(), userData=path.join(base,'userData'), documents=path.join(base,'Documents'); let clock=Date.parse('2026-11-12T01:00:00Z');
-const gen=ids.create(); const roots=rootsLib.create({file:path.join(userData,'roots.json'),mintId:()=>gen.next()}).load();
-const r=li.run({snapshot:JSON.parse(fs.readFileSync(path.join(base,'keys.json'),'utf8')),userData,documents,appVersion:'0.2.0',now:()=>clock,mintId:()=>gen.next(),roots,platform:'darwin',themeFile:path.join(userData,'theme.json')});
-const rd=d=>fs.existsSync(d)?fs.readdirSync(d,{recursive:true}).sort().filter(n=>fs.statSync(path.join(d,n)).isFile()):[];
-console.log(JSON.stringify({state:r.state,rec:rd(path.join(documents,'CloneBio','Recovered')),device:JSON.parse(fs.readFileSync(path.join(userData,'device-state.json'),'utf8')),settings:JSON.parse(fs.readFileSync(path.join(userData,'settings.json'),'utf8')),theme:JSON.parse(fs.readFileSync(path.join(userData,'theme.json'),'utf8')),journal:JSON.parse(fs.readFileSync(path.join(userData,'migrations.json'),'utf8')).legacySession.counts}));
-"#.to_string();
-    let js: Value = serde_json::from_str(node(&script, tj.p()).unwrap().trim()).unwrap();
-    let p = profile();
-    let r = p.run(&k);
-    assert_eq!(r.state, js["state"]);
-    let mut rec: Vec<String> = p.recovered_files().iter().map(|f| f.strip_prefix(p.documents.join("CloneBio/Recovered")).unwrap().to_string_lossy().into_owned()).collect();
-    rec.sort();
-    assert_eq!(js["rec"], json!(rec));
-    assert_eq!(js["settings"], read_json(&p.user_data.join("settings.json")));
-    assert_eq!(js["theme"], read_json(&p.user_data.join("theme.json")));
-    assert_eq!(js["journal"], read_json(&p.user_data.join("migrations.json"))["legacySession"]["counts"]);
-    // the device state matches apart from the identifiers, the folder path and the file paths (which name another temporary folder)
-    let norm = |v: &Value| -> Value {
-        let mut s = serde_json::to_string(v).unwrap();
-        for (a, b) in [(p.documents.to_string_lossy().into_owned(), "DOCS"), (tj.join("Documents").to_string_lossy().into_owned(), "DOCS")] { s = s.replace(&a, b); }
-        let mut v: Value = serde_json::from_str(&s).unwrap();
-        fn scrub(v: &mut Value) { match v { Value::Object(m) => { for (k, x) in m.iter_mut() { if k == "id" || k == "rootId" || k == "deviceId" || k == "space" || k == "activeSpace" { *x = json!("ID") } else { scrub(x) } } } Value::Array(a) => for x in a { scrub(x) }, _ => {} } }
-        scrub(&mut v);
-        v
-    };
-    assert_eq!(norm(&js["device"]), norm(&read_json(&p.user_data.join("device-state.json"))));
-}

@@ -1,4 +1,4 @@
-//! Shared by the parity tests: fixtures are stored gzip-compressed (`name.json.gz`, written by `node scripts/rust-parity-gen.js`).
+//! Shared by the parity tests: fixtures are stored gzip-compressed (`name.json.gz`, written by `node d415f88:scripts/rust-parity-gen.js`).
 #![allow(dead_code)]
 use std::io::Read;
 

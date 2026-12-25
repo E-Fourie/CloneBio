@@ -1,4 +1,4 @@
-//! The hidden `.clonebio` folder beside a person's files, on the host side. Port of `electron/sidecar-host.js` (the pure rules are in
+//! The hidden `.clonebio` folder beside a person's files, on the host side. Port of `main:electron/sidecar-host.js` (the pure rules are in
 //! `clonebio_store::sidecar`).
 //!
 //! ```text

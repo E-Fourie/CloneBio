@@ -1,4 +1,4 @@
-//! The clonebio command line: a port of bin/clonebio.js. Every run prints exactly one JSON document on standard output:
+//! The clonebio command line: a port of main:bin/clonebio.js. Every run prints exactly one JSON document on standard output:
 //!   { "ok": true,  "command": "...", "result": { ... }, "warnings": [ { "code", "message" } ] }
 //!   { "ok": false, "command": "...", "error": { "code", "message" }, "warnings": [] }
 //! Exit codes: 0 done, 1 the input could not be used, 2 the command line itself is wrong.
@@ -21,7 +21,7 @@ struct CliError { code: &'static str, message: String, exit: i32 }
 fn fail(code: &'static str, message: impl Into<String>) -> CliError { CliError { code, message: message.into(), exit: 1 } }
 fn usage(code: &'static str, message: impl Into<String>) -> CliError { CliError { code, message: message.into(), exit: 2 } }
 
-// plasmid-check and mcp are not listed here: the help text is held identical to bin/clonebio.js (cli_golden); see docs/AGENT.md
+// plasmid-check and mcp are not listed here: the help text is held identical to main:bin/clonebio.js (cli_golden); see docs/AGENT.md
 const HELP: [&str; 12] = [
     "clonebio <command> [arguments]",
     "  info <file>                            name, topology, length, GC, feature counts, header summary (every record)",

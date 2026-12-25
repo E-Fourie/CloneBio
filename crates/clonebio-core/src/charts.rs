@@ -1,5 +1,5 @@
 //! Charts for papers: a dot plot that draws every individual point with the mean and an interval, and a curve plot that draws every point with a
-//! fitted curve. Both are scenes (see `scene`), so SVG and PDF come from the same drawing and every label is real text. Port of `app/js/core/charts.js`.
+//! fitted curve. Both are scenes (see `scene`), so SVG and PDF come from the same drawing and every label is real text. Port of `main:app/js/core/charts.js`.
 //!
 //! There is no bar-of-the-mean chart here on purpose: a bar hides how many points there are and how they spread. Every value given is drawn as a
 //! circle. Points that would overlap are spread sideways in a fixed pattern (no random numbers), so the same data always give the same figure.

@@ -1,5 +1,5 @@
-//! The Alignment tab: line up sequences and see where they match and differ. Port of `app/js/views/alignment-tab.js`,
-//! `app/css/align-extra.css` and the `.al-*` rules of `views.css`.
+//! The Alignment tab: line up sequences and see where they match and differ. Port of `main:app/js/views/alignment-tab.js`,
+//! `main:app/css/align-extra.css` and the `.al-*` rules of `views.css`.
 //!
 //! * reads   align each sequence to a reference (end gaps are free, reads are turned round if they fit the other way)
 //! * global  align whole sequences end to end

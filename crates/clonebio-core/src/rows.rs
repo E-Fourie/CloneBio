@@ -1,5 +1,5 @@
 //! The rows view as numbers: a sequence cut into lines of a number of bases the person chooses, with a lane for every
-//! annotation and for the amino acids under every coding annotation. Port of `app/js/core/rows.js`.
+//! annotation and for the amino acids under every coding annotation. Port of `main:app/js/core/rows.js`.
 //!
 //! Nothing here draws or touches the page, so the same model feeds the scrolling view, the print pages and the SVG and PDF
 //! files, and is tested without a window.
