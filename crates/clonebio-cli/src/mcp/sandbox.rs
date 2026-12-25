@@ -19,6 +19,16 @@ fn canon(p: &Path) -> std::io::Result<PathBuf> {
     Ok(if cfg!(windows) { PathBuf::from(strip_verbatim(&r.to_string_lossy())) } else { r })
 }
 
+/// [`canon`] for a path that may not exist: the deepest folder that does exist is resolved and the missing tail put back on, so a path that
+/// is not there can still be judged inside or outside a root (a short Windows name, a symlinked temp folder) without being opened.
+fn canon_lenient(p: &Path) -> PathBuf {
+    if let Ok(r) = canon(p) { return r }
+    match (p.parent(), p.file_name()) {
+        (Some(par), Some(name)) if !par.as_os_str().is_empty() => canon_lenient(par).join(name),
+        _ => p.to_path_buf(),
+    }
+}
+
 pub struct Sandbox { roots: Vec<PathBuf>, pub allow_write: bool, pub max_file_bytes: u64 }
 
 impl Sandbox {
@@ -41,14 +51,18 @@ impl Sandbox {
             return Err(err("PATH_REFUSED", "Paths with \"..\" are refused. Give a path inside the allowed folder."));
         }
         if self.roots.is_empty() { return Err(err("NO_ROOT", "No folder is allowed: start the server with --root <folder>.")) }
-        Ok(if path.is_absolute() { path.to_path_buf() } else { self.roots[0].join(path) })
+        // a rooted path with no drive letter ("/etc/passwd" on Windows) is not relative to the folder either: it names a place on the current drive
+        Ok(if path.is_absolute() || path.has_root() { path.to_path_buf() } else { self.roots[0].join(path) })
     }
     fn inside(&self, p: &Path) -> bool { self.roots.iter().any(|r| p.starts_with(r)) }
 
     /// A file to read: it must exist, be a regular file inside a root and not be larger than the size limit.
     pub fn read_path(&self, p: &str) -> Result<PathBuf, ToolErr> {
         let full = self.clean(p)?;
-        let real = canon(&full).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { err("NOT_FOUND", format!("No such file: {p}")) } else { err("READ_FAILED", format!("Could not open {p}: {e}")) })?;
+        let real = canon(&full).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound {
+            // a missing file outside the folders is refused, not reported missing: whether it exists is none of the caller's business
+            if !self.inside(&canon_lenient(&full)) { return err("PATH_REFUSED", format!("{p} is outside the allowed folder(s).")) }
+            err("NOT_FOUND", format!("No such file: {p}")) } else { err("READ_FAILED", format!("Could not open {p}: {e}")) })?;
         if !self.inside(&real) { return Err(err("PATH_REFUSED", format!("{p} is outside the allowed folder(s)."))) }
         let m = std::fs::metadata(&real).map_err(|e| err("READ_FAILED", e.to_string()))?;
         if !m.is_file() { return Err(err("NOT_FILE", format!("{p} is not a file."))) }
@@ -68,7 +82,7 @@ impl Sandbox {
         let full = self.clean(p)?;
         let name = full.file_name().ok_or_else(|| err("PATH_REFUSED", "The output path has no file name."))?.to_owned();
         let parent = full.parent().ok_or_else(|| err("PATH_REFUSED", "The output path has no folder."))?;
-        let parent = canon(parent).map_err(|_| err("NOT_FOUND", "The output folder does not exist."))?;
+        let parent = canon(parent).map_err(|_| if self.inside(&canon_lenient(parent)) { err("NOT_FOUND", "The output folder does not exist.") } else { err("PATH_REFUSED", format!("{p} is outside the allowed folder(s).")) })?;
         if !self.inside(&parent) { return Err(err("PATH_REFUSED", format!("{p} is outside the allowed folder(s)."))) }
         let target = parent.join(name);
         use std::io::Write;

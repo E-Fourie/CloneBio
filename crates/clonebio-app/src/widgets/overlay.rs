@@ -249,30 +249,6 @@ impl<'a> Dialog<'a> {
     }
 }
 
-#[cfg(test)]
-mod native_tests {
-    use super::*;
-    #[test]
-    fn centres_on_the_main_window_and_stays_below_the_top() {
-        let main = Rect::from_min_size(pos2(100.0, 100.0), vec2(1000.0, 800.0));
-        assert_eq!(centred(Some(main), vec2(400.0, 300.0)), pos2(400.0, 350.0));
-        assert_eq!(centred(Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(100.0, 100.0))), vec2(400.0, 300.0)).y, 30.0);
-    }
-    #[test]
-    fn registry_tracks_open_dialogs_across_frames() {
-        let v = ViewportId::from_hash_of("t-reg");
-        begin_frame(); begin_frame();
-        register(v);
-        assert!(open_dialogs().contains(&v));
-        begin_frame(); assert!(open_dialogs().contains(&v), "still blocked for the frame after");
-        begin_frame(); assert!(!open_dialogs().contains(&v));
-    }
-    #[test]
-    fn long_titles_stay_in_the_window() {
-        assert_eq!(bar_title("Settings"), ("Settings", false));
-        assert_eq!(bar_title("Marker sizes from the top band down (comma separated):"), ("CloneBio", true));
-    }
-}
 
 /// The close (x) button every dialog carries in its title bar. Esc and a click outside also close, through the modal.
 fn close_x(ui: &mut Ui, rect: Rect) -> bool {
@@ -428,3 +404,28 @@ pub fn bordered(ui: &Ui, rect: egui::Rect, radius: u8, fill: Color32, border: Co
 pub fn dialog_fill(p: &Palette) -> Color32 { if p.dark { p.panel } else { p.bg } }
 /// The Settings navigation column: a hair off the page so the two read as two areas (light), or the app background (dark).
 pub fn nav_fill(p: &Palette) -> Color32 { if p.dark { p.bg } else { Color32::from_rgb(0xf6, 0xf6, 0xf4) } }
+
+#[cfg(test)]
+mod native_tests {
+    use super::*;
+    #[test]
+    fn centres_on_the_main_window_and_stays_below_the_top() {
+        let main = Rect::from_min_size(pos2(100.0, 100.0), vec2(1000.0, 800.0));
+        assert_eq!(centred(Some(main), vec2(400.0, 300.0)), pos2(400.0, 350.0));
+        assert_eq!(centred(Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(100.0, 100.0))), vec2(400.0, 300.0)).y, 30.0);
+    }
+    #[test]
+    fn registry_tracks_open_dialogs_across_frames() {
+        let v = ViewportId::from_hash_of("t-reg");
+        begin_frame(); begin_frame();
+        register(v);
+        assert!(open_dialogs().contains(&v));
+        begin_frame(); assert!(open_dialogs().contains(&v), "still blocked for the frame after");
+        begin_frame(); assert!(!open_dialogs().contains(&v));
+    }
+    #[test]
+    fn long_titles_stay_in_the_window() {
+        assert_eq!(bar_title("Settings"), ("Settings", false));
+        assert_eq!(bar_title("Marker sizes from the top band down (comma separated):"), ("CloneBio", true));
+    }
+}

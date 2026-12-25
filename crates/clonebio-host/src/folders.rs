@@ -363,7 +363,7 @@ impl FolderService {
         if let Some(sid) = seq_id.filter(|s| !s.is_empty()) {
             let live = |s: &Self| -> Vec<IdEntry> { s.entries_with_id(sid).into_iter().filter(|x| exists(&x.abs)).collect() };   // an index from the last run may name files that are gone
             let mut hit = pick(live(self));
-            if hit.is_none() && !path.is_some_and(&exists) {
+            if hit.is_none() && !path.is_some_and(exists) {
                 // not in what is indexed yet and the file is not where it was: look through the folders
                 for r in self.roots.folders() { self.open(&r.root_id); self.index_ready(&r.root_id); }
                 hit = pick(live(self));

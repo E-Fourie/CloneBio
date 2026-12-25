@@ -122,7 +122,7 @@ pub fn assign(atoms: &[Atom]) -> Vec<char> {
 }
 
 /// Three-state reading of a DSSP code: 'H' helix (H G I), 'E' sheet (E B), 'C' coil (everything else).
-pub fn three_state(c: char) -> char { match c { 'H' | 'G' | 'I' => 'H', 'E' | 'B' => 'E', _ => 'C' } }
+pub fn three_state(c: char) -> char { match c { 'G'..='I' => 'H', 'E' | 'B' => 'E', _ => 'C' } }
 
 /// Secondary structure as the file states it (HELIX and SHEET records), per residue: 'H', 'E' or 'C'. Parallel to `residues(atoms)`.
 pub fn from_records(s: &Structure, atoms: &[Atom]) -> Vec<char> {

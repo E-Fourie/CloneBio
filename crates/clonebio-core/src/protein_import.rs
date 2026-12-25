@@ -46,8 +46,8 @@ fn is_genbank(b: &[u8]) -> bool {
 fn is_uniprot(b: &[u8]) -> bool {
     let an = |c: &u8| c.is_ascii_uppercase() || c.is_ascii_digit();
     if b.len() < 6 || !b[1].is_ascii_digit() { return false }
-    if matches!(b[0], b'O' | b'P' | b'Q') && b[2..5].iter().all(an) && b[5].is_ascii_digit() && version_ok(&b[6..]) { return true }
-    if b[0].is_ascii_uppercase() && !matches!(b[0], b'O' | b'P' | b'Q') {
+    if matches!(b[0], b'O'..=b'Q') && b[2..5].iter().all(an) && b[5].is_ascii_digit() && version_ok(&b[6..]) { return true }
+    if b[0].is_ascii_uppercase() && !matches!(b[0], b'O'..=b'Q') {
         let group = |g: &[u8]| g.len() == 4 && g[0].is_ascii_uppercase() && g[1..3].iter().all(an) && g[3].is_ascii_digit();
         if b.len() >= 10 && group(&b[2..6]) && group(&b[6..10]) && version_ok(&b[10..]) { return true }
         if group(&b[2..6]) && version_ok(&b[6..]) { return true }

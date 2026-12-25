@@ -181,7 +181,7 @@ fn every_real_old_shape_is_rescued_verified_and_nothing_of_the_persons_is_touche
         let text = std::fs::read_to_string(&f).unwrap();
         assert!(text.contains("/clonebio_id=\""), "{text}");
     }
-    assert!(files.iter().any(|f| f.to_string_lossy().contains("Recovered/Cloning_2026")), "bench names are made safe and become sub-folders");
+    assert!(files.iter().any(|f| f.to_string_lossy().replace('\\', "/").contains("Recovered/Cloning_2026")), "bench names are made safe and become sub-folders");
     let ed = report["recovered"].as_array().unwrap().iter().find(|x| x["reason"] == "unsaved-edits").unwrap();
     let ed_text = std::fs::read_to_string(ed["file"].as_str().unwrap()).unwrap().split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(ed_text.contains("Recovered from the previous version of CloneBio on 2026-11-12 (from "), "the history says where the file was");
@@ -207,7 +207,7 @@ fn every_real_old_shape_is_rescued_verified_and_nothing_of_the_persons_is_touche
     assert!(tab_kinds.contains(&"gel:Simulate Gel".to_string()) && tab_kinds.contains(&"cellcount:Cell Counter".to_string()));
     assert_eq!(tabs.len(), 9);
     assert_eq!(tabs[ds["activeTab"].as_u64().unwrap() as usize]["path"], json!(edit_file), "the active tab carries across");
-    let recovered_of = |n: &str| tabs.iter().find(|t| t["path"].as_str().is_some_and(|x| x.starts_with(&rec_prefix) && x.ends_with(&format!("/{n}.gb")))).unwrap()["path"].as_str().unwrap().to_string();
+    let recovered_of = |n: &str| tabs.iter().find(|t| t["path"].as_str().is_some_and(|x| x.starts_with(&rec_prefix) && (x.ends_with(&format!("/{n}.gb")) || x.ends_with(&format!("\\{n}.gb"))))).unwrap()["path"].as_str().unwrap().to_string();
     let mut pins: Vec<String> = ds["pins"].as_array().unwrap().iter().map(|x| x["path"].as_str().unwrap().to_string()).collect();
     pins.sort();
     let mut want = vec![same_file.to_string_lossy().into_owned(), recovered_of("differs"), recovered_of("Untitled")];
@@ -256,7 +256,7 @@ fn the_earliest_release_and_a_damaged_session_are_read_without_losing_the_rest()
     let r1 = p.run(&keys(&[("clonebio.session", session(vec![item("first", d, json!({}))], json!({}))), ("clonebio.clean", "1".into())]));
     assert_eq!(r1.state, "done");
     assert_eq!(p.recovered_files().len(), 1);
-    assert!(p.recovered_files()[0].to_string_lossy().ends_with("Recovered/Bench/first.gb"), "with no benches key the default bench name is used");
+    assert!(p.recovered_files()[0].to_string_lossy().replace('\\', "/").ends_with("Recovered/Bench/first.gb"), "with no benches key the default bench name is used");
     let ds = read_json(&p.user_data.join("device-state.json"));
     assert_eq!(ds["spaces"].as_array().unwrap().iter().map(|z| z["name"].clone()).collect::<Vec<_>>(), vec![json!("Bench"), json!("Recovered")]);
     let q = profile();

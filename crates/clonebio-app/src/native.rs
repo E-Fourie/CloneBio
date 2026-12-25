@@ -2,7 +2,7 @@
 //! and [`Native`], which holds what `main:electron/main.js` kept in the main process (the host's file handling, the folder service, the
 //! saved arrangement and settings). The views never touch it; the glue in [`crate::glue`] does.
 use clonebio_host::{
-    app::App as HostApp, conflicts::ConflictsHost, crash::CrashHost, dialogs::{BoxKind, Dialogs, MessageBox, OpenDialog, SaveDialog}, drafts::{DraftHost, TrashFn}, folders::FolderService,
+    app::App as HostApp, conflicts::ConflictsHost, crash::CrashHost, dialogs::{Dialogs, MessageBox, OpenDialog, SaveDialog}, drafts::{DraftHost, TrashFn}, folders::FolderService,
     portable::PathMap, roots::Roots, sidecar::SidecarHost, statefiles::StateFiles, versions::VersionsHost, Dirs, Platform,
 };
 use clonebio_store::statestore::StateStore;
@@ -25,6 +25,7 @@ impl Dialogs for SystemDialogs {
     #[cfg(any(target_os = "macos", windows))]
     fn message_box(&self, b: &MessageBox) -> usize {
         use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
+        use clonebio_host::dialogs::BoxKind;
         let level = match b.kind { BoxKind::Info => MessageLevel::Info, BoxKind::Question => MessageLevel::Info, BoxKind::Warning => MessageLevel::Warning };
         let n = b.buttons.len();
         let buttons = match n {

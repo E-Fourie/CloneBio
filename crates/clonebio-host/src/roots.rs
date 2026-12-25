@@ -140,14 +140,14 @@ impl Roots {
     }
     /// May the page read or write this file? (a granted file, or a file inside a granted folder, judged on real paths)
     pub fn allows(&self, p: &Path) -> bool {
-        let full = real(&fsutil::resolve(p));
+        let full = fsutil::real_or_parent(&fsutil::resolve(p));
         let s = self.0.state.lock().unwrap();
-        if s.files.iter().any(|f| real(f) == full) { return true }
+        if s.files.iter().any(|f| fsutil::real_or_parent(f) == full) { return true }
         s.folders.iter().any(|f| fsutil::inside_of(&real(&f.path), &full))
     }
     /// The folder that holds this file, if any.
     pub fn root_of(&self, p: &Path) -> Option<Folder> {
-        let full = real(&fsutil::resolve(p));
+        let full = fsutil::real_or_parent(&fsutil::resolve(p));
         self.0.state.lock().unwrap().folders.iter().find(|f| fsutil::inside_of(&real(&f.path), &full)).cloned()
     }
     /// The granted files, oldest first.

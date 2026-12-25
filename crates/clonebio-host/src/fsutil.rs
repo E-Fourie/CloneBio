@@ -33,6 +33,16 @@ pub fn real(p: &Path) -> PathBuf {
     }
 }
 
+/// [`real`] for a path that may have just been deleted: the folders above it are still resolved (a short Windows name such as `RUNNER~1`,
+/// a symlinked temp folder), so a vanished file is still found under the same key it was recorded with while it existed.
+pub fn real_or_parent(p: &Path) -> PathBuf {
+    if std::fs::symlink_metadata(p).is_ok() { return real(p) }
+    match (p.parent(), p.file_name()) {
+        (Some(par), Some(name)) if !par.as_os_str().is_empty() => real_or_parent(par).join(name),
+        _ => p.to_path_buf(),
+    }
+}
+
 /// Like [`real`] but an error when the path cannot be resolved (`fs.realpath` in the JS where it is awaited).
 pub fn real_strict(p: &Path) -> std::io::Result<PathBuf> {
     let r = std::fs::canonicalize(p)?;

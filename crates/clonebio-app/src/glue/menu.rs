@@ -223,12 +223,15 @@ pub fn keys(ctx: &Context, app: &mut AppCtx) {
 
 /// Set by the screenshot harness so the bar can be looked at on a Mac.
 pub static FORCE_BAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Set by tests that check pixel positions measured on a Mac, where there is no in-window bar: with it set the bar is never drawn, so
+/// those positions mean the same on Windows and Linux (where the 28px strip would push everything below it down).
+pub static NO_BAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Height of the strip.
 pub const BAR_H: f32 = 28.0;
 const ROW_H: f32 = 26.0;
 
 /// Whether the in-window bar is drawn at all.
-pub fn bar_wanted() -> bool { FORCE_BAR.load(std::sync::atomic::Ordering::Relaxed) || (!cfg!(target_os = "macos") && !native_menu()) }
+pub fn bar_wanted() -> bool { !NO_BAR.load(std::sync::atomic::Ordering::Relaxed) && (FORCE_BAR.load(std::sync::atomic::Ordering::Relaxed) || (!cfg!(target_os = "macos") && !native_menu())) }
 
 #[derive(Clone, Default)]
 struct St { open: Option<usize>, sel: Option<usize>, sub: bool, sub_sel: Option<usize>, alt_down: bool, alt_used: bool }

@@ -1,9 +1,9 @@
 name: Check
 
 # Every push and pull request: the Rust workspace's tests and lints on macOS, Windows and Linux, plus the name guard and the licence notices.
-# HONEST STATUS: written on a Mac and never run on GitHub. The macOS commands are the ones used locally. The Windows job and the Linux job
-# have never run anywhere: Windows because no Windows machine was available, Linux because the native app has not been built there
-# (it is not a shipped target; the Linux job is allowed to fail so it cannot block a pull request, and exists to show what breaks).
+# STATUS: the first run (all four jobs red) found the faults fixed in the commit that follows it: the notices check needed the crates fetched,
+# the runner's newer clippy had four lints, and the pixel-exact window tests assumed the Mac layout (no in-window menu bar) and "/" paths.
+# The Linux job is allowed to fail so it cannot block a pull request (Linux is not a shipped target); it exists to show what breaks.
 
 on:
   push:
@@ -31,6 +31,7 @@ jobs:
       # ci/name-hashes.json + ci/name-allow.json: no tracked file or file name may carry the name of another software product (owner policy)
       - run: python3 scripts/scan_names.py
       # THIRD-PARTY-NOTICES-RUST.txt must match Cargo.lock
+      # fetches the crates itself (`cargo fetch --locked`): a fresh runner has an empty registry
       - run: python3 scripts/gen-rust-notices.py --check
 
   test:
@@ -52,4 +53,6 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libgl1-mesa-dev libegl1-mesa-dev
       - run: cargo test --workspace --locked --no-fail-fast
+      # runs even when a test failed, so one run shows both kinds of problem
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        if: ${{ !cancelled() }}

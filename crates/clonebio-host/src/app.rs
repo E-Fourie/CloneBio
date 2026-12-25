@@ -356,7 +356,7 @@ impl App {
         let mut out = vec![];
         for p in paths.iter().take(200) {
             if !self.granted(p) { continue }
-            let r = real(p);
+            let r = fsutil::real_or_parent(p);
             let have = match self.disk.lock().unwrap().get(&r).cloned() { Some(h) => h, None => continue };
             let mut now: Option<Stamp> = fs::metadata(&r).ok().filter(|m| m.is_file()).map(|m| Stamp { size: m.len() as f64, mtime_ms: fsutil::mtime_ms(&m), sha256: None });
             if let Some(n) = now.clone() {

@@ -14,7 +14,9 @@ use std::sync::{Arc, Mutex};
 
 type Events = Arc<Mutex<Vec<(String, Value)>>>;
 
-struct S { t: Tmp, data: PathBuf, root: PathBuf, roots: Roots, root_id: String, p: Platform, clock: ManualClock, svc: FolderService, events: Events }
+struct S {
+    #[allow(dead_code)] // owns the temp folder (removed on drop); only the unix-only symlink test reads it
+    t: Tmp, data: PathBuf, root: PathBuf, roots: Roots, root_id: String, p: Platform, clock: ManualClock, svc: FolderService, events: Events }
 
 fn mk_svc(roots: &Roots, p: &Platform, device: &str, events: &Events) -> FolderService {
     let e = events.clone();

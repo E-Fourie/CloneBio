@@ -21,7 +21,7 @@ fn view_and_dialog_text_uses_only_glyphs_the_fonts_have() {
     let mut bad = vec![];
     for f in files {
         // other agents own the map drawing and the folder pane; they have their own checks
-        let s = f.to_string_lossy().to_string();
+        let s = f.to_string_lossy().replace('\\', "/");
         if s.contains("views/seqview") || s.contains("folderpane") { continue }
         for (i, l) in std::fs::read_to_string(&f).unwrap().lines().enumerate() {
             if l.trim_start().starts_with("//") { continue }

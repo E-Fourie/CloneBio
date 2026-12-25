@@ -7,6 +7,7 @@ use eframe::egui::containers::Popup;
 struct Win { ctx: egui::Context, app: AppCtx, shell: Shell, t: f64 }
 impl Win {
     fn new() -> Win {
+        clonebio_app::glue::menu::NO_BAR.store(true, std::sync::atomic::Ordering::Relaxed); // these positions are the Mac layout: no in-window menu bar
         let mut app = demo::workspace();
         clonebio_app::views::register_all(&mut app);
         app.open_tool(ViewKind::Gel);

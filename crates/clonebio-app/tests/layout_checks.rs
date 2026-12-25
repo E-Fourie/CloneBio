@@ -13,6 +13,7 @@ pub struct Rig { pub ctx: Context, pub shell: Shell, pub app: AppCtx, pub size: 
 
 impl Rig {
     pub fn new(mut app: AppCtx, dark: bool, w: f32, h: f32) -> Rig {
+        clonebio_app::glue::menu::NO_BAR.store(true, std::sync::atomic::Ordering::Relaxed); // these positions are the Mac layout: no in-window menu bar
         let ctx = Context::default();
         theme::install_fonts(&ctx);
         theme::apply(&ctx, dark);

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generate THIRD-PARTY-NOTICES-RUST.txt: every Rust crate linked into the native app or the CLI (normal dependencies
 only, all target platforms), with its version, licence expression, source, and the full text of each LICENSE / COPYING /
-NOTICE / AUTHORS-style file shipped in the crate. Reads `cargo metadata` and the local ~/.cargo/registry; nothing is
-fetched. Run from anywhere:  python3 scripts/gen-rust-notices.py   (add --check to fail if the committed file is stale)."""
+NOTICE / AUTHORS-style file shipped in the crate. Reads `cargo metadata` and the crate sources in ~/.cargo/registry,
+which `cargo fetch --locked` fills first (a fresh machine, such as a CI runner, has none; where there is no network it falls
+back to whatever is already there). Run from anywhere:  python3 scripts/gen-rust-notices.py   (add --check to fail if the committed file is stale)."""
 import json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,8 +24,10 @@ SUPP = {  # crate -> files in licences/rust-upstream (see README.txt there)
 }
 
 def main():
+    # every package of Cargo.lock, for every target platform, so the licence files of the Windows-only and Mac-only crates are there too
+    fetched = subprocess.run(["cargo", "fetch", "--locked"], cwd=ROOT).returncode == 0
     meta = json.loads(subprocess.check_output(
-        ["cargo", "metadata", "--format-version", "1", "--locked", "--offline"], cwd=ROOT))
+        ["cargo", "metadata", "--format-version", "1", "--locked"] + ([] if fetched else ["--offline"]), cwd=ROOT))
     pk = {p["id"]: p for p in meta["packages"]}
     nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
     roots = [p["id"] for p in meta["packages"] if p["name"] in SHIPPED]

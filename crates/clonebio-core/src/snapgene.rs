@@ -501,7 +501,7 @@ pub fn write(doc: &Doc, kind: Kind, opts: &mut WriteOpts) -> Result<Vec<u8>, Str
     let seq_changed = file["sfp"].as_str() != Some(format!("{:016x}", fnv(doc.seq.as_bytes())).as_str());
     let raw_of = |e: &Value| -> Option<Vec<u8>> { b64d(e["raw"].as_str()?) };
     // the original XML of the packets that are rebuilt
-    let orig_xml = |t: u64| -> Option<String> { list.iter().find(|e| e["t"].as_u64() == Some(t)).and_then(&raw_of).map(|b| formats::decode_utf8(&b)) };
+    let orig_xml = |t: u64| -> Option<String> { list.iter().find(|e| e["t"].as_u64() == Some(t)).and_then(raw_of).map(|b| formats::decode_utf8(&b)) };
     let (mut out, mut did_seq, mut did_feat, mut did_prim, mut did_note) = (vec![], false, false, false, false);
     // the original feature, primer and notes packets, joined as the reader joins several features packets
     let (o_feat, o_prim, o_note) = (orig_xml(0x0a), orig_xml(0x05), orig_xml(0x06));

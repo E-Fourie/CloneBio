@@ -33,8 +33,8 @@ pub fn check_uniprot(s: &str) -> Result<String, String> {
     let al = |c: char| c.is_ascii_uppercase();
     let an = |c: char| c.is_ascii_uppercase() || c.is_ascii_digit();
     let d = |c: char| c.is_ascii_digit();
-    let ok6 = b.len() == 6 && ((matches!(b[0], 'O' | 'P' | 'Q') && d(b[1]) && an(b[2]) && an(b[3]) && an(b[4]) && d(b[5]))
-        || (al(b[0]) && !matches!(b[0], 'O' | 'P' | 'Q') && d(b[1]) && al(b[2]) && an(b[3]) && an(b[4]) && d(b[5])));
+    let ok6 = b.len() == 6 && ((matches!(b[0], 'O'..='Q') && d(b[1]) && an(b[2]) && an(b[3]) && an(b[4]) && d(b[5]))
+        || (al(b[0]) && !matches!(b[0], 'O'..='Q') && d(b[1]) && al(b[2]) && an(b[3]) && an(b[4]) && d(b[5])));
     let ok10 = b.len() == 10 && al(b[0]) && d(b[1]) && al(b[2]) && an(b[3]) && an(b[4]) && d(b[5]) && al(b[6]) && an(b[7]) && an(b[8]) && d(b[9]);
     if ok6 || ok10 { Ok(t) } else { Err("A UniProt accession looks like P69905 or Q8N158.".into()) }
 }
