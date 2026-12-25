@@ -30,8 +30,9 @@ PAM lists (src/crispr.rs, NUCLEASES), re-checked 2026-12-24 against the papers' 
     SpCas9-NG recognises NG, Nishimasu 2018 (abstract). SpG NGN, SpRY NRN and to a lesser extent NYN, Walton 2020 (abstract). SaCas9-KKH NNNRRT, Kleinstiver 2015 Nat Biotechnol
     33:1293 (abstract). CjCas9 5'-NNNNRYAC-3' with a 22-nt target (GX22 guide), Kim 2017 Nat Commun 8:14500, PMC5473640 (full text).
   CORRECTED: CjCas9 PAM was entered as NNNVRYAC; the paper's text says NNNNRYAC, so the entry is now NNNNRYAC.
-  NOT VERIFIED (full text not reachable on 2026-12-24; entered from memory and flagged unverified): SpCas9-VQR NGAN, -VRER NGCG, -EQR NGAG (Kleinstiver 2015 Nature 523:481, doi:10.1038/nature14592; its abstract
-    names none of the three PAMs); St1Cas9 spacer length 20. St1 NNAGAAW is quoted as a known constraint in Esvelt 2013 (PMC3844869, citing earlier work), so the PAM itself was seen but the primary study (Horvath 2008 / Deveau 2008) was not.
+  VERIFIED 2026-12-25 against the full text (PMC4540238): SpCas9-VQR NGAN (strongly depleted NGAN and NGCG in the site-depletion assay; NGAG most efficient in human cells),
+    SpCas9-VRER NGCG ("highly specific for NGCG PAMs"), SpCas9-EQR NGAG ("more specific for an NGAG PAM"), Kleinstiver 2015 Nature 523:481, doi:10.1038/nature14592. The 20-nt guide and the cut 3 bp from the PAM are SpCas9's and are not restated for the variants.
+  STILL NOT VERIFIED: St1Cas9. Esvelt 2013 (PMC3844869) states the PAM NNAGAAW and cites Horvath 2008 and Deveau 2008 for it; it does not give the spacer length or cut position, and Mueller 2016 (PMC4786917) was reachable as an abstract only. St1Cas9 spacer length 20 and cut 3 bp from the PAM remain flagged "[unverified PAM]".
   Müller 2016 (cited earlier for St1) was not read and is no longer cited.
   Cas12a spacer length 23 and the 18-from-PAM cut position are from Zetsche 2015 as above.
 
