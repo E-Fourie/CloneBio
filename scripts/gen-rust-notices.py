@@ -58,7 +58,8 @@ def main():
                    f"Authors: {', '.join(p.get('authors') or []) or '(not listed in Cargo.toml)'}\n" + "-" * 100)
         files = sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f)) and FILE_RE.match(f))
         # some crates keep licence texts in a licences/ dir
-        for sub in ("licenses", "licences", "LICENSES", "LICENSE"):
+        # matched on the real directory names, once each: a case-insensitive disk (macOS) must give the same list as a case-sensitive one
+        for sub in sorted(n for n in os.listdir(d) if n.lower() in ("licenses", "licences", "license")):
             sp = os.path.join(d, sub)
             if os.path.isdir(sp):
                 files += [os.path.join(sub, f) for f in sorted(os.listdir(sp)) if os.path.isfile(os.path.join(sp, f))]
