@@ -33,12 +33,27 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - uses: actions/checkout@v4
+        if: ${{ inputs.tag == '' }}
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ inputs.tag == '' }}
+      - uses: Swatinem/rust-cache@v2
+        if: ${{ inputs.tag == '' }}
+      # a push (no tag given) tests the installer built from this very commit; a manual run with a tag tests that release
+      - name: Build the installer from this commit
+        if: ${{ inputs.tag == '' }}
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) { choco install nsis -y --no-progress }
+          powershell -ExecutionPolicy Bypass -File scripts\package-windows.ps1
+          New-Item -ItemType Directory -Force dl | Out-Null
+          Copy-Item dist\CloneBio-*-win-x64-setup.exe dl\
       - name: Download the setup files
         run: |
           New-Item -ItemType Directory -Force dl | Out-Null
           $tag = "${{ inputs.tag || 'v2.0.0' }}"
-          gh release download $tag -R "${{ github.repository }}" -p "CloneBio-*-win-x64-setup.exe" -D dl
-          if (-not (Get-ChildItem dl\*setup.exe -ErrorAction SilentlyContinue)) {
+          if ("${{ inputs.tag }}" -eq "") { $tag = $null }
+          if ($tag) { gh release download $tag -R "${{ github.repository }}" -p "CloneBio-*-win-x64-setup.exe" -D dl }
+          if ($tag -and -not (Get-ChildItem dl\*setup.exe -ErrorAction SilentlyContinue)) {
             # a draft release is invisible to this token: take the same file from the Release run that built it
             "no published release $tag; using the build artifact of its Release run"
             $run = gh run list -R "${{ github.repository }}" --workflow Release --branch $tag --status success --limit 1 --json databaseId -q '.[0].databaseId'
