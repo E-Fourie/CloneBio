@@ -123,9 +123,8 @@ fn match_id_line(line: &str) -> Option<(String, String)> {
 
 /// The first `(?:RecName|AltName|SubName):\s*Full=([^;{]+)` in a line, trimmed.
 fn find_full_name(line: &str) -> Option<String> {
-    for key in ["RecName", "AltName", "SubName"] { let _ = key; }
-    let b = line.as_bytes();
-    for s in 0..b.len() {
+    // every character position (a byte position inside a multi-byte character cannot be sliced at)
+    for (s, _) in line.char_indices() {
         let t = &line[s..];
         if !(t.starts_with("RecName") || t.starts_with("AltName") || t.starts_with("SubName")) { continue }
         let Some(after) = t[7..].strip_prefix(':') else { continue };
@@ -320,4 +319,15 @@ pub fn parse_record(text: &str, ctx: &RecordCtx) -> Result<ParsedRecord, String>
     let unnamed = match doc.get("name") { None | Some(Value::Null) => true, Some(Value::String(n)) => n.is_empty() || n == "Untitled", Some(v) => !truthy(v) };
     if !accession.is_empty() && unnamed { doc["name"] = Value::String(accession.clone()) }
     Ok(ParsedRecord { doc, source, warnings })
+}
+
+#[cfg(test)]
+mod multibyte_tests {
+    use super::*;
+    /// A line with multi-byte characters in front of the name used to panic (a slice inside a character).
+    #[test]
+    fn full_name_after_multibyte_text() {
+        assert_eq!(find_full_name("DE  \u{fffd}\u{fffd}x RecName: Full=Insulin;").as_deref(), Some("Insulin"));
+        assert_eq!(find_full_name("\u{fffd}RecName").as_deref(), None);
+    }
 }

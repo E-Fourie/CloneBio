@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/clonebio-core", "crates/clonebio-store", "crates/clonebio-app", "crates/clonebio-cli", "crates/clonebio-net", "crates/clonebio-host"]
 
 [workspace.package]
-version = "2.0.0"
+version = "2.0.1"
 edition = "2021"
 license = "Apache-2.0"
 authors = ["Elliott Fourie"]

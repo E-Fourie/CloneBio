@@ -1,15 +1,16 @@
 //! The windows of the application glue: Settings, the user guide, the shortcuts list, About, the update bar
 //! and the folder pane of the sidebar. Ports of `settings-dialog.js`, `help-dialog.js`, `folder-pane.js` and the
 //! update bar of `app.js`.
-use super::{Cmd, Modal};
+use super::Modal;
 use crate::{
     help_data::TOPICS, state::AppCtx,
     theme::{self, pal, Palette},
-    widgets::{self, checkbox, dialog_buttons, radio, Btn, Dialog, TextInput},
+    widgets::{self, dialog_buttons, Btn, Dialog, TextInput},
 };
 use clonebio_core::thermo;
+use clonebio_host::dialogs::{BoxKind, MessageBox};
 use clonebio_net::updates::{self, Check};
-use eframe::egui::{self, pos2, vec2, Color32, Context, RichText, Sense, Stroke, Ui};
+use eframe::egui::{self, vec2, Color32, Context, RichText, Sense, Ui};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -17,7 +18,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// `[id, name, one line about the page]` of the Settings window.
 pub const PAGES: [(&str, &str, &str); 9] = [
-    ("general", "General", "How CloneBio looks and behaves, and what version you have."),
+    ("general", "General", "How CloneBio looks, which version you have, and how it updates."),
     ("enzymes", "Enzymes", "Which enzymes are shown, and how methylation affects them."),
     ("gels", "Simulate Gel", "What a new simulated gel starts with."),
     ("gelimages", "Gel images", "What the Gel Image Editor starts with."),
@@ -61,12 +62,30 @@ pub fn check_updates(app: &mut AppCtx, manual: bool) {
 
 /// The bar under the title bar: "CloneBio x is available." with its buttons (nothing when there is nothing to say).
 pub fn update_bar(ui: &mut Ui, app: &mut AppCtx, p: &'static Palette) {
-    if let Some(r) = app.glue.update.shared.lock().unwrap().take() {
+    let arrived = app.glue.update.shared.lock().unwrap().take();
+    if let Some(r) = arrived {
         app.glue.update.waiting = false;
+        // A check the person asked for answers in a system dialog: the bar below the title bar sits in the main window, which is
+        // behind the Settings window when the check was started from there.
+        let ask = |app: &AppCtx, kind: BoxKind, msg: &str, buttons: &[&str]| -> usize {
+            app.glue.native.clone().map(|n| n.dialogs.message_box(&MessageBox::ask(kind, msg, "", buttons))).unwrap_or(0)
+        };
+        let manual = app.glue.update.manual;
         match &r {
-            Check::Available { .. } => app.glue.update.shown = Some(r.clone()),
-            Check::Latest { version } => if app.glue.update.manual { app.glue.update.note = Some(format!("You have the newest version ({version}).")); },
-            Check::Error { message } => if app.glue.update.manual { app.glue.update.note = Some(message.clone()); },
+            Check::Available { version, download, url, .. } => {
+                app.glue.update.shown = Some(r.clone());
+                if manual {
+                    let install = super::update::action(app, &r) == updates::Action::Install;
+                    let label = if install { "Update now" } else if download.is_some() { "Download" } else { "Open page" };
+                    if ask(app, BoxKind::Question, &format!("CloneBio {version} is available."), &["Later", label]) == 1 {
+                        if install { super::update::start(app, &r); }
+                        else if let Some(n) = app.glue.native.clone() { n.dialogs.open_external(&download.clone().unwrap_or_else(|| url.clone())); }
+                        app.glue.update.shown = None;
+                    }
+                }
+            }
+            Check::Latest { version } => if manual { ask(app, BoxKind::Info, &format!("You have the newest version ({version})."), &["OK"]); },
+            Check::Error { message } => if manual { ask(app, BoxKind::Warning, message, &["OK"]); },
         }
     }
     let text = match (&app.glue.update.shown, &app.glue.update.note) { (Some(Check::Available { version, .. }), _) => format!("CloneBio {version} is available."), (_, Some(n)) => n.clone(), _ => return };
@@ -309,32 +328,7 @@ fn settings_window(ctx: &Context, app: &mut AppCtx, st: &mut SettingsState, p: &
                 ui.label(RichText::new(line).font(theme::font(13.0)).color(p.muted));
                 ui.add_space(6.0);
                 match id {
-                    "general" => {
-                        // `.settings-dlg section { padding: 18px 0; border-bottom: 1px solid var(--line); display: grid; gap: 12px }`
-                        let rule = |ui: &mut Ui| { let r = ui.available_rect_before_wrap(); ui.painter().line_segment([pos2(r.min.x, ui.cursor().min.y), pos2(r.max.x, ui.cursor().min.y)], Stroke::new(1.0_f32, p.line)); ui.add_space(1.0); };
-                        ui.add_space(18.0);
-                        ui.spacing_mut().item_spacing.y = 12.0;
-                        ui.label(RichText::new("Appearance").font(theme::semibold(14.0)).color(p.ink));
-                        let mut mode = match app.glue.settings["ui"]["theme"].as_str() { Some("light") => 1usize, Some("dark") => 2, _ => 0 };
-                        let before = mode;
-                        ui.horizontal(|ui| { ui.spacing_mut().item_spacing.x = 22.0; radio(ui, &mut mode, 0, "Follow my computer"); radio(ui, &mut mode, 1, "Light"); radio(ui, &mut mode, 2, "Dark"); });
-                        if mode != before { app.glue.settings["ui"]["theme"] = json!(["system", "light", "dark"][mode]); super::apply_settings(app); }
-                        ui.add_space(6.0);
-                        rule(ui);
-                        ui.add_space(6.0);
-                        ui.label(RichText::new("Updates").font(theme::semibold(14.0)).color(p.ink));
-                        let mut on = app.glue.settings["settings"]["checkUpdates"].as_bool().unwrap_or(true);
-                        if checkbox(ui, &mut on, "Look for a newer CloneBio when it starts (about once a day)").changed() { set_setting(app, "checkUpdates", json!(on)); }
-                        ui.add_space(-10.0);
-                        ui.horizontal(|ui| { ui.add_space(24.0); ui.vertical(|ui| { ui.label(RichText::new("Asks GitHub for the latest release. Nothing about you or your files is sent, only an ordinary web request. On the Mac and in the installed Windows app, Update now downloads and installs it (the app checks the download before installing); the portable Windows file offers a download instead. Desktop app only.").font(theme::font(12.5)).color(p.muted)); }); });
-                        if Btn::new("Check now").show(ui).clicked() { app.glue.queue.push(Cmd::CheckUpdates); }
-                        ui.add_space(6.0);
-                        rule(ui);
-                        ui.add_space(6.0);
-                        let head = ui.label(RichText::new("About CloneBio").font(theme::semibold(14.0)).color(p.ink));
-                        if st.fields.remove("goto_about").is_some() { head.scroll_to_me(Some(egui::Align::TOP)); }
-                        super::settings_pages::about_page(ui, app, p);
-                    }
+                    "general" => super::settings_pages::general_page(ui, app, p, st.fields.remove("goto_about").is_some()),
                     "primers" => {
                         ui.label(RichText::new("Reaction conditions").font(theme::semibold(14.0)).color(p.ink));
                         ui.label(RichText::new("Used for melting temperatures and primer checks, everywhere in the program.").font(theme::font(12.5)).color(p.muted));
