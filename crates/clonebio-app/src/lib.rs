@@ -87,9 +87,11 @@ pub fn native_options() -> eframe::NativeOptions {
     } else {
         v = v.with_decorations(false);
     }
-    // Without this eframe shows its own default "e" icon in the Dock and the taskbar.
-    // (the Mac picture has the margin the Dock expects around the artwork)
-    if let Ok(img) = image::load_from_memory(if shell::IS_MAC { &include_bytes!("../assets/icon-mac-512.png")[..] } else { &include_bytes!("../assets/icon-256.png")[..] }) {
+    // Without an icon eframe puts its own default "e" in the Dock and the taskbar. On the Mac an EMPTY icon tells eframe to leave the Dock
+    // alone, so the app bundle's icon.icns is used (the system sizes and styles it, as it did for the Electron app). Windows and Linux get the picture.
+    if shell::IS_MAC {
+        v = v.with_icon(egui::IconData::default());
+    } else if let Ok(img) = image::load_from_memory(include_bytes!("../assets/icon-256.png")) {
         let img = img.to_rgba8();
         let (width, height) = img.dimensions();
         v = v.with_icon(egui::IconData { rgba: img.into_raw(), width, height });
