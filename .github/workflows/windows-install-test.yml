@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
+      CLONEBIO_NO_DIALOG: '1'   # no one is there to click a message box
     defaults:
       run:
         shell: pwsh
