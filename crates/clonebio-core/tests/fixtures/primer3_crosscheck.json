@@ -1,0 +1,558 @@
+{
+"provenance": "Generated offline by scripts/verify/tm_check.py and hd_check.py with primer3-py 2.4.0 (Primer3 thermodynamic library). 79 oligos: 19 real primers (M13, T7, SP6, pUC, etc.) + 60 random 18-30 nt (GC 30-70%). Conditions: 50 mM monovalent, 3 mM Mg2+, 0.8 mM dNTP, 400 nM oligo; calc_tm(tm_method=santalucia, salt_corrections_method=owczarzy); calc_hairpin / calc_homodimer at 37 C, dG in kcal/mol.",
+"oligos": [
+{
+"seq": "AAATTCTAAATTTTACAATATTATG",
+"tm": 49.21,
+"gc": 12.0,
+"hairpinDg": 0.0,
+"homodimerDg": -4.05
+},
+{
+"seq": "AAGGCAATCAGCTGTTGCCCGTCTC",
+"tm": 71.42,
+"gc": 56.0,
+"hairpinDg": -3.08,
+"homodimerDg": -13.01
+},
+{
+"seq": "AAGTGGGTTCACGGACTAGGTGCGTG",
+"tm": 72.2,
+"gc": 57.7,
+"hairpinDg": -3.59,
+"homodimerDg": -8.91
+},
+{
+"seq": "AATCAACATCAGGATGAACTTTAGTACAT",
+"tm": 62.1,
+"gc": 31.0,
+"hairpinDg": -1.0,
+"homodimerDg": -6.17
+},
+{
+"seq": "AATCTAGCTCGCCAGGTGCGACGTATGGG",
+"tm": 74.69,
+"gc": 58.6,
+"hairpinDg": -2.27,
+"homodimerDg": -4.69
+},
+{
+"seq": "ACACTTCATCCTACGAACTCTTCCG",
+"tm": 65.75,
+"gc": 48.0,
+"hairpinDg": 0.0,
+"homodimerDg": -3.8
+},
+{
+"seq": "ACATTACGTTAATGAACATATT",
+"tm": 52.61,
+"gc": 22.7,
+"hairpinDg": -1.03,
+"homodimerDg": -4.91
+},
+{
+"seq": "ACCATCAATCTCGACGGACC",
+"tm": 63.91,
+"gc": 55.0,
+"hairpinDg": 0.0,
+"homodimerDg": -3.67
+},
+{
+"seq": "ACCCGAGTCACTGGCTTAACA",
+"tm": 65.67,
+"gc": 52.4,
+"hairpinDg": 0.0,
+"homodimerDg": -2.69
+},
+{
+"seq": "ACCTATGCCTACCGATTCATTATGCTAGA",
+"tm": 66.44,
+"gc": 41.4,
+"hairpinDg": 0.0,
+"homodimerDg": -3.99
+},
+{
+"seq": "AGATTCTTGTAATGTATAATATACAT",
+"tm": 52.9,
+"gc": 19.2,
+"hairpinDg": -0.3,
+"homodimerDg": -6.06
+},
+{
+"seq": "AGCGGATAACAATTTCACACAGGA",
+"tm": 64.2,
+"gc": 41.7,
+"hairpinDg": 0.0,
+"homodimerDg": -2.4
+},
+{
+"seq": "AGGACTTTCGGACCGAATACAATT",
+"tm": 63.75,
+"gc": 41.7,
+"hairpinDg": -0.81,
+"homodimerDg": -9.53
+},
+{
+"seq": "AGGGGGGCAGGTACTCGGCTCTGGGAT",
+"tm": 78.17,
+"gc": 66.7,
+"hairpinDg": -0.13,
+"homodimerDg": -2.98
+},
+{
+"seq": "AGTTATGGGACACAGGGCCT",
+"tm": 65.46,
+"gc": 55.0,
+"hairpinDg": -0.35,
+"homodimerDg": -5.5
+},
+{
+"seq": "ATTCTTTTTAGGGGCTATTCGTCAG",
+"tm": 62.42,
+"gc": 40.0,
+"hairpinDg": 0.0,
+"homodimerDg": -2.23
+},
+{
+"seq": "ATTTAGCACGCTTGCCTCGCCAGGGC",
+"tm": 75.43,
+"gc": 61.5,
+"hairpinDg": -1.07,
+"homodimerDg": -6.21
+},
+{
+"seq": "CAATTAAGCGTACTGCTCTCTCG",
+"tm": 62.87,
+"gc": 47.8,
+"hairpinDg": -1.05,
+"homodimerDg": -4.32
+},
+{
+"seq": "CACCCAGGCCCGCGATGTCATC",
+"tm": 72.46,
+"gc": 68.2,
+"hairpinDg": 0.0,
+"homodimerDg": -6.85
+},
+{
+"seq": "CAGCGGGTCCAGAGTTGGCACTCGC",
+"tm": 75.54,
+"gc": 68.0,
+"hairpinDg": -1.57,
+"homodimerDg": -6.3
+},
+{
+"seq": "CAGGAAACAGCTATGAC",
+"tm": 53.61,
+"gc": 47.1,
+"hairpinDg": 0.0,
+"homodimerDg": -3.15
+},
+{
+"seq": "CATGGTGGTGGTGGTGGT",
+"tm": 64.75,
+"gc": 61.1,
+"hairpinDg": 0.0,
+"homodimerDg": -2.17
+},
+{
+"seq": "CCAACATCGGGAGCGGGCTA",
+"tm": 69.3,
+"gc": 65.0,
+"hairpinDg": 0.0,
+"homodimerDg": -3.3
+},
+{
+"seq": "CCAGGGCCAAAAGGCTATCCTACCAACTC",
+"tm": 71.96,
+"gc": 55.2,
+"hairpinDg": -0.45,
+"homodimerDg": -6.14
+},
+{
+"seq": "CCATGCGTTCGGACGCAAGTTG",
+"tm": 69.02,
+"gc": 59.1,
+"hairpinDg": -4.32,
+"homodimerDg": -13.4
+},
+{
+"seq": "CCCGGAAATAGACATCCTCCCATAGT",
+"tm": 67.18,
+"gc": 50.0,
+"hairpinDg": 0.2,
+"homodimerDg": -6.11
+},
+{
+"seq": "CCTAGAGGATGCTGAACAG",
+"tm": 58.89,
+"gc": 52.6,
+"hairpinDg": -0.06,
+"homodimerDg": -3.92
+},
+{
+"seq": "CCTGCCGTTGGCTACTGTA",
+"tm": 64.09,
+"gc": 57.9,
+"hairpinDg": -1.08,
+"homodimerDg": -5.26
+},
+{
+"seq": "CGAAGCGCGGCGACGTAACATGC",
+"tm": 72.99,
+"gc": 65.2,
+"hairpinDg": -1.57,
+"homodimerDg": -9.59
+},
+{
+"seq": "CGAGCCCCCCCGCCTTGCCGGCAC",
+"tm": 82.82,
+"gc": 83.3,
+"hairpinDg": -1.81,
+"homodimerDg": -10.68
+},
+{
+"seq": "CGAGTCCCTGGTCCGCCGCATGGAG",
+"tm": 76.93,
+"gc": 72.0,
+"hairpinDg": -0.0,
+"homodimerDg": -3.69
+},
+{
+"seq": "CGCCGCGATCCCGGACTGCAAGCTCC",
+"tm": 79.04,
+"gc": 73.1,
+"hairpinDg": -1.16,
+"homodimerDg": -8.15
+},
+{
+"seq": "CGCCTGGGCGTGCTCGGCCACTTC",
+"tm": 78.49,
+"gc": 75.0,
+"hairpinDg": -3.95,
+"homodimerDg": -12.98
+},
+{
+"seq": "CGGTGCACCGCGTCCGTGAGCTTGC",
+"tm": 78.17,
+"gc": 72.0,
+"hairpinDg": -1.33,
+"homodimerDg": -12.89
+},
+{
+"seq": "CTACCCGTCTGTACTCTCG",
+"tm": 60.61,
+"gc": 57.9,
+"hairpinDg": 0.0,
+"homodimerDg": -3.36
+},
+{
+"seq": "CTATTTACAACTTAAAAAATATAACATA",
+"tm": 51.96,
+"gc": 14.3,
+"hairpinDg": 0.0,
+"homodimerDg": -1.63
+},
+{
+"seq": "CTTCCTGCTAGGAATGGTGTCT",
+"tm": 63.63,
+"gc": 50.0,
+"hairpinDg": -1.5,
+"homodimerDg": -4.79
+},
+{
+"seq": "GAACCACAGCCTGGGCGAGACCCAACCAAG",
+"tm": 77.31,
+"gc": 63.3,
+"hairpinDg": -2.61,
+"homodimerDg": -4.51
+},
+{
+"seq": "GACGACCCTCCGGCCCCGCTGCTCCGGG",
+"tm": 84.61,
+"gc": 82.1,
+"hairpinDg": -2.59,
+"homodimerDg": -7.43
+},
+{
+"seq": "GACGCAATGCACGGGAGCC",
+"tm": 69.28,
+"gc": 68.4,
+"hairpinDg": 0.14,
+"homodimerDg": -5.41
+},
+{
+"seq": "GAGCCTGCAGTCTCTCCTG",
+"tm": 64.37,
+"gc": 63.2,
+"hairpinDg": 0.08,
+"homodimerDg": -6.92
+},
+{
+"seq": "GATTTAGGTGACACTATAG",
+"tm": 50.58,
+"gc": 36.8,
+"hairpinDg": 0.0,
+"homodimerDg": -4.87
+},
+{
+"seq": "GCAGAGCCTCTGGCGATCTAGGTT",
+"tm": 70.19,
+"gc": 58.3,
+"hairpinDg": -1.42,
+"homodimerDg": -7.9
+},
+{
+"seq": "GCCCAATGGCAGTACCCTTAATGTACCC",
+"tm": 70.69,
+"gc": 53.6,
+"hairpinDg": -1.73,
+"homodimerDg": -2.74
+},
+{
+"seq": "GCGCAGGAAAAGCGGGGGAG",
+"tm": 71.28,
+"gc": 70.0,
+"hairpinDg": -1.6,
+"homodimerDg": -5.72
+},
+{
+"seq": "GCGGCCTCTCCTTACTAAAAC",
+"tm": 62.75,
+"gc": 52.4,
+"hairpinDg": 0.0,
+"homodimerDg": -5.13
+},
+{
+"seq": "GCGTACTGGGGGAGACGTGGG",
+"tm": 71.69,
+"gc": 71.4,
+"hairpinDg": -0.13,
+"homodimerDg": -4.65
+},
+{
+"seq": "GCGTTGGAGCTGATGAAGAA",
+"tm": 62.6,
+"gc": 50.0,
+"hairpinDg": 0.0,
+"homodimerDg": -4.39
+},
+{
+"seq": "GCTAGTTATTGCTCAGCGG",
+"tm": 60.4,
+"gc": 52.6,
+"hairpinDg": 0.0,
+"homodimerDg": -3.39
+},
+{
+"seq": "GCTTTACCCATATGCTGACGAT",
+"tm": 62.31,
+"gc": 45.5,
+"hairpinDg": 0.0,
+"homodimerDg": -3.77
+},
+{
+"seq": "GGATGAAATGCATCCTCAATC",
+"tm": 58.78,
+"gc": 42.9,
+"hairpinDg": -2.91,
+"homodimerDg": -6.05
+},
+{
+"seq": "GGCGCCTAAGGGATGCACGTTAGAGAGTCA",
+"tm": 74.23,
+"gc": 56.7,
+"hairpinDg": -0.49,
+"homodimerDg": -8.57
+},
+{
+"seq": "GGCTCCAGCCCTTGTATGACGATCGTAGCC",
+"tm": 74.79,
+"gc": 60.0,
+"hairpinDg": -1.54,
+"homodimerDg": -8.55
+},
+{
+"seq": "GGGACGCGACGGGCGGGGCTCGA",
+"tm": 81.77,
+"gc": 82.6,
+"hairpinDg": -2.68,
+"homodimerDg": -8.92
+},
+{
+"seq": "GGGCTGGGATAGTCGAGATG",
+"tm": 64.06,
+"gc": 60.0,
+"hairpinDg": 0.0,
+"homodimerDg": -3.1
+},
+{
+"seq": "GGTAACCAAGCATTCGGGTC",
+"tm": 63.21,
+"gc": 55.0,
+"hairpinDg": 0.18,
+"homodimerDg": -3.92
+},
+{
+"seq": "GGTGGGGCGGCCGACCGGGATAATAGTCTA",
+"tm": 77.2,
+"gc": 63.3,
+"hairpinDg": -1.91,
+"homodimerDg": -12.94
+},
+{
+"seq": "GTAAAACGACGGCCAGT",
+"tm": 59.3,
+"gc": 52.9,
+"hairpinDg": 0.0,
+"homodimerDg": -5.6
+},
+{
+"seq": "GTCATTAAAACATTAACGAAA",
+"tm": 51.59,
+"gc": 23.8,
+"hairpinDg": 0.0,
+"homodimerDg": -3.8
+},
+{
+"seq": "GTCTTTCCGGTGGAGGCAACACC",
+"tm": 70.01,
+"gc": 60.9,
+"hairpinDg": -1.58,
+"homodimerDg": -5.71
+},
+{
+"seq": "GTTGCAAAGCTAAGGAATGAAC",
+"tm": 59.86,
+"gc": 40.9,
+"hairpinDg": 0.0,
+"homodimerDg": -5.32
+},
+{
+"seq": "GTTGGGCCCGTTTCCGGGC",
+"tm": 71.95,
+"gc": 73.7,
+"hairpinDg": -5.15,
+"homodimerDg": -10.02
+},
+{
+"seq": "TAATACGACTCACTATAGGG",
+"tm": 54.32,
+"gc": 40.0,
+"hairpinDg": 0.0,
+"homodimerDg": -4.67
+},
+{
+"seq": "TACAGTAGTACGGTTGACAAAGAAG",
+"tm": 61.67,
+"gc": 40.0,
+"hairpinDg": 0.0,
+"homodimerDg": -5.53
+},
+{
+"seq": "TACAGTATACTCGCATCCTTTCGACAGG",
+"tm": 67.08,
+"gc": 46.4,
+"hairpinDg": 0.1,
+"homodimerDg": -5.93
+},
+{
+"seq": "TACTAGCCGCGCAGGGTACCAGGGCTATAG",
+"tm": 75.15,
+"gc": 60.0,
+"hairpinDg": -2.95,
+"homodimerDg": -8.83
+},
+{
+"seq": "TAGACATTCATTCATCGGA",
+"tm": 54.63,
+"gc": 36.8,
+"hairpinDg": 0.0,
+"homodimerDg": -2.12
+},
+{
+"seq": "TAGCTGCTCCCTGCATTAGCTGTCCGTA",
+"tm": 72.39,
+"gc": 53.6,
+"hairpinDg": -1.2,
+"homodimerDg": -6.14
+},
+{
+"seq": "TATAATATCATGAACGCTGGACACAGACG",
+"tm": 65.82,
+"gc": 41.4,
+"hairpinDg": -0.87,
+"homodimerDg": -4.89
+},
+{
+"seq": "TCAGCGCTACTATGGCGCGGTTG",
+"tm": 71.44,
+"gc": 60.9,
+"hairpinDg": -3.92,
+"homodimerDg": -7.76
+},
+{
+"seq": "TCAGGGTGGCTTAGAGCAGGAG",
+"tm": 68.0,
+"gc": 59.1,
+"hairpinDg": -0.55,
+"homodimerDg": -3.55
+},
+{
+"seq": "TCTTCCTCTCAGAATACTTCTCTG",
+"tm": 60.51,
+"gc": 41.7,
+"hairpinDg": -0.5,
+"homodimerDg": -2.37
+},
+{
+"seq": "TGAACAAACGGTTATGTGAAAACAATAT",
+"tm": 61.53,
+"gc": 28.6,
+"hairpinDg": -0.3,
+"homodimerDg": -3.4
+},
+{
+"seq": "TGTAATCAGCTGAATCCGGGCGAAACA",
+"tm": 70.0,
+"gc": 48.1,
+"hairpinDg": 0.0,
+"homodimerDg": -8.49
+},
+{
+"seq": "TGTGGAATTGTGAGCGGATAAC",
+"tm": 62.65,
+"gc": 45.5,
+"hairpinDg": 0.0,
+"homodimerDg": -2.48
+},
+{
+"seq": "TTATGCTTCCCGTCACATAA",
+"tm": 58.39,
+"gc": 40.0,
+"hairpinDg": 0.23,
+"homodimerDg": -2.4
+},
+{
+"seq": "TTATTGCGGTCACGAGGTCGAAAA",
+"tm": 66.41,
+"gc": 45.8,
+"hairpinDg": -0.45,
+"homodimerDg": -5.22
+},
+{
+"seq": "TTGGTAGAAGCTCCATGCAA",
+"tm": 61.32,
+"gc": 45.0,
+"hairpinDg": -0.6,
+"homodimerDg": -3.96
+},
+{
+"seq": "TTTGGCATAAAATCAAACATTGGAA",
+"tm": 59.73,
+"gc": 28.0,
+"hairpinDg": 0.0,
+"homodimerDg": -3.29
+}
+]
+}

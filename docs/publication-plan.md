@@ -28,12 +28,12 @@ What a reviewer will want to see, and where it already is:
 |---|---|
 | Open licence | `LICENSE` (Apache-2.0) |
 | Install and use instructions | `README.md`, in-app User Guide, the example benches (Help menu) |
-| Tests | `test/` (unit, property, fuzz, golden corpus, worked examples with cited sources, real-app scenarios) |
+| Tests | `crates/*/tests/` (unit, property, fuzz, golden corpus, pinned outputs, independent-tool checks, app scenarios without a window) |
 | Statement of need | to be written: a free bench tool that keeps the person's own files as the library and works offline |
 | Community guidelines | `CONTRIBUTING.md` |
 | Architecture | `docs/ARCHITECTURE.md` |
-| Reproducibility | run records (`core/provenance.js`) and the command line (`bin/clonebio.js`) |
-| Data and licences | `licences/inventory.json`, `NOTICE.md`, `THIRD-PARTY-NOTICES.txt` |
+| Reproducibility | run records (`crates/clonebio-core/src/provenance.rs`) and the command line (`clonebio`) |
+| Data and licences | `NOTICE.md`, `THIRD-PARTY-NOTICES-RUST.txt` |
 | Known limits | `CHANGELOG.md` and the notes in `README.md` |
 
 Suggested order: first release with a DOI, then the paper when the figures export, run records and the Windows checks are done.
@@ -58,4 +58,4 @@ Whatever is chosen, the freeware decision stands: money is accepted for time and
 - [ ] `CITATION.cff`: `doi`, `identifiers`, `date-released`, `version` match the tag.
 - [ ] `README.md`: citation text and badge.
 - [ ] In-app text (Settings > About and the User Guide topic "Privacy and citing") show the same reference.
-- [ ] `package.json` version matches the tag.
+- [ ] `Cargo.toml` (`[workspace.package] version`) matches the tag.

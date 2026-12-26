@@ -1,19 +1,20 @@
 # Scripting CloneBio
 
-CloneBio has one documented object for scripts. It runs the same code as the window and the command line, needs no Electron and no network, and works from Node 20 or later:
+CloneBio has one documented object for scripts. It is the same code the window and the command line run, needs no network, and is a Rust module: `clonebio_core::scripting` (crate `clonebio-core` of this repository). Arguments and results are JSON values (the examples below write them as JavaScript object literals, which is how they were first documented; the functions are the same).
 
-```js
-const { api: clonebio } = require('./bin/clonebio.js');      // from a checkout of the source
-const { docs } = clonebio.parse.sequence('plasmid.gb', fs.readFileSync('plasmid.gb'));
-const cut = clonebio.digest.run(docs[0], ['EcoRI', 'HindIII']);
-console.log(cut.fragments.map(f => f.length));
+```rust
+use clonebio_core::scripting::Scripting;
+use serde_json::json;
+let api = Scripting::create(None);
+let parsed = api.call("parse", "sequence", &[json!("plasmid.gb"), json!(text)])?;   // { format, docs }
+let cut = api.call("digest", "run", &[parsed["docs"][0].clone(), json!(["EcoRI", "HindIII"])])?;
 ```
 
-`node bin/clonebio.js api` prints the names of everything below with each function's declared number of arguments.
+`clonebio api` prints the names of everything below with each function's declared number of arguments. (Version 1 offered the same object to Node programs; that library is gone with the Electron app. From a shell, use the `clonebio` commands in the README.)
 
 ## What is stable
 
-- This is **apiVersion 1**. A function name, a namespace name or a declared number of arguments changes only with a new `apiVersion`. A test (`test/scripting.test.js`, with `test/scripting-surface.snapshot.json`) fails when the surface changes by accident.
+- This is **apiVersion 1**. A function name, a namespace name or a declared number of arguments changes only with a new `apiVersion`. A test in `clonebio-core` and the `clonebio api` output pin the surface, so it cannot change by accident.
 - The fields of the values returned may gain new members; existing members keep their meaning. Fields marked in a function's section as "text for people" (notes, footers) are wording and may be improved.
 - Everything is **read-mostly**: a function returns new values and changes nothing it was given, never touches a file, the clock or the network, and the object and its namespaces are frozen. Reading and writing files is the caller's job: functions take text, bytes and documents, not paths.
 - Positions inside documents are as in the app: 0-based, half open. The command line, which prints 1-based positions, is a separate thing.
@@ -115,13 +116,3 @@ Every failure is an `Error` with a string `code` (for example `BAD_ARGUMENT`, `N
 ### `reads.parseBarcodes`
 `reads.parseBarcodes(text)` reads one `name,sequence` per line (comma, tab or space) into `[{ name, seq }]`.
 
-## inventory
-
-### `inventory.entry`
-`inventory.entry(doc, { rel })` describes one document: name, length, topology, identifier, feature types and names, notes and the location kept in the file as `/clonebio_location` on the source.
-
-### `inventory.filter`
-`inventory.filter(entries, { text, feature, location })` returns the entries that match; an empty query returns all.
-
-### `inventory.toCsv`
-`inventory.toCsv(entries)` writes a CSV with every field quoted and a leading `=`, `+`, `-` or `@` neutralised.

@@ -1,14 +1,10 @@
-node_modules/
-dist/
 .DS_Store
-build/icon.png
-app/js/data/license.js
+dist/
+target/
 CONTINUATION.md
-gel_vision/
-build/doc.png
+# the macOS icon files are made from build/*.svg by scripts/package-native.sh (build/*.ico are committed: scripts/make_ico.py)
 build/doc.icns
-build/doc.ico
 build/icon.icns
-.cache/
-perf-summary.md
-perf-history.json
+# Screenshot captures are regenerated with the harness (see docs/rust-rewrite/ui/README.md); do not commit them
+docs/rust-rewrite/ui/**/*.png
+__pycache__/

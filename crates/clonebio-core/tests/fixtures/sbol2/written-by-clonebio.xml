@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rdf:RDF
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:dcterms="http://purl.org/dc/terms/"
+   xmlns:sbol="http://sbols.org/v2#"
+>
+  <sbol:Sequence rdf:about="https://example.org/clonebio/pDemo_seq/1">
+    <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo_seq"/>
+    <sbol:displayId>pDemo_seq</sbol:displayId>
+    <sbol:version>1</sbol:version>
+    <sbol:elements>ATGAAACGCATTAGCACCACCATTACCACCACCATCACCATTACCACAGGTAACGGTGCGGGCTGAGGATCCGAATTCAAAAAAAGCTTGGCAGCCAATTCACGGGGAC</sbol:elements>
+    <sbol:encoding rdf:resource="http://www.chem.qmul.ac.uk/iubmb/misc/naseq.html"/>
+  </sbol:Sequence>
+  <sbol:ComponentDefinition rdf:about="https://example.org/clonebio/pDemo/1">
+    <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo"/>
+    <sbol:displayId>pDemo</sbol:displayId>
+    <sbol:version>1</sbol:version>
+    <dcterms:title>pDemo</dcterms:title>
+    <dcterms:description>A made-up demo plasmid</dcterms:description>
+    <sbol:type rdf:resource="http://www.biopax.org/release/biopax-level3.owl#DnaRegion"/>
+    <sbol:type rdf:resource="http://identifiers.org/so/SO:0000988"/>
+    <sbol:sequence rdf:resource="https://example.org/clonebio/pDemo_seq/1"/>
+    <sbol:sequenceAnnotation>
+      <sbol:SequenceAnnotation rdf:about="https://example.org/clonebio/pDemo/annotation1/1">
+        <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo/annotation1"/>
+        <sbol:displayId>annotation1</sbol:displayId>
+        <sbol:version>1</sbol:version>
+        <dcterms:title>demoCDS</dcterms:title>
+        <sbol:role rdf:resource="http://identifiers.org/so/SO:0000316"/>
+        <sbol:location>
+          <sbol:Range rdf:about="https://example.org/clonebio/pDemo/annotation1/range1/1">
+            <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo/annotation1/range1"/>
+            <sbol:displayId>range1</sbol:displayId>
+            <sbol:version>1</sbol:version>
+            <sbol:start>1</sbol:start>
+            <sbol:end>60</sbol:end>
+            <sbol:orientation rdf:resource="http://sbols.org/v2#inline"/>
+          </sbol:Range>
+        </sbol:location>
+      </sbol:SequenceAnnotation>
+    </sbol:sequenceAnnotation>
+    <sbol:sequenceAnnotation>
+      <sbol:SequenceAnnotation rdf:about="https://example.org/clonebio/pDemo/annotation2/1">
+        <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo/annotation2"/>
+        <sbol:displayId>annotation2</sbol:displayId>
+        <sbol:version>1</sbol:version>
+        <dcterms:title>demoPromoter</dcterms:title>
+        <sbol:role rdf:resource="http://identifiers.org/so/SO:0000167"/>
+        <sbol:location>
+          <sbol:Range rdf:about="https://example.org/clonebio/pDemo/annotation2/range1/1">
+            <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo/annotation2/range1"/>
+            <sbol:displayId>range1</sbol:displayId>
+            <sbol:version>1</sbol:version>
+            <sbol:start>61</sbol:start>
+            <sbol:end>80</sbol:end>
+            <sbol:orientation rdf:resource="http://sbols.org/v2#reverseComplement"/>
+          </sbol:Range>
+        </sbol:location>
+      </sbol:SequenceAnnotation>
+    </sbol:sequenceAnnotation>
+    <sbol:sequenceAnnotation>
+      <sbol:SequenceAnnotation rdf:about="https://example.org/clonebio/pDemo/annotation3/1">
+        <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo/annotation3"/>
+        <sbol:displayId>annotation3</sbol:displayId>
+        <sbol:version>1</sbol:version>
+        <dcterms:title>two parts</dcterms:title>
+        <sbol:role rdf:resource="http://identifiers.org/so/SO:0000139"/>
+        <sbol:location>
+          <sbol:Range rdf:about="https://example.org/clonebio/pDemo/annotation3/range1/1">
+            <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo/annotation3/range1"/>
+            <sbol:displayId>range1</sbol:displayId>
+            <sbol:version>1</sbol:version>
+            <sbol:start>81</sbol:start>
+            <sbol:end>90</sbol:end>
+            <sbol:orientation rdf:resource="http://sbols.org/v2#inline"/>
+          </sbol:Range>
+        </sbol:location>
+        <sbol:location>
+          <sbol:Range rdf:about="https://example.org/clonebio/pDemo/annotation3/range2/1">
+            <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo/annotation3/range2"/>
+            <sbol:displayId>range2</sbol:displayId>
+            <sbol:version>1</sbol:version>
+            <sbol:start>95</sbol:start>
+            <sbol:end>100</sbol:end>
+            <sbol:orientation rdf:resource="http://sbols.org/v2#inline"/>
+          </sbol:Range>
+        </sbol:location>
+      </sbol:SequenceAnnotation>
+    </sbol:sequenceAnnotation>
+    <sbol:sequenceAnnotation>
+      <sbol:SequenceAnnotation rdf:about="https://example.org/clonebio/pDemo/annotation4/1">
+        <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo/annotation4"/>
+        <sbol:displayId>annotation4</sbol:displayId>
+        <sbol:version>1</sbol:version>
+        <dcterms:title>unmapped role</dcterms:title>
+        <sbol:role rdf:resource="http://identifiers.org/so/SO:0000704"/>
+        <sbol:location>
+          <sbol:Range rdf:about="https://example.org/clonebio/pDemo/annotation4/range1/1">
+            <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pDemo/annotation4/range1"/>
+            <sbol:displayId>range1</sbol:displayId>
+            <sbol:version>1</sbol:version>
+            <sbol:start>101</sbol:start>
+            <sbol:end>109</sbol:end>
+            <sbol:orientation rdf:resource="http://sbols.org/v2#inline"/>
+          </sbol:Range>
+        </sbol:location>
+      </sbol:SequenceAnnotation>
+    </sbol:sequenceAnnotation>
+  </sbol:ComponentDefinition>
+  <sbol:Sequence rdf:about="https://example.org/clonebio/rDemo_seq/1">
+    <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/rDemo_seq"/>
+    <sbol:displayId>rDemo_seq</sbol:displayId>
+    <sbol:version>1</sbol:version>
+    <sbol:elements>GGAUCCAUUGACGUAAGCUU</sbol:elements>
+    <sbol:encoding rdf:resource="http://www.chem.qmul.ac.uk/iubmb/misc/naseq.html"/>
+  </sbol:Sequence>
+  <sbol:ComponentDefinition rdf:about="https://example.org/clonebio/rDemo/1">
+    <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/rDemo"/>
+    <sbol:displayId>rDemo</sbol:displayId>
+    <sbol:version>1</sbol:version>
+    <dcterms:title>rDemo</dcterms:title>
+    <sbol:type rdf:resource="http://www.biopax.org/release/biopax-level3.owl#RnaRegion"/>
+    <sbol:type rdf:resource="http://identifiers.org/so/SO:0000987"/>
+    <sbol:sequence rdf:resource="https://example.org/clonebio/rDemo_seq/1"/>
+  </sbol:ComponentDefinition>
+  <sbol:Sequence rdf:about="https://example.org/clonebio/pep1_seq/1">
+    <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pep1_seq"/>
+    <sbol:displayId>pep1_seq</sbol:displayId>
+    <sbol:version>1</sbol:version>
+    <sbol:elements>MKRISTTITTTITITTGNGAG</sbol:elements>
+    <sbol:encoding rdf:resource="http://www.chem.qmul.ac.uk/iupac/AminoAcid/"/>
+  </sbol:Sequence>
+  <sbol:ComponentDefinition rdf:about="https://example.org/clonebio/pep1/1">
+    <sbol:persistentIdentity rdf:resource="https://example.org/clonebio/pep1"/>
+    <sbol:displayId>pep1</sbol:displayId>
+    <sbol:version>1</sbol:version>
+    <dcterms:title>pep1</dcterms:title>
+    <dcterms:description>a peptide</dcterms:description>
+    <sbol:type rdf:resource="http://www.biopax.org/release/biopax-level3.owl#Protein"/>
+    <sbol:sequence rdf:resource="https://example.org/clonebio/pep1_seq/1"/>
+  </sbol:ComponentDefinition>
+</rdf:RDF>

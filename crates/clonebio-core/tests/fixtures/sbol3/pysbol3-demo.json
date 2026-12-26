@@ -1,0 +1,101 @@
+{
+ "hairpin": {
+  "description": null,
+  "elements": "GGAUCCAUUGACGUA",
+  "features": [],
+  "name": "hairpin RNA",
+  "types": [
+   "https://identifiers.org/SBO:0000250",
+   "https://identifiers.org/SO:0000987"
+  ]
+ },
+ "pdemo": {
+  "description": "A demo plasmid",
+  "elements": "ACGTACGTAAGGCCTTAACCGGTTAAAACCCCGGGGTTTTACGTACGTAA",
+  "features": [
+   {
+    "name": "pTest",
+    "ranges": [
+     [
+      5,
+      20,
+      "http://sbols.org/v3#inline"
+     ]
+    ],
+    "roles": [
+     "https://identifiers.org/SO:0000167"
+    ]
+   },
+   {
+    "name": "cdsRev",
+    "ranges": [
+     [
+      25,
+      40,
+      "http://sbols.org/v3#reverseComplement"
+     ]
+    ],
+    "roles": [
+     "https://identifiers.org/SO:0000316"
+    ]
+   },
+   {
+    "name": "two parts",
+    "ranges": [
+     [
+      1,
+      3,
+      ""
+     ],
+     [
+      45,
+      50,
+      "http://sbols.org/v3#inline"
+     ]
+    ],
+    "roles": [
+     "https://identifiers.org/SO:0000139"
+    ]
+   },
+   {
+    "name": "unmapped role",
+    "ranges": [
+     [
+      41,
+      44,
+      ""
+     ]
+    ],
+    "roles": [
+     "https://identifiers.org/SO:0009999"
+    ]
+   }
+  ],
+  "name": "pDemo",
+  "types": [
+   "https://identifiers.org/SBO:0000251",
+   "https://identifiers.org/SO:0000988"
+  ]
+ },
+ "prot": {
+  "description": null,
+  "elements": "MKVLAAGIVGLLLAQ",
+  "features": [
+   {
+    "name": "motif",
+    "ranges": [
+     [
+      2,
+      6,
+      ""
+     ]
+    ],
+    "roles": []
+   }
+  ],
+  "name": "small protein",
+  "types": [
+   "https://identifiers.org/SBO:0000252"
+  ]
+ }
+}

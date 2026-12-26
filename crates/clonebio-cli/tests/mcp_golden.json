@@ -1,0 +1,901 @@
+[
+ {
+  "tool": "sequence_info",
+  "args": {
+   "file": "small-circular.gb"
+  },
+  "expect": {
+   "/items/0/length": 2657,
+   "/items/0/topology": "circular"
+  }
+ },
+ {
+  "tool": "list_features",
+  "args": {
+   "file": "small-circular.gb"
+  },
+  "expect": {
+   "/items/0/features": {
+    "$len": 4
+   }
+  }
+ },
+ {
+  "tool": "find_enzyme_sites",
+  "args": {
+   "file": "small-circular.gb",
+   "enzymes": "EcoRI,HindIII"
+  },
+  "expect": {
+   "/enzymes/0/count": 1,
+   "/enzymes/0/sites/0/start": 1101
+  }
+ },
+ {
+  "tool": "digest",
+  "args": {
+   "file": "small-circular.gb",
+   "enzymes": "EcoRI,HindIII"
+  },
+  "expect": {
+   "/fragments": {
+    "$len": 2
+   }
+  }
+ },
+ {
+  "tool": "simulate_gel",
+  "args": {
+   "lanes": [
+    {
+     "label": "a",
+     "sizes": [
+      500,
+      1000
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "/lanes": {
+    "$len": 2
+   },
+   "/ladder/id": "neb-1kb-plus"
+  }
+ },
+ {
+  "tool": "design_primers",
+  "args": {
+   "file": "small-circular.gb",
+   "target_from": 200,
+   "target_to": 400
+  },
+  "expect": {
+   "/pairs/0/fwd/seq": "CTACGTCCTATGGCTCAACG"
+  }
+ },
+ {
+  "tool": "pcr",
+  "args": {
+   "file": "small-circular.gb",
+   "primers": [
+    {
+     "name": "f",
+     "seq": "CTACGTCCTATGGCTCAACG"
+    },
+    {
+     "name": "r",
+     "seq": "ACCTGCTTCGGTCATGAAC"
+    }
+   ]
+  },
+  "expect": {
+   "/count": {
+    "$gt": 0
+   }
+  }
+ },
+ {
+  "tool": "plan_assembly",
+  "args": {
+   "pieces": [
+    {
+     "name": "a",
+     "seq": "ATGCGTACGTTAGCCGATCGATCGGGATATCGCGATCGATTTAGCGCGATTAGC",
+     "mode": "pcr"
+    },
+    {
+     "name": "b",
+     "seq": "GGGATTTTCCCAAATTTGGGCCCAAATTTGGGCCCTTTAAAGGGCCCTTTAAA",
+     "mode": "pcr"
+    }
+   ]
+  },
+  "expect": {
+   "/plan/preset/id": "gibson"
+  }
+ },
+ {
+  "tool": "align_sequences",
+  "args": {
+   "a": "ACGTACGT",
+   "b": "ACGACGT"
+  },
+  "expect": {
+   "/alignment/b": "ACG-ACGT",
+   "/alignment/score": 25.0
+  }
+ },
+ {
+  "tool": "translate",
+  "args": {
+   "sequence": "ATGAAATAA"
+  },
+  "expect": {
+   "/protein": "MK*"
+  }
+ },
+ {
+  "tool": "find_orfs",
+  "args": {
+   "sequence": "ATGAAACCCGGGTTTTAA",
+   "min_codons": 3
+  },
+  "expect": {
+   "/total": 1,
+   "/orfs/0/protein": "MKPGF*"
+  }
+ },
+ {
+  "tool": "detect_features",
+  "args": {
+   "file": "small-circular.gb"
+  },
+  "expect": {
+   "/library": {
+    "$contains": "plasmid"
+   }
+  }
+ },
+ {
+  "tool": "find_sequence",
+  "args": {
+   "sequence": "ACGTACGTAAGCTTAC",
+   "query": "AAGCTT"
+  },
+  "expect": {
+   "/total": 1,
+   "/hits/0/start": 9
+  }
+ },
+ {
+  "tool": "melting_temperature",
+  "args": {
+   "sequence": "ATGCGTACGTTAGCCGATCG"
+  },
+  "expect": {
+   "/tm": 62.51
+  }
+ },
+ {
+  "tool": "convert_file",
+  "args": {
+   "file": "small-circular.gb",
+   "output_path": "golden-convert.fa"
+  },
+  "expect": {
+   "/format": "fa"
+  }
+ },
+ {
+  "tool": "crispr_guides",
+  "args": {
+   "file": "small-circular.gb",
+   "limit": 3
+  },
+  "expect": {
+   "/found": 347,
+   "/passing": 293,
+   "/guides": {
+    "$len": 3
+   },
+   "/truncated": true,
+   "/guidesTotal": 293
+  }
+ },
+ {
+  "tool": "crispr_offtargets",
+  "args": {
+   "file": "small-circular.gb",
+   "guide": "GACGTCAGTCAGTCAGTCAG"
+  },
+  "expect": {
+   "/onTargetFound": false,
+   "/offTargets": 0,
+   "/mitSpecificity": 100.0
+  }
+ },
+ {
+  "tool": "crispr_genome_offtargets",
+  "args": {
+   "file": "genome.fa",
+   "guide": "GATTACAGATTACAGATTAC",
+   "max_mismatches": 2
+  },
+  "expect": {
+   "/results/0/mismatches": 0,
+   "/results/0/strand": 1
+  }
+ },
+ {
+  "tool": "codon_optimize",
+  "args": {
+   "protein": "MKLVAAGHHEE",
+   "host": "e_coli",
+   "avoid_enzymes": [
+    "BsaI"
+   ]
+  },
+  "expect": {
+   "/dna": "ATGAAACTGGTGGCGGCGGGCCATCATGAAGAATAA",
+   "/protein_identical": true
+  }
+ },
+ {
+  "tool": "domesticate_sequence",
+  "args": {
+   "file": "gene.fa",
+   "enzymes": "BsaI",
+   "regions": [
+    {
+     "start": 7,
+     "end": 138
+    }
+   ]
+  },
+  "expect": {
+   "/before": {
+    "$len": 3
+   },
+   "/after": {
+    "$len": 0
+   },
+   "/regions/0/identical": true
+  }
+ },
+ {
+  "tool": "synthesis_screen",
+  "args": {
+   "file": "gene.fa"
+  },
+  "expect": {
+   "/vendor": "Twist clonal genes",
+   "/findings/0/code": "length"
+  }
+ },
+ {
+  "tool": "design_mutagenesis",
+  "args": {
+   "file": "small-circular.gb",
+   "change": {
+    "type": "substitution",
+    "start": 200,
+    "end": 202,
+    "replacement": "GCC"
+   }
+  },
+  "expect": {
+   "/method": "overlapping",
+   "/change/rep": "GCC"
+  }
+ },
+ {
+  "tool": "saturation_mutagenesis",
+  "args": {
+   "file": "small-circular.gb",
+   "cds": {
+    "start": 150,
+    "end": 998,
+    "strand": -1
+   },
+   "codons": [
+    5
+   ]
+  },
+  "expect": {
+   "/scheme": "NNK",
+   "/positions": {
+    "$len": 1
+   }
+  }
+ },
+ {
+  "tool": "design_restriction_clone",
+  "args": {
+   "docs": [
+    {
+     "sequence": "AAAAGAATTCCCCCCGGATCCTTTTTTTTTTAAAAGAATTCCCCCCGGATCCTTTTTTTTTTAAAAGAATTCCCCCCGGATCCTTTTTTTTTT",
+     "circular": true,
+     "name": "vec"
+    },
+    {
+     "sequence": "GAATTCATGAAATAAGGATCC",
+     "name": "ins"
+    }
+   ],
+   "vector": {
+    "doc": 1,
+    "enzymes": [
+     "EcoRI",
+     "BamHI"
+    ]
+   },
+   "insert": {
+    "doc": 2,
+    "enzymes": [
+     "EcoRI",
+     "BamHI"
+    ]
+   }
+  },
+  "expect": {
+   "/productsTotal": 1,
+   "/directional": true,
+   "/products/0/length": 35
+  }
+ },
+ {
+  "tool": "design_golden_gate_assembly",
+  "args": {
+   "docs": [
+    {
+     "sequence": "ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTAATGAGAGACCCCCCCCCCCCCCGGTCTCAGCTTTTGATTGATTGATTGATTGATTGATTGATTGATTGATTGATTGATTGATTGATTGATTGATTGATTGATTGATTGATTGA",
+     "circular": true,
+     "name": "dest"
+    },
+    {
+     "sequence": "TCAGGTCTCAAATGATGAAATAAGCTTTGAGACCTGA",
+     "circular": false,
+     "name": "part"
+    }
+   ],
+   "enzyme": "BsaI",
+   "parts": [
+    {
+     "doc": 1
+    },
+    {
+     "doc": 2
+    }
+   ]
+  },
+  "expect": {
+   "/productsTotal": 1,
+   "/products/0/length": 177,
+   "/errors": {
+    "$len": 0
+   }
+  }
+ },
+ {
+  "tool": "design_overlap_primers",
+  "args": {
+   "docs": [
+    {
+     "file": "small-circular.gb"
+    }
+   ],
+   "pieces": [
+    {
+     "doc": 1,
+     "start": 1,
+     "end": 300
+    },
+    {
+     "doc": 1,
+     "start": 500,
+     "end": 900
+    }
+   ]
+  },
+  "expect": {
+   "/pieces": {
+    "$len": 2
+   },
+   "/junctions": {
+    "$len": 2
+   }
+  }
+ },
+ {
+  "tool": "design_insert",
+  "args": {
+   "method": "golden_gate",
+   "enzyme": "BsaI",
+   "cds": "ATGAAATAA",
+   "left_overhang": "AATG",
+   "right_overhang": "GCTT"
+  },
+  "expect": {
+   "/dna": "TCAGGTCTCAAATGATGAAATAAGCTTTGAGACCTGA"
+  }
+ },
+ {
+  "tool": "ligation_amounts",
+  "args": {
+   "vector_bp": 3000,
+   "vector_ng": 50,
+   "insert_bp": 1000
+  },
+  "expect": {
+   "/insertNg": {
+    "$approx": [
+     50.0,
+     1e-09
+    ]
+   }
+  }
+ },
+ {
+  "tool": "multiple_alignment",
+  "args": {
+   "sequences": [
+    "ACGTACGTAC",
+    "ACGTTCGTAC",
+    "ACGACGTAC"
+   ]
+  },
+  "expect": {
+   "/rows/2/aligned": "ACG-ACGTAC",
+   "/columns": 10
+  }
+ },
+ {
+  "tool": "phylogenetic_tree",
+  "args": {
+   "sequences": [
+    "ACGTACGTACGT",
+    "ACGTTCGTACGT",
+    "ACGACGTACGT",
+    "TTGACGTACGAA"
+   ]
+  },
+  "expect": {
+   "/method": "neighbour-joining",
+   "/newick": {
+    "$contains": "seq1"
+   }
+  }
+ },
+ {
+  "tool": "protein_properties",
+  "args": {
+   "sequence": "MKLVAAGHHEE"
+  },
+  "expect": {
+   "/length": 11,
+   "/mass": {
+    "$approx": [
+     1221.3859,
+     0.001
+    ]
+   }
+  }
+ },
+ {
+  "tool": "protein_digest",
+  "args": {
+   "sequence": "MKLVAAGKHHEERPK",
+   "protease": "trypsin"
+  },
+  "expect": {
+   "/peptidesTotal": 3,
+   "/peptides/0/seq": "MK"
+  }
+ },
+ {
+  "tool": "sanger_verify",
+  "args": {
+   "reference_sequence": "ACGTACGTTAGCCGATCGATCGGGATATCGCGATCGATTTAGCGCGATTAGC",
+   "reads": [
+    {
+     "name": "r1",
+     "bases": "ACGTACGTTAGCCGATCGATCGGGATATCGCGATCGATTTAGCGCGATTAGC"
+    }
+   ]
+  },
+  "expect": {
+   "/verdict": "MATCH"
+  }
+ },
+ {
+  "tool": "sanger_assemble",
+  "args": {
+   "reads": [
+    {
+     "name": "a",
+     "bases": "ACGTACGTTAGCCGATCGATCGGGATATCGCGATC"
+    },
+    {
+     "name": "b",
+     "bases": "GGGATATCGCGATCGATTTAGCGCGATTAGCAAAT"
+    }
+   ]
+  },
+  "expect": {
+   "/contigsTotal": {
+    "$gt": 0
+   }
+  }
+ },
+ {
+  "tool": "structure_summary",
+  "args": {
+   "file": "1CRN.pdb"
+  },
+  "expect": {
+   "/id": "1CRN",
+   "/chains/0/residues": 46,
+   "/resolution": {
+    "$approx": [
+     1.5,
+     1e-06
+    ]
+   }
+  }
+ },
+ {
+  "tool": "lint_sequence",
+  "args": {
+   "file": "small-circular.gb"
+  },
+  "expect": {
+   "/problems/0/code": "stop-inside"
+  }
+ },
+ {
+  "tool": "reverse_complement",
+  "args": {
+   "sequence": "AAAC"
+  },
+  "expect": {
+   "/reverseComplement": "GTTT"
+  }
+ },
+ {
+  "tool": "list_reference",
+  "args": {
+   "kind": "nucleases"
+  },
+  "expect": {
+   "/total": 15,
+   "/items/0/id": "spcas9"
+  }
+ },
+ {
+  "tool": "order_sheet",
+  "args": {
+   "oligos": [
+    {
+     "name": "p1",
+     "sequence": "ACGTACGTACGTACGTAC"
+    }
+   ]
+  },
+  "expect": {
+   "/text": "Name\tSequence\tScale\tPurification\r\np1\tACGTACGTACGTACGTAC\t25nm\tSTD\r\n"
+  }
+ },
+ {
+  "tool": "protocol_card",
+  "args": {
+   "file": "small-circular.gb",
+   "card": "digest",
+   "inputs": {
+    "enzymes": "EcoRI",
+    "ng": 500
+   }
+  },
+  "expect": {
+   "/title": "Restriction digest of synPUC"
+  }
+ },
+ {
+  "tool": "write_order_sheet",
+  "args": {
+   "oligos": [
+    {
+     "name": "p1",
+     "sequence": "ACGTACGTACGTACGTAC"
+    }
+   ],
+   "vendor": "twist",
+   "output_path": "golden-order.csv"
+  },
+  "expect": {
+   "/bytes": {
+    "$gt": 10
+   },
+   "/vendor": "twist"
+  }
+ },
+ {
+  "tool": "export_sbol3",
+  "args": {
+   "file": "small-circular.gb",
+   "output_path": "golden.sbol.xml"
+  },
+  "expect": {
+   "/format": "sbol3"
+  }
+ },
+ {
+  "tool": "write_sequence_file",
+  "args": {
+   "sequence": "ACGTACGTACGTAAAGGG",
+   "circular": true,
+   "features": [
+    {
+     "type": "CDS",
+     "name": "x",
+     "start": 1,
+     "end": 9
+    }
+   ],
+   "output_path": "golden-write.gb"
+  },
+  "expect": {
+   "/format": "gbk",
+   "/features": 1
+  }
+ },
+ {
+  "tool": "cas13_design",
+  "args": {
+   "file": "gene.fa",
+   "top": 2
+  },
+  "expect": {
+   "/spacer_len": 30,
+   "/guides": {
+    "$len": 2
+   },
+   "/guides/0/start": 107
+  }
+ },
+ {
+  "tool": "prime_edit_design",
+  "args": {
+   "file": "amplicon.fa",
+   "edit_start": 80,
+   "new_seq": "A",
+   "max_designs": 2
+  },
+  "expect": {
+   "/edited_window": "CGAAATTGGCCACGA[G->A]CTGCTCTCAGGTTGA",
+   "/designs": {
+    "$len": 2
+   },
+   "/designs/0/spacer": "CAAACGTACCGAACCGAAAT"
+  }
+ },
+ {
+  "tool": "ice_analyze",
+  "args": {
+   "control_file": "control.ab1",
+   "edited_file": "edited.ab1",
+   "guide": "CAAACGTACCGAACCGAAAT"
+  },
+  "expect": {
+   "/indel_percent": {
+    "$approx": [
+     50.0,
+     2.0
+    ]
+   },
+   "/r_squared": {
+    "$gt": 0.9
+   },
+   "/guide_strand": 1
+  }
+ },
+ {
+  "tool": "amplicon_analyze",
+  "args": {
+   "reference_file": "amplicon.fa",
+   "fastq1": "reads.fastq",
+   "guide": "CAAACGTACCGAACCGAAAT"
+  },
+  "expect": {
+   "/quantified": 100,
+   "/counts/unmodified": 70,
+   "/counts/deletion_only": 30,
+   "/indel_pct": 30.0,
+   "/indel_sizes/0/0": -2
+  }
+ },
+ {
+  "tool": "write_amplicon_tables",
+  "args": {
+   "reference_file": "amplicon.fa",
+   "fastq1": "reads.fastq",
+   "guide": "CAAACGTACCGAACCGAAAT",
+   "table": "alleles",
+   "output_path": "golden-amplicon-alleles.csv"
+  },
+  "expect": {
+   "/table": "alleles",
+   "/quantified": 100
+  }
+ },
+ {
+  "tool": "qpcr_design",
+  "args": {
+   "file": "genome.fa",
+   "region": {
+    "start": 1000,
+    "end": 1400
+   },
+   "max_results": 1
+  },
+  "expect": {
+   "/assays": {
+    "$len": 1
+   },
+   "/assays/0/amplicon/size": 149,
+   "/assays/0/forward/seq": "CGGCTGACTTGATAGATCATG",
+   "/assays/0/specificity/specific": true
+  }
+ },
+ {
+  "tool": "lamp_design",
+  "args": {
+   "file": "genome.fa",
+   "region": {
+    "start": 2000,
+    "end": 2500
+   },
+   "max_results": 1
+  },
+  "expect": {
+   "/sets": {
+    "$len": 1
+   },
+   "/sets/0/fip": "GGCCTCAGGATGCTTGAGTTATTTTGCCAATGGGAAAGGTAGT"
+  }
+ },
+ {
+  "tool": "fold_rna",
+  "args": {
+   "sequence": "GGGAAACCCUUUGGGAAACCC"
+  },
+  "expect": {
+   "/dotBracket": "(((...(((...)))...)))",
+   "/mfeKcalMol": -5.8
+  }
+ },
+ {
+  "tool": "eval_rna_structure",
+  "args": {
+   "sequence": "GGGAAACCC",
+   "structure": "(((...)))"
+  },
+  "expect": {
+   "/mfeKcalMol": -1.2,
+   "/pairs": {
+    "$len": 3
+   }
+  }
+ },
+ {
+  "tool": "gateway_detect_sites",
+  "args": {
+   "file": "donor.gb"
+  },
+  "expect": {
+   "/sites": {
+    "$len": 2
+   },
+   "/sites/0/name": "attP1",
+   "/sites/0/start": 82,
+   "/sites/1/name": "attP2",
+   "/sites/1/strand": -1
+  }
+ },
+ {
+  "tool": "gateway_reaction",
+  "args": {
+   "reaction": "BP",
+   "vector": {
+    "file": "donor.gb"
+   },
+   "insert": {
+    "file": "attb-product.gb"
+   }
+  },
+  "expect": {
+   "/ok": true,
+   "/product/topology": "circular",
+   "/productSites/0/name": "attL1",
+   "/byproductSites/0/name": "attR1"
+  }
+ },
+ {
+  "tool": "gateway_references",
+  "args": {},
+  "expect": {
+   "/total": 8,
+   "/references/0/name": "attB1"
+  }
+ },
+ {
+  "tool": "snapgene_history",
+  "args": {
+   "file": "history.dna"
+  },
+  "expect": {
+   "/nodesTotal": 3,
+   "/nodes/1/operation": "linearize"
+  }
+ },
+ {
+  "tool": "construct_search_motif",
+  "args": {
+   "file": "gene.fa",
+   "query": "GGTCTC"
+  },
+  "expect": {
+   "/hitsTotal": 3,
+   "/hits/0/start": 10
+  }
+ },
+ {
+  "tool": "construct_diff",
+  "args": {
+   "a": {
+    "sequence": "ACGTACGTACGT"
+   },
+   "b": {
+    "sequence": "ACGTTTACGTACGT"
+   }
+  },
+  "expect": {
+   "/same": false,
+   "/sequence/edits/0/ins": "TT",
+   "/sequence/edits/0/position": 5
+  }
+ },
+ {
+  "tool": "design_ta_blunt_clone",
+  "args": {
+   "vector": {
+    "file": "small-circular.gb"
+   },
+   "insert": {
+    "file": "gene.fa"
+   },
+   "site": {
+    "after": 500
+   }
+  },
+  "expect": {
+   "/productsTotal": 2,
+   "/products/0/length": 2808
+  }
+ },
+ {
+  "tool": "construct_edit_sequence",
+  "args": {
+   "file": "small-circular.gb",
+   "operation": "insert",
+   "position": 100,
+   "new_sequence": "GGATCC",
+   "output_path": "golden-edit.gb",
+   "show_sequence": false
+  },
+  "expect": {
+   "/after/length": 2663,
+   "/written/format": "gbk"
+  }
+ }
+]

@@ -1,0 +1,416 @@
+[
+{
+"name": "yeast tRNA-Phe",
+"seq": "GCGGAUUUAGCUCAGUUGGGAGAGCGCCAGACUGAAGAUCUGGAGGUCCUGUGUUCGAUCCACAGAAUUCGCACCA",
+"structure": "(((((((..((((........)))).(((((.......))))).....(((((.......))))))))))))....",
+"mfe": -22.4
+},
+{
+"name": "hairpin GCGCGAAAGCGC",
+"seq": "GGGGAAACCCC",
+"structure": "((((...))))",
+"mfe": -4.5
+},
+{
+"name": "tetraloop GNRA",
+"seq": "GGGCGAAAGCCC",
+"structure": "((((....))))",
+"mfe": -6.7
+},
+{
+"name": "UUCG",
+"seq": "GGGCUUCGGCCC",
+"structure": "((((....))))",
+"mfe": -6.3
+},
+{
+"name": "random20-0",
+"seq": "GCUAAAGACAAUUACAUAAC",
+"structure": "....................",
+"mfe": 0.0
+},
+{
+"name": "random20-1",
+"seq": "AUACACGUCAGCACGAAACU",
+"structure": ".....(((....))).....",
+"mfe": -0.2
+},
+{
+"name": "random20-2",
+"seq": "UGUUGGCCCAGUGUGAAUCG",
+"structure": ".(((.((.....)).)))..",
+"mfe": -0.6
+},
+{
+"name": "random20-3",
+"seq": "CUUAAGGGUUAAGUAAGUGU",
+"structure": "....................",
+"mfe": 0.0
+},
+{
+"name": "random20-4",
+"seq": "GAUGCAUACGCCUUUACUUG",
+"structure": "...((....)).........",
+"mfe": -0.1
+},
+{
+"name": "random20-5",
+"seq": "CUGUGUCCACCCCAUCGGAC",
+"structure": "....((((........))))",
+"mfe": -3.9
+},
+{
+"name": "random35-0",
+"seq": "UGGCAUUUUUAUUACACUCAGAAACAGAACUCGGG",
+"structure": "................(((((........)).)))",
+"mfe": -0.1
+},
+{
+"name": "random35-1",
+"seq": "UAAUUUUGACAGGUCACGCAGAGGCGCGCCCUCCU",
+"structure": "..........(((.(.(((....))).).)))...",
+"mfe": -7.0
+},
+{
+"name": "random35-2",
+"seq": "GAAGUGCGUGGACACUCGCUAUGAAUCUCUGAUUU",
+"structure": ".....(((.(....).)))................",
+"mfe": -4.0
+},
+{
+"name": "random35-3",
+"seq": "ACCCACUCUGCCAAACUCCAGCGCGGUCAGUUCCA",
+"structure": "..((.(.(((........))).).)).........",
+"mfe": -4.1
+},
+{
+"name": "random35-4",
+"seq": "UCACCCUAAGUAACCGAAUAAUGCGUUCGCUCUAU",
+"structure": "..............(((((.....)))))......",
+"mfe": -2.4
+},
+{
+"name": "random35-5",
+"seq": "UGACUACGACGCGCUCAUUCCCUUGUCGGAGAGUU",
+"structure": "............((((..(((......))))))).",
+"mfe": -5.2
+},
+{
+"name": "random50-0",
+"seq": "AUGGAACAAGGACGCUGUCUGAGACUAGAAGACAGAUAGUGCACACGACC",
+"structure": ".........(..(((((((((...........)))))))))..)......",
+"mfe": -11.8
+},
+{
+"name": "random50-1",
+"seq": "GGCGUCGGAGAAACUCUAUUUGCCGCCUGACAAGUCAAUGCGAUCCGUAG",
+"structure": "((((.((((.........)))).))))...........((((...)))).",
+"mfe": -8.6
+},
+{
+"name": "random50-2",
+"seq": "GGGCAGCGCAGUAUGCCAAGACUAUAGGCACUGUCGCAUCACAAACGAUU",
+"structure": ".....(((((((..(((.........))))))).))).............",
+"mfe": -11.8
+},
+{
+"name": "random50-3",
+"seq": "AACUGAUAAAUGAGCCCUUUAUGACACGGGCAUAUGACUGGUUUACGAUA",
+"structure": "(((((....(((.((((..........)))).)))...))))).......",
+"mfe": -7.8
+},
+{
+"name": "random50-4",
+"seq": "GUAUGUCCAACGGCGAGCUUUACAUUUGCUGUGAGAGGUACAGGGAUUAG",
+"structure": "((((.((..((((((((.......))))))))..)).)))).........",
+"mfe": -15.3
+},
+{
+"name": "random50-5",
+"seq": "UGAGAAGCCGUGCGUAUCAAUUCGUACCUUGGGGGUCGUUACCACUCUGU",
+"structure": ".........(((((........)))))...((((((....))).)))...",
+"mfe": -9.5
+},
+{
+"name": "random80-0",
+"seq": "UCCCACGAGCGGCAUUUCUGGAUGGCCAGCUUUUGACAUUUAAUUUCACCCAUAAACCAGCGUAAAGCUGCAAGUGGCUC",
+"structure": "..((((..(((((.((.((((((((.......((((...))))......))))...))))...)).)))))..))))...",
+"mfe": -19.2
+},
+{
+"name": "random80-1",
+"seq": "CAUGAACUUAGCUGCUAGUGUCAGACUCGCCUCGGAUCCUUACUACACUAACUUGAACGCCUAGUGGUCAAAGAGUACUG",
+"structure": "........(((.((.(((((..((..((......))..))))))))))))((((....(((....)))....))))....",
+"mfe": -11.2
+},
+{
+"name": "random80-2",
+"seq": "GUAAUCGUCGGUAUCUAUAUAAGCAGGGGAGGGGAAACAUUUGUUCUCAGCCGGUGACUCCUAAUGCUAAGACAUUUCCC",
+"structure": "......((((((((........((.((.(((((.((....)).)))))..)).))........)))))..))).......",
+"mfe": -13.3
+},
+{
+"name": "random80-3",
+"seq": "UUCAGGGGGGGCUCCCCCGCGAUGCCAUAAAUCUGAGCAACCAGCUGAAGCAGGCACGACAGUGCGACAUUAUAUCACUG",
+"structure": "....(((((....))))).((.((((.......(.(((.....))).)....)))))).(((((...........)))))",
+"mfe": -21.2
+},
+{
+"name": "random80-4",
+"seq": "UGGUAGGUUAGCUUCAUCUAAUGUCCAACUAGCCGGCCAAUUCGCAUGAUACCUCUCCAUCUGACCCAAGAUUGUGCUUG",
+"structure": "((((.((((((...(((...))).....)))))).))))....(((((((...((.......))......)))))))...",
+"mfe": -15.3
+},
+{
+"name": "random80-5",
+"seq": "UUCAAUUCUUCUUAACGUGAUAACAGAAUCAAACCUGCCAGGCGGUCGUCGCGGACCUCGGUCGAAGUAGUGGUGCGGAU",
+"structure": ".(((...((((....((((((..(((........)))((....))..))))))(((....)))))))...))).......",
+"mfe": -13.3
+},
+{
+"name": "random120-0",
+"seq": "CCAGGGGAACCGUUGACUCAAAAGGAGCUGCCGUCCACCUAACGUGAAGUUCCAAAAUCCCAAACCUCUCGAGAUAUUUAUCCAGCAAGGAGUGGCAACGCCCGCUGCUUUAAUCGCUAC",
+"structure": ".(((.((...(((((........((((((.((((.......))).).))))))......(((..(((..(..(((....)))..)..)))..)))))))).)).))).............",
+"mfe": -26.3
+},
+{
+"name": "random120-1",
+"seq": "CAAAACGCAAACAAAAGCAUACCCAAAAGUACACGGGUGAGGGAGGUGAUAUAGUACAGCUACGAAGUAUCUGGCGCCUCAAUAGGAUUAUAGCGGUCUCUCAGGCUGCUUGCCGUCCGG",
+"structure": ".................(.(((((..........))))).).((((((...((((((.........))).))).))))))....((((...((((((((...))))))))....))))..",
+"mfe": -30.0
+},
+{
+"name": "random120-2",
+"seq": "CCCGGCCGCGACACUCCGGUGCAAGCUUAAUUCGUACGUACUUCCCAUUGGAUCUCGUUUAUCGAUUAAGCCCGAUCUAGGUUCCUAGAGGUUAAAUUGGACGUCUUCCCACUCCGUUGC",
+"structure": ".......(((((....(((.....((((((((.(((((....(((....)))...)))..)).))))))))))).(((((....))))).........(((.((......))))))))))",
+"mfe": -24.1
+},
+{
+"name": "random120-3",
+"seq": "UGCGUGUCUAGGCGGUUUAGCGUAAGCGAACAGGACCCUGCCUCAGCUCAUAAGUCCUUAUUCUCUCACGUUGUGUUACGAAAGAUUCACUCGAGGUCGUGUGAGGGUUGGGCUAGCGGC",
+"structure": "(((..((((((.(.((((.((....))))))(((((...((....))......))))).....(((..(((......)))..)))(((((.((....)).)))))).))))))..)))..",
+"mfe": -29.3
+},
+{
+"name": "random120-4",
+"seq": "AAUUAUGAAACUAUCACAUCACAUAAGCGGGCUAGAUAUAAUUUAAUCUUAAUCCAUAAAACACUAGCUCAGCAGUUGAAAAAAUGGCUAGGUUCCAGCUUUUGGGGAGACGUCUUUCUG",
+"structure": ".....................((.(((((((..((((........))))...)))....(((.(((((.((.............))))))))))...)))).))(((((....)))))..",
+"mfe": -16.6
+},
+{
+"name": "random120-5",
+"seq": "AGGGUCAGCCGUGAUUCCGAUUCGAUUAGACUGGUCCCCACGGGUCCAUGAGUACGAGGAAACUCGGUAUCGAGCCUAAAAGUUAUAAGGCAUCUCGCCCAGGAAAGUAACGACGUAUGG",
+"structure": "(((.((.((((.(.((((...((((((....(((.(((...))).)))..))).))))))).).))))...)).)))....(((((..(((.....))).......))))).........",
+"mfe": -28.8
+},
+{
+"name": "random200-0",
+"seq": "GUAGUUCUCCAUCACCAGCUAUAAUGGCUAGCGCACUCUCGUUCCAGGGCGUAGUUACACUGAGCGUGCCAUGUCAGCAUGCUAGCGUAUCGCCCCCCAAUGCCCCGCAAUAGGGUAAUUCGCCGACGAGUAAGCGUAGAUUACACACCCAGGAAACGAUCUAGACAGAUUGAAAUCCCCUUCAUUAUAGGUCGUGUAGC",
+"structure": "............(((.(.((((((((((((.(((...((((((...(((((....(((.((.(((((((.......))))))))).))).))))).....(((((.......))))).......))))))...))))))............(((..((((((....))))))...)))...))))))))).).)))....",
+"mfe": -54.6
+},
+{
+"name": "random200-1",
+"seq": "GCUAGACAGUCACCUUUAAAGGAAGAAUCAGAGGCAAGAUCUACGUGGCAGUCUCGUGUUGACGCCUUAGCCGGUGGCGAACAGUAUUGACCUGGCCGAUGCUAAUAUUCUGAUUUGGGGUUGAUUUGCGCUUCAGGCGCUAAAGUGGUUUUGAGUAACAUGUCCUUUUGACGGGAGCAGGUCGCCUCAAGAUAAGAGUA",
+"structure": "........((((((....((((...(((..(((((...............)))))..)))....))))....))))))....(((((((.......)))))))..((((((..((((((((.(((((((((((.((((.(......))))).))))......((((......)))))))))))))))))))...))))))",
+"mfe": -51.1
+},
+{
+"name": "random200-2",
+"seq": "AACCUGCCUACCAAAACUUUAAGCCGGCAGAAGCUUAACUAUACCCACCGAUGUGUACUCUGUUACACCGUCAGUGAGUGUAAUGCUCUGGCUAGAGCCCACGCUUCCGGCUUCGUCCUCGUGCUCCAAGUACGAUACCGCAAGGCAGACGCUGGUUCGCAGGUAUCUGACGAGCAUACUCGCUAGCCUGUGAAGAACAA",
+"structure": "...((((((...........(((((((...((((.....(((((.(((.((((((((......)))).)))).))).)))))..(((((....)))))....))))))))))).....(((((((...))))))).......)))))).......(((((((((....(.((((....)))))..)))))))))......",
+"mfe": -63.9
+},
+{
+"name": "random300-0",
+"seq": "GCGAUUCGAGUUGUACUCUCAGCCCGCACGGUACGCCUUCCAUCGGCCCGAUCCUUCAGAGUCAAGGCAGUACGUUGGCAAAUUAGGAUUUCGAGAGGCACAAUCGGCCAGGUCGGCGCGGCAAAUACUUUCGACCCCUUAAUUCCGAAUCGAAUGAUACCUGAUGCUAGUUCUAAGGUGUCGGACCUACGUGCUUGACCCACGACGUCUCAAUAUCAAUUCCUACGAUCAGAACUGACUACAGCGGAGACGGUAGAGGAACGGCUAUAAUAAGCCGUCGGUAAGCUUAAACUUCUUCAG",
+"structure": "((...(((.((((......))))..((((((((((((((.....((((.((....)).).)))))))).)))).((((..(((((((...(((((((......((((((.....))).)))......)))))))...)))))))))))(((....)))..((((((((........)))))))).....))))).....((.(..((((((....(((.(((.........))).)))........))))))...).)).((((((......)))))))))...))..............",
+"mfe": -76.1
+},
+{
+"name": "random300-1",
+"seq": "GCGCACCGUGUUGGAGUGCACUACCGUGAGGCAACUAGGCCAGGGCGUGAGGUGCCGCCCAUUUUGCACGGGGACACGGUGUAUGCGGACGCACAUUCGACCACAAAGCACGAGACGGAUUGCAUAAGUUGUAAGGAUGCAACCCAGGUGCGCGUAGUGGGCGAUAGCCUAACAACCGGCCCAGCUUCGUUCGAAAAUGACUUUCAGAGUCCGCGUGGUCCUGCGGAGAUCCGUCACGAUCUCGAACACGCGACUUAUGUGACCAACCUAAAGAAAUCUACCCAGUAGCCAGCAGGAACA",
+"structure": "..((((((((((...(((((.........(((......))).(((((........)))))....)))))...))))))))))(((((((((((..(((((..((.((((.......((.((((((...........)))))).)).((.((..((.((((((....)))).)).))..)))).)))).)))))))..)).).......))))))))..((((((((......(((((((..(((......)))..).))))))..............((((...)))))).))))))...",
+"mfe": -94.7
+},
+{
+"name": "random300-2",
+"seq": "UGGAGAUGGUGUUGUUCUUUCACGUCCAAAAUGUGUAUUGUCUGAUGGACGGUGUCCAGCCGCCCUCAGUGUAUCGUAGGGUAGUGUAUUCCACGUCGGUGACAGACGGGGCGUAUACCUGGAUUGAGUUGGCUCCGACGAAUUUUUAAUUUUUCAUUUCACCUAGGUUAACAAAUACUACGUAUCUACGGCACGGAGUGGUUAGGCUUGGCCACGUUCGGCUAGAAUGAGCUGCCUUUCCACUAACAUCACUCGCCCCAUACAAUCGUUCACACUGCGCGGGCCCUAGUCGCACUCCUG",
+"structure": "..(((.(((((((.......(((((.....)))))......((((.((.((((.....)))))).))))(((.((((((((((((((..(((.((((.......))))))).((..((((((..((((.(((.....................))).)))).))))))..))..)))))))...))))))).))).(((((..((((..(((..(((((.....))))).)))))))..)))))))))))))))((((........(((.......))).))))................",
+"mfe": -82.3
+},
+{
+"name": "gcrich60-0",
+"seq": "GAGAUUUGCCGCUACUGGAACUUCUAGUCUGACCCGCGCAGAGGGCAGAGAGCCGACUCU",
+"structure": "(((.((.((.....(((((...)))))((((.(((.......)))))))..)).))))).",
+"mfe": -14.2
+},
+{
+"name": "gcrich60-1",
+"seq": "UCAAUACGACAGGCCCCACUGUAUCGGGCGACACGCUAGCGGGACGUAGGGCGCUAUCCA",
+"structure": ".......((.((((((.((.((.(((((((...))))..))).)))).)))).)).))..",
+"mfe": -16.2
+},
+{
+"name": "gcrich60-2",
+"seq": "CGGACACCCUUGCCGUGGCGUGAGCAUGGAGUUGGGGCGGUCUGUAUGCUCCCCCUGGCG",
+"structure": ".((....))..((((.((.(.(((((((.(((((...))).)).)))))))))).)))).",
+"mfe": -21.4
+},
+{
+"name": "gcrich100-0",
+"seq": "GGUGCAGUCGUGACAAGCGCCCCUGCACGCGGAGAGCCUCCUGUCCUGUCGAGACUCGCCAGUGCUUGAGCUCGGCGGUCCUAUGGCGUGGACAUUAGGA",
+"structure": ".((((((..(((.....)))..))))))........(((..((((((((((.(((.(((((((......))).)))))))...))))).)))))..))).",
+"mfe": -39.8
+},
+{
+"name": "gcrich100-1",
+"seq": "CGGCGCGCUGGGCUGGCAGGGCAGUAGCCACCUUCCUCCCACCCUCCUCUGGCAGCGGGCCUGCGCGAGGCUCCAGGGCGACGUGGGCUGCCGCCUGGGU",
+"structure": "....((.((((((.((((((((....)))........(((((..((((((((.....(((((.....))))))))))).)).))))))))))))))))))",
+"mfe": -44.3
+},
+{
+"name": "gcrich100-2",
+"seq": "ACACGUGGCGCUGUAGGGUUGGGUAGGGCAGGCCCAGUGCGAUCAGACACGGAGACGCCGCGCUGGAGAGCAGGGCGGCUUGUCUACACGGCCCCCCGGC",
+"structure": ".........((((..((((((.(((((.(((((((..(((..((((.(.(((.....))).)))))...)))..).))))))))))).))))))..))))",
+"mfe": -43.2
+},
+{
+"name": "gcrich150-0",
+"seq": "CGCCGGUGUUGGACAUGGCCAGUCACCUGCAAAGCUUGCGAAGGCCAUGUUCGCGUAACGCAGGCAUGACGUCGCCUCAGACCGGGCAGACCGGCGGCAUGACUCCGGGGAAUGAACUCGUGUCAAGAUGCGAGAGUUAUGGGGGGAAGC",
+"structure": "(((((((.(.((((((((((..((.(..((...))..).)).))))))))))(((...))).(((.....)))((((......))))).))))))).((((((((((.(...(((.(....))))...).)).)))))))).........",
+"mfe": -55.4
+},
+{
+"name": "gcrich150-1",
+"seq": "CAGAGGCAGCCAUGCAGUUACCGAGUGAAAGGGCCGGUGGUUGAGUCUCUCGCCCCACUGUGUUGCCCACUUCGGUGGAGCGCGUAGGGUCUGUACCUACGUCCGGGGCCAGCCUGGGGGCAAACAACUGCGCACCGCGAUCGAGCUGGC",
+"structure": "........((((.((..((((((((.(...((((((((((.((((...))))..))))))....)))).))))))))).))(((((((.......)))))))(((((.....)))))(.(((......))).)...((......))))))",
+"mfe": -56.0
+},
+{
+"name": "gcrich150-2",
+"seq": "ACUAGGGCAAUCGGCAAUAUCGAGCCGACGCCGCCCCCGCUAGUCACACGAACCCCAACCUGACGGUUUAUGCCUCACUCGACCCGCAUCCAGGACGGCCGGAGUGUCUCCGUACACACGGUCGAUCCGUCUGCUCUCCUCCCGACAGAG",
+"structure": "....((((..(((((........)))))....))))..((..(((....((.....((((....))))......))....)))..)).....(((((((((..((((......)))).)))))).))).((((.((.......)))))).",
+"mfe": -41.6
+},
+{
+"name": "vienna2.8.0-random25-0",
+"seq": "UUGGGUAAUGAGAUAGGAUUAAAAC",
+"structure": ".........................",
+"mfe": 0.0
+},
+{
+"name": "vienna2.8.0-random25-1",
+"seq": "GCCCUCGUCGCAACAUUCCCUUCCC",
+"structure": "((.......))..............",
+"mfe": -0.2
+},
+{
+"name": "vienna2.8.0-random25-2",
+"seq": "ACCCCACGUCACGUCCUGCGUGACU",
+"structure": ".......(((((((...))))))).",
+"mfe": -9.3
+},
+{
+"name": "vienna2.8.0-random25-3",
+"seq": "CAACAGUGCAUGGGCGGUAAUGGUG",
+"structure": "((..(.(((....))).)..))...",
+"mfe": -1.9
+},
+{
+"name": "vienna2.8.0-random40-0",
+"seq": "ACACCCAGUUUAGAUGAGCUAAAGCAAGCUAAUUUACAUA",
+"structure": "..........(((((.((((......)))).)))))....",
+"mfe": -5.3
+},
+{
+"name": "vienna2.8.0-random40-1",
+"seq": "AUUGCCCUUCACGAGUGAGGCGGCCAAGUUGGCGGCGGGA",
+"structure": "....(((((((....))))((.((((...)))).))))).",
+"mfe": -12.1
+},
+{
+"name": "vienna2.8.0-random40-2",
+"seq": "CUAUAUUCCUUGUUCAAAUUAUGUAUGUUUUAAUAACUUU",
+"structure": ".........(((((.((((.......)))).)))))....",
+"mfe": -0.6
+},
+{
+"name": "vienna2.8.0-random40-3",
+"seq": "CUGUUGAUAAGGGUACCCGUUUACGCUGUUAUGAAAUCUG",
+"structure": "...((.((((.(((..........))).)))).)).....",
+"mfe": -4.3
+},
+{
+"name": "vienna2.8.0-random70-0",
+"seq": "AUAGGAGAGUGAGCACGUGGUCGAAGUAUAAGUCGGGGCUCGGAUGUGGCAAUAUAUCUCGUCGUCUGUG",
+"structure": "(((((.((..((((.(.(((.(.........)))).)))))(((((((....)))))))..)).))))).",
+"mfe": -14.8
+},
+{
+"name": "vienna2.8.0-random70-1",
+"seq": "CAGGUCGCGCAGUGUCUGUUUAAAUGUCUUACGUGGGAUCCGUGUGGCAAGGAGGGGUCUUUGCAGCACA",
+"structure": "..((((.(((.(((...............)))))).)))).((((.(((((((....))))))).)))).",
+"mfe": -22.4
+},
+{
+"name": "vienna2.8.0-random70-2",
+"seq": "UUUGAGAACGGAGCCAUCCGUCCCCACAAUGUACGGGGGGGUAAGACGGAGGAUUCGGACGCGGAGAGCC",
+"structure": "((((.(..((((.((.(((((((((.(........).))))....))))))).))))..).)))).....",
+"mfe": -21.2
+},
+{
+"name": "vienna2.8.0-random70-3",
+"seq": "UUUCCGCUUUAGUCACUGGCGAAACAUAUCCUGAUAUAUAUGUUAGUUAUGUAUUCUUUUUCCAAUAGUA",
+"structure": "....((((.........))))..(((((..((((((....)))))).)))))..................",
+"mfe": -10.2
+},
+{
+"name": "vienna2.8.0-random110-0",
+"seq": "AGCACUUUUGUCUUUUGAAAGCGUUCACACGCCGCCGCCAAUCACCAAUGUCAAUUUCUUUAAGGCGAACGUCUGUCUAUUAGCAAAGAUCUAUUUACCUCACGUAUCCU",
+"structure": ".....((((((.....((.(((((((....(((..............................)))))))).)).)).....))))))......................",
+"mfe": -12.7
+},
+{
+"name": "vienna2.8.0-random110-1",
+"seq": "UGCUUGUCGUAUGUUGAAUAAUAUGUGUCGUUCUAUAGUAUCGGGUAUAUAUAUAAUCUUGUUAUAAAGAGUCAACGCGACCGACUAAUUAGUUCAAAGUUAGUUAGGUA",
+"structure": ".....(((((..(((((...((((((((...(((........))).))))))))..((((......)))).)))))))))).((((((((.......)))))))).....",
+"mfe": -18.2
+},
+{
+"name": "vienna2.8.0-random110-2",
+"seq": "UUACGCACAGGACCAUAGCUGGGACGCCACCCUGUGCCGCCCGGCUGGCGGAGUGGUCGCUCCCCUCCGUGGCCCGCCGGUCGGCCCCCUGCCAAGGGAGGUGGCGCCCC",
+"structure": "....................(((.(((((((....((((.(((((.(((((((.((.....)).))))...))).))))).)))).((((....)))).)))))))))).",
+"mfe": -55.4
+},
+{
+"name": "vienna2.8.0-random110-3",
+"seq": "AUUUUUCGGACGUACAGAUUCCGCAGUGCGCUGGGGUAUGGUCCUAAGGACCUCGAUGCAGCGUAUUCCGGACGGAUGCGCGAGAACUCGAGCGAGAACGCGGGUAUUUC",
+"structure": "...(((((..((((.....((((.(((((((((.(....(((((...)))))....).))))))))).))))....)))))))))((((..(((....))))))).....",
+"mfe": -38.9
+},
+{
+"name": "vienna2.8.0-random160-0",
+"seq": "UCUAAGUAUGAUCAGAUGAAAUCUUAUCCGCUUAACUCAUGCAUGUAAGUUAACCAAUCUAUCAAGUCUUAUCACAAUUAUUUCGGAGUACAAAAAUUAGCCCGCUACUUUUAUUAUAAUGGAAAUUGACAAAACACAAUAAAUACAGUUGUGCCGUGGA",
+"structure": "..((((..((((.((((.....(((((..((.........))..))))).......))))))))...))))...(((((..((((..(((..((((.(((....))).))))..)))..))))))))).((...((((((.......))))))...))..",
+"mfe": -19.1
+},
+{
+"name": "vienna2.8.0-random160-1",
+"seq": "AGAUUCUUUCUUACAUAGUAUUAGUGAGAUUGCUUAACCGCAUAUACUUCCCUAAGCCGUAGCUAUAGUAUUUUUUAAGAAACCAAAAUAGAUAUAACUGAAGGCAUUAGCGACAUACUUAGUUAGUAGUCCUAAAUGCCCAAAACCUUGAUGUCAAUCG",
+"structure": "......(((((((...(((((((..(..((.(((((................))))).))..)..)))))))...)))))))........(((((.......((((((((.(((.((((.....))))))))).))))))..........))))).....",
+"mfe": -30.3
+},
+{
+"name": "vienna2.8.0-random160-2",
+"seq": "CCGUGAAUGACUCUCAUCUAAUAUAAUAUUUUAUAUUUCGUUAAACUAACUAUAAAAAAUUGGGAGACAUUGCAUAAGACAUAUAGUCUUAAUCAGAAAUUAGAUUGUAUGAUAGUUUAUCAUAGUAACGAGACACAACAGUGUUUAAAUUUUCUUGUAA",
+"structure": "..((.((((.((((((...(((((((....)))))))..((((...))))..........)))))).))))))((((((((((((((((............))))))))))...................((((((....))))))......))))))..",
+"mfe": -25.8
+},
+{
+"name": "vienna2.8.0-random160-3",
+"seq": "UGAACAGAAAUACCUCUACCAUGCCCCUGUGAAUCGUGUACCUGACUUUAAUCCAGGAUUCACAACGUUAGUCAUCCUAUUCAUUUUCCUCUAAAUUUCGAGAAAGCAGCCCCGGAUAAAGGUUUGUUGGGUGUAAGAUAACCUAGCUCCAUCAAGUAGA",
+"structure": "..............(((((........((((((((.((...............)).)))))))).........((((......(((((.((........))))))).......))))...((...(((((((........))))))).)).....)))))",
+"mfe": -28.8
+}
+]

@@ -1,0 +1,47 @@
+{
+  "out": [
+    {
+      "ok": {
+        "text": "T",
+        "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=protein&id=NP_000509.1&rettype=gp&retmode=text&tool=CloneBio",
+        "accession": "NP_000509.1"
+      }
+    },
+    {
+      "ok": {
+        "text": "T",
+        "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=protein&id=NP_000509&rettype=gp&retmode=text&tool=CloneBio",
+        "accession": "NP_000509"
+      }
+    },
+    {
+      "ok": {
+        "text": "T",
+        "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=protein&id=AAA12345.1&rettype=gp&retmode=text&tool=CloneBio",
+        "accession": "AAA12345.1"
+      }
+    },
+    {
+      "ok": {
+        "text": "T",
+        "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=protein&id=P68871&rettype=gp&retmode=text&tool=CloneBio",
+        "accession": "P68871"
+      }
+    },
+    {
+      "error": "That does not look like a protein accession (for example NP_000509.1, AAA12345.1 or P68871)."
+    },
+    {
+      "ok": {
+        "text": "T",
+        "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=protein&id=XP_123456789.12&rettype=gp&retmode=text&tool=CloneBio",
+        "accession": "XP_123456789.12"
+      }
+    }
+  ],
+  "big": [
+    "ok",
+    "The record is larger than 2 MB and was not read."
+  ],
+  "st": "NCBI answered with an error (503). Check the accession or try again in a few minutes."
+}

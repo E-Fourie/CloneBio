@@ -1,0 +1,18 @@
+[package]
+name = "clonebio-cli"
+description = "The clonebio command line: the Rust port of bin/clonebio.js."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "clonebio"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+clonebio-core = { path = "../clonebio-core" }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }

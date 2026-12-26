@@ -1,0 +1,41 @@
+{
+  "about": "Rules for ordering synthetic DNA, as the vendors state them on their own pages. Only what the pages say is here; where a page gives no number (repeats, hairpins) none is recorded. Read in the built-in browser on the date shown. These are the vendors' published statements, kept as short facts for the user's own planning; the pages and the vendors' ordering tools decide what is accepted. Not affiliated with either vendor.",
+  "vendors": [
+    {
+      "id": "idt_gblocks",
+      "name": "IDT gBlocks Gene Fragments",
+      "length": [125, 3000],
+      "gcGlobalPercent": [25, 75],
+      "homopolymer": { "AT": 10, "GC": 6, "any": null },
+      "alphabet": "ACGT",
+      "unquantified": ["repeats", "hairpins"],
+      "sources": [
+        { "url": "https://www.idtdna.com/pages/products/genes-and-gene-fragments/double-stranded-dna-fragments/gblocks-gene-fragments", "read": "2026-12-18", "says": "gBlocks Gene Fragments are 125-3000 bp in length; A, T, C and G residues only. FAQ 'What types of sequence motifs should be avoided when ordering gBlocks Gene Fragments?': problems for synthesis are extremely low or high GC content (less than 25% and greater than 75%) and homopolymeric runs of 10 or more As and Ts or 6 or more Gs and Cs; repeats or hairpins may also influence the ability to construct them; accepting or rejecting an order is complex and multifactorial." }
+      ]
+    },
+    {
+      "id": "twist_fragment",
+      "name": "Twist gene fragments",
+      "length": [300, 5000],
+      "gcGlobalPercent": null,
+      "homopolymer": { "AT": null, "GC": null, "any": 14 },
+      "alphabet": "ACGT",
+      "unquantified": ["repeats", "GC content", "homopolymers shorter than the hard limit"],
+      "sources": [
+        { "url": "https://www.twistbioscience.com/faq/gene-synthesis", "read": "2026-12-18", "says": "Gene fragments are linear double-stranded DNAs of 300 to 5,000 bp. FAQ 'Are there any sequence limitations/design guidelines for genes which I should follow?': synthesis issues are driven mainly by repetitive structures, extreme GC content and homopolymers; success is judged by a machine-learning method; the only hard rules are to avoid homopolymers of 14 bp or more and not to include CcdB; remove or minimise repeats, regions of extreme GC content and homopolymers." }
+      ]
+    },
+    {
+      "id": "twist_gene",
+      "name": "Twist clonal genes",
+      "length": [300, 5000],
+      "gcGlobalPercent": null,
+      "homopolymer": { "AT": null, "GC": null, "any": 14 },
+      "alphabet": "ACGT",
+      "unquantified": ["repeats", "GC content", "homopolymers shorter than the hard limit"],
+      "sources": [
+        { "url": "https://www.twistbioscience.com/faq/gene-synthesis", "read": "2026-12-18", "says": "Clonal genes are double-stranded DNAs cloned into a Twist vector or a customer vector, 300 to 5,000 bp. Same sequence guidance as the gene fragments." }
+      ]
+    }
+  ]
+}

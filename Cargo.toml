@@ -1,0 +1,64 @@
+[workspace]
+resolver = "2"
+members = ["crates/clonebio-core", "crates/clonebio-store", "crates/clonebio-app", "crates/clonebio-cli", "crates/clonebio-net", "crates/clonebio-host"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2021"
+license = "Apache-2.0"
+authors = ["Elliott Fourie"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = "s"
+
+# Size: opt-level "s" everywhere except the hot paths (digest/alignment in core, egui/epaint rendering).
+[profile.release.package.clonebio-core]
+opt-level = 3
+[profile.release.package.egui]
+opt-level = 3
+[profile.release.package.epaint]
+opt-level = 3
+
+# Lint policy. These clippy lints are deliberate style choices, not oversights:
+# - needless_range_loop: the numeric kernels index several parallel arrays with one counter, mirroring the
+#   JavaScript they are ported from line for line; iterator rewrites would hurt parity review.
+# - neg_cmp_op_on_partial_ord: `!(a < b)` is NOT `a >= b` for NaN, and the ported code relies on the NaN branch.
+# - manual_clamp: `.min().max()` keeps JS Math.min/Math.max behaviour (NaN, inverted bounds); `clamp` panics.
+# - type_complexity / too_many_arguments / large_enum_variant / result_large_err: plain data tuples, painter-style
+#   helpers and result types that read better as written.
+# - possible_missing_else / if_same_then_else: compact one-line statement chains and parallel branches kept
+#   next to the JS source; the code is correct as written.
+# - approx_constant: drawing code and test fixtures use deliberately rounded constants so output stays pixel-identical.
+# - doc_lazy_continuation, field_reassign_with_default, ptr_arg, unnecessary_unwrap, should_implement_trait,
+#   len_without_is_empty, wrong_self_convention, question_mark, manual_memcpy, manual_strip, unnecessary_sort_by,
+#   map_identity: style only, no behavioural difference.
+# - unnecessary_to_owned: the FASTQ reader's `bail!` macro takes a String or &str; clippy --fix inlined one call's text into
+#   the macro body and silently changed every error message, so the lint is off rather than machine-fixed.
+[workspace.lints.clippy]
+unnecessary_to_owned = "allow"
+needless_range_loop = "allow"
+neg_cmp_op_on_partial_ord = "allow"
+manual_clamp = "allow"
+type_complexity = "allow"
+too_many_arguments = "allow"
+large_enum_variant = "allow"
+result_large_err = "allow"
+possible_missing_else = "allow"
+if_same_then_else = "allow"
+approx_constant = "allow"
+doc_lazy_continuation = "allow"
+field_reassign_with_default = "allow"
+ptr_arg = "allow"
+unnecessary_unwrap = "allow"
+should_implement_trait = "allow"
+len_without_is_empty = "allow"
+wrong_self_convention = "allow"
+question_mark = "allow"
+manual_memcpy = "allow"
+manual_strip = "allow"
+unnecessary_sort_by = "allow"
+map_identity = "allow"
+sliced_string_as_bytes = "allow"

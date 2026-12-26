@@ -1,0 +1,56 @@
+[package]
+name = "clonebio-app"
+description = "CloneBio desktop app, native Rust (no webview, no JavaScript)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "clonebio_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clonebio-app"
+path = "src/main.rs"
+
+[features]
+# `--screenshot out.png` mode: renders a view to a PNG for appearance checks. Never ships (adds the `image` crate).
+screenshots = []
+
+[dependencies]
+clonebio-core = { path = "../clonebio-core" }
+# BAM reading (views/align/bam.rs) and BLAST (views/tools/blast.rs) run clonebio_net on background threads
+clonebio-net = { path = "../clonebio-net" }
+serde = "1"
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+# default_fonts is off on purpose: the app embeds its own subset fonts (assets/fonts), about 190 KB instead of about 800 KB.
+eframe = { version = "0.33", default-features = false, features = ["glow", "wayland", "x11", "accesskit"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "bmp", "webp", "gif"] }
+# Drawing text into a saved gel picture (the window library already uses it; MIT or Apache-2.0)
+ab_glyph = "0.2"
+clonebio-host = { path = "../clonebio-host" }
+clonebio-store = { path = "../clonebio-store" }
+
+# The system's own open and save windows (MIT). Mac and Windows only: Linux is not a shipped target and would need gtk or a portal.
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+rfd = { version = "0.15", default-features = false }
+# Reading a picture from the clipboard (Paste in the Gel Image Editor). Already part of the window library; this only names it (MIT or Apache-2.0).
+arboard = { version = "3", default-features = false, features = ["image-data"] }
+
+# The real Mac menu bar (MIT or Apache-2.0; it only wraps the Cocoa calls winit already links, so it adds little). Mac only: Windows and
+# Linux keep the in-window menu.
+[target.'cfg(target_os = "macos")'.dependencies]
+muda = { version = "0.17", default-features = false }
+# Put the traffic lights in the middle of the 46px top bar, as Electron's trafficLightPosition did (the versions are the ones winit already uses)
+objc2 = "0.5"
+objc2-foundation = { version = "0.2", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSProcessInfo", "NSString", "NSBundle", "NSDictionary", "NSObject"] }
+objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSApplication", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "NSGraphics", "NSAppearance", "NSMenu", "NSMenuItem", "NSEvent"] }
+
+# The Mac menu bar's shortcuts, matched by AppKit itself: main-thread only, so it runs without the test harness.
+[[test]]
+name = "macmenu_keys"
+harness = false
+
+[lints]
+workspace = true

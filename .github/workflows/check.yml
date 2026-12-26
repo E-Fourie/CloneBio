@@ -1,7 +1,9 @@
 name: Check
 
-# Every push and pull request: the whole test suite, types, name guard and the licence audit, on one Linux runner (about 3 minutes; Linux minutes are the cheap ones).
-# Wave 0 spec 03, section 15. The packaged-app builds stay on tags and manual runs (build.yml) because minutes on the other platforms cost several times as much on a private repository.
+# Every push and pull request: the Rust workspace's tests and lints on macOS, Windows and Linux, plus the name guard and the licence notices.
+# STATUS: the first run (all four jobs red) found the faults fixed in the commit that follows it: the notices check needed the crates fetched,
+# the runner's newer clippy had four lints, and the pixel-exact window tests assumed the Mac layout (no in-window menu bar) and "/" paths.
+# The Linux job is allowed to fail so it cannot block a pull request (Linux is not a shipped target); it exists to show what breaks.
 
 on:
   push:
@@ -15,25 +17,42 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  check:
+  hygiene:
+    name: Name guard and notices
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # ci/name-hashes.json + ci/name-allow.json: no tracked file or file name may carry the name of another software product (owner policy)
+      - run: python3 scripts/scan_names.py
+      # THIRD-PARTY-NOTICES-RUST.txt must match Cargo.lock
+      # fetches the crates itself (`cargo fetch --locked`): a fresh runner has an empty registry
+      - run: python3 scripts/gen-rust-notices.py --check
+
+  test:
+    name: Test and lint (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    continue-on-error: ${{ matrix.os == 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # the type checker's cache is a few kilobytes; it is not a build artefact of the app
-      - uses: actions/cache@v4
-        with:
-          path: .cache/tsc.buildinfo
-          key: tsc-${{ hashFiles('tsconfig.check.json', 'package-lock.json') }}
-      # unit, worked-example, golden, regression, property (5 seeds), fuzz (300 cases per target), layer and name tests
-      - run: npm test
-      - run: npm run typecheck
-      - run: npm run check:names
-      # The licence inventory audit (licences/inventory.json): every data file, matrix and vendored library has a reviewed entry.
-      - run: npm run licence-audit
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: System libraries for the window library (Linux only; untested list)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libgl1-mesa-dev libegl1-mesa-dev
+      - run: cargo test --workspace --locked --no-fail-fast
+      # runs even when a test failed, so one run shows both kinds of problem
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        if: ${{ !cancelled() }}

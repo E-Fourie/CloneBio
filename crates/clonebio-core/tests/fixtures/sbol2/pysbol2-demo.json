@@ -1,0 +1,96 @@
+{
+ "pDemo": {
+  "name": "pDemo",
+  "description": "A made-up demo plasmid",
+  "types": [
+   "http://www.biopax.org/release/biopax-level3.owl#DnaRegion",
+   "http://identifiers.org/so/SO:0000988"
+  ],
+  "roles": [
+   "http://identifiers.org/so/SO:0000155"
+  ],
+  "elements": "ATGAAACGCATTAGCACCACCATTACCACCACCATCACCATTACCACAGGTAACGGTGCGGGCTGAGGATCCGAATTCAAAAAAAGCTTGGCAGCCAATTCACGGGGAC",
+  "encoding": "http://www.chem.qmul.ac.uk/iubmb/misc/naseq.html",
+  "annotations": [
+   {
+    "name": "demoCDS",
+    "roles": [
+     "http://identifiers.org/so/SO:0000316"
+    ],
+    "ranges": [
+     [
+      1,
+      60,
+      "http://sbols.org/v2#inline"
+     ]
+    ]
+   },
+   {
+    "name": "two parts",
+    "roles": [
+     "http://identifiers.org/so/SO:0000139"
+    ],
+    "ranges": [
+     [
+      81,
+      90,
+      "http://sbols.org/v2#inline"
+     ],
+     [
+      95,
+      100,
+      "http://sbols.org/v2#inline"
+     ]
+    ]
+   },
+   {
+    "name": "unmapped role",
+    "roles": [
+     "http://identifiers.org/so/SO:0000704"
+    ],
+    "ranges": [
+     [
+      101,
+      109,
+      "http://sbols.org/v2#inline"
+     ]
+    ]
+   },
+   {
+    "name": "demoPromoter",
+    "roles": [
+     "http://identifiers.org/so/SO:0000167"
+    ],
+    "ranges": [
+     [
+      61,
+      80,
+      "http://sbols.org/v2#reverseComplement"
+     ]
+    ]
+   }
+  ]
+ },
+ "rDemo": {
+  "name": "rDemo",
+  "description": null,
+  "types": [
+   "http://www.biopax.org/release/biopax-level3.owl#RnaRegion"
+  ],
+  "roles": [],
+  "elements": "GGAUCCAUUGACGUAAGCUU",
+  "encoding": "http://www.chem.qmul.ac.uk/iubmb/misc/naseq.html",
+  "annotations": []
+ },
+ "pep1": {
+  "name": "pep1",
+  "description": "a peptide",
+  "types": [
+   "http://www.biopax.org/release/biopax-level3.owl#Protein"
+  ],
+  "roles": [],
+  "elements": "MKRISTTITTTITITTGNGAG",
+  "encoding": "http://www.chem.qmul.ac.uk/iupac/AminoAcid/",
+  "annotations": []
+ }
+}

@@ -1,0 +1,23 @@
+[package]
+name = "clonebio-core"
+description = "CloneBio's sequence logic: the Rust port of app/js/core, checked against the JavaScript it replaces."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+# V8 computes pow, exp, log, sin and the rest with ports of fdlibm; libm is the same family, so figures that print rounded numbers match to the last digit.
+libm = "0.2"
+# zlib for the ZTR trace format only, in pure Rust (no C library, no default features)
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+lzma-rs = { version = "0.3", default-features = false }
+
+[dev-dependencies]
+# raw_value lets the parity tests read a document from the fixture without losing the order of its qualifiers
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order", "raw_value"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,10 @@
+{
+  "results": [
+    {
+      "error": "This is not a BAM file (it is not BGZF compressed)."
+    }
+  ],
+  "header": {
+    "error": "This is not a BAM file (it is not BGZF compressed)."
+  }
+}

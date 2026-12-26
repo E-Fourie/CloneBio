@@ -5,11 +5,11 @@
 * text=auto eol=lf
 
 # Golden files and fixtures are compared byte for byte, and one of them is a GenBank file with CRLF endings on
-# purpose (test/golden/seq/crlf-no-final-newline.gb, which exists to prove CRLF files are read correctly), with its
-# SHA-256 recorded in test/golden/manifest.json. Git must not touch any byte of these, in either direction.
-test/golden/** -text
-test/cli-golden/** -text
-test/regress/** -text
+# purpose (crates/clonebio-core/tests/corpus/golden/seq/crlf-no-final-newline.gb, which exists to prove CRLF files are read correctly), with its
+# SHA-256 recorded in crates/clonebio-core/tests/corpus/golden/manifest.json. Git must not touch any byte of these, in either direction.
+crates/clonebio-core/tests/corpus/golden/** -text
+crates/clonebio-core/tests/corpus/cli-golden/** -text
+crates/clonebio-core/tests/corpus/regress/** -text
 
 # Binary files, named as well so the intent is on the page rather than left to detection.
 *.png -text

@@ -6,13 +6,7 @@
       "label": "reference library named as value-check source",
       "paths": [
         "NOTICE.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/js/core/protein.js",
-        "app/js/data/protein-constants.js",
-        "licences/inventory.json",
-        "test/align.test.js",
-        "test/fixtures/*.json",
-        "test/protein.test.js"
+        "crates/clonebio-core/tests/corpus/fixtures/*.json"
       ],
       "kind": "factual-test-source",
       "reviewed": "2026-11-26"
@@ -22,8 +16,7 @@
       "label": "reference calculator named as value-check source",
       "paths": [
         "NOTICE.md",
-        "test/fixtures/*.json",
-        "test/primers.test.js"
+        "crates/clonebio-core/tests/corpus/fixtures/*.json"
       ],
       "kind": "factual-test-source",
       "reviewed": "2026-11-12"
@@ -32,11 +25,7 @@
       "hash": "c06714ebe927433cc35b58747d318ebab243d739213526d0db335c9bb55426fe",
       "label": "reference suite named as source",
       "paths": [
-        "NOTICE.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/js/core/align.js",
-        "licences/inventory.json",
-        "scripts/gen-enzymes.js"
+        "NOTICE.md"
       ],
       "kind": "factual-source",
       "reviewed": "2026-11-26"
@@ -45,10 +34,7 @@
       "hash": "0a16133508c7376f03fac9df3b5c7663d111e6ad13504c741f86393b6c8cae61",
       "label": "bioinformatics server named in a citation",
       "paths": [
-        "NOTICE.md",
-        "app/js/core/protein.js",
-        "app/js/views/protein-pane.js",
-        "test/worked/w11-peptide-mass.test.js"
+        "NOTICE.md"
       ],
       "kind": "factual-source",
       "reviewed": "2026-11-12"
@@ -57,49 +43,17 @@
       "hash": "55c6a51f90a7c7ccde9ac0d9c26a31d5622f9f5f7080094190b449e7b70f3442",
       "label": "reference calculator named as source of a formula",
       "paths": [
-        "NOTICE.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/js/core/protein.js",
-        "app/js/data/protein-constants.js",
-        "app/js/views/protein-pane.js",
-        "licences/inventory.json",
-        "test/protein.test.js"
+        "NOTICE.md"
       ],
       "kind": "factual-source",
       "reviewed": "2026-11-26"
-    },
-    {
-      "hash": "6fca9c9a4a58052191d4dc58bcd4b1c5059e5ebf0eb4dd6586dd7c1fc257337a",
-      "label": "alignment method named in a comment",
-      "paths": [
-        "app/js/core/align.js"
-      ],
-      "kind": "factual-source",
-      "reviewed": "2026-11-12"
     },
     {
       "hash": "9bb39f53f4f1aef0a052c6b79541b8844d81482912acf1e4879bfaa71db9cdd6",
       "label": "sequence-search service (feature name)",
       "paths": [
         "PRIVACY.md",
-        "README.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/css/views.css",
-        "app/index.html",
-        "app/js/app.js",
-        "app/js/data/help.js",
-        "app/js/defaults.js",
-        "app/js/host.js",
-        "app/js/views/blast-pane.js",
-        "app/js/views/settings-dialog.js",
-        "app/js/views/workbench.js",
-        "electron/blast.js",
-        "electron/links.js",
-        "electron/main.js",
-        "electron/preload.js",
-        "licences/inventory.json",
-        "test/blast.test.js",
-        "test/links.test.js"
+        "README.md"
       ],
       "kind": "factual-service",
       "reviewed": "2026-11-26"
@@ -109,15 +63,7 @@
       "label": "enzyme database cited as data source",
       "paths": [
         "NOTICE.md",
-        "README.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/js/core/enzymes.js",
-        "app/js/data/enzymes.js",
-        "app/js/views/settings-dialog.js",
-        "licences/inventory.json",
-        "scripts/gen-enzymes.js",
-        "test/worked/w02-compatible-ends.test.js",
-        "test/worked/w03-methylation.test.js"
+        "README.md"
       ],
       "kind": "factual-source",
       "reviewed": "2026-11-12"
@@ -126,25 +72,411 @@
       "hash": "9f2abd77545b2c0db403fb1a2bc16a9e3146e17183c056115ee90e9e40a84393",
       "label": "protein database cited as data source",
       "paths": [
-        "NOTICE.md",
-        "THIRD-PARTY-NOTICES.txt",
-        "app/js/data/protein-features.js",
-        "licences/inventory.json",
-        "scripts/gen-proteins.js"
+        "NOTICE.md"
       ],
       "kind": "factual-source",
       "reviewed": "2026-11-12"
     },
     {
-      "hash": "3d9722ee3cd2ce5bf4ca400d70ae2c6b0a018473106c5f3ed806408d530898fb",
-      "label": "protein database section named in the search feature",
+      "hash": "9f9f424e891673f2e15789206890aec001519627f20a88702c8fccc03dee62bf",
+      "label": "file format or product named as a supported or unsupported format (native rewrite)",
       "paths": [
-        "app/js/defaults.js",
-        "app/js/views/blast-pane.js",
-        "electron/blast.js"
+        "CHANGELOG.md",
+        "NOTICE.md",
+        "README.md",
+        "crates/clonebio-app/src/demo.rs",
+        "crates/clonebio-app/src/glue/saveid.rs",
+        "crates/clonebio-app/src/views/workbench/mod.rs",
+        "crates/clonebio-cli/src/main.rs",
+        "crates/clonebio-cli/src/mcp/ext.rs",
+        "crates/clonebio-cli/src/mcp/mod.rs",
+        "crates/clonebio-cli/src/mcp/outputs.rs",
+        "crates/clonebio-cli/src/mcp/registry.rs",
+        "crates/clonebio-cli/src/mcp/snapgene.rs",
+        "crates/clonebio-cli/src/mcp/tools.rs",
+        "crates/clonebio-cli/src/snapgene_cmd.rs",
+        "crates/clonebio-cli/tests/cli_fuzz.rs",
+        "crates/clonebio-cli/tests/cli_golden.rs",
+        "crates/clonebio-cli/tests/golden/formats.json",
+        "crates/clonebio-cli/tests/mcp_golden.json",
+        "crates/clonebio-cli/tests/mcp_tools.rs",
+        "crates/clonebio-core/src/formats.rs",
+        "crates/clonebio-core/src/lib.rs",
+        "crates/clonebio-core/src/snapgene.rs",
+        "crates/clonebio-core/tests/exports_orders.rs",
+        "crates/clonebio-core/tests/fixtures/snapgene/SOURCES.md",
+        "crates/clonebio-core/tests/fixtures/snapgene/biopython-expected.json.gz",
+        "crates/clonebio-core/tests/fixtures/snapgene/looped_feature.dna",
+        "crates/clonebio-core/tests/fixtures/snapgene/pFA-KanMX4.dna",
+        "crates/clonebio-core/tests/fixtures/snapgene/sample-d.dna",
+        "crates/clonebio-core/tests/fixtures/snapgene/sample-e.dna",
+        "crates/clonebio-core/tests/fixtures/snapgene/sample-f.dna",
+        "crates/clonebio-core/tests/fuzz_readers.rs",
+        "crates/clonebio-core/tests/parity_formats_core.rs",
+        "crates/clonebio-core/tests/snapgene_history.rs",
+        "crates/clonebio-core/tests/snapgene_write.rs",
+        "crates/clonebio-core/tests/snapgene_xdna.rs",
+        "crates/clonebio-core/tests/xdna_write.rs",
+        "crates/clonebio-host/src/app.rs",
+        "docs/AGENT.md",
+        "docs/rust-rewrite/LEGAL-AUDIT.md",
+        "docs/rust-rewrite/PLAN.md",
+        "docs/rust-rewrite/TESTING.md",
+        "docs/rust-rewrite/VERIFICATION.md",
+        "scripts/fixtures/snapgene/biopython_expected.py",
+        "scripts/verify/snapgene_check.py"
+      ],
+      "kind": "factual-format",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "b9a57b4dcc0ecb0b410084ae64bb4520eb83f0dadab2a996fe6bf0714d17e830",
+      "label": "reference tool named as value-check source (native rewrite)",
+      "paths": [
+        "CHANGELOG.md",
+        "crates/clonebio-app/src/views/design/hud.rs",
+        "crates/clonebio-core/data/selftest-oracle.json",
+        "crates/clonebio-core/src/alignfmt.rs",
+        "crates/clonebio-core/src/protein.rs",
+        "crates/clonebio-core/src/selftest.rs",
+        "crates/clonebio-core/src/seqfiles.rs",
+        "crates/clonebio-core/src/snapgene.rs",
+        "crates/clonebio-core/src/xdna.rs",
+        "crates/clonebio-core/tests/alignments.rs",
+        "crates/clonebio-core/tests/design_codonopt.rs",
+        "crates/clonebio-core/tests/design_docheck.rs",
+        "crates/clonebio-core/tests/design_domesticate.rs",
+        "crates/clonebio-core/tests/exports_orders.rs",
+        "crates/clonebio-core/tests/fixtures/alignments/SOURCES.md",
+        "crates/clonebio-core/tests/fixtures/alignments/biopython-expected.json",
+        "crates/clonebio-core/tests/fixtures/design-oracle.json",
+        "crates/clonebio-core/tests/fixtures/pstash/SOURCES.md",
+        "crates/clonebio-core/tests/fixtures/snapgene/SOURCES.md",
+        "crates/clonebio-core/tests/fixtures/snapgene/biopython-expected.json.gz",
+        "crates/clonebio-core/tests/fixtures/tracefiles/SOURCES.md",
+        "crates/clonebio-core/tests/more_formats.rs",
+        "crates/clonebio-core/tests/snapgene_history.rs",
+        "crates/clonebio-core/tests/snapgene_write.rs",
+        "crates/clonebio-core/tests/snapgene_xdna.rs",
+        "crates/clonebio-core/tests/tracefiles.rs",
+        "crates/clonebio-core/tests/verify_independent_crispr.rs",
+        "crates/clonebio-core/tests/xdna_write.rs",
+        "docs/rust-rewrite/LEGAL-AUDIT.md",
+        "docs/rust-rewrite/PLAN.md",
+        "docs/rust-rewrite/TESTING.md",
+        "docs/rust-rewrite/VERIFICATION.md",
+        "scripts/fixtures/alignments/biopython_expected.py",
+        "scripts/fixtures/alignments/check_written.py",
+        "scripts/fixtures/snapgene/biopython_expected.py",
+        "scripts/fixtures/tracefiles/mkfixtures.c",
+        "scripts/fixtures/xdna_check.py",
+        "scripts/oracles/gen-design-fixtures.py",
+        "scripts/verify/amplicon_check.py",
+        "scripts/verify/design_check.py",
+        "scripts/verify/ice_check.py",
+        "scripts/verify/lamp_check.py",
+        "scripts/verify/snapgene_check.py",
+        "crates/clonebio-core/tests/corpus/fixtures/align-biopython.json",
+        "crates/clonebio-core/tests/corpus/fixtures/protein-biopython.json"
+      ],
+      "kind": "factual-test-source",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "6fca9c9a4a58052191d4dc58bcd4b1c5059e5ebf0eb4dd6586dd7c1fc257337a",
+      "label": "reference tool named as value-check source (native rewrite)",
+      "paths": [
+        "CHANGELOG.md",
+        "NOTICE.md",
+        "README.md",
+        "crates/clonebio-cli/src/mcp/tools.rs",
+        "crates/clonebio-cli/tests/convert_formats.rs",
+        "crates/clonebio-cli/tests/mcp_tools.rs",
+        "crates/clonebio-core/src/alignfmt.rs",
+        "crates/clonebio-core/src/interchange.rs",
+        "crates/clonebio-core/tests/alignments.rs",
+        "crates/clonebio-core/tests/fixtures/alignments/SOURCES.md",
+        "crates/clonebio-core/tests/fixtures/alignments/biopython-expected.json",
+        "crates/clonebio-core/tests/fixtures/alignments/clustalw.aln",
+        "crates/clonebio-core/tests/fixtures/alignments/hedgehog.aln",
+        "crates/clonebio-core/tests/fixtures/alignments/opuntia.aln",
+        "crates/clonebio-core/tests/fixtures/alignments/written-by-clonebio.aln",
+        "crates/clonebio-core/tests/fuzz_readers.rs",
+        "crates/clonebio-host/src/extensions.rs",
+        "docs/AGENT.md",
+        "docs/rust-rewrite/PLAN.md",
+        "scripts/fixtures/alignments/biopython_expected.py",
+        "scripts/fixtures/alignments/check_written.py"
+      ],
+      "kind": "factual-test-source",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "e7814c780435361048bdab9633c1e7d326d7960b723168ceab9dc73a9898cf0d",
+      "label": "file format or product named as a supported or unsupported format (native rewrite)",
+      "paths": [
+        "CHANGELOG.md",
+        "NOTICE.md",
+        "README.md",
+        "crates/clonebio-core/src/geneious.rs",
+        "crates/clonebio-core/src/interchange.rs",
+        "crates/clonebio-core/src/lib.rs",
+        "crates/clonebio-core/tests/fuzz_readers.rs",
+        "crates/clonebio-core/tests/more_formats.rs",
+        "crates/clonebio-host/src/extensions.rs",
+        "docs/rust-rewrite/LEGAL-AUDIT.md",
+        "docs/rust-rewrite/PLAN.md",
+        "scripts/package-native.sh"
+      ],
+      "kind": "factual-format",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "3aa7328e73e2327aa7132e3f26f21b7a1b764d17502b44c656752eabbcb9f79d",
+      "label": "file format or product named as a supported or unsupported format (native rewrite)",
+      "paths": [
+        "CHANGELOG.md",
+        "crates/clonebio-core/src/interchange.rs",
+        "crates/clonebio-core/tests/more_formats.rs",
+        "docs/rust-rewrite/LEGAL-AUDIT.md",
+        "docs/rust-rewrite/PLAN.md"
+      ],
+      "kind": "factual-format",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "3d9722ee3cd2ce5bf4ca400d70ae2c6b0a018473106c5f3ed806408d530898fb",
+      "label": "data source named in provenance notes (native rewrite)",
+      "paths": [
+        "CHANGELOG.md",
+        "crates/clonebio-app/src/glue/settings_pages.rs",
+        "crates/clonebio-app/src/views/structure/mod.rs",
+        "crates/clonebio-app/src/views/tools/blast.rs",
+        "crates/clonebio-app/tests/structure_viewer.rs",
+        "crates/clonebio-core/src/formats.rs",
+        "crates/clonebio-core/tests/fixtures/pstash/sp016",
+        "crates/clonebio-core/tests/more_formats.rs",
+        "crates/clonebio-net/src/blast.rs",
+        "crates/clonebio-net/tests/blast.rs"
+      ],
+      "kind": "factual-source",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "c9ce642a56e958f58cb010a5e3bf7ce98278cb7df1fbca00e520d37016399496",
+      "label": "file format or product named as a supported or unsupported format (native rewrite)",
+      "paths": [
+        "CHANGELOG.md",
+        "crates/clonebio-core/src/interchange.rs",
+        "crates/clonebio-core/tests/more_formats.rs"
+      ],
+      "kind": "factual-format",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "3b18eaa2a251b791ea0149ee3aecfb9cdff6f63cfa2fb353489a72e375d957f6",
+      "label": "file format or product named as a supported or unsupported format (native rewrite)",
+      "paths": [
+        "CHANGELOG.md",
+        "crates/clonebio-core/src/ape.rs",
+        "crates/clonebio-core/src/formats.rs",
+        "crates/clonebio-core/src/interchange.rs",
+        "crates/clonebio-core/tests/more_formats.rs"
+      ],
+      "kind": "factual-format",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "d1915badd2fee4355bc5d00ad0be3977364417c45c7593b1dab0e97691cd948a",
+      "label": "file format or product named as a supported or unsupported format (native rewrite)",
+      "paths": [
+        "CHANGELOG.md",
+        "crates/clonebio-app/src/glue/mod.rs",
+        "crates/clonebio-cli/src/mcp/tools.rs",
+        "crates/clonebio-core/src/interchange.rs",
+        "crates/clonebio-core/src/xdna.rs",
+        "crates/clonebio-core/tests/xdna_write.rs",
+        "docs/AGENT.md"
+      ],
+      "kind": "factual-format",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "9bb39f53f4f1aef0a052c6b79541b8844d81482912acf1e4879bfaa71db9cdd6",
+      "label": "service named as the thing the feature talks to (native rewrite)",
+      "paths": [
+        "crates/clonebio-app/Cargo.toml",
+        "crates/clonebio-app/src/glue/dialogs.rs",
+        "crates/clonebio-app/src/glue/menu.rs",
+        "crates/clonebio-app/src/glue/mod.rs",
+        "crates/clonebio-app/src/glue/settings_pages.rs",
+        "crates/clonebio-app/src/help_data.rs",
+        "crates/clonebio-app/src/views/seqview/map_view.rs",
+        "crates/clonebio-app/src/views/tools/blast.rs",
+        "crates/clonebio-app/src/views/tools/demo.rs",
+        "crates/clonebio-app/src/views/tools/kit.rs",
+        "crates/clonebio-app/src/views/tools/mod.rs",
+        "crates/clonebio-app/src/views/workbench/host.rs",
+        "crates/clonebio-app/src/views/workbench/mod.rs",
+        "crates/clonebio-app/tests/tools.rs",
+        "crates/clonebio-host/src/links.rs",
+        "crates/clonebio-host/tests/links.rs",
+        "crates/clonebio-net/Cargo.toml",
+        "crates/clonebio-net/src/blast.rs",
+        "crates/clonebio-net/src/lib.rs",
+        "crates/clonebio-net/src/transport.rs",
+        "crates/clonebio-net/tests/blast.rs",
+        "crates/clonebio-net/tests/common/mod.rs",
+        "crates/clonebio-net/tests/protein_and_transport.rs",
+        "docs/AGENT.md",
+        "docs/rust-rewrite/LEGAL-AUDIT.md",
+        "docs/rust-rewrite/PLAN.md",
+        "crates/clonebio-app/assets/blast-fake-hits.json",
+        "scripts/ui-audit-tools-cmp.sh",
+        "scripts/ui-audit-tools-native.sh"
       ],
       "kind": "factual-service",
-      "reviewed": "2026-11-12"
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "e0de24e36b49f8f39f74093dd1fcc34e4dd96891242b45c2b973ed0cb00d82f9",
+      "label": "data source named in provenance notes (native rewrite)",
+      "paths": [
+        "crates/clonebio-app/src/glue/settings_pages.rs",
+        "crates/clonebio-cli/src/mcp/tools.rs",
+        "crates/clonebio-core/data/enzymes.json",
+        "crates/clonebio-core/src/enzymes.rs",
+        "docs/AGENT.md",
+        "docs/rust-rewrite/LEGAL-AUDIT.md"
+      ],
+      "kind": "factual-source",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "b91047b49304c55c0d31420591be7dc6ee1c02604dad9aa79d2f22c6a8c1b661",
+      "label": "reference tool named as value-check source (native rewrite)",
+      "paths": [
+        "crates/clonebio-app/src/views/design/hud.rs",
+        "crates/clonebio-core/examples/oligo_dump.rs",
+        "crates/clonebio-core/src/lamp.rs",
+        "crates/clonebio-core/src/qpcr.rs",
+        "crates/clonebio-core/src/selftest.rs",
+        "crates/clonebio-core/tests/fixtures/primer3_crosscheck.json",
+        "crates/clonebio-core/tests/parity_primers.rs",
+        "crates/clonebio-core/tests/verify_primer3.rs",
+        "docs/rust-rewrite/LEGAL-AUDIT.md",
+        "docs/rust-rewrite/VERIFICATION.md",
+        "scripts/verify/hd_check.py",
+        "scripts/verify/lamp_check.py",
+        "scripts/verify/tm_check.py",
+        "crates/clonebio-core/tests/corpus/fixtures/primer3-structure.json",
+        "crates/clonebio-core/data/primer3-tm.json"
+      ],
+      "kind": "factual-test-source",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "9f2abd77545b2c0db403fb1a2bc16a9e3146e17183c056115ee90e9e40a84393",
+      "label": "data source named in provenance notes (native rewrite)",
+      "paths": [
+        "crates/clonebio-app/src/views/structure/cmd.rs",
+        "crates/clonebio-app/src/views/structure/mod.rs",
+        "crates/clonebio-app/tests/structure_viewer.rs",
+        "crates/clonebio-core/src/formats.rs",
+        "crates/clonebio-core/src/protein_import.rs",
+        "crates/clonebio-core/tests/fixtures/pstash/SOURCES.md",
+        "crates/clonebio-core/tests/fixtures/pstash/multi_ex.gff",
+        "crates/clonebio-core/tests/fixtures/pstash/sp016",
+        "crates/clonebio-core/tests/more_formats.rs",
+        "crates/clonebio-host/src/extensions.rs",
+        "crates/clonebio-net/src/structure_fetch.rs",
+        "docs/rust-rewrite/LEGAL-AUDIT.md"
+      ],
+      "kind": "factual-source",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "0a16133508c7376f03fac9df3b5c7663d111e6ad13504c741f86393b6c8cae61",
+      "label": "reference tool named as value-check source (native rewrite)",
+      "paths": [
+        "crates/clonebio-app/src/views/tools/protein.rs",
+        "crates/clonebio-cli/src/mcp/motif.rs",
+        "crates/clonebio-core/src/protein.rs"
+      ],
+      "kind": "factual-test-source",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "55c6a51f90a7c7ccde9ac0d9c26a31d5622f9f5f7080094190b449e7b70f3442",
+      "label": "reference tool named as value-check source (native rewrite)",
+      "paths": [
+        "crates/clonebio-app/src/views/tools/protein.rs",
+        "crates/clonebio-core/src/protein.rs"
+      ],
+      "kind": "factual-test-source",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "c06714ebe927433cc35b58747d318ebab243d739213526d0db335c9bb55426fe",
+      "label": "reference tool named as value-check source (native rewrite)",
+      "paths": [
+        "crates/clonebio-core/src/align.rs",
+        "crates/clonebio-core/src/seqfiles.rs"
+      ],
+      "kind": "factual-test-source",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "e244895c460096490273cdd5a7101d67eebc78715f039293feb23a7f0f415eac",
+      "label": "reference tool named as value-check source (native rewrite)",
+      "paths": [
+        "crates/clonebio-core/src/alignfmt.rs",
+        "crates/clonebio-core/tests/alignments.rs",
+        "crates/clonebio-core/tests/fixtures/alignments/SOURCES.md",
+        "crates/clonebio-core/tests/fixtures/alignments/biopython-expected.json",
+        "crates/clonebio-core/tests/fixtures/alignments/clustalw.aln",
+        "crates/clonebio-core/tests/fixtures/alignments/opuntia.aln",
+        "crates/clonebio-core/tests/fixtures/alignments/written-by-clonebio.aln",
+        "scripts/fixtures/alignments/biopython_expected.py"
+      ],
+      "kind": "factual-test-source",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "672aa40b3793897892c32946f4a2fe6d9fd108624caafb4bb501efd56416cfc0",
+      "label": "file format or product named as a supported or unsupported format (native rewrite)",
+      "paths": [
+        "crates/clonebio-core/src/ape.rs"
+      ],
+      "kind": "factual-format",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "846211adf2e96fe2ae23fe0aa3a7be506a0e1753579a3c4ba9672756ba17c606",
+      "label": "file format or product named as a supported or unsupported format (native rewrite)",
+      "paths": [
+        "crates/clonebio-core/src/interchange.rs"
+      ],
+      "kind": "factual-format",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "b43a8973f7e47f48dd95b6f16abefb5cd1a9d0af2ce9af196538126823d53fc4",
+      "label": "file format or product named as a supported or unsupported format (native rewrite)",
+      "paths": [
+        "crates/clonebio-core/src/interchange.rs"
+      ],
+      "kind": "factual-format",
+      "reviewed": "2026-12-25"
+    },
+    {
+      "hash": "6ce6350362d162453ece7ce0e9d317f1e882fbcd14b41e098bbd6e42f868a708",
+      "label": "file format or product named as a supported or unsupported format (native rewrite)",
+      "paths": [
+        "crates/clonebio-core/src/interchange.rs"
+      ],
+      "kind": "factual-format",
+      "reviewed": "2026-12-25"
     }
   ]
 }
