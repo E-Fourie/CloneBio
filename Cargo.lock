@@ -583,7 +583,7 @@ dependencies = [
 
 [[package]]
 name = "clonebio-app"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "ab_glyph",
  "arboard",
@@ -604,7 +604,7 @@ dependencies = [
 
 [[package]]
 name = "clonebio-cli"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "clonebio-core",
  "serde_json",
@@ -612,7 +612,7 @@ dependencies = [
 
 [[package]]
 name = "clonebio-core"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "flate2",
  "libm",
@@ -623,7 +623,7 @@ dependencies = [
 
 [[package]]
 name = "clonebio-host"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "clonebio-core",
  "clonebio-store",
@@ -633,7 +633,7 @@ dependencies = [
 
 [[package]]
 name = "clonebio-net"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "clonebio-core",
  "flate2",
@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "clonebio-store"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "clonebio-core",
  "serde",

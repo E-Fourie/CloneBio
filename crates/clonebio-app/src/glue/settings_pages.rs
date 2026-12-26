@@ -204,48 +204,84 @@ fn card(ui: &mut Ui, p: &Palette, title: &str, add: impl FnOnce(&mut Ui)) {
     });
 }
 
-/// The About page: logo, name, version, one line, then licence, credits, citation and Revert.
-pub fn about_page(ui: &mut Ui, app: &mut AppCtx, p: &Palette) {
-    ui.add_space(10.0);
-    ui.horizontal(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::hover());
-        crate::icons::paint_logo(ui.painter(), r);
-        ui.add_space(8.0);
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            ui.label(RichText::new("CloneBio").font(theme::semibold(24.0)).color(p.ink));
-            ui.label(RichText::new(format!("Version {}", super::dialogs::VERSION)).font(theme::font(13.0)).color(p.muted));
-            ui.label(RichText::new("Freeware, free forever").font(theme::semibold(13.0)).color(p.accent_strong));
+/// The General page, top to bottom: Appearance; one CloneBio card (what it is, which version, whether it is up to date, how it updates,
+/// where to find the licence and the code); licence, credits and how to cite in one card; Revert at the foot.
+/// `to_about` scrolls to the CloneBio card (the Help menu's "About CloneBio" opens Settings there).
+pub fn general_page(ui: &mut Ui, app: &mut AppCtx, p: &Palette, to_about: bool) {
+    let url = |app: &AppCtx, u: &str| { if let Some(n) = app.glue.native.clone() { n.dialogs.open_external(u); } };
+    ui.add_space(2.0);
+    card(ui, p, "Appearance", |ui| {
+        let mut mode = match app.glue.settings["ui"]["theme"].as_str() { Some("light") => 1usize, Some("dark") => 2, _ => 0 };
+        let before = mode;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 22.0;
+            widgets::radio(ui, &mut mode, 0, "Follow my computer");
+            widgets::radio(ui, &mut mode, 1, "Light");
+            widgets::radio(ui, &mut mode, 2, "Dark");
+        });
+        if mode != before { app.glue.settings["ui"]["theme"] = json!(["system", "light", "dark"][mode]); super::apply_settings(app); }
+    });
+
+    // The CloneBio card: no title row of its own, the name is the title.
+    ui.add_space(12.0);
+    Frame::NONE.fill(if p.dark { p.row } else { Color32::from_rgb(0xf8, 0xf8, 0xf6) }).stroke(Stroke::new(1.0_f32, p.line)).corner_radius(CornerRadius::same(10)).inner_margin(Margin::same(16)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        if to_about { ui.scroll_to_cursor(Some(eframe::egui::Align::TOP)); }
+        ui.spacing_mut().item_spacing.y = 8.0;
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(60.0, 60.0), Sense::hover());
+            crate::icons::paint_logo(ui.painter(), r);
+            ui.add_space(8.0);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.label(RichText::new("CloneBio").font(theme::semibold(22.0)).color(p.ink));
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    ui.label(RichText::new(format!("Version {}", super::dialogs::VERSION)).font(theme::font(13.0)).color(p.muted));
+                    ui.label(RichText::new("·").font(theme::font(13.0)).color(p.muted));
+                    ui.label(RichText::new("Freeware, free forever").font(theme::semibold(13.0)).color(p.accent_strong));
+                });
+                ui.label(RichText::new("Design, simulate and check DNA cloning on your computer.").font(theme::font(13.0)).color(p.ink));
+            });
+        });
+        widgets::hairline(ui, p.line);
+        // updates
+        if Btn::new("Check for updates").primary().show(ui).clicked() { app.glue.queue.push(Cmd::CheckUpdates); }
+        help(ui, p, "Asks GitHub for the latest release. Nothing about you or your files is sent.");
+        let mut on = app.glue.settings["settings"]["checkUpdates"].as_bool().unwrap_or(true);
+        if checkbox(ui, &mut on, "Also check when CloneBio starts (about once a day)").changed() { set(app, "checkUpdates", json!(on)); }
+        help(ui, p, "On the Mac and in the installed Windows app, Update now downloads the new version, checks it and installs it. The portable Windows file offers the download instead.");
+        widgets::hairline(ui, p.line);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+            if Btn::new("Source code on GitHub").show(ui).clicked() { url(app, "https://github.com/E-Fourie/CloneBio"); }
+            if Btn::new("Licence").show(ui).clicked() { app.glue.queue.push(Cmd::License); }
+            if Btn::new("Third-party notices").show(ui).clicked() { url(app, "https://github.com/E-Fourie/CloneBio/blob/main/NOTICE.md"); }
+            if let Some(n) = app.glue.native.clone() { if Btn::new("Open the data folder").show(ui).clicked() { n.dialogs.open_path(n.platform.user_data()); } }
         });
     });
-    ui.add_space(10.0);
-    ui.label(RichText::new("Design, simulate and check DNA cloning on your own computer: sequences, digests, gels, primers, alignments and more.").font(theme::font(13.0)).color(p.ink));
-    ui.add_space(8.0);
-    let url = |app: &AppCtx, u: &str| { if let Some(n) = app.glue.native.clone() { n.dialogs.open_external(u); } };
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-        if Btn::new("GitHub").show(ui).clicked() { url(app, "https://github.com/E-Fourie/CloneBio"); }
-        if Btn::new("Licence").show(ui).clicked() { app.glue.queue.push(Cmd::License); }
-        if Btn::new("Third-party notices").show(ui).clicked() { url(app, "https://github.com/E-Fourie/CloneBio/blob/main/NOTICE.md"); }
-        if let Some(n) = app.glue.native.clone() { if Btn::new("Open the data folder").show(ui).clicked() { n.dialogs.open_path(n.platform.user_data()); } }
-    });
-    card(ui, p, "Licence and credits", |ui| {
+
+    card(ui, p, "Licence, credits and how to cite", |ui| {
         help(ui, p, "CloneBio is free software under the Apache licence 2.0, copyright 2026 Elliott Fourie.");
         help(ui, p, "Fonts: Inter and Hack (SIL Open Font Licence), with two glyphs from Google's Noto Emoji (OFL) in the fallback font. Enzymes: REBASE. Melting temperatures: SantaLucia 1998.");
         help(ui, p, "RNA folding uses the Turner 2004 energy parameters as distributed with the Vienna RNA Package 2.7.0 (Lorenz et al., Algorithms Mol Biol 6:26, 2011; Institute for Theoretical Chemistry, University of Vienna). They are used under that package's licence, which allows free use with credit but not redistribution for a fee; the licence text ships with CloneBio.");
         help(ui, p, "Guide off-target scores use the CFD tables published with Doench et al. 2016 (Nat Biotechnol 34:184) and the MIT specificity formula of Hsu et al. 2013 (Nat Biotechnol 31:827).");
-    });
-    card(ui, p, "How to cite", |ui| {
+        ui.add_space(4.0);
+        widgets::hairline(ui, p.line);
         help(ui, p, "If you use CloneBio in work you publish or present, please cite it:");
         let c = cite(app);
         ui.label(RichText::new(&c).font(theme::font(13.0)).color(p.ink));
         if Btn::new("Copy the citation").show(ui).clicked() { ui.ctx().copy_text(c); app.toast("Copied."); }
         help(ui, p, "Please also cite the sources behind what you used: REBASE (enzymes), SantaLucia 1998 (melting temperatures), and NCBI BLAST if you used it.");
     });
-    card(ui, p, "Revert settings", |ui| {
-        help(ui, p, "Puts every default choice (on every page) back to how CloneBio ships. Your enzyme lists, primers and files are not touched.");
+
+    ui.add_space(14.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 12.0;
         if Btn::new("Revert all settings").show(ui).clicked() { for k in KEYS { set(app, k, default_of(k)); } app.toast("Settings are back to how CloneBio ships."); }
     });
+    help(ui, p, "Puts every default choice, on every page, back to how CloneBio ships. Your enzyme lists, primers and files are not touched.");
+    ui.add_space(8.0);
 }
 
 /// A tool reads its starting values from Settings once, when its tab opens (`CloneBio.defaults.get` in each tool).

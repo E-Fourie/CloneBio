@@ -4,6 +4,13 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+## Version 2.0.1 (2026-12-26)
+
+- If the window cannot open because the graphics driver lacks OpenGL 2.0 (some virtual machines, Remote Desktop, PCs without a driver), CloneBio now says so in a message box instead of closing without a word.
+- The Dock (and Windows taskbar) show CloneBio's own icon instead of a generic "e". On the Mac the system now sizes and styles the icon itself.
+- Settings: General had two buttons for checking for updates; there is one now.
+- Checking for updates by hand now answers in a dialog that comes to the front (it was hidden behind the Settings window). If an update is found, the dialog offers Update now or Download.
+
 ## Version 2.0.0 (2026-12-24)
 
 CloneBio is now a native program written in Rust, with the same look and files as version 1 and many additions (see the README). Highlights of this release:
