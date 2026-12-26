@@ -63,7 +63,7 @@ Taken from the owner's request (2026-12-18) to cover the feature set seen in the
 
 - **Windows:** nothing has been built or run on Windows by this project's machines. The build, the packaging script and the NSIS installer (which must also remove an installed Electron 1.x) are untested and the installer has never been compiled; the custom title bar, dialogs, recycle bin, hidden sidecar folder, DPI and file associations are unverified (`PACKAGING.md`).
 - **macOS universal binary:** `UNIVERSAL=1 scripts/package-native.sh` exists (needed so installed Mac 1.x copies can update into it) but has not been run.
-- **Accessibility:** egui exposes AccessKit, but it is not enabled in this build, so screen readers cannot read the window (a regression from version 1); see `docs/ACCESSIBILITY.md`.
+- **Accessibility:** AccessKit is enabled (egui publishes a tree for its standard widgets); no screen reader has been tried and drawn pictures have no text alternatives; see `docs/ACCESSIBILITY.md`.
 - **Pixel comparison:** only the empty Alignment tab, digest tab and workspace were compared with the real app pixel by pixel; the rest were checked by eye.
 - **Real file dialogs and the menu bar** have been driven in logic (scripted dialogs) and key tests, not exhaustively by hand.
 - Recording a digest as a run in the History tab was only just wired (see `AUDIT-BUGS.md`) and has no test yet.

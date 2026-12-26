@@ -11,6 +11,8 @@ jnisys-*     github.com/jni-rs/jni-sys        LICENSE-MIT, LICENSE-APACHE   -> j
 ndk-*        github.com/rust-mobile/ndk       LICENSE-MIT, LICENSE-APACHE   -> ndk, ndk-sys
 ndkctx-*     github.com/rust-windowing/android-ndk-rs  LICENSE-MIT, LICENSE-APACHE -> ndk-context
 prof-*       github.com/aclysma/profiling     LICENSE-MIT, LICENSE-APACHE   -> profiling
+accesskit-*  github.com/AccessKit/accesskit    LICENSE-MIT, LICENSE-APACHE   -> accesskit, accesskit_atspi_common, accesskit_consumer, accesskit_macos, accesskit_unix, accesskit_windows, accesskit_winit (fetched 2026-12-26)
+atspi-*      github.com/odilia-app/atspi      atspi-proxies/LICENSE-MIT.txt, LICENSE-APACHE2.txt  -> atspi-proxies (fetched 2026-12-26)
 
 Not found upstream (no licence file in the package or the repository): dispatch 0.2.0 (declares MIT, author Steven Sheldon,
 github.com/SSheldon/rust-dispatch) and r-efi 7.2.0 (UEFI-only; declares MIT OR Apache-2.0 OR LGPL-2.1-or-later). Their notices state

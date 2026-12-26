@@ -43,7 +43,7 @@ Run everything with `cargo test --workspace --no-fail-fast`. Clippy: `cargo clip
 | `history-steps`, `provenance`, `wave2-slice-a/c`, `wave3-slice-d` | Core and host logic have parity tests. The matching window flows are only partly wired: for example recording a digest as a run has no hook in the digest tab yet. No window-level test |
 | `blot-total-protein`, `cell-counter-round` | Core parity (`parity_images.rs`), `cellcount.rs` view test |
 | `upgrade` | `clonebio-net` update tests; the installer launch and quit-for-update have never been run natively |
-| `a11y-audit` | **No Rust equivalent.** No screen-reader or AccessKit audit has been done |
+| `a11y-audit` | **No Rust equivalent.** AccessKit is enabled, but no screen-reader audit has been done |
 
 ## Behaviours with no Rust equivalent yet
 

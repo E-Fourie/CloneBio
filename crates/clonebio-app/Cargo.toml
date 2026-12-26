@@ -25,7 +25,7 @@ clonebio-net = { path = "../clonebio-net" }
 serde = "1"
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 # default_fonts is off on purpose: the app embeds its own subset fonts (assets/fonts), about 190 KB instead of about 800 KB.
-eframe = { version = "0.33", default-features = false, features = ["glow", "wayland", "x11"] }
+eframe = { version = "0.33", default-features = false, features = ["glow", "wayland", "x11", "accesskit"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "bmp", "webp", "gif"] }
 # Drawing text into a saved gel picture (the window library already uses it; MIT or Apache-2.0)
 ab_glyph = "0.2"

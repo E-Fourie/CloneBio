@@ -21,6 +21,8 @@ SUPP = {  # crate -> files in licences/rust-upstream (see README.txt there)
     "jni-sys-macros": ["jnisys-MIT.txt", "jnisys-APACHE.txt"],
     "ndk": ["ndk-MIT.txt", "ndk-APACHE.txt"], "ndk-sys": ["ndk-MIT.txt", "ndk-APACHE.txt"],
     "ndk-context": ["ndkctx-MIT.txt", "ndkctx-APACHE.txt"], "profiling": ["prof-MIT.txt", "prof-APACHE.txt"],
+    **{c: ["accesskit-MIT.txt", "accesskit-APACHE.txt"] for c in "accesskit accesskit_atspi_common accesskit_consumer accesskit_macos accesskit_unix accesskit_windows accesskit_winit".split()},
+    "atspi-proxies": ["atspi-MIT.txt", "atspi-APACHE.txt"],
 }
 
 def main():

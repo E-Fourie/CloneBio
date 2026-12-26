@@ -4,7 +4,7 @@ Status as of version 2.0.0 (the native app). **CloneBio does not claim to meet a
 
 ## What version 2 is
 
-Version 2 draws its own window with egui; it has no web page, so the web accessibility tree that version 1 (Electron) offered to screen readers is gone. egui can publish an accessibility tree through AccessKit, but CloneBio's build does not turn that on (`eframe` is built with minimal features, see `crates/clonebio-app/Cargo.toml`). **A screen reader (VoiceOver, Narrator, NVDA) cannot read the version 2 window today.** This is the main gap, it is a regression from version 1, and it is recorded in `docs/rust-rewrite/PLAN.md`.
+Version 2 draws its own window with egui; it has no web page, so the web accessibility tree that version 1 (Electron) offered to screen readers is gone. egui publishes an accessibility tree through AccessKit, and CloneBio's build turns that on (`accesskit` feature of `eframe` in `crates/clonebio-app/Cargo.toml`), so VoiceOver, Narrator and NVDA are given a tree. **No screen reader has been tried with it yet.** egui names its standard widgets (buttons, text boxes, checkboxes, menus); the drawn pictures (maps, gel, traces, cell counter) and custom-painted controls have no text alternative of their own, so expect gaps there. Version 1's web tree was richer, so treat this as a partial return, not parity.
 
 ## What exists and is known to work
 

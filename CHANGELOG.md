@@ -8,6 +8,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 CloneBio is now a native program written in Rust, with the same look and files as version 1 and many additions (see the README). Highlights of this release:
 
+- Screen readers: the window now publishes an accessibility tree (AccessKit) for its standard controls. No screen reader has been tried with it yet, and the drawn pictures (map, gel, traces) have no text alternative.
+
 - The Electron app is replaced. Version 2 is the native program only: the Electron, JavaScript and npm code, its tests and its build tooling are removed from the repository (the version 1 source stays in the git history of the `main` branch). Installed version 1 copies are offered the new release by their own update check: on a Mac the `.dmg` replaces the app, on Windows the new setup program removes the old Electron install and keeps your data folder. Releases are now built by `.github/workflows/release.yml` (a Mac `.dmg` for Intel and Apple silicon, a Windows setup program, portable exe and zip, with `SHA256SUMS.txt`); the name guard now runs as `scripts/scan_names.py`.
 
 
