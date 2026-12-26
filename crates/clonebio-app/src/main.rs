@@ -39,5 +39,26 @@ fn main() -> eframe::Result {
     match std::env::var("CLONEBIO_THEME").as_deref() { Ok("light") => state.theme_mode = clonebio_app::theme::ThemeMode::Light, Ok("dark") => state.theme_mode = clonebio_app::theme::ThemeMode::Dark, _ => {} }
     let mut opts = native_options();
     if let Some((w, h)) = std::env::var("CLONEBIO_SIZE").ok().and_then(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse::<f32>().ok()?, h.parse::<f32>().ok()?)))) { opts.viewport = opts.viewport.with_inner_size([w, h]); }
-    eframe::run_native("CloneBio", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, state)))))
+    let result = eframe::run_native("CloneBio", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, state)))));
+    if let Err(e) = &result { report_start_failure(e); }
+    result
+}
+
+/// The window could not be opened (typically: no graphics driver with OpenGL 2.0, as in some virtual machines, Remote Desktop sessions and
+/// PCs without a driver). A Windows release build has no console, so without this the program would just vanish.
+fn report_start_failure(e: &eframe::Error) {
+    let detail = e.to_string();
+    let hint = if detail.contains("opengl") || detail.contains("OpenGL") || detail.contains("glutin") || detail.contains("pixel format") {
+        "CloneBio draws its window with OpenGL 2.0 or newer, and this computer is not offering that. This usually means the graphics driver is missing or too old (or the program is running in a remote desktop session or a virtual machine without graphics acceleration). Installing or updating the graphics driver from the PC maker or the graphics card maker, or running CloneBio directly on the computer instead of over Remote Desktop, normally fixes it."
+    } else {
+        "CloneBio could not open its window."
+    };
+    eprintln!("CloneBio could not start: {detail}");
+    #[cfg(any(target_os = "macos", windows))]
+    if std::env::var_os("CLONEBIO_NO_DIALOG").is_none() {   // the install test on a machine with no screen sets this
+        let _ = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("CloneBio could not start")
+            .set_description(format!("{hint}\n\nDetails: {detail}")).set_buttons(rfd::MessageButtons::Ok).show();
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let _ = hint;
 }
