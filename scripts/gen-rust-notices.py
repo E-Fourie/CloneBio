@@ -64,7 +64,7 @@ def main():
         for sub in sorted(n for n in os.listdir(d) if n.lower() in ("licenses", "licences", "license")):
             sp = os.path.join(d, sub)
             if os.path.isdir(sp):
-                files += [os.path.join(sub, f) for f in sorted(os.listdir(sp)) if os.path.isfile(os.path.join(sp, f))]
+                files += [sub + "/" + f for f in sorted(os.listdir(sp)) if os.path.isfile(os.path.join(sp, f))]   # "/" on every OS, so the file is the same everywhere
         if not files and p["name"] in SUPP:
             out.append("(the published crate has no licence file; these are the upstream repository's, see licences/rust-upstream/README.txt)\n")
             for f in SUPP[p["name"]]:
