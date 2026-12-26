@@ -8,6 +8,7 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 - If the window cannot open because the graphics driver lacks OpenGL 2.0 (some virtual machines, Remote Desktop, PCs without a driver), CloneBio now says so in a message box instead of closing without a word.
 - The Dock (and Windows taskbar) show CloneBio's own icon instead of a generic "e". On the Mac the system now sizes and styles the icon itself.
+- Opening a protein record whose description line held unusual characters could crash the reader; fixed.
 - Settings: General had two buttons for checking for updates; there is one now.
 - Checking for updates by hand now answers in a dialog that comes to the front (it was hidden behind the Settings window). If an update is found, the dialog offers Update now or Download.
 
