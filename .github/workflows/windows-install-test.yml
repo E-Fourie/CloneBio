@@ -1,0 +1,131 @@
+name: Windows install test
+
+# Run by hand (Actions > Windows install test > Run workflow). Checks the Windows installer on a real runner:
+#   1. install the published 1.x Electron setup silently,
+#   2. install the 2.0 setup (from a release, draft or not) silently over it, as the updater would,
+#   3. check the files, the uninstall entry, the shortcuts and that the app starts,
+#   4. uninstall and check it is gone.
+# It never publishes or changes a release.
+
+on:
+  push:
+    branches: [ci/windows-install-test, fix/gl-startup-error]   # lets it run from this branch before it is on main; inputs fall back to the defaults below
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag holding the 2.0 setup exe
+        default: v2.0.0
+      old_tag:
+        description: Release tag of the 1.x setup to install first (empty = skip the upgrade check)
+        default: v1.0.0
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Download the setup files
+        run: |
+          New-Item -ItemType Directory -Force dl | Out-Null
+          $tag = "${{ inputs.tag || 'v2.0.0' }}"
+          gh release download $tag -R "${{ github.repository }}" -p "CloneBio-*-win-x64-setup.exe" -D dl
+          if (-not (Get-ChildItem dl\*setup.exe -ErrorAction SilentlyContinue)) {
+            # a draft release is invisible to this token: take the same file from the Release run that built it
+            "no published release $tag; using the build artifact of its Release run"
+            $run = gh run list -R "${{ github.repository }}" --workflow Release --branch $tag --status success --limit 1 --json databaseId -q '.[0].databaseId'
+            if (-not $run) { throw "no successful Release run for $tag" }
+            gh run download $run -R "${{ github.repository }}" -n windows -D dl
+            Get-ChildItem dl -Recurse -Filter *setup.exe | Move-Item -Destination dl -ErrorAction SilentlyContinue
+          }
+          if (-not (Get-ChildItem dl\*setup.exe -ErrorAction SilentlyContinue)) { throw "could not get the 2.0 setup" }
+          if ("${{ github.event_name == 'push' && 'v1.0.0' || inputs.old_tag }}" -ne "") {
+            New-Item -ItemType Directory -Force old | Out-Null
+            gh release download "${{ github.event_name == 'push' && 'v1.0.0' || inputs.old_tag }}" -R "${{ github.repository }}" -p "CloneBio-*-win-x64-setup.exe" -D old
+          }
+          Get-ChildItem dl, old -ErrorAction SilentlyContinue | Format-Table Name, Length
+
+      - name: Install the old 1.x version
+        if: ${{ github.event_name == 'push' || inputs.old_tag != '' }}
+        run: |
+          $setup = (Get-ChildItem old\*setup.exe)[0].FullName
+          $p = Start-Process $setup -ArgumentList '/S' -PassThru -Wait
+          Start-Sleep 10
+          Get-Process CloneBio -ErrorAction SilentlyContinue | Stop-Process -Force
+          $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\2edd3ba1-7f9b-5f29-b363-d9bc11acf852'
+          if (-not (Test-Path $k)) { throw "1.x did not register itself ($k missing), so the upgrade test would prove nothing" }
+          "1.x installed: " + (Get-ItemProperty $k).DisplayVersion
+          if ((Get-ItemProperty $k).PSObject.Properties.Name -contains 'NativeApp') { throw '1.x entry already looks like a 2.0 install' }
+
+      - name: Install 2.0 over it (the way the Electron updater runs it)
+        run: |
+          $setup = (Get-ChildItem dl\*setup.exe)[0].FullName
+          $p = Start-Process $setup -ArgumentList '--updated','--force-run','/S' -PassThru -Wait
+          "installer exit code: " + $p.ExitCode
+          if ($p.ExitCode -ne 0) { throw "installer exited with $($p.ExitCode)" }
+          Start-Sleep 10
+
+      - name: Check the install
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\CloneBio'
+          $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\2edd3ba1-7f9b-5f29-b363-d9bc11acf852'
+          $fail = @()
+          foreach ($f in 'CloneBio.exe','bin\clonebio.exe','NOTICE.md','THIRD-PARTY-NOTICES-RUST.txt','LICENSE') {
+            if (-not (Test-Path (Join-Path $dir $f))) { $fail += "missing file $f" }
+          }
+          if (-not (Test-Path $k)) { $fail += 'no uninstall registry entry' }
+          else {
+            $e = Get-ItemProperty $k
+            "uninstall entry: $($e.DisplayName) $($e.DisplayVersion)"
+            if ($e.NativeApp -ne '1') { $fail += 'uninstall entry is not the 2.0 one (NativeApp != 1)' }
+            if ($e.DisplayVersion -notmatch '^2\.') { $fail += "DisplayVersion is $($e.DisplayVersion)" }
+          }
+          if (-not (Test-Path (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\CloneBio.lnk'))) { $fail += 'no Start Menu shortcut' }
+          $v = & (Join-Path $dir 'bin\clonebio.exe') version 2>&1
+          "clonebio version: $v"
+          if ($v -notmatch '2\.0') { $fail += "clonebio version printed: $v" }
+          $r = & (Join-Path $dir 'bin\clonebio.exe') --help 2>&1 | Select-Object -First 3
+          $r
+          $running = Get-Process CloneBio -ErrorAction SilentlyContinue
+          if ($running) { "app is running (pid $($running.Id -join ','))" } else { "NOTE: the app was not running after --force-run (a runner has no GPU; see the next step)" }
+          if ($fail) { $fail | ForEach-Object { Write-Error $_ }; exit 1 }
+
+      - name: Start the app on its own
+        # A GitHub runner has no graphics card, so the window cannot open here. What must hold: the program either stays up, or stops with
+        # CloneBio's own "could not start" report (never a silent crash). CLONEBIO_NO_DIALOG makes it print instead of waiting on a message box.
+        env:
+          CLONEBIO_NO_DIALOG: '1'
+        run: |
+          Get-Process CloneBio -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\CloneBio\CloneBio.exe'
+          $p = Start-Process $exe -PassThru -RedirectStandardError err.txt -RedirectStandardOutput out.txt
+          Start-Sleep 15
+          $p.Refresh()
+          if (-not $p.HasExited) { "still running after 15 s"; $p | Stop-Process -Force; exit 0 }
+          $err = (Get-Content err.txt -Raw -ErrorAction SilentlyContinue)
+          "exited with code $($p.ExitCode); stderr: $err"
+          if ($err -match 'CloneBio could not start') { "the program reported the failure itself (expected on a runner without a graphics card)"; exit 0 }
+          throw 'CloneBio.exe exited without saying why'
+
+      - name: Uninstall and check it is gone
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\CloneBio'
+          $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\2edd3ba1-7f9b-5f29-b363-d9bc11acf852'
+          $u = (Get-ItemProperty $k).QuietUninstallString
+          "running: $u"
+          cmd /c "$u"
+          Start-Sleep 10
+          $fail = @()
+          if (Test-Path $k) { $fail += 'uninstall entry still there' }
+          if (Test-Path (Join-Path $dir 'CloneBio.exe')) { $fail += 'CloneBio.exe still there' }
+          if ($fail) { $fail | ForEach-Object { Write-Error $_ }; exit 1 }
+          'uninstalled cleanly'
