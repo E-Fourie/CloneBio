@@ -88,7 +88,8 @@ pub fn native_options() -> eframe::NativeOptions {
         v = v.with_decorations(false);
     }
     // Without this eframe shows its own default "e" icon in the Dock and the taskbar.
-    if let Ok(img) = image::load_from_memory(include_bytes!("../assets/icon-256.png")) {
+    // (the Mac picture has the margin the Dock expects around the artwork)
+    if let Ok(img) = image::load_from_memory(if shell::IS_MAC { &include_bytes!("../assets/icon-mac-512.png")[..] } else { &include_bytes!("../assets/icon-256.png")[..] }) {
         let img = img.to_rgba8();
         let (width, height) = img.dimensions();
         v = v.with_icon(egui::IconData { rgba: img.into_raw(), width, height });
