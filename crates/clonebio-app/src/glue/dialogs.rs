@@ -8,6 +8,7 @@ use crate::{
     widgets::{self, checkbox, dialog_buttons, radio, Btn, Dialog, TextInput},
 };
 use clonebio_core::thermo;
+use clonebio_host::dialogs::{BoxKind, MessageBox};
 use clonebio_net::updates::{self, Check};
 use eframe::egui::{self, pos2, vec2, Color32, Context, RichText, Sense, Stroke, Ui};
 use serde_json::{json, Value};
@@ -61,12 +62,30 @@ pub fn check_updates(app: &mut AppCtx, manual: bool) {
 
 /// The bar under the title bar: "CloneBio x is available." with its buttons (nothing when there is nothing to say).
 pub fn update_bar(ui: &mut Ui, app: &mut AppCtx, p: &'static Palette) {
-    if let Some(r) = app.glue.update.shared.lock().unwrap().take() {
+    let arrived = app.glue.update.shared.lock().unwrap().take();
+    if let Some(r) = arrived {
         app.glue.update.waiting = false;
+        // A check the person asked for answers in a system dialog: the bar below the title bar sits in the main window, which is
+        // behind the Settings window when the check was started from there.
+        let ask = |app: &AppCtx, kind: BoxKind, msg: &str, buttons: &[&str]| -> usize {
+            app.glue.native.clone().map(|n| n.dialogs.message_box(&MessageBox::ask(kind, msg, "", buttons))).unwrap_or(0)
+        };
+        let manual = app.glue.update.manual;
         match &r {
-            Check::Available { .. } => app.glue.update.shown = Some(r.clone()),
-            Check::Latest { version } => if app.glue.update.manual { app.glue.update.note = Some(format!("You have the newest version ({version}).")); },
-            Check::Error { message } => if app.glue.update.manual { app.glue.update.note = Some(message.clone()); },
+            Check::Available { version, download, url, .. } => {
+                app.glue.update.shown = Some(r.clone());
+                if manual {
+                    let install = super::update::action(app, &r) == updates::Action::Install;
+                    let label = if install { "Update now" } else if download.is_some() { "Download" } else { "Open page" };
+                    if ask(app, BoxKind::Question, &format!("CloneBio {version} is available."), &["Later", label]) == 1 {
+                        if install { super::update::start(app, &r); }
+                        else if let Some(n) = app.glue.native.clone() { n.dialogs.open_external(&download.clone().unwrap_or_else(|| url.clone())); }
+                        app.glue.update.shown = None;
+                    }
+                }
+            }
+            Check::Latest { version } => if manual { ask(app, BoxKind::Info, &format!("You have the newest version ({version})."), &["OK"]); },
+            Check::Error { message } => if manual { ask(app, BoxKind::Warning, message, &["OK"]); },
         }
     }
     let text = match (&app.glue.update.shown, &app.glue.update.note) { (Some(Check::Available { version, .. }), _) => format!("CloneBio {version} is available."), (_, Some(n)) => n.clone(), _ => return };

@@ -224,7 +224,6 @@ pub fn about_page(ui: &mut Ui, app: &mut AppCtx, p: &Palette) {
     let url = |app: &AppCtx, u: &str| { if let Some(n) = app.glue.native.clone() { n.dialogs.open_external(u); } };
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-        if Btn::new("Check for updates").primary().show(ui).clicked() { app.glue.queue.push(Cmd::CheckUpdates); }
         if Btn::new("GitHub").show(ui).clicked() { url(app, "https://github.com/E-Fourie/CloneBio"); }
         if Btn::new("Licence").show(ui).clicked() { app.glue.queue.push(Cmd::License); }
         if Btn::new("Third-party notices").show(ui).clicked() { url(app, "https://github.com/E-Fourie/CloneBio/blob/main/NOTICE.md"); }
