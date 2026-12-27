@@ -372,8 +372,14 @@ impl Win {
     fn paste(&mut self, t: &str) { let mut raw = RawInput::default(); raw.events.push(Event::Paste(t.into())); self.frame(raw); self.idle(3); }
 }
 fn row_pos(w: &Win, row: usize, base_in_row: usize) -> egui::Pos2 {
-    let rows: Vec<_> = w.on_screen().into_iter().filter(|(t, r)| t.len() > 60 && t.chars().all(|c| "ACGTN ".contains(c)) && r.min.x > 300.0 && r.width() > 500.0).collect();
-    let (t, r) = &rows[row * 2]; let cw = r.width() / t.chars().count() as f32;
+    // the lines of bases (forward strand, then its complement underneath), top to bottom; the fonts differ from machine to machine
+    let mut rows: Vec<_> = w.on_screen().into_iter().filter(|(t, r)| t.len() > 30 && t.chars().all(|c| "ACGTN ".contains(c)) && r.min.x > 250.0).collect();
+    rows.sort_by(|a, b| a.1.min.y.total_cmp(&b.1.min.y));
+    assert!(rows.len() >= (row + 1) * 2, "{} lines of bases on screen", rows.len());
+    let (t, r) = &rows[row * 2];
+    let per = t.chars().filter(|c| *c != ' ').count();
+    let base_in_row = base_in_row.min(per.saturating_sub(2));
+    let cw = r.width() / t.chars().count() as f32;
     let col = base_in_row + base_in_row / 10;
     egui::pos2(r.min.x + cw * (col as f32 + 0.5), r.center().y)
 }
