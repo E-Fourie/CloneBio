@@ -745,7 +745,7 @@ pub fn frame(ctx: &eframe::egui::Context, app: &mut AppCtx) {
         if !opened.is_empty() { open_paths(app, &opened); }
         let f = menu::facts(app);
         let recent: Vec<String> = app.glue.native.as_ref().map(|n| n.host.recent().into_iter().filter(|p| Path::new(p).exists()).collect()).unwrap_or_default();
-        crate::macmenu::sync(f, ctx.wants_keyboard_input(), &recent);
+        crate::macmenu::sync(f, crate::views::workbench::typing_in_a_box(ctx), &recent);
     }
     drain(ctx, app);
     // unsaved work is kept as files a moment after each change

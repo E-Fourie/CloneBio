@@ -35,12 +35,25 @@ pub fn register(ctx: &mut AppCtx) {
     ctx.register_view(ViewKind::Sequence, |doc| Box::new(WorkbenchView::new(doc)));
 }
 
+/// A pane that has the keyboard (the sequence, the map) says so each frame it draws: its keys are not a text box, so menu commands
+/// such as Undo and Select All must still run as commands and not be sent on to it as plain keys.
+pub fn note_pane_keys(ctx: &egui::Context) { let pass = ctx.cumulative_pass_nr() + 1; ctx.data_mut(|d| d.insert_temp(Id::new("pane-keys"), pass)); }
+/// Is a text box (not the sequence or the map) the thing with the keyboard?
+pub fn typing_in_a_box(ctx: &egui::Context) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.wants_keyboard_input() && !ctx.data(|d| d.get_temp::<u64>(Id::new("pane-keys"))).is_some_and(|p| pass <= p)
+}
+
+/// What was under the pointer when a pane was right-clicked.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub enum CtxTarget { #[default] Bare, Feature(i64), Site { pos: i64, name: String } }
+
 thread_local! {
     /// What the map and sequence panes drew this frame; the workbench hangs its right-click menu on them (see `WorkbenchView::ui`).
-    static PANE_RESPONSES: std::cell::RefCell<Vec<egui::Response>> = const { std::cell::RefCell::new(Vec::new()) };
+    static PANE_RESPONSES: std::cell::RefCell<Vec<(egui::Response, CtxTarget)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
-/// A pane hands over its response for the workbench's right-click menu.
-pub fn share_pane_response(r: egui::Response) { PANE_RESPONSES.with(|v| v.borrow_mut().push(r)); }
+/// A pane hands over its response, and what is under its pointer, for the workbench's right-click menu.
+pub fn share_pane_response(r: egui::Response, under: CtxTarget) { PANE_RESPONSES.with(|v| v.borrow_mut().push((r, under))); }
 
 /// What the map and the sequence panes (built by their own group) implement. They read and change the selection in [`Model`] (`select`,
 /// `select_feature`, `visit_next_site`, `map_sites()`, `doc`, `selection`) and draw into `ui`.
@@ -60,6 +73,16 @@ pub enum Request {
     /// "Show on gel": open Simulate Gel with this digest in a lane.
     SendToGel { doc_name: String, enzymes: Vec<String>, partial: bool, singles: bool },
     NewAnnotation, NewPrimer, Mutagenesis, InsertBases, Paste,
+    /// Paste this text where the cursor is (what `Paste` becomes once the clipboard has been read).
+    PasteText(String),
+    /// Cut the selection to the clipboard.
+    Cut,
+    /// Delete the selected annotation, or the selected bases.
+    DeleteSelection,
+    /// Open the annotation window for this annotation.
+    EditFeature(i64),
+    /// Give the sequence the keyboard.
+    FocusSequence,
     CopyText(String),
     /// A figure or file for the person to save (the glue opens the save window).
     SaveFile { name: String, bytes: Vec<u8>, ext: String },
@@ -117,7 +140,10 @@ pub struct WorkbenchView {
     pub demo_compare: bool,
     file_open: bool,
     card_closed: Option<String>,
+    /// What the last right-click landed on (the open menu is built from it).
+    ctx_target: CtxTarget,
     notice_until: Option<f64>,
+    notice_seen: Option<(String, bool)>,
     pub primers: crate::views::tools::primers::PrimersPane,
     pub protein: crate::views::tools::protein::ProteinPane,
     pub transfer: crate::views::tools::transfer::TransferPane,
@@ -161,7 +187,7 @@ impl WorkbenchView {
     fn build(model: Model, layout: usize) -> Self {
         let (map, sequence) = crate::views::seqview::stage::panes();
         WorkbenchView { model, layout, split: 0.42, tab: Tab::Cuts, dock_open: false, dock_h: None, dock_want: None, display: Display::default(), display_open: false, map: Some(map), sequence: Some(sequence), requests: vec![],
-            chips: EnzymeChips::default(), cut_search: String::new(), feat_search: String::new(), fd: FeatureDetect::default(), fd_open: false, tr_open: false, demo_compare: false, file_open: false, card_closed: None, notice_until: None,
+            chips: EnzymeChips::default(), cut_search: String::new(), feat_search: String::new(), fd: FeatureDetect::default(), fd_open: false, tr_open: false, demo_compare: false, file_open: false, card_closed: None, ctx_target: CtxTarget::Bare, notice_until: None, notice_seen: None,
             primers: Default::default(), protein: Default::default(), transfer: Default::default(), crispr: Default::default(), blast: Default::default(), others: vec![], conditions: serde_json::Value::Null, email: String::new(), lint: Default::default(), saved_prefs: serde_json::Value::Null, card_idx: 0, lists: Default::default(), side: Default::default(), side_ctx: None, card_inputs: Default::default(), sg: None, sg_sel: None }
     }
     /// Screenshot helper: pick one of the SnapGene history rows.
@@ -209,11 +235,17 @@ impl WorkbenchView {
     /// Edit > Copy Reverse Complement (0), Copy as 1-Letter (1) and 3-Letter (2) Amino Acids.
     pub fn copy_command(&mut self, which: usize) { match which { 0 => { self.copy(true); } 1 => self.copy_translation(false), _ => self.copy_translation(true) } }
     fn copy_translation(&mut self, three: bool) {
-        let Some(t) = self.model.selected_text() else { self.model.notify("Select some bases first.", false); return };
-        let aa = clonebio_core::aacodes::translate(&t, 0);
+        let Some(t) = self.model.selected_text() else { self.model.notify(if self.dna() { "Select some bases first." } else { "Select some amino acids first." }, false); return };
+        let aa = if self.dna() {
+            // exactly a minus-strand CDS is read off the other strand
+            let sel = self.model.selection;
+            let minus = self.model.doc.features.iter().any(|f| f.r#type == "CDS" && f.strand < 0 && f.locations.len() == 1 && Some((f.locations[0].from, f.locations[0].to)) == sel);
+            let src = if minus { clonebio_core::dna::reverse_complement(&t) } else { t };
+            clonebio_core::aacodes::translate(&src, 0)
+        } else { t };
         if aa.is_empty() { self.model.notify("Select at least three bases to translate.", false); return; }
         let out = if three { clonebio_core::aacodes::to_three(&aa, "") } else { aa.clone() };
-        self.model.notify(format!("Copied the translation ({} aa, {}).", crate::fmt_int(aa.len()), if three { "3-letter" } else { "1-letter" }), false);
+        self.model.notify(format!("Copied the {} ({} aa, {}).", if self.dna() { "translation" } else { "amino acids" }, crate::fmt_int(aa.len()), if three { "3-letter" } else { "1-letter" }), false);
         self.requests.push(Request::CopyText(out));
     }
 
@@ -223,10 +255,13 @@ impl WorkbenchView {
         let cmd = Modifiers::COMMAND;
         if ui.input_mut(|i| i.consume_key(cmd, Key::F)) { self.find(); }
         if ui.input_mut(|i| i.consume_key(cmd, Key::R)) { self.new_primer(); }
+        // undo and redo work whenever the sequence or the map has the keyboard (they are not text boxes)
+        if !typing_in_a_box(ui.ctx()) {
+            if ui.input_mut(|i| i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)) { self.redo(); }
+            else if ui.input_mut(|i| i.consume_key(cmd, Key::Z)) { self.undo(); }
+        }
         if typing { return; }
         if ui.input_mut(|i| i.consume_key(cmd, Key::A)) { self.select_all(); }
-        if ui.input_mut(|i| i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)) { self.redo(); }
-        else if ui.input_mut(|i| i.consume_key(cmd, Key::Z)) { self.undo(); }
         if self.dna() && ui.input(|i| !i.modifiers.any()) {
             if ui.input(|i| i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::ArrowDown)) { self.model.step_feature(1); }
             if ui.input(|i| i.key_pressed(Key::ArrowLeft) || i.key_pressed(Key::ArrowUp)) { self.model.step_feature(-1); }
@@ -394,7 +429,14 @@ impl WorkbenchView {
             at(ui, body, |ui| match s_taken.as_mut() { Some(pane) => pane.ui(ui, &mut self.model), None => placeholder(ui, p, body, "Sequence") });
         }
         // right-click on the sequence or the map: the panes' own responses carry it (a catcher laid over them would take every click)
-        for r in PANE_RESPONSES.with(|v| std::mem::take(&mut *v.borrow_mut())) { self.context_menu(&r); }
+        for (r, under) in PANE_RESPONSES.with(|v| std::mem::take(&mut *v.borrow_mut())) {
+            if r.secondary_clicked() {
+                // the thing right-clicked becomes the selection, so the menu acts on it
+                if let CtxTarget::Feature(id) = &under { self.model.select_feature(*id); }
+                self.ctx_target = under;
+            }
+            self.context_menu(&r);
+        }
         // what the panes ask of the workbench (double-click on a primer), and what the workbench asks of them (Insert bases, New annotation)
         for pane in [m_taken.as_mut(), s_taken.as_mut()].into_iter().flatten() { self.requests.extend(pane.take_requests()); }
         let mut rest = vec![];
@@ -483,7 +525,7 @@ impl WorkbenchView {
         let key = format!("{:?}|{:?}", m.selection, m.info);
         if self.card_closed.as_deref() == Some(&key) { return; } else if self.card_closed.is_some() && !lines.is_empty() { self.card_closed = None; }
         if lines.is_empty() { return; }
-        let mut close = false;
+        let mut close = false; let mut copy_protein: Option<String> = None;
         Area::new(Id::new("wb-card")).order(Order::Foreground).fixed_pos(pos2(stage.max.x - 14.0 - 280.0, stage.min.y + 12.0)).show(ui.ctx(), |ui| {
             Frame::NONE.fill(p.panel).stroke(Stroke::new(1.0_f32, p.line)).corner_radius(CornerRadius::same(14)).inner_margin(Margin::symmetric(14, 12)).shadow(theme::shadow_card()).show(ui, |ui| {
                 ui.set_width(280.0 - 28.0 - 2.0);
@@ -512,11 +554,16 @@ impl WorkbenchView {
                             ui.add_space(6.0);
                             let shown: String = b.chars().take(400).collect();
                             ui.label(RichText::new(format!("{}{}", shown, if b.chars().count() > 400 { "…" } else { "" })).font(theme::mono(12.0)).color(p.ink));
+                            if title == "Protein" {
+                                ui.add_space(6.0);
+                                if wide_button(ui, "Copy protein").clicked() { copy_protein = Some(b.clone()); }
+                            }
                         }
                     }
                 });
             });
         });
+        if let Some(t) = copy_protein { let n = t.trim_end_matches('*').len(); self.requests.push(Request::CopyText(t.trim_end_matches('*').to_string())); self.model.notify(format!("Copied the protein ({n} aa)."), false); }
         if close { self.card_closed = Some(key); }
     }
 
@@ -526,13 +573,43 @@ impl WorkbenchView {
         let has_sel = self.model.selection.is_some_and(|(a, b)| a != b);
         let dna = self.dna();
         let mut act: Option<&'static str> = None;
+        let target = self.ctx_target.clone();
+        let feat = if let CtxTarget::Feature(id) = &target { self.model.doc.features.iter().find(|f| model::feature_id(f) == *id).map(|f| (f.r#type.clone(), f.strand)) } else { None };
+        let protein_doc = !dna;
         ctx_menu(resp, |ui| {
+            if let (CtxTarget::Feature(_), Some((ty, _))) = (&target, &feat) {
+                let primer = ty == "primer_bind";
+                if ctx_item(ui, if primer { "Edit primer…" } else { "Edit annotation…" }, "", true) { act = Some("editf"); }
+                ctx_sep(ui);
+                if ctx_item(ui, "Select its bases", "", true) { act = Some("selbases"); }
+                if ctx_item(ui, if protein_doc { "Copy its residues" } else { "Copy its sequence" }, "", true) { act = Some("copy"); }
+                if dna {
+                    if ctx_item(ui, "Copy its reverse complement", "", true) { act = Some("copyrc"); }
+                    if ty == "CDS" {
+                        if ctx_item(ui, "Copy its translation (1-letter)", "", true) { act = Some("tr1"); }
+                        if ctx_item(ui, "Copy its translation (3-letter)", "", true) { act = Some("tr3"); }
+                    }
+                }
+                ctx_sep(ui);
+                if ctx_item(ui, if primer { "Delete primer" } else { "Delete annotation" }, "", true) { act = Some("delf"); }
+                return;
+            }
+            if let CtxTarget::Site { name, .. } = &target {
+                let base = name.split([' ', '*', '·']).next().unwrap_or("").to_string();
+                if ctx_item(ui, "Go to this cut site", "", true) { act = Some("gosite"); }
+                if ctx_item(ui, &format!("Hide {base}"), "", true) { act = Some("hidesite"); }
+                return;
+            }
             if has_sel {
                 if ctx_item(ui, "Copy", &format!("{key} C"), true) { act = Some("copy"); }
+                if ctx_item(ui, "Cut", &format!("{key} X"), true) { act = Some("cut"); }
                 if dna {
                     if ctx_item(ui, "Copy reverse complement", "", true) { act = Some("copyrc"); }
                     if ctx_item(ui, "Copy translation (1-letter)", "", true) { act = Some("tr1"); }
                     if ctx_item(ui, "Copy translation (3-letter)", "", true) { act = Some("tr3"); }
+                } else {
+                    if ctx_item(ui, "Copy as 1-letter codes", "", true) { act = Some("tr1"); }
+                    if ctx_item(ui, "Copy as 3-letter codes", "", true) { act = Some("tr3"); }
                 }
             }
             if ctx_item(ui, "Paste", &format!("{key} V"), true) { act = Some("paste"); }
@@ -557,6 +634,12 @@ impl WorkbenchView {
             Some("tr1") => self.copy_translation(false),
             Some("tr3") => self.copy_translation(true),
             Some("paste") => self.requests.push(Request::Paste),
+            Some("cut") => self.requests.push(Request::Cut),
+            Some("editf") => if let CtxTarget::Feature(id) = self.ctx_target { self.requests.push(Request::EditFeature(id)) },
+            Some("selbases") => {}
+            Some("delf") => self.requests.push(Request::DeleteSelection),
+            Some("gosite") => if let CtxTarget::Site { pos, .. } = self.ctx_target { self.model.select(Some((pos, pos)), model::Info::default()); },
+            Some("hidesite") => if let CtxTarget::Site { name, .. } = self.ctx_target.clone() { let base = name.split([' ', '*', '·']).next().unwrap_or("").to_string(); self.model.hide_enzyme(&base); },
             Some("annot") => self.requests.push(Request::NewAnnotation),
             Some("primer") => self.requests.push(Request::NewPrimer),
             Some("mut") => self.requests.push(Request::Mutagenesis),
@@ -705,7 +788,7 @@ impl WorkbenchView {
             match r {
                 Request::CopyText(t) => ui.ctx().copy_text(t),
                 Request::EditPrimer(id) => { self.show_tab(Tab::Primers); let host = host::WbHost { model: &mut self.model, requests: &mut self.requests, others: &self.others, conditions: &self.conditions, email: &self.email }; self.primers.edit_primer(&host, &serde_json::Value::from(id)); }
-                Request::Paste => self.model.notify("Click in the sequence and press Ctrl or Cmd V to paste.", true),
+                Request::Paste => { let t = crate::glue::menu::system_clipboard(); if t.trim().is_empty() { self.model.notify("The clipboard has no text to paste.", false); } else { keep.push(Request::PasteText(t)); } }
                 other => keep.push(other),
             }
         }
@@ -877,6 +960,13 @@ impl WorkbenchView {
                 }
             });
         });
+        // Home, End, PageUp and PageDown walk the list (Up and Down step through the annotations already)
+        if !ui.ctx().wants_keyboard_input() && !rows.is_empty() {
+            let at_now = rows.iter().position(|r| Some(r.id) == sel);
+            let (home, end, up, down) = ui.input(|i| (i.key_pressed(Key::Home), i.key_pressed(Key::End), i.key_pressed(Key::PageUp), i.key_pressed(Key::PageDown)));
+            let go = if home { Some(0) } else if end { Some(rows.len() - 1) } else if up { Some(at_now.map_or(0, |i| i.saturating_sub(10))) } else if down { Some(at_now.map_or(0, |i| (i + 10).min(rows.len() - 1))) } else { None };
+            if let Some(i) = go { picked = Some(rows[i].id); }
+        }
         if let Some(id) = picked { self.model.select_feature(id); }
         if self.dna() {
             let tr = Rect::from_min_size(pos2(ui.max_rect().min.x, ui.max_rect().max.y - tools_h), vec2(ui.max_rect().width(), tools_h));
@@ -1135,7 +1225,9 @@ impl WorkbenchView {
         hline(ui, r, r.min.y + 0.5, p.line);
         // a notice shows for a while, then the selection's details come back
         let now = ui.input(|i| i.time);
-        if self.model.notice.is_some() && self.notice_until.is_none() { self.notice_until = Some(now + 4.5); }
+        // every new notice (even one that follows another closely) gets its whole 4.5 seconds
+        if self.model.notice.is_some() && self.notice_seen != self.model.notice { self.notice_seen = self.model.notice.clone(); self.notice_until = Some(now + 4.5); }
+        if self.model.notice.is_none() { self.notice_seen = None; }
         if let Some(t) = self.notice_until { if now > t { self.model.notice = None; self.notice_until = None; } else { ui.ctx().request_repaint_after(std::time::Duration::from_millis(500)); } }
         let (txt, warn) = match &self.model.notice { Some((m, w)) => (m.clone(), *w), None => (self.model.status_text(), false) };
         let g = widgets::ellipsis(ui.painter(), &txt, if warn { theme::semibold(12.0) } else { theme::font(12.0) }, if warn { p.error } else { p.muted }, r.width() - 28.0);

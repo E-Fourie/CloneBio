@@ -31,13 +31,14 @@ pub struct Bridge {
     dialog_pass: u64,
     last_site: Option<(i64, String)>,
     out: Vec<Request>,
+    ctx: Option<Context>,
 }
 
 fn blank() -> Editor { Editor::new(&clonebio_core::formats::make_doc(Default::default())) }
 
 impl Bridge {
     pub fn new() -> Self {
-        Bridge { ed: blank(), map: MapPane::default(), seq: SequencePane::default(), rev: None, site_key: 0, reads_gen: u64::MAX, edit_dialog: None, feature_dialog: None, insert_dialog: None, dialog_pass: u64::MAX, last_site: None, out: vec![] }
+        Bridge { ed: blank(), map: MapPane::default(), seq: { let mut q = SequencePane::default(); q.want_focus = 3; q }, rev: None, site_key: 0, reads_gen: u64::MAX, edit_dialog: None, feature_dialog: None, insert_dialog: None, dialog_pass: u64::MAX, last_site: None, out: vec![], ctx: None }
     }
     pub fn shared() -> Rc<RefCell<Bridge>> { Rc::new(RefCell::new(Bridge::new())) }
     pub fn dialog_open(&self) -> bool { self.edit_dialog.is_some() || self.feature_dialog.is_some() || self.insert_dialog.is_some() }
@@ -52,7 +53,11 @@ impl Bridge {
         }
         if self.reads_gen != m.reads_gen { self.reads_gen = m.reads_gen; let t = m.visible_reads(); self.map.set_tracks(t.clone()); self.seq.set_tracks(t); }
         let want = m.selection.map(|(a, b)| Range { from: a, to: b });
-        if self.ed.sel != want { self.ed.set_sel(want); }
+        if self.ed.sel != want {
+            self.ed.set_sel(want);
+            // set by Find, the Features table, stepping, undo...: bring it into view (a click on the pane has already set the editor's selection)
+            if let Some(w) = want { self.seq.reveal = Some(w.from); }
+        }
         let mut h = DefaultHasher::new();
         (m.rev, &m.filter, &m.extra, &m.hide, m.show_enzymes, m.show_alts).hash(&mut h);
         let key = h.finish();
@@ -149,7 +154,12 @@ impl Bridge {
             }
             PaneEvent::Feature { id, range, shift } => {
                 let before = m.selection;
-                let picked = m.select_feature(id);
+                let mut picked = m.select_feature(id);
+                // a primer click takes the bases it pairs with, not its 5' tail
+                if let Some(f) = m.doc.features.iter().find(|f| crate::views::workbench::model::feature_id(f) == id).filter(|f| f.r#type == "primer_bind").cloned() {
+                    let v = crate::views::tools::kit::to_value(&m.doc);
+                    if let Some(sp) = clonebio_core::primerlist::bound_range(&v, &crate::views::tools::kit::to_value_of(&f)) { m.select(Some((sp.from, sp.to)), Info { feature: Some(id), ..Default::default() }); picked = Some((sp.from, sp.to)); }
+                }
                 // Shift-click an annotation to stretch the selection to it, taking in everything between
                 if let (true, Some(prev), Some(r)) = (shift, before, picked) {
                     let hull = (prev.0.min(r.0), prev.1.max(r.1));
@@ -159,6 +169,7 @@ impl Bridge {
             }
             PaneEvent::Site { pos, name, shift } => self.visit_site(pos, name, shift, ctx, m),
             PaneEvent::EditFeature(id) => self.open_feature(id),
+            PaneEvent::Step(dir) => { if let Some(r) = m.step_feature(dir) { self.seq.reveal = Some(r.0); } }
             PaneEvent::Edit(a) => match a {
                 EditAction::Insert(t) => { let p = self.ed.plan_insert(&t, true); self.run_plan(p, m) }
                 EditAction::Paste(t) => { let p = self.ed.plan_insert(&t, false); self.run_plan(p, m) }
@@ -198,14 +209,16 @@ impl Bridge {
             let id = *id;
             match d.show(ctx) {
                 FeatureOutcome::Open => {}
-                FeatureOutcome::Cancel => self.feature_dialog = None,
+                FeatureOutcome::Cancel => { self.feature_dialog = None; self.refocus_sequence(ctx); }
                 FeatureOutcome::Save(c) => {
                     self.feature_dialog = None;
                     let label = if id.is_some() { "Changed annotations".to_string() } else { format!("Added {}", c.name) };
+                    self.refocus_sequence(ctx);
                     if self.ed.save_feature(id, &c).is_ok() { self.commit(m, &label); m.notify(if id.is_some() { format!("Changed {}.", c.name) } else { format!("Added {}.", c.name) }, true); }
                 }
                 FeatureOutcome::Delete => {
                     self.feature_dialog = None;
+                    self.refocus_sequence(ctx);
                     if let Some(i) = id { let name = self.ed.feature(i).and_then(|f| f.name.clone()).unwrap_or_default(); m.delete_feature(i); m.notify(format!("Deleted {name}."), true); }
                 }
             }
@@ -213,9 +226,10 @@ impl Bridge {
         if let Some(d) = &mut self.insert_dialog {
             match d.show(ctx) {
                 InsertOutcome::Open => {}
-                InsertOutcome::Cancel => self.insert_dialog = None,
+                InsertOutcome::Cancel => { self.insert_dialog = None; self.refocus_sequence(ctx); }
                 InsertOutcome::Insert(text) => {
                     self.insert_dialog = None;
+                    self.refocus_sequence(ctx);
                     if self.ed.sel.is_none() { let n = self.ed.n(); self.ed.set_sel(Some(Range { from: n, to: n })) }
                     match self.ed.plan_insert(&text, true) { Ok(Some(plan)) => { let plan = Plan { typed: false, ..plan }; self.apply(&plan, m) } Ok(None) => {} Err(e) => m.notify(e, false) }
                 }
@@ -226,6 +240,7 @@ impl Bridge {
     fn run(&mut self, ui: &mut Ui, m: &mut Model, map: bool) {
         self.sync(m);
         let ctx = ui.ctx().clone();
+        self.ctx = Some(ctx.clone());
         let events = if map { let e = self.map.ui(ui, &self.ed); m.cap_note = self.map.cap_note(); e } else { self.seq.ui(ui, &self.ed) };
         if !self.dialog_open() { for e in events { self.handle(e, &ctx, m); } }
         self.dialogs(&ctx, m);
@@ -242,9 +257,15 @@ pub struct MapStage(pub Rc<RefCell<Bridge>>);
 pub struct SeqStage(pub Rc<RefCell<Bridge>>);
 
 fn request(b: &mut Bridge, r: &Request, m: &mut Model) -> bool {
+    let ctx = b.ctx.clone();
     match r {
         Request::InsertBases => { b.sync(m); b.insert_bases(); true }
         Request::NewAnnotation => { b.sync(m); b.new_annotation(m); true }
+        Request::EditFeature(id) => { b.sync(m); b.open_feature(*id); true }
+        Request::FocusSequence => { b.seq.want_focus = 4; true }
+        Request::PasteText(t) => { if let Some(c) = ctx { b.sync(m); b.handle(PaneEvent::Edit(EditAction::Paste(t.clone())), &c, m); b.seq.want_focus = 4; } true }
+        Request::Cut => { if let Some(c) = ctx { b.sync(m); b.handle(PaneEvent::Edit(EditAction::Cut), &c, m); } true }
+        Request::DeleteSelection => { if let Some(c) = ctx { b.sync(m); b.handle(PaneEvent::Edit(EditAction::Delete(1)), &c, m); } true }
         _ => false,
     }
 }

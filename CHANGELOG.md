@@ -11,6 +11,16 @@ Each version lists what is new, what works better and what was fixed, in plain w
 - After a typing, delete or paste window closes, the sequence keeps the keyboard, so the next key works without another click.
 - One typed base no longer goes in twice.
 - The little "In frame with ..." card is gone.
+- On the map, Copy, Cut, Paste, Delete and Backspace now work, and Left and Right step through the annotations. Delete on a selected annotation removes the annotation. Undo and Redo work from the sequence and the map too.
+- Right-click now depends on what is under the pointer. On an annotation or primer: Edit, Select its bases, Copy its sequence or reverse complement, Copy its translation (1- or 3-letter), Delete. On a cut site: Go to this cut site and Hide the enzyme. Elsewhere: Copy, Cut, and Paste, which now really pastes from the clipboard.
+- Clicking a primer selects the bases it pairs with, not its 5' tail.
+- The sequence scrolls to what Find, the base-number box, the Features table, annotation stepping and Undo select.
+- A new sequence, and each window you close (Insert bases, annotation), gives the keyboard back to the sequence.
+- On a protein, Copy as amino acids copies the residues you selected; on a DNA selection that is exactly a reverse-strand CDS it reads the right strand. Copy reverse complement and Copy as amino acids are in the command palette.
+- The details card of a coding region has a Copy protein button.
+- Features table: Home, End, Page Up and Page Down walk the list.
+- Sidebar tabs: double-click renames, middle-click closes.
+- A notice that follows another within a few seconds now stays for its full time.
 
 ## Version 2.0.3 (2026-12-27)
 

@@ -265,6 +265,9 @@ impl Shell {
                     if m.shift || m.command || m.ctrl { app.sel.modified_click(tid, m.shift, &order, app.active); } else { app.sel.click(tid); focus = Some(tid); }
                 }
                 if r.close_clicked { close = Some(tid); }
+                // double-click renames, middle-click closes (as the Electron sidebar did)
+                if r.response.double_clicked() && !r.close_clicked { acts.push(crate::glue::ctxmenus::Act::RenameTab(tid)); }
+                if r.response.middle_clicked() { close = Some(tid); }
                 if r.response.drag_started() && record {
                     let grab = ui.input(|i| i.pointer.press_origin()).map_or(vec2(40.0, rect.height() / 2.0), |o| o - rect.min);
                     app.sel.begin_drag(tid, &order, grab, rect.size(), title, icon);

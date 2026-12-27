@@ -3,7 +3,7 @@
 use super::editor::{Editor, Range};
 use super::scene_paint::{self, fit, inside, paint_scene, Xform};
 use super::live_map::{self, LiveSite};
-use super::{PaneEvent, Site};
+use super::{EditAction, PaneEvent, Site};
 use crate::theme::{self, pal};
 use clonebio_core::figures::{self};
 use clonebio_core::scene::{Item, Scene};
@@ -139,7 +139,6 @@ impl MapPane {
         let mut pan: Vec2 = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(Vec2::ZERO);
         if zoom <= 1.0 { pan = Vec2::ZERO }
         let resp = ui.interact(area, ui.id().with("map"), Sense::click_and_drag());
-        crate::views::workbench::share_pane_response(resp.clone());
         let xf = Xform { origin: fit(area, c.bb, 0.0, zoom).origin + pan, scale: xf0.scale * zoom };
         let painter = ui.painter_at(area);
         paint_scene(&painter, xf, &c.scene, p, false);
@@ -197,6 +196,11 @@ impl MapPane {
         let ptr = resp.hover_pos().or_else(|| resp.interact_pointer_pos());
         let under = ptr.and_then(|q| { let (x, y) = xf.inv(q); Self::target_at(c, x, y) });
         self.hover = under.clone();
+        crate::views::workbench::share_pane_response(resp.clone(), match &under {
+            Some(Target::Feature(id)) => crate::views::workbench::CtxTarget::Feature(*id),
+            Some(Target::Site(i)) => { let s = &self.sites[*i]; crate::views::workbench::CtxTarget::Site { pos: s.cut_top.max(0), name: s.label() } }
+            None => crate::views::workbench::CtxTarget::Bare,
+        });
         if let Some(t) = &under {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
             if let Target::Feature(fid) = t {
@@ -208,6 +212,28 @@ impl MapPane {
             if let Some(q) = ptr { let tip = match t { Target::Feature(fid) => ed.feature(*fid).map(|f| format!("{} ({})", f.name.clone().unwrap_or_default(), f.type0())), Target::Site(_) => Some("Click to go to this site. Shift-click another to select and copy between them.".to_string()) }; if let Some(tip) = tip { let _ = q; resp.clone().on_hover_text(tip); } }
         }
         let shift = ui.input(|i| i.modifiers.shift);
+        // the map takes the keyboard on a press, and then handles Copy, Cut, Paste, Delete and stepping through the annotations
+        if resp.is_pointer_button_down_on() || resp.clicked() { resp.request_focus(); }
+        ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, tab: false, escape: false }));
+        if resp.has_focus() {
+            crate::views::workbench::note_pane_keys(ui.ctx());
+            for e in ui.input(|i| i.events.clone()) {
+                use egui::{Event, Key};
+                match e {
+                    Event::Copy => events.push(PaneEvent::Edit(EditAction::Copy)),
+                    Event::Cut => events.push(PaneEvent::Edit(EditAction::Cut)),
+                    Event::Paste(t) if !t.is_empty() => events.push(PaneEvent::Edit(EditAction::Paste(t))),
+                    Event::Key { key, pressed: true, modifiers, .. } if !modifiers.command && !modifiers.alt => match key {
+                        Key::Backspace => events.push(PaneEvent::Edit(EditAction::Delete(-1))),
+                        Key::Delete => events.push(PaneEvent::Edit(EditAction::Delete(1))),
+                        Key::ArrowRight | Key::ArrowDown if !modifiers.shift => events.push(PaneEvent::Step(1)),
+                        Key::ArrowLeft | Key::ArrowUp if !modifiers.shift => events.push(PaneEvent::Step(-1)),
+                        _ => {}
+                    },
+                    _ => {}
+                }
+            }
+        }
         if resp.double_clicked() { if let Some(Target::Feature(id)) = under { events.push(PaneEvent::EditFeature(id)); self.drag = None; return events } }
         if resp.drag_started() || resp.clicked() && self.drag.is_none() {
             // Where the button went down, not where the pointer is once egui has called it a drag (a few pixels on): `pointerdown` in

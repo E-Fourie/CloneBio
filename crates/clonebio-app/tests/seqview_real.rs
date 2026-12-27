@@ -301,7 +301,9 @@ fn insert_over_a_selection_replaces_it() {
     assert_eq!(&seq1[200..202], "TT");
     assert_eq!(&seq1[202..], &seq0[210..]);
     for (a, b) in f0.iter().zip(&feats(&mut w)) { if a.1[0].0 >= 210 { assert_eq!(b.1[0].0, a.1[0].0 - 8, "{}", a.0) } }
+    println!("DBG before undo len {} can_undo {:?}", doc_seq(&mut w).len(), glue::with_workbench(&mut w.app, |x| x.model.can_undo()));
     w.app.glue.queue.push(Cmd::Undo); w.idle(4);
+    println!("DBG after undo len {} (orig {})", doc_seq(&mut w).len(), seq0.len());
     assert_eq!(doc_seq(&mut w), seq0);
     assert_eq!(feats(&mut w), f0);
 }
@@ -430,4 +432,51 @@ fn clicking_a_feature_selects_it_and_shift_click_stretches_to_the_next() {
     w.click_at(at(&w, &second.0), Modifiers::SHIFT);
     let s = w.selection().unwrap();
     assert!(s.0 <= first.1[0].0 && s.1 >= second.1[0].1, "shift-click stretches over both: {s:?} vs {:?} {:?}", first.1[0], second.1[0]);
+}
+
+#[test]
+fn on_the_map_delete_and_paste_edit_too() {
+    let (mut w, _) = open();
+    let seq0 = doc_seq(&mut w);
+    let list = feats(&mut w);
+    let on = w.on_screen();
+    let f = list.iter().find(|(n, _)| on.iter().any(|(t, _)| t == n)).expect("a labelled feature");
+    let at = w.on_screen().into_iter().find(|(t, _)| *t == f.0).unwrap().1.center();
+    w.click_at(at, Modifiers::NONE);
+    w.selection().expect("the click selected it");
+    let n0 = list.len();
+    w.key(Key::Delete, Modifiers::NONE); w.idle(3);
+    assert_eq!(feats(&mut w).len(), n0 - 1, "Delete on the map removes the selected annotation");
+    assert_eq!(doc_seq(&mut w), seq0, "and leaves the bases alone");
+    w.select(300, 300); w.idle(2);
+    w.paste("GGGGCCCC"); w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert!(doc_seq(&mut w).contains("GGGGCCCC"), "Paste on the map puts bases in");
+}
+
+#[test]
+fn a_protein_document_edits_too() {
+    let dir = tmp("protein"); let f = dir.join("p.fasta");
+    std::fs::write(&f, ">tiny protein\nMKVLAAGIVGLLLAQPSEFHKRWYTNDMKVLAAGIVGLLLAQPSEFHKRWYTNDMKVLAAGIVGLLLAQPSEFHKRWYTND\n").unwrap();
+    let mut w = Win::new("protein", &["clonebio-app".into(), f.to_string_lossy().to_string()]);
+    w.idle(8);
+    let seq0 = doc_seq(&mut w);
+    assert!(seq0.starts_with("MKVL"), "the protein opened: {seq0}");
+    // focus the sequence by a click on its first row, then edit there
+    let (t, r) = w.on_screen().into_iter().find(|(t, _)| t.starts_with("MKVLAAGIVG")).expect("the residues are on screen");
+    let cw = r.width() / t.chars().count() as f32;
+    w.click_at(egui::pos2(r.min.x + cw * 11.5, r.center().y), Modifiers::NONE);
+    let c = w.selection().expect("a cursor").0;
+    w.type_text("w");
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    let s1 = doc_seq(&mut w);
+    assert_eq!(s1.len(), seq0.len() + 1, "one typed residue goes in");
+    assert_eq!(&s1[c as usize..c as usize + 1], "W");
+    w.key(Key::Backspace, Modifiers::NONE); w.idle(2);
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert_eq!(doc_seq(&mut w), seq0, "backspace takes it out");
+    w.key(Key::Delete, Modifiers::NONE); w.idle(2);
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert_eq!(doc_seq(&mut w).len(), seq0.len() - 1, "delete takes the residue after the cursor");
+    w.paste("MKV"); w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert_eq!(doc_seq(&mut w).len(), seq0.len() + 2, "paste puts three residues in");
 }

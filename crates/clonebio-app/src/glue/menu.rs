@@ -161,7 +161,7 @@ pub fn enabled(cmd: &Cmd, f: &Facts, typing: bool) -> bool {
 /// Returns false when the command is not an editing one (or the view should do it: no text box, no event needed).
 pub fn inject(ctx: &Context, cmd: &Cmd, clipboard: impl FnOnce() -> String) -> bool {
     use egui::Event;
-    let typing = ctx.wants_keyboard_input();
+    let typing = crate::views::workbench::typing_in_a_box(ctx);
     let key = |k: Key, shift: bool| {
         let m = Modifiers { command: true, shift, ..Modifiers::NONE };
         ctx.input_mut(|i| { i.events.push(Event::Key { key: k, physical_key: Some(k), pressed: true, repeat: false, modifiers: m }); i.events.push(Event::Key { key: k, physical_key: Some(k), pressed: false, repeat: false, modifiers: m }); });
@@ -198,7 +198,7 @@ pub fn keys(ctx: &Context, app: &mut AppCtx) {
     all.extend(hidden());
     all.sort_by_key(|(_, a)| std::cmp::Reverse((a.shift as u8) + (a.alt as u8)));
     // a text box owns the plain keys; shortcuts with a modifier still work in it, except the ones a text box also uses
-    let typing = ctx.wants_keyboard_input();
+    let typing = crate::views::workbench::typing_in_a_box(ctx);
     // The system menu bar answers its own shortcuts before the window is ever told about the key (AppKit gives `performKeyEquivalent`
     // first refusal), so a Cmd key that still arrives here is one the menu did not take: either an item it has greyed out, or no menu
     // bar at all. Greyed items stay inert; everything else is answered here, which is what keeps the shortcuts working if the menu bar
@@ -329,7 +329,7 @@ pub fn bar(ctx: &Context, app: &mut AppCtx, p: &'static crate::theme::Palette) {
     use crate::theme;
     if !bar_wanted() { return }
     let f = facts(app);
-    let typing = ctx.wants_keyboard_input();
+    let typing = crate::views::workbench::typing_in_a_box(ctx);
     let recent: Vec<String> = app.glue.native.as_ref().map(|n| n.host.recent().into_iter().filter(|q| std::path::Path::new(q).exists()).collect()).unwrap_or_default();
     let all = menus();
     let mut st = st_get(ctx);
