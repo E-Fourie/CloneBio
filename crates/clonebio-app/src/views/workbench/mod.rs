@@ -83,6 +83,8 @@ pub enum Request {
     EditFeature(i64),
     /// Give the sequence the keyboard.
     FocusSequence,
+    /// A stretch copied between two sites on one map was pasted between two sites on another: start the restriction cloning.
+    CloneFromSites { vector: (Doc, Vec<String>), insert: (Doc, Vec<String>) },
     CopyText(String),
     /// A figure or file for the person to save (the glue opens the save window).
     SaveFile { name: String, bytes: Vec<u8>, ext: String },
@@ -581,7 +583,6 @@ impl WorkbenchView {
                 let primer = ty == "primer_bind";
                 if ctx_item(ui, if primer { "Edit primer…" } else { "Edit annotation…" }, "", true) { act = Some("editf"); }
                 ctx_sep(ui);
-                if ctx_item(ui, "Select its bases", "", true) { act = Some("selbases"); }
                 if ctx_item(ui, if protein_doc { "Copy its residues" } else { "Copy its sequence" }, "", true) { act = Some("copy"); }
                 if dna {
                     if ctx_item(ui, "Copy its reverse complement", "", true) { act = Some("copyrc"); }
@@ -636,7 +637,6 @@ impl WorkbenchView {
             Some("paste") => self.requests.push(Request::Paste),
             Some("cut") => self.requests.push(Request::Cut),
             Some("editf") => if let CtxTarget::Feature(id) = self.ctx_target { self.requests.push(Request::EditFeature(id)) },
-            Some("selbases") => {}
             Some("delf") => self.requests.push(Request::DeleteSelection),
             Some("gosite") => if let CtxTarget::Site { pos, .. } = self.ctx_target { self.model.select(Some((pos, pos)), model::Info::default()); },
             Some("hidesite") => if let CtxTarget::Site { name, .. } = self.ctx_target.clone() { let base = name.split([' ', '*', '·']).next().unwrap_or("").to_string(); self.model.hide_enzyme(&base); },

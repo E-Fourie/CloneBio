@@ -21,6 +21,8 @@ Each version lists what is new, what works better and what was fixed, in plain w
 - Features table: Home, End, Page Up and Page Down walk the list.
 - Sidebar tabs: double-click renames, middle-click closes.
 - A notice that follows another within a few seconds now stays for its full time.
+- Restriction cloning by copy and paste is back: shift-click two cut sites to copy the stretch between them, shift-click two sites on another map, then paste, and the restriction cloning wizard opens with the vector and insert filled in and runs.
+- The map hover text now gives the location, and a primer reads "Primer name 100..120".
 
 ## Version 2.0.3 (2026-12-27)
 

@@ -209,7 +209,11 @@ impl MapPane {
                     if let Some(poly) = &h.poly { painter.add(Shape::closed_line(poly.iter().map(|q| xf.pt(q.0, q.1)).collect(), Stroke::new(1.6_f32, p.map_stroke))); }
                 }
             }
-            if let Some(q) = ptr { let tip = match t { Target::Feature(fid) => ed.feature(*fid).map(|f| format!("{} ({})", f.name.clone().unwrap_or_default(), f.type0())), Target::Site(_) => Some("Click to go to this site. Shift-click another to select and copy between them.".to_string()) }; if let Some(tip) = tip { let _ = q; resp.clone().on_hover_text(tip); } }
+            if let Some(q) = ptr { let tip = match t { Target::Feature(fid) => ed.feature(*fid).map(|f| {
+                let locs: Vec<(i64, i64)> = f.locations.iter().map(|l| (l.from, l.to)).collect();
+                let at = clonebio_core::layout::locations_text(&locs, ed.n());
+                if f.type0() == "primer_bind" { format!("Primer {} {}", f.name.clone().unwrap_or_default(), at) } else { format!("{} ({}) {}", f.name.clone().unwrap_or_default(), f.type0(), at) }
+            }), Target::Site(_) => Some("Click to go to this site. Shift-click another to select and copy between them.".to_string()) }; if let Some(tip) = tip { let _ = q; resp.clone().on_hover_text(tip); } }
         }
         let shift = ui.input(|i| i.modifiers.shift);
         // the map takes the keyboard on a press, and then handles Copy, Cut, Paste, Delete and stepping through the annotations

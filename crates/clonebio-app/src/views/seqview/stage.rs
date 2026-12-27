@@ -32,13 +32,20 @@ pub struct Bridge {
     last_site: Option<(i64, String)>,
     out: Vec<Request>,
     ctx: Option<Context>,
+    /// The two enzymes and the stretch between two sites picked on this map.
+    re_sel: Option<(Vec<String>, Range)>,
 }
+
+/// A stretch copied from one restriction site to another remembers where it came from, so pasting it between two sites on another map can
+/// start a restriction cloning instead of a plain paste.
+static RE_SOURCE: std::sync::Mutex<Option<(clonebio_core::formats::Doc, Vec<String>, String)>> = std::sync::Mutex::new(None);
+fn clean(t: &str) -> String { t.to_uppercase().chars().filter(|c| c.is_ascii_uppercase() || *c == '*').collect() }
 
 fn blank() -> Editor { Editor::new(&clonebio_core::formats::make_doc(Default::default())) }
 
 impl Bridge {
     pub fn new() -> Self {
-        Bridge { ed: blank(), map: MapPane::default(), seq: { let mut q = SequencePane::default(); q.want_focus = 3; q }, rev: None, site_key: 0, reads_gen: u64::MAX, edit_dialog: None, feature_dialog: None, insert_dialog: None, dialog_pass: u64::MAX, last_site: None, out: vec![], ctx: None }
+        Bridge { ed: blank(), map: MapPane::default(), seq: { let mut q = SequencePane::default(); q.want_focus = 3; q }, rev: None, site_key: 0, reads_gen: u64::MAX, edit_dialog: None, feature_dialog: None, insert_dialog: None, dialog_pass: u64::MAX, last_site: None, out: vec![], ctx: None, re_sel: None }
     }
     pub fn shared() -> Rc<RefCell<Bridge>> { Rc::new(RefCell::new(Bridge::new())) }
     pub fn dialog_open(&self) -> bool { self.edit_dialog.is_some() || self.feature_dialog.is_some() || self.insert_dialog.is_some() }
@@ -127,13 +134,32 @@ impl Bridge {
                 self.ed.set_sel(Some(range));
                 self.seq.scroll_to_pos(range.from);
                 let len = if range.from <= range.to { range.to - range.from } else { n - range.from + range.to };
-                if let Some(t) = self.ed.selected_text(false) { ctx.copy_text(t); }
+                // the enzyme named for a site: the first of the names sharing it that cuts this sequence just once
+                let once = |label: &str, m: &mut Model| -> String {
+                    let names: Vec<String> = label.split([' ', '·']).map(|x| x.replace('*', "")).filter(|x| !x.is_empty()).collect();
+                    let alone = names.iter().find(|nm| m.scan().iter().any(|r| r.enzyme.name == **nm && r.sites.len() == 1)).cloned();
+                    alone.or_else(|| names.first().cloned()).unwrap_or_default()
+                };
+                let mut enz = vec![once(&la, m), once(&label, m)]; enz.dedup();
+                self.re_sel = Some((enz.clone(), range));
+                let pending = RE_SOURCE.lock().ok().and_then(|g| g.clone()).filter(|(d, _, _)| d.seq != m.doc.seq);
+                if pending.is_some() {
+                    m.notify(format!("Selected between {la} and {label}. Paste (Ctrl or Cmd V) to clone the copied fragment in here."), true);
+                    self.map.marked = vec![a, pos]; self.seq.marked = vec![a, pos];
+                    self.last_site = Some((pos, label));
+                    return;
+                }
+                if let Some(t) = self.ed.selected_text(false) {
+                    if let Ok(mut g) = RE_SOURCE.lock() { *g = Some((m.doc.clone(), enz, clean(&t))); }
+                    ctx.copy_text(t);
+                }
                 m.notify(format!("Selected and copied {} bp between {} and {}{}. Select two sites on another map and paste to clone it in.", fmt_int(len as usize), la, label, if self.ed.doc.is_circular() { " (the shorter way round)" } else { "" }), true);
                 self.map.marked = vec![a, pos]; self.seq.marked = vec![a, pos];
                 self.last_site = Some((pos, label));
                 return;
             }
         }
+        self.re_sel = None;
         m.select(Some((pos, pos)), info);
         self.ed.set_sel(Some(Range { from: pos, to: pos }));
         self.seq.scroll_to_pos(pos);
@@ -146,6 +172,7 @@ impl Bridge {
     fn refocus_sequence(&mut self, ctx: &Context) { self.seq.want_focus = 4; ctx.request_repaint(); }
 
     pub fn handle(&mut self, ev: PaneEvent, ctx: &Context, m: &mut Model) {
+        if matches!(ev, PaneEvent::Select(_) | PaneEvent::Feature { .. }) { self.re_sel = None; }
         match ev {
             PaneEvent::Select(r) => {
                 m.select(r.map(|r| (r.from, r.to)), Info::default());
@@ -172,7 +199,16 @@ impl Bridge {
             PaneEvent::Step(dir) => { if let Some(r) = m.step_feature(dir) { self.seq.reveal = Some(r.0); } }
             PaneEvent::Edit(a) => match a {
                 EditAction::Insert(t) => { let p = self.ed.plan_insert(&t, true); self.run_plan(p, m) }
-                EditAction::Paste(t) => { let p = self.ed.plan_insert(&t, false); self.run_plan(p, m) }
+                EditAction::Paste(t) => {
+                    let src = RE_SOURCE.lock().ok().and_then(|g| g.clone());
+                    if let (Some((sd, se, st)), Some((ve, _))) = (src, self.re_sel.clone()) {
+                        if sd.seq != m.doc.seq && clean(&t) == st {
+                            self.out.push(Request::CloneFromSites { vector: (m.doc.clone(), ve), insert: (sd, se) });
+                            return;
+                        }
+                    }
+                    let p = self.ed.plan_insert(&t, false); self.run_plan(p, m)
+                }
                 EditAction::Delete(dir) => {
                     if let Some(id) = m.info.feature {
                         if let Some(f) = self.ed.feature(id).cloned() {
