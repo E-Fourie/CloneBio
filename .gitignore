@@ -8,3 +8,14 @@ build/icon.icns
 # Screenshot captures are regenerated with the harness (see docs/rust-rewrite/ui/README.md); do not commit them
 docs/rust-rewrite/ui/**/*.png
 __pycache__/
+
+# Keys and passwords never go in git. Only the blank .example files do.
+.env
+.env.*
+*.env
+*.env.*
+.envrc
+.dev.vars*
+!.env.example
+!*.env.example
+!.dev.vars.example
