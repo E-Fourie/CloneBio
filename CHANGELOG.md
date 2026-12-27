@@ -7,6 +7,7 @@ Each version lists what is new, what works better and what was fixed, in plain w
 ## Version 2.0.3 (2026-12-27)
 
 - On a Mac, the pop-up message boxes now show the CloneBio icon instead of the system's generic speech bubble.
+- On a Mac, double-clicking a sequence file in Finder (or dropping it on the Dock icon, or Open With) now opens it in CloneBio. It used to be refused with "CloneBio cannot open files in the 'Sequence file' format".
 
 ## Version 2.0.2 (2026-12-27)
 

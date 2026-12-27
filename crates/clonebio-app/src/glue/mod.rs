@@ -741,6 +741,8 @@ pub fn frame(ctx: &eframe::egui::Context, app: &mut AppCtx) {
     #[cfg(target_os = "macos")]
     {
         app.glue.queue.extend(crate::macmenu::take());
+        let opened = crate::macmenu::take_opened();
+        if !opened.is_empty() { open_paths(app, &opened); }
         let f = menu::facts(app);
         let recent: Vec<String> = app.glue.native.as_ref().map(|n| n.host.recent().into_iter().filter(|p| Path::new(p).exists()).collect()).unwrap_or_default();
         crate::macmenu::sync(f, ctx.wants_keyboard_input(), &recent);

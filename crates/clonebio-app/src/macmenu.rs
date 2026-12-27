@@ -391,6 +391,26 @@ pub fn alert(warning: bool, text: &str, buttons: &[String]) -> Option<usize> {
     }
 }
 
+static OPENED: Mutex<Vec<std::path::PathBuf>> = Mutex::new(Vec::new());
+
+/// Files the system asked the app to open (a double-click in Finder, a drop on the Dock icon, Open With), since the last call.
+pub fn take_opened() -> Vec<std::path::PathBuf> { std::mem::take(&mut *OPENED.lock().unwrap()) }
+
+extern "C" fn open_file_event(_this: &objc2::runtime::AnyObject, _cmd: objc2::runtime::Sel, _app: &objc2::runtime::AnyObject, name: &objc2_foundation::NSString) -> objc2::runtime::Bool {
+    OPENED.lock().unwrap().push(std::path::PathBuf::from(name.to_string()));
+    objc2::runtime::Bool::YES
+}
+
+/// Without an answer to `application:openFile:` the system refuses a double-clicked file with "CloneBio cannot open files in the ... format".
+/// winit's delegate does not answer it, and it is asked before the window exists, so the answer is put on `NSObject` (where any delegate finds it)
+/// before the event loop starts; the files are queued for `take_opened`.
+pub fn answer_open_file_events() {
+    use objc2::{runtime::{AnyClass, Imp}, sel};
+    let Some(cls) = AnyClass::get("NSObject") else { return };
+    let imp: Imp = unsafe { std::mem::transmute(open_file_event as extern "C" fn(&objc2::runtime::AnyObject, objc2::runtime::Sel, &objc2::runtime::AnyObject, &objc2_foundation::NSString) -> objc2::runtime::Bool) };
+    unsafe { objc2::ffi::class_addMethod(cls as *const AnyClass as *mut _, sel!(application:openFile:).as_ptr(), Some(imp), c"c@:@@".as_ptr()); }
+}
+
 pub fn set_app_name(name: &str) {
     use objc2::{msg_send, msg_send_id, rc::Retained, runtime::AnyObject};
     use objc2_foundation::{NSBundle, NSProcessInfo, NSString};
