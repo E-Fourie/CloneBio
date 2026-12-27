@@ -45,7 +45,7 @@ muda = { version = "0.17", default-features = false }
 # Put the traffic lights in the middle of the 46px top bar, as Electron's trafficLightPosition did (the versions are the ones winit already uses)
 objc2 = "0.5"
 objc2-foundation = { version = "0.2", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSProcessInfo", "NSString", "NSBundle", "NSDictionary", "NSObject"] }
-objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSApplication", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "NSGraphics", "NSAppearance", "NSMenu", "NSMenuItem", "NSEvent"] }
+objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSApplication", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "NSGraphics", "NSAppearance", "NSMenu", "NSMenuItem", "NSEvent", "NSAlert", "NSImage"] }
 
 # The Mac menu bar's shortcuts, matched by AppKit itself: main-thread only, so it runs without the test harness.
 [[test]]
