@@ -138,7 +138,7 @@ impl Bridge {
     }
 
     /// After a window closes the sequence takes the keyboard again, so the next key types or deletes without another click.
-    fn refocus_sequence(&mut self, ctx: &Context) { self.seq.want_focus = true; ctx.request_repaint(); }
+    fn refocus_sequence(&mut self, ctx: &Context) { self.seq.want_focus = 4; ctx.request_repaint(); }
 
     pub fn handle(&mut self, ev: PaneEvent, ctx: &Context, m: &mut Model) {
         match ev {

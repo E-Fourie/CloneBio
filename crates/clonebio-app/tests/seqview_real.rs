@@ -402,9 +402,10 @@ fn click_puts_the_cursor_shift_click_extends_typing_deleting_and_pasting_edit() 
     let s1 = doc_seq(&mut w);
     assert_eq!(s1.len(), seq0.len() + 1, "one typed base goes in");
     assert_eq!(&s1[c as usize..c as usize + 1], "G");
+    let focused = w.ctx.memory(|m| m.focused());
     w.key(Key::Backspace, Modifiers::NONE); w.idle(2);
     w.key(Key::Enter, Modifiers::NONE); w.idle(3);
-    assert_eq!(doc_seq(&mut w), seq0, "backspace takes the typed base out again");
+    assert_eq!(doc_seq(&mut w), seq0, "backspace takes the typed base out again (focus was {:?})", focused);
     w.key(Key::Delete, Modifiers::NONE); w.idle(2);
     w.key(Key::Enter, Modifiers::NONE); w.idle(3);
     assert_eq!(doc_seq(&mut w).len(), seq0.len() - 1, "delete takes the base after the cursor");
