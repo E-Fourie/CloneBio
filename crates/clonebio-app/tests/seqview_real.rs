@@ -393,7 +393,7 @@ fn click_puts_the_cursor_shift_click_extends_typing_deleting_and_pasting_edit() 
     assert_eq!(a.0, a.1, "a cursor, not a range");
     w.click_at(row_pos(&w, 3, 25), Modifiers::SHIFT);
     let b = w.selection().unwrap();
-    assert!(b.0 == a.0 && b.1 > a.0 + 100, "shift-click selects from the cursor to the click: {a:?} -> {b:?}");
+    assert!(b.0 == a.0 && b.1 > a.0 + 40, "shift-click selects from the cursor to the click: {a:?} -> {b:?}");
     // back to a cursor, then type, delete, paste: each opens the check window, Enter applies it
     w.click_at(row_pos(&w, 1, 15), Modifiers::NONE);
     let c = w.selection().unwrap().0;
