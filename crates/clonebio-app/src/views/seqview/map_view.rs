@@ -15,7 +15,7 @@ pub const MAX_SITES: usize = 50;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Target { Feature(i64), Site(usize) }
-struct Hit { target: Target, poly: Option<Vec<(f64, f64)>>, rect: Option<(f64, f64, f64, f64)> }
+struct Hit { target: Target, poly: Option<Vec<(f64, f64)>>, closed: bool, rect: Option<(f64, f64, f64, f64)> }
 
 use super::live_map::LiveGeo as Geo;
 
@@ -100,14 +100,14 @@ impl MapPane {
         for item in &scene.items {
             if let Item::Path(p) = item {
                 if let Some(&id) = p.title.as_ref().and_then(|t| by_title.get(t)) {
-                    for (poly, _) in scene_paint::flatten(&p.d) { hits.push(Hit { target: Target::Feature(id), poly: Some(poly), rect: None }) }
+                    for (poly, closed) in scene_paint::flatten(&p.d) { hits.push(Hit { target: Target::Feature(id), poly: Some(poly), closed, rect: None }) }
                 }
             }
         }
         let mut site_rects = vec![];
         for h in &live.hits {
-            if let Some(id) = h.feature { hits.push(Hit { target: Target::Feature(id), poly: None, rect: Some(h.rect) }) }
-            if let Some(i) = h.site { hits.push(Hit { target: Target::Site(shown[i]), poly: None, rect: Some(h.rect) }); site_rects.push((shown[i], h.rect)); }
+            if let Some(id) = h.feature { hits.push(Hit { target: Target::Feature(id), poly: None, closed: true, rect: Some(h.rect) }) }
+            if let Some(i) = h.site { hits.push(Hit { target: Target::Site(shown[i]), poly: None, closed: true, rect: Some(h.rect) }); site_rects.push((shown[i], h.rect)); }
         }
         let bb = scene_paint::bounds(&scene, false);
         // the live map crops its viewBox to the drawing plus 16 units (`fit()` in map-view.js), so the padding scales with the map
@@ -206,7 +206,11 @@ impl MapPane {
             if let Target::Feature(fid) = t {
                 // `.map-feature:hover { stroke-width: 1.6 }`
                 for h in c.hits.iter().filter(|h| h.target == Target::Feature(*fid)) {
-                    if let Some(poly) = &h.poly { painter.add(Shape::closed_line(poly.iter().map(|q| xf.pt(q.0, q.1)).collect(), Stroke::new(1.6_f32, p.map_stroke))); }
+                    if let Some(poly) = &h.poly {
+                        let pts: Vec<_> = poly.iter().map(|q| xf.pt(q.0, q.1)).collect();
+                        // an open sub-path (an arc, a bracket) is traced as it is: closing it drew a long straight line between its ends
+                        painter.add(if h.closed { Shape::closed_line(pts, Stroke::new(1.6_f32, p.map_stroke)) } else { Shape::line(pts, Stroke::new(1.6_f32, p.map_stroke)) });
+                    }
                 }
             }
             if let Some(q) = ptr { let tip = match t { Target::Feature(fid) => ed.feature(*fid).map(|f| {
