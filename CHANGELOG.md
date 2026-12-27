@@ -4,6 +4,10 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+## Version 2.0.2 (2026-12-27)
+
+- On a Mac, the red close button now puts the window away in the Dock instead of quitting, as the 1.x app did. Click the Dock icon to bring it back; Cmd+Q (or CloneBio > Quit) quits.
+
 ## Version 2.0.1 (2026-12-26)
 
 - If the window cannot open because the graphics driver lacks OpenGL 2.0 (some virtual machines, Remote Desktop, PCs without a driver), CloneBio now says so in a message box instead of closing without a word.
