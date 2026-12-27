@@ -39,6 +39,8 @@ fn main() -> eframe::Result {
     match std::env::var("CLONEBIO_THEME").as_deref() { Ok("light") => state.theme_mode = clonebio_app::theme::ThemeMode::Light, Ok("dark") => state.theme_mode = clonebio_app::theme::ThemeMode::Dark, _ => {} }
     let mut opts = native_options();
     if let Some((w, h)) = std::env::var("CLONEBIO_SIZE").ok().and_then(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse::<f32>().ok()?, h.parse::<f32>().ok()?)))) { opts.viewport = opts.viewport.with_inner_size([w, h]); }
+    #[cfg(target_os = "macos")]
+    clonebio_app::macmenu::answer_open_file_events();
     let result = eframe::run_native("CloneBio", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, state)))));
     if let Err(e) = &result { report_start_failure(e); }
     result
