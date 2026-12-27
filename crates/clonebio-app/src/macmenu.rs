@@ -371,6 +371,26 @@ pub fn hide_app() {
     unsafe { NSApplication::sharedApplication(mtm).hide(None) };
 }
 
+/// A message box with CloneBio's own icon (the system picks a generic speech bubble when the alert is given none).
+/// `warning` picks the caution look of the buttons; the pressed button's position comes back, or `None` when this is not the main thread.
+pub fn alert(warning: bool, text: &str, buttons: &[String]) -> Option<usize> {
+    use objc2_app_kit::{NSAlert, NSAlertStyle, NSApplication};
+    use objc2_foundation::{MainThreadMarker, NSString};
+    let mtm = MainThreadMarker::new()?;
+    unsafe {
+        let a = NSAlert::new(mtm);
+        a.setAlertStyle(if warning { NSAlertStyle::Warning } else { NSAlertStyle::Informational });
+        let (head, rest) = text.split_once("\n\n").unwrap_or((text, ""));
+        a.setMessageText(&NSString::from_str(head));
+        if !rest.is_empty() { a.setInformativeText(&NSString::from_str(rest)); }
+        if let Some(icon) = NSApplication::sharedApplication(mtm).applicationIconImage() { a.setIcon(Some(&icon)); }
+        let names: Vec<&str> = if buttons.is_empty() { vec!["OK"] } else { buttons.iter().map(|s| s.as_str()).collect() };
+        for n in names { a.addButtonWithTitle(&NSString::from_str(n)); }
+        let r = a.runModal();
+        Some((r - 1000).max(0) as usize)
+    }
+}
+
 pub fn set_app_name(name: &str) {
     use objc2::{msg_send, msg_send_id, rc::Retained, runtime::AnyObject};
     use objc2_foundation::{NSBundle, NSProcessInfo, NSString};

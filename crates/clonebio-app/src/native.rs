@@ -26,6 +26,11 @@ impl Dialogs for SystemDialogs {
     fn message_box(&self, b: &MessageBox) -> usize {
         use rfd::{MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
         use clonebio_host::dialogs::BoxKind;
+        #[cfg(target_os = "macos")]
+        {
+            let text = if b.detail.is_empty() { b.message.clone() } else { format!("{}\n\n{}", b.message, b.detail) };
+            if let Some(i) = crate::macmenu::alert(matches!(b.kind, BoxKind::Warning), &text, &b.buttons) { return if i < b.buttons.len().max(1) { i } else { b.cancel_id }; }
+        }
         let level = match b.kind { BoxKind::Info => MessageLevel::Info, BoxKind::Question => MessageLevel::Info, BoxKind::Warning => MessageLevel::Warning };
         let n = b.buttons.len();
         let buttons = match n {
