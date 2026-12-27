@@ -98,6 +98,13 @@ pub struct SequencePane {
     total: f32,
     primers: Vec<Primer>,
     key: (u64, i32, bool, bool, usize, bool, bool, usize),
+    /// The id the view's keyboard focus lives under (set each frame), so a window that closes can hand focus back.
+    pub focus_widget: Option<egui::Id>,
+    /// Take the keyboard on the next draw (a window that had it has closed).
+    pub want_focus: u8,
+    /// Scroll to this base only if it is off screen.
+    pub reveal: Option<i64>,
+    ctx_under: crate::views::workbench::CtxTarget,
     drag: Option<i64>,
     aa_anchor: Option<Range>,
     aa_drag: bool,
@@ -114,7 +121,7 @@ pub struct SequencePane {
 impl Default for SequencePane {
     fn default() -> Self {
         SequencePane { translations: true, grouping: true, fixed_per_row: 0, show_features: true, show_primers: true, sites: vec![], marked: vec![], per_row: 60, cw: 8.4, rows: vec![], total: 0.0,
-            tracks: vec![], split: Default::default(), aa_tips: Default::default(), primers: vec![], key: (u64::MAX, 0, false, false, 0, false, false, 0), drag: None, aa_anchor: None, aa_drag: false, last_aa: None, hot: None, scroll_to: None, pending_scroll: None,
+            focus_widget: None, want_focus: 0, reveal: None, ctx_under: Default::default(), tracks: vec![], split: Default::default(), aa_tips: Default::default(), primers: vec![], key: (u64::MAX, 0, false, false, 0, false, false, 0), drag: None, aa_anchor: None, aa_drag: false, last_aa: None, hot: None, scroll_to: None, pending_scroll: None,
             preedit: String::new(), focus_id: egui::Id::new("seqview-focus") }
     }
 }
@@ -264,6 +271,7 @@ impl SequencePane {
         }
         let is_dna = !ed.doc.is_protein();
         let focus_id = ui.id().with(self.focus_id);
+        self.focus_widget = Some(focus_id);
         let mut sa = egui::ScrollArea::vertical().id_salt("seq-scroll").auto_shrink([false, false]);
         if let Some(y) = self.scroll_to.take() { sa = sa.vertical_scroll_offset(y) }
         let saved = ui.style().clone();
@@ -275,9 +283,12 @@ impl SequencePane {
             sa.show_viewport(ui, |ui, viewport| {
                 ui.set_style(saved);
                 offset = viewport.min.y;
+                if let Some(pos) = self.reveal.take() { self.into_view(pos, n, offset, area.height()); }
                 let origin = ui.min_rect().min;
                 let (rect, _) = ui.allocate_exact_size(vec2(area.width() - 12.0, self.total.max(1.0)), Sense::hover());
                 let resp = ui.interact(rect, focus_id, Sense::click_and_drag());
+                // asked for a few frames running, so one lost to the window that is closing does not leave the keys dead; never taken from a box someone is typing in
+                if self.want_focus > 0 { self.want_focus -= 1; if ui.memory(|m| m.focused().is_none()) || self.want_focus == 3 { resp.request_focus(); } }
                 ui.memory_mut(|m| m.set_focus_lock_filter(focus_id, EventFilter { horizontal_arrows: true, vertical_arrows: true, tab: false, escape: false }));
                 let painter = ui.painter_at(area);
                 if self.rows.is_empty() { return (resp, origin, viewport) }
@@ -297,6 +308,11 @@ impl SequencePane {
                     Some(Hit::Enz(_)) => Some("Click to go to this site. Shift-click another to select and copy between them.".to_string()),
                     Some(Hit::Aa(lo, hi)) => self.aa_tips.borrow().get(&(*lo, *hi)).cloned(),
                     None => None,
+                };
+                self.ctx_under = match &under {
+                    Some(Hit::Feature(id)) => crate::views::workbench::CtxTarget::Feature(*id),
+                    Some(Hit::Enz(pos)) => { let name = self.sites.iter().find(|s| s.cut_top == *pos).map(|s| s.label()).unwrap_or_default(); crate::views::workbench::CtxTarget::Site { pos: *pos, name } }
+                    _ => crate::views::workbench::CtxTarget::Bare,
                 };
                 let resp = if let Some(t) = tip { resp.on_hover_text(t) } else { resp };
                 self.hot = hot;
@@ -333,13 +349,16 @@ impl SequencePane {
                             }
                             Some(Hit::Feature(id)) => if let Some(f) = ed.feature(*id) {
                                 let range = if f.locations.len() == 1 { Range { from: f.locations[0].from, to: f.locations[0].to } } else { Range { from: f.locations.iter().map(|l| l.from).min().unwrap_or(0), to: f.locations.iter().map(|l| l.to).max().unwrap_or(0) } };
+                                resp.request_focus();
                                 events.push(PaneEvent::Feature { id: *id, range, shift });
                             },
                             None => {
                                 resp.request_focus();
                                 let b = self.boundary_at(q.x - origin.x, q.y - origin.y, n);
-                                self.drag = Some(b);
-                                events.push(PaneEvent::Select(Some(Range { from: b, to: b })));
+                                // Shift-click selects from the cursor (or the fixed end of the selection) to the click
+                                let anchor = if shift && ed.sel.is_some() { ed.ends().0 } else { b };
+                                self.drag = Some(anchor);
+                                events.push(PaneEvent::Select(Some(Range { from: anchor.min(b), to: anchor.max(b) })));
                             }
                         }
                     }
@@ -384,8 +403,8 @@ impl SequencePane {
                 if !self.preedit.is_empty() { ui.painter().text(pos2(x + 2.0, y + LINE_H / 2.0), Align2::LEFT_CENTER, &self.preedit, theme::mono(FONT), p.ink); }
             }
         }
-        if focused { self.keys(ui, ed, offset, area.height(), &mut events); }
-        let _ = resp;
+        if focused { crate::views::workbench::note_pane_keys(ui.ctx()); self.keys(ui, ed, offset, area.height(), &mut events); }
+        crate::views::workbench::share_pane_response(resp, self.ctx_under.clone());
         events
     }
 

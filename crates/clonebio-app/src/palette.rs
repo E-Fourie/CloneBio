@@ -42,6 +42,9 @@ pub fn items(ctx: &AppCtx) -> Vec<Item> {
         v.push(act("Find known features", m("⇧ D"), None, Action::Cmd(Cmd::DetectFeatures)));
         v.push(act("Find in sequence", m("F"), None, Action::Cmd(Cmd::Find)));
         v.push(act("Insert bases…", m("I"), None, Action::Cmd(Cmd::InsertBases)));
+        v.push(act("Copy reverse complement", m("⇧ C"), None, Action::Cmd(Cmd::CopyRc)));
+        v.push(act("Copy as 1-letter amino acids", String::new(), None, Action::Cmd(Cmd::CopyAa1)));
+        v.push(act("Copy as 3-letter amino acids", String::new(), None, Action::Cmd(Cmd::CopyAa3)));
         v.push(act("New annotation from selection", m("T"), None, Action::Cmd(Cmd::NewAnnotation)));
         v.push(act("New primer from selection", m("R"), None, Action::Cmd(Cmd::NewPrimer)));
         for (label, tab) in [("Cuts and enzymes", crate::views::workbench::Tab::Cuts), ("Digest", crate::views::workbench::Tab::Digest), ("Primers", crate::views::workbench::Tab::Primers), ("Features list", crate::views::workbench::Tab::Features), ("Protein", crate::views::workbench::Tab::Protein)] { v.push(act(&format!("Show {label}"), String::new(), None, Action::Cmd(Cmd::DockTab(tab)))); }

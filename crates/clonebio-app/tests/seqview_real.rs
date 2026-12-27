@@ -301,7 +301,9 @@ fn insert_over_a_selection_replaces_it() {
     assert_eq!(&seq1[200..202], "TT");
     assert_eq!(&seq1[202..], &seq0[210..]);
     for (a, b) in f0.iter().zip(&feats(&mut w)) { if a.1[0].0 >= 210 { assert_eq!(b.1[0].0, a.1[0].0 - 8, "{}", a.0) } }
+    println!("DBG before undo len {} can_undo {:?}", doc_seq(&mut w).len(), glue::with_workbench(&mut w.app, |x| x.model.can_undo()));
     w.app.glue.queue.push(Cmd::Undo); w.idle(4);
+    println!("DBG after undo len {} (orig {})", doc_seq(&mut w).len(), seq0.len());
     assert_eq!(doc_seq(&mut w), seq0);
     assert_eq!(feats(&mut w), f0);
 }
@@ -359,4 +361,122 @@ fn bad_letters_are_ignored_and_nothing_to_insert_blocks_enter() {
     assert_eq!(doc_seq(&mut w), seq0);
     w.type_text("xz 123 jol");
     assert!(w.has_text("Nothing to insert yet"));
+}
+
+// ── usability audit: clicking, shift-clicking, typing, deleting and pasting, as a person does it ──
+impl Win {
+    fn click_at(&mut self, pos: egui::Pos2, mods: Modifiers) {
+        let mut mv = RawInput::default(); mv.modifiers = mods; mv.events.push(Event::PointerMoved(pos)); self.frame(mv);
+        let mut dn = RawInput::default(); dn.modifiers = mods; dn.events.push(Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, modifiers: mods }); self.frame(dn);
+        let mut up = RawInput::default(); up.modifiers = mods; up.events.push(Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: mods }); self.frame(up);
+        self.idle(3);
+    }
+    fn paste(&mut self, t: &str) { let mut raw = RawInput::default(); raw.events.push(Event::Paste(t.into())); self.frame(raw); self.idle(3); }
+}
+fn row_pos(w: &Win, row: usize, base_in_row: usize) -> egui::Pos2 {
+    // the lines of bases (forward strand, then its complement underneath), top to bottom; the fonts differ from machine to machine
+    let mut rows: Vec<_> = w.on_screen().into_iter().filter(|(t, r)| t.len() > 30 && t.chars().all(|c| "ACGTN ".contains(c)) && r.min.x > 250.0).collect();
+    rows.sort_by(|a, b| a.1.min.y.total_cmp(&b.1.min.y));
+    assert!(rows.len() >= (row + 1) * 2, "{} lines of bases on screen", rows.len());
+    let (t, r) = &rows[row * 2];
+    let per = t.chars().filter(|c| *c != ' ').count();
+    let base_in_row = base_in_row.min(per.saturating_sub(2));
+    let cw = r.width() / t.chars().count() as f32;
+    let col = base_in_row + base_in_row / 10;
+    egui::pos2(r.min.x + cw * (col as f32 + 0.5), r.center().y)
+}
+#[test]
+fn click_puts_the_cursor_shift_click_extends_typing_deleting_and_pasting_edit() {
+    let (mut w, _) = open();
+    let seq0 = doc_seq(&mut w);
+    w.click_text("Sequence"); w.idle(4);
+    w.click_at(row_pos(&w, 1, 15), Modifiers::NONE);
+    let a = w.selection().expect("a click puts the cursor on the sequence");
+    assert_eq!(a.0, a.1, "a cursor, not a range");
+    w.click_at(row_pos(&w, 3, 25), Modifiers::SHIFT);
+    let b = w.selection().unwrap();
+    assert!(b.0 == a.0 && b.1 > a.0 + 40, "shift-click selects from the cursor to the click: {a:?} -> {b:?}");
+    // back to a cursor, then type, delete, paste: each opens the check window, Enter applies it
+    w.click_at(row_pos(&w, 1, 15), Modifiers::NONE);
+    let c = w.selection().unwrap().0;
+    w.type_text("g");
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    let s1 = doc_seq(&mut w);
+    assert_eq!(s1.len(), seq0.len() + 1, "one typed base goes in");
+    assert_eq!(&s1[c as usize..c as usize + 1], "G");
+    let focused = w.ctx.memory(|m| m.focused());
+    w.key(Key::Backspace, Modifiers::NONE); w.idle(2);
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert_eq!(doc_seq(&mut w), seq0, "backspace takes the typed base out again (focus was {:?})", focused);
+    w.key(Key::Delete, Modifiers::NONE); w.idle(2);
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert_eq!(doc_seq(&mut w).len(), seq0.len() - 1, "delete takes the base after the cursor");
+    w.paste("TTTTAAAA"); w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    let s3 = doc_seq(&mut w);
+    assert_eq!(s3.len(), seq0.len() + 7, "paste puts 8 bases in");
+    assert!(s3.contains("TTTTAAAA"));
+}
+
+#[test]
+fn clicking_a_feature_selects_it_and_shift_click_stretches_to_the_next() {
+    let (mut w, _) = open();
+    let list = feats(&mut w);
+    let on = w.on_screen();
+    let mut shown: Vec<_> = list.iter().filter(|(n, _)| on.iter().any(|(t, _)| t == n)).collect();
+    shown.sort_by_key(|(_, l)| l[0].0);
+    assert!(shown.len() >= 2, "labels on the map: {:?}", on.iter().map(|x| x.0.clone()).filter(|t| t.len() < 14).collect::<Vec<_>>());
+    let (first, second) = (shown[0], shown[1]);
+    let at = |w: &Win, n: &str| w.on_screen().into_iter().find(|(t, _)| t == n).unwrap().1.center();
+    w.click_at(at(&w, &first.0), Modifiers::NONE);
+    assert_eq!(w.selection(), Some(first.1[0]), "a click on {} selects it", first.0);
+    w.click_at(at(&w, &second.0), Modifiers::SHIFT);
+    let s = w.selection().unwrap();
+    assert!(s.0 <= first.1[0].0 && s.1 >= second.1[0].1, "shift-click stretches over both: {s:?} vs {:?} {:?}", first.1[0], second.1[0]);
+}
+
+#[test]
+fn on_the_map_delete_and_paste_edit_too() {
+    let (mut w, _) = open();
+    let seq0 = doc_seq(&mut w);
+    let list = feats(&mut w);
+    let on = w.on_screen();
+    let f = list.iter().find(|(n, _)| on.iter().any(|(t, _)| t == n)).expect("a labelled feature");
+    let at = w.on_screen().into_iter().find(|(t, _)| *t == f.0).unwrap().1.center();
+    w.click_at(at, Modifiers::NONE);
+    w.selection().expect("the click selected it");
+    let n0 = list.len();
+    w.key(Key::Delete, Modifiers::NONE); w.idle(3);
+    assert_eq!(feats(&mut w).len(), n0 - 1, "Delete on the map removes the selected annotation");
+    assert_eq!(doc_seq(&mut w), seq0, "and leaves the bases alone");
+    w.select(300, 300); w.idle(2);
+    w.paste("GGGGCCCC"); w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert!(doc_seq(&mut w).contains("GGGGCCCC"), "Paste on the map puts bases in");
+}
+
+#[test]
+fn a_protein_document_edits_too() {
+    let dir = tmp("protein"); let f = dir.join("p.fasta");
+    std::fs::write(&f, ">tiny protein\nMKVLAAGIVGLLLAQPSEFHKRWYTNDMKVLAAGIVGLLLAQPSEFHKRWYTNDMKVLAAGIVGLLLAQPSEFHKRWYTND\n").unwrap();
+    let mut w = Win::new("protein", &["clonebio-app".into(), f.to_string_lossy().to_string()]);
+    w.idle(8);
+    let seq0 = doc_seq(&mut w);
+    assert!(seq0.starts_with("MKVL"), "the protein opened: {seq0}");
+    // focus the sequence by a click on its first row, then edit there
+    let (t, r) = w.on_screen().into_iter().find(|(t, _)| t.starts_with("MKVLAAGIVG")).expect("the residues are on screen");
+    let cw = r.width() / t.chars().count() as f32;
+    w.click_at(egui::pos2(r.min.x + cw * 11.5, r.center().y), Modifiers::NONE);
+    let c = w.selection().expect("a cursor").0;
+    w.type_text("w");
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    let s1 = doc_seq(&mut w);
+    assert_eq!(s1.len(), seq0.len() + 1, "one typed residue goes in");
+    assert_eq!(&s1[c as usize..c as usize + 1], "W");
+    w.key(Key::Backspace, Modifiers::NONE); w.idle(2);
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert_eq!(doc_seq(&mut w), seq0, "backspace takes it out");
+    w.key(Key::Delete, Modifiers::NONE); w.idle(2);
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert_eq!(doc_seq(&mut w).len(), seq0.len() - 1, "delete takes the residue after the cursor");
+    w.paste("MKV"); w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert_eq!(doc_seq(&mut w).len(), seq0.len() + 2, "paste puts three residues in");
 }

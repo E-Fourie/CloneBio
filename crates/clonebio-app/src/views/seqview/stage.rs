@@ -31,13 +31,21 @@ pub struct Bridge {
     dialog_pass: u64,
     last_site: Option<(i64, String)>,
     out: Vec<Request>,
+    ctx: Option<Context>,
+    /// The two enzymes and the stretch between two sites picked on this map.
+    re_sel: Option<(Vec<String>, Range)>,
 }
+
+/// A stretch copied from one restriction site to another remembers where it came from, so pasting it between two sites on another map can
+/// start a restriction cloning instead of a plain paste.
+static RE_SOURCE: std::sync::Mutex<Option<(clonebio_core::formats::Doc, Vec<String>, String)>> = std::sync::Mutex::new(None);
+fn clean(t: &str) -> String { t.to_uppercase().chars().filter(|c| c.is_ascii_uppercase() || *c == '*').collect() }
 
 fn blank() -> Editor { Editor::new(&clonebio_core::formats::make_doc(Default::default())) }
 
 impl Bridge {
     pub fn new() -> Self {
-        Bridge { ed: blank(), map: MapPane::default(), seq: SequencePane::default(), rev: None, site_key: 0, reads_gen: u64::MAX, edit_dialog: None, feature_dialog: None, insert_dialog: None, dialog_pass: u64::MAX, last_site: None, out: vec![] }
+        Bridge { ed: blank(), map: MapPane::default(), seq: { let mut q = SequencePane::default(); q.want_focus = 3; q }, rev: None, site_key: 0, reads_gen: u64::MAX, edit_dialog: None, feature_dialog: None, insert_dialog: None, dialog_pass: u64::MAX, last_site: None, out: vec![], ctx: None, re_sel: None }
     }
     pub fn shared() -> Rc<RefCell<Bridge>> { Rc::new(RefCell::new(Bridge::new())) }
     pub fn dialog_open(&self) -> bool { self.edit_dialog.is_some() || self.feature_dialog.is_some() || self.insert_dialog.is_some() }
@@ -52,7 +60,11 @@ impl Bridge {
         }
         if self.reads_gen != m.reads_gen { self.reads_gen = m.reads_gen; let t = m.visible_reads(); self.map.set_tracks(t.clone()); self.seq.set_tracks(t); }
         let want = m.selection.map(|(a, b)| Range { from: a, to: b });
-        if self.ed.sel != want { self.ed.set_sel(want); }
+        if self.ed.sel != want {
+            self.ed.set_sel(want);
+            // set by Find, the Features table, stepping, undo...: bring it into view (a click on the pane has already set the editor's selection)
+            if let Some(w) = want { self.seq.reveal = Some(w.from); }
+        }
         let mut h = DefaultHasher::new();
         (m.rev, &m.filter, &m.extra, &m.hide, m.show_enzymes, m.show_alts).hash(&mut h);
         let key = h.finish();
@@ -122,13 +134,32 @@ impl Bridge {
                 self.ed.set_sel(Some(range));
                 self.seq.scroll_to_pos(range.from);
                 let len = if range.from <= range.to { range.to - range.from } else { n - range.from + range.to };
-                if let Some(t) = self.ed.selected_text(false) { ctx.copy_text(t); }
+                // the enzyme named for a site: the first of the names sharing it that cuts this sequence just once
+                let once = |label: &str, m: &mut Model| -> String {
+                    let names: Vec<String> = label.split([' ', '·']).map(|x| x.replace('*', "")).filter(|x| !x.is_empty()).collect();
+                    let alone = names.iter().find(|nm| m.scan().iter().any(|r| r.enzyme.name == **nm && r.sites.len() == 1)).cloned();
+                    alone.or_else(|| names.first().cloned()).unwrap_or_default()
+                };
+                let mut enz = vec![once(&la, m), once(&label, m)]; enz.dedup();
+                self.re_sel = Some((enz.clone(), range));
+                let pending = RE_SOURCE.lock().ok().and_then(|g| g.clone()).filter(|(d, _, _)| d.seq != m.doc.seq);
+                if pending.is_some() {
+                    m.notify(format!("Selected between {la} and {label}. Paste (Ctrl or Cmd V) to clone the copied fragment in here."), true);
+                    self.map.marked = vec![a, pos]; self.seq.marked = vec![a, pos];
+                    self.last_site = Some((pos, label));
+                    return;
+                }
+                if let Some(t) = self.ed.selected_text(false) {
+                    if let Ok(mut g) = RE_SOURCE.lock() { *g = Some((m.doc.clone(), enz, clean(&t))); }
+                    ctx.copy_text(t);
+                }
                 m.notify(format!("Selected and copied {} bp between {} and {}{}. Select two sites on another map and paste to clone it in.", fmt_int(len as usize), la, label, if self.ed.doc.is_circular() { " (the shorter way round)" } else { "" }), true);
                 self.map.marked = vec![a, pos]; self.seq.marked = vec![a, pos];
                 self.last_site = Some((pos, label));
                 return;
             }
         }
+        self.re_sel = None;
         m.select(Some((pos, pos)), info);
         self.ed.set_sel(Some(Range { from: pos, to: pos }));
         self.seq.scroll_to_pos(pos);
@@ -137,19 +168,47 @@ impl Bridge {
         if !shift { m.notify(format!("{} cuts after base {}. Shift-click another site to select and copy between them.", label, fmt_int(pos as usize)), true); }
     }
 
+    /// After a window closes the sequence takes the keyboard again, so the next key types or deletes without another click.
+    fn refocus_sequence(&mut self, ctx: &Context) { self.seq.want_focus = 4; ctx.request_repaint(); }
+
     pub fn handle(&mut self, ev: PaneEvent, ctx: &Context, m: &mut Model) {
+        if matches!(ev, PaneEvent::Select(_) | PaneEvent::Feature { .. }) { self.re_sel = None; }
         match ev {
             PaneEvent::Select(r) => {
                 m.select(r.map(|r| (r.from, r.to)), Info::default());
                 self.ed.set_sel(r);
                 if r.is_none_or(|r| r.from == r.to) { self.map.marked.clear(); self.seq.marked.clear(); }
             }
-            PaneEvent::Feature { id, range, .. } => { m.select_feature(id); self.seq.scroll_to_pos(range.from); }
+            PaneEvent::Feature { id, range, shift } => {
+                let before = m.selection;
+                let mut picked = m.select_feature(id);
+                // a primer click takes the bases it pairs with, not its 5' tail
+                if let Some(f) = m.doc.features.iter().find(|f| crate::views::workbench::model::feature_id(f) == id).filter(|f| f.r#type == "primer_bind").cloned() {
+                    let v = crate::views::tools::kit::to_value(&m.doc);
+                    if let Some(sp) = clonebio_core::primerlist::bound_range(&v, &crate::views::tools::kit::to_value_of(&f)) { m.select(Some((sp.from, sp.to)), Info { feature: Some(id), ..Default::default() }); picked = Some((sp.from, sp.to)); }
+                }
+                // Shift-click an annotation to stretch the selection to it, taking in everything between
+                if let (true, Some(prev), Some(r)) = (shift, before, picked) {
+                    let hull = (prev.0.min(r.0), prev.1.max(r.1));
+                    m.select(Some(hull), Info::default());
+                }
+                self.seq.scroll_to_pos(range.from);
+            }
             PaneEvent::Site { pos, name, shift } => self.visit_site(pos, name, shift, ctx, m),
             PaneEvent::EditFeature(id) => self.open_feature(id),
+            PaneEvent::Step(dir) => { if let Some(r) = m.step_feature(dir) { self.seq.reveal = Some(r.0); } }
             PaneEvent::Edit(a) => match a {
                 EditAction::Insert(t) => { let p = self.ed.plan_insert(&t, true); self.run_plan(p, m) }
-                EditAction::Paste(t) => { let p = self.ed.plan_insert(&t, false); self.run_plan(p, m) }
+                EditAction::Paste(t) => {
+                    let src = RE_SOURCE.lock().ok().and_then(|g| g.clone());
+                    if let (Some((sd, se, st)), Some((ve, _))) = (src, self.re_sel.clone()) {
+                        if sd.seq != m.doc.seq && clean(&t) == st {
+                            self.out.push(Request::CloneFromSites { vector: (m.doc.clone(), ve), insert: (sd, se) });
+                            return;
+                        }
+                    }
+                    let p = self.ed.plan_insert(&t, false); self.run_plan(p, m)
+                }
                 EditAction::Delete(dir) => {
                     if let Some(id) = m.info.feature {
                         if let Some(f) = self.ed.feature(id).cloned() {
@@ -178,22 +237,24 @@ impl Bridge {
         if let Some(d) = &mut self.edit_dialog {
             match d.show(ctx, &self.ed) {
                 EditOutcome::Open => { if let Some(t) = d.toast.take() { m.notify(t, false) } }
-                EditOutcome::Cancel => self.edit_dialog = None,
-                EditOutcome::Apply(plan) => { self.edit_dialog = None; self.apply(&plan, m); }
+                EditOutcome::Cancel => { self.edit_dialog = None; self.refocus_sequence(ctx); }
+                EditOutcome::Apply(plan) => { self.edit_dialog = None; self.apply(&plan, m); self.refocus_sequence(ctx); }
             }
         }
         if let Some((d, id)) = &mut self.feature_dialog {
             let id = *id;
             match d.show(ctx) {
                 FeatureOutcome::Open => {}
-                FeatureOutcome::Cancel => self.feature_dialog = None,
+                FeatureOutcome::Cancel => { self.feature_dialog = None; self.refocus_sequence(ctx); }
                 FeatureOutcome::Save(c) => {
                     self.feature_dialog = None;
                     let label = if id.is_some() { "Changed annotations".to_string() } else { format!("Added {}", c.name) };
+                    self.refocus_sequence(ctx);
                     if self.ed.save_feature(id, &c).is_ok() { self.commit(m, &label); m.notify(if id.is_some() { format!("Changed {}.", c.name) } else { format!("Added {}.", c.name) }, true); }
                 }
                 FeatureOutcome::Delete => {
                     self.feature_dialog = None;
+                    self.refocus_sequence(ctx);
                     if let Some(i) = id { let name = self.ed.feature(i).and_then(|f| f.name.clone()).unwrap_or_default(); m.delete_feature(i); m.notify(format!("Deleted {name}."), true); }
                 }
             }
@@ -201,9 +262,10 @@ impl Bridge {
         if let Some(d) = &mut self.insert_dialog {
             match d.show(ctx) {
                 InsertOutcome::Open => {}
-                InsertOutcome::Cancel => self.insert_dialog = None,
+                InsertOutcome::Cancel => { self.insert_dialog = None; self.refocus_sequence(ctx); }
                 InsertOutcome::Insert(text) => {
                     self.insert_dialog = None;
+                    self.refocus_sequence(ctx);
                     if self.ed.sel.is_none() { let n = self.ed.n(); self.ed.set_sel(Some(Range { from: n, to: n })) }
                     match self.ed.plan_insert(&text, true) { Ok(Some(plan)) => { let plan = Plan { typed: false, ..plan }; self.apply(&plan, m) } Ok(None) => {} Err(e) => m.notify(e, false) }
                 }
@@ -214,6 +276,7 @@ impl Bridge {
     fn run(&mut self, ui: &mut Ui, m: &mut Model, map: bool) {
         self.sync(m);
         let ctx = ui.ctx().clone();
+        self.ctx = Some(ctx.clone());
         let events = if map { let e = self.map.ui(ui, &self.ed); m.cap_note = self.map.cap_note(); e } else { self.seq.ui(ui, &self.ed) };
         if !self.dialog_open() { for e in events { self.handle(e, &ctx, m); } }
         self.dialogs(&ctx, m);
@@ -230,9 +293,15 @@ pub struct MapStage(pub Rc<RefCell<Bridge>>);
 pub struct SeqStage(pub Rc<RefCell<Bridge>>);
 
 fn request(b: &mut Bridge, r: &Request, m: &mut Model) -> bool {
+    let ctx = b.ctx.clone();
     match r {
         Request::InsertBases => { b.sync(m); b.insert_bases(); true }
         Request::NewAnnotation => { b.sync(m); b.new_annotation(m); true }
+        Request::EditFeature(id) => { b.sync(m); b.open_feature(*id); true }
+        Request::FocusSequence => { b.seq.want_focus = 4; true }
+        Request::PasteText(t) => { if let Some(c) = ctx { b.sync(m); b.handle(PaneEvent::Edit(EditAction::Paste(t.clone())), &c, m); b.seq.want_focus = 4; } true }
+        Request::Cut => { if let Some(c) = ctx { b.sync(m); b.handle(PaneEvent::Edit(EditAction::Cut), &c, m); } true }
+        Request::DeleteSelection => { if let Some(c) = ctx { b.sync(m); b.handle(PaneEvent::Edit(EditAction::Delete(1)), &c, m); } true }
         _ => false,
     }
 }

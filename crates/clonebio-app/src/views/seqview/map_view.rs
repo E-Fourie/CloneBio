@@ -3,7 +3,7 @@
 use super::editor::{Editor, Range};
 use super::scene_paint::{self, fit, inside, paint_scene, Xform};
 use super::live_map::{self, LiveSite};
-use super::{PaneEvent, Site};
+use super::{EditAction, PaneEvent, Site};
 use crate::theme::{self, pal};
 use clonebio_core::figures::{self};
 use clonebio_core::scene::{Item, Scene};
@@ -15,7 +15,7 @@ pub const MAX_SITES: usize = 50;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Target { Feature(i64), Site(usize) }
-struct Hit { target: Target, poly: Option<Vec<(f64, f64)>>, rect: Option<(f64, f64, f64, f64)> }
+struct Hit { target: Target, poly: Option<Vec<(f64, f64)>>, closed: bool, rect: Option<(f64, f64, f64, f64)> }
 
 use super::live_map::LiveGeo as Geo;
 
@@ -100,14 +100,14 @@ impl MapPane {
         for item in &scene.items {
             if let Item::Path(p) = item {
                 if let Some(&id) = p.title.as_ref().and_then(|t| by_title.get(t)) {
-                    for (poly, _) in scene_paint::flatten(&p.d) { hits.push(Hit { target: Target::Feature(id), poly: Some(poly), rect: None }) }
+                    for (poly, closed) in scene_paint::flatten(&p.d) { hits.push(Hit { target: Target::Feature(id), poly: Some(poly), closed, rect: None }) }
                 }
             }
         }
         let mut site_rects = vec![];
         for h in &live.hits {
-            if let Some(id) = h.feature { hits.push(Hit { target: Target::Feature(id), poly: None, rect: Some(h.rect) }) }
-            if let Some(i) = h.site { hits.push(Hit { target: Target::Site(shown[i]), poly: None, rect: Some(h.rect) }); site_rects.push((shown[i], h.rect)); }
+            if let Some(id) = h.feature { hits.push(Hit { target: Target::Feature(id), poly: None, closed: true, rect: Some(h.rect) }) }
+            if let Some(i) = h.site { hits.push(Hit { target: Target::Site(shown[i]), poly: None, closed: true, rect: Some(h.rect) }); site_rects.push((shown[i], h.rect)); }
         }
         let bb = scene_paint::bounds(&scene, false);
         // the live map crops its viewBox to the drawing plus 16 units (`fit()` in map-view.js), so the padding scales with the map
@@ -196,17 +196,52 @@ impl MapPane {
         let ptr = resp.hover_pos().or_else(|| resp.interact_pointer_pos());
         let under = ptr.and_then(|q| { let (x, y) = xf.inv(q); Self::target_at(c, x, y) });
         self.hover = under.clone();
+        crate::views::workbench::share_pane_response(resp.clone(), match &under {
+            Some(Target::Feature(id)) => crate::views::workbench::CtxTarget::Feature(*id),
+            Some(Target::Site(i)) => { let s = &self.sites[*i]; crate::views::workbench::CtxTarget::Site { pos: s.cut_top.max(0), name: s.label() } }
+            None => crate::views::workbench::CtxTarget::Bare,
+        });
         if let Some(t) = &under {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
             if let Target::Feature(fid) = t {
                 // `.map-feature:hover { stroke-width: 1.6 }`
                 for h in c.hits.iter().filter(|h| h.target == Target::Feature(*fid)) {
-                    if let Some(poly) = &h.poly { painter.add(Shape::closed_line(poly.iter().map(|q| xf.pt(q.0, q.1)).collect(), Stroke::new(1.6_f32, p.map_stroke))); }
+                    if let Some(poly) = &h.poly {
+                        let pts: Vec<_> = poly.iter().map(|q| xf.pt(q.0, q.1)).collect();
+                        // an open sub-path (an arc, a bracket) is traced as it is: closing it drew a long straight line between its ends
+                        painter.add(if h.closed { Shape::closed_line(pts, Stroke::new(1.6_f32, p.map_stroke)) } else { Shape::line(pts, Stroke::new(1.6_f32, p.map_stroke)) });
+                    }
                 }
             }
-            if let Some(q) = ptr { let tip = match t { Target::Feature(fid) => ed.feature(*fid).map(|f| format!("{} ({})", f.name.clone().unwrap_or_default(), f.type0())), Target::Site(_) => Some("Click to go to this site. Shift-click another to select and copy between them.".to_string()) }; if let Some(tip) = tip { let _ = q; resp.clone().on_hover_text(tip); } }
+            if let Some(q) = ptr { let tip = match t { Target::Feature(fid) => ed.feature(*fid).map(|f| {
+                let locs: Vec<(i64, i64)> = f.locations.iter().map(|l| (l.from, l.to)).collect();
+                let at = clonebio_core::layout::locations_text(&locs, ed.n());
+                if f.type0() == "primer_bind" { format!("Primer {} {}", f.name.clone().unwrap_or_default(), at) } else { format!("{} ({}) {}", f.name.clone().unwrap_or_default(), f.type0(), at) }
+            }), Target::Site(_) => Some("Click to go to this site. Shift-click another to select and copy between them.".to_string()) }; if let Some(tip) = tip { let _ = q; resp.clone().on_hover_text(tip); } }
         }
         let shift = ui.input(|i| i.modifiers.shift);
+        // the map takes the keyboard on a press, and then handles Copy, Cut, Paste, Delete and stepping through the annotations
+        if resp.is_pointer_button_down_on() || resp.clicked() { resp.request_focus(); }
+        ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, tab: false, escape: false }));
+        if resp.has_focus() {
+            crate::views::workbench::note_pane_keys(ui.ctx());
+            for e in ui.input(|i| i.events.clone()) {
+                use egui::{Event, Key};
+                match e {
+                    Event::Copy => events.push(PaneEvent::Edit(EditAction::Copy)),
+                    Event::Cut => events.push(PaneEvent::Edit(EditAction::Cut)),
+                    Event::Paste(t) if !t.is_empty() => events.push(PaneEvent::Edit(EditAction::Paste(t))),
+                    Event::Key { key, pressed: true, modifiers, .. } if !modifiers.command && !modifiers.alt => match key {
+                        Key::Backspace => events.push(PaneEvent::Edit(EditAction::Delete(-1))),
+                        Key::Delete => events.push(PaneEvent::Edit(EditAction::Delete(1))),
+                        Key::ArrowRight | Key::ArrowDown if !modifiers.shift => events.push(PaneEvent::Step(1)),
+                        Key::ArrowLeft | Key::ArrowUp if !modifiers.shift => events.push(PaneEvent::Step(-1)),
+                        _ => {}
+                    },
+                    _ => {}
+                }
+            }
+        }
         if resp.double_clicked() { if let Some(Target::Feature(id)) = under { events.push(PaneEvent::EditFeature(id)); self.drag = None; return events } }
         if resp.drag_started() || resp.clicked() && self.drag.is_none() {
             // Where the button went down, not where the pointer is once egui has called it a drag (a few pixels on): `pointerdown` in
@@ -237,7 +272,16 @@ impl MapPane {
             }
         }
         if resp.drag_stopped() || (resp.clicked() && under.is_none()) {
-            if let Some((_, moved)) = self.drag { if !moved { events.push(PaneEvent::Select(None)) } }
+            if let Some((start, moved)) = self.drag {
+                if !moved {
+                    // Shift-click on the bare map stretches the selection (or cursor) to that base; a plain click clears it
+                    if let (true, Some(_)) = (shift, ed.sel) {
+                        let a = ed.ends().0;
+                        let range = if ed.doc.is_circular() { let (f, b) = ((start - a).rem_euclid(n), (a - start).rem_euclid(n)); if f <= b { Range { from: a, to: start } } else { Range { from: start, to: a } } } else { Range { from: a.min(start), to: a.max(start) } };
+                        events.push(PaneEvent::Select(Some(range)));
+                    } else { events.push(PaneEvent::Select(None)) }
+                }
+            }
             self.drag = None;
         }
         // pan a zoomed map with the scroll wheel

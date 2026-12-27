@@ -4,6 +4,32 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+## Version 2.0.4 (2026-12-28)
+
+- Clicking the sequence or an annotation did nothing, because an invisible layer laid over the sequence took every click for the right-click menu. Clicks now place the cursor, select an annotation, and start a drag; right-click still opens the menu, on the map as well as the sequence. This is also why typing, Delete and Paste seemed dead (there was no cursor to act on).
+- Shift-click on the sequence now selects from the cursor to the click. Shift-click on an annotation or on the bare map stretches the selection to it.
+- After a typing, delete or paste window closes, the sequence keeps the keyboard, so the next key works without another click.
+- One typed base no longer goes in twice.
+- The little "In frame with ..." card is gone.
+- On the map, Copy, Cut, Paste, Delete and Backspace now work, and Left and Right step through the annotations. Delete on a selected annotation removes the annotation. Undo and Redo work from the sequence and the map too.
+- Right-click now depends on what is under the pointer. On an annotation or primer: Edit, Select its bases, Copy its sequence or reverse complement, Copy its translation (1- or 3-letter), Delete. On a cut site: Go to this cut site and Hide the enzyme. Elsewhere: Copy, Cut, and Paste, which now really pastes from the clipboard.
+- Clicking a primer selects the bases it pairs with, not its 5' tail.
+- The sequence scrolls to what Find, the base-number box, the Features table, annotation stepping and Undo select.
+- A new sequence, and each window you close (Insert bases, annotation), gives the keyboard back to the sequence.
+- On a protein, Copy as amino acids copies the residues you selected; on a DNA selection that is exactly a reverse-strand CDS it reads the right strand. Copy reverse complement and Copy as amino acids are in the command palette.
+- The details card of a coding region has a Copy protein button.
+- Features table: Home, End, Page Up and Page Down walk the list.
+- Sidebar tabs: double-click renames, middle-click closes.
+- A notice that follows another within a few seconds now stays for its full time.
+- Restriction cloning by copy and paste is back: shift-click two cut sites to copy the stretch between them, shift-click two sites on another map, then paste, and the restriction cloning wizard opens with the vector and insert filled in and runs.
+- Hovering a primer (or any arc-shaped annotation) on the circular map no longer draws a long thin line across the ring: the hover outline was being closed on shapes that are open arcs.
+- A file dropped on the alignment, cell counter, gel image or cloning tab is taken by that tab and no longer also opens as a new tab. The cloning wizard adds dropped files to its list of sequences.
+- Cloning wizard: touching the vector or an insert moves the highlight in the step bar and the diagram to it.
+- New primer window: the name box has the keyboard when it opens, Enter moves to the sequence, and Enter in the sequence adds the primer.
+- Settings: Up and Down move between pages, and the window opens on the page you last looked at.
+- Hovering the status bar over a selection names the melting-temperature method. With a sidebar tab focused, Delete or Backspace closes it.
+- The map hover text now gives the location, and a primer reads "Primer name 100..120".
+
 ## Version 2.0.3 (2026-12-27)
 
 - On a Mac, the pop-up message boxes now show the CloneBio icon instead of the system's generic speech bubble.

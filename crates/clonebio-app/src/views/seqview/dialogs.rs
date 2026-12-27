@@ -14,10 +14,10 @@ use eframe::egui::{self, pos2, vec2, Color32, Context, CornerRadius, Event, Key,
 pub enum EditOutcome { Open, Apply(Plan), Cancel }
 
 /// `V.askEdit`: shows what an edit will add and remove, in context; Enter applies, Esc cancels; keys still adjust the edit.
-pub struct EditDialog { pub plan: Plan, open: bool, pub toast: Option<String> }
+pub struct EditDialog { pub plan: Plan, open: bool, pub toast: Option<String>, fresh: bool }
 
 impl EditDialog {
-    pub fn new(plan: Plan) -> Self { EditDialog { plan, open: true, toast: None } }
+    pub fn new(plan: Plan) -> Self { EditDialog { plan, open: true, toast: None, fresh: true } }
 
     pub fn show(&mut self, ctx: &Context, ed: &Editor) -> EditOutcome {
         let d = ed.describe(&self.plan);
@@ -25,10 +25,12 @@ impl EditDialog {
         let mut open = self.open;
         let mut apply = false;
         let mut cancel = false;
+        // the key that opened this window is already in its plan; the frame it opens in must not count it again
+        let fresh = std::mem::replace(&mut self.fresh, false);
         Dialog::new("edit-check", &d.title).look(22, 24, 18, 18, 21.0, 12.0).width(600.0 - 2.0 - 48.0).show(ctx, &mut open, |ui| {
             // keys: Enter applies, Esc cancels, anything else may change the plan (more typed bases, one more deleted). They are read from
             // the window the dialog is drawn in: in the app that is a window of its own, and the main window's `ctx` never sees its keys.
-            let evs: Vec<Event> = ui.input(|i| i.events.clone());
+            let evs: Vec<Event> = if fresh { vec![] } else { ui.input(|i| i.events.clone()) };
             for e in evs {
                 match e {
                     Event::Key { key: Key::Enter, pressed: true, modifiers, .. } if !modifiers.shift && !ed.describe(&self.plan).blocked => outcome = EditOutcome::Apply(self.plan.clone()),

@@ -52,6 +52,8 @@ pub enum PaneEvent {
     /// An enzyme name was clicked.
     Site { pos: i64, name: String, shift: bool },
     EditFeature(i64),
+    /// Left or Right on the map: the previous (-1) or next (1) annotation.
+    Step(i64),
     Edit(EditAction),
 }
 

@@ -32,7 +32,7 @@ pub struct SpecState { pub text: String, pub include_this: bool, pub result: Opt
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum DlgMode { New, Edit, View }
-pub struct Dlg { pub mode: DlgMode, pub name: String, pub seq: String, pub dir_rev: bool, pub sel: Option<(usize, String)>, pub checked: BTreeSet<usize>, pub sites: Vec<pcr::BindingSite>, pub annotated: Vec<bool>, pub existing: Option<pl::PrimerEntry>, pub cur_seq: String }
+pub struct Dlg { pub mode: DlgMode, pub name: String, pub seq: String, pub dir_rev: bool, pub sel: Option<(usize, String)>, pub checked: BTreeSet<usize>, pub sites: Vec<pcr::BindingSite>, pub annotated: Vec<bool>, pub existing: Option<pl::PrimerEntry>, pub cur_seq: String, pub focused_once: bool }
 
 pub struct PrimersPane {
     pub sub: Sub,
@@ -115,7 +115,7 @@ impl PrimersPane {
     /// `newPrimer(cfg)`: open the New primer dialog, optionally with a name, a sequence or a selection to make one from.
     pub fn new_primer(&mut self, host: &dyn PaneHost, name: Option<String>, seq: Option<String>, selection: Option<(usize, String)>) {
         self.sub = Sub::List;
-        let mut d = Dlg { mode: DlgMode::New, name: name.unwrap_or_default(), seq: seq.unwrap_or_default(), dir_rev: false, sel: selection, checked: BTreeSet::new(), sites: vec![], annotated: vec![], existing: None, cur_seq: String::new() };
+        let mut d = Dlg { mode: DlgMode::New, name: name.unwrap_or_default(), seq: seq.unwrap_or_default(), dir_rev: false, sel: selection, checked: BTreeSet::new(), sites: vec![], annotated: vec![], existing: None, cur_seq: String::new() , focused_once: false };
         if let Some((from, s)) = d.sel.clone() { d.seq = pl::clean_seq(&s); d.name = Self::name_from_selection(host.doc(), false, from, d.seq.len()); }
         self.dlg = Some(d);
         self.analyse_dialog(host);
@@ -129,7 +129,7 @@ impl PrimersPane {
     pub fn edit_primer(&mut self, host: &dyn PaneHost, feature_id: &Value) -> bool {
         let Some(p) = primers_of(host.doc()).into_iter().find(|x| &x.feature_id == feature_id) else { return false };
         self.sub = Sub::List;
-        self.dlg = Some(Dlg { mode: DlgMode::Edit, name: p.name.clone().unwrap_or_default(), seq: p.seq.clone().unwrap_or_default(), dir_rev: false, sel: None, checked: BTreeSet::new(), sites: vec![], annotated: vec![], existing: Some(p), cur_seq: String::new() });
+        self.dlg = Some(Dlg { mode: DlgMode::Edit, name: p.name.clone().unwrap_or_default(), seq: p.seq.clone().unwrap_or_default(), dir_rev: false, sel: None, checked: BTreeSet::new(), sites: vec![], annotated: vec![], existing: Some(p), cur_seq: String::new() , focused_once: false });
         self.analyse_dialog(host);
         if let Some(d) = self.dlg.as_mut() {
             // tick the site closest to where the primer was
@@ -141,7 +141,7 @@ impl PrimersPane {
         true
     }
     fn view_primer(&mut self, host: &dyn PaneHost, p: pl::PrimerEntry) {
-        self.dlg = Some(Dlg { mode: DlgMode::View, name: p.name.clone().unwrap_or_default(), seq: p.seq.clone().unwrap_or_default(), dir_rev: false, sel: None, checked: BTreeSet::new(), sites: vec![], annotated: vec![], existing: Some(p), cur_seq: String::new() });
+        self.dlg = Some(Dlg { mode: DlgMode::View, name: p.name.clone().unwrap_or_default(), seq: p.seq.clone().unwrap_or_default(), dir_rev: false, sel: None, checked: BTreeSet::new(), sites: vec![], annotated: vec![], existing: Some(p), cur_seq: String::new() , focused_once: false });
         self.analyse_dialog(host);
     }
     /// Find where the dialog's primer binds (`analyse`).
@@ -687,15 +687,21 @@ impl PrimersPane {
         let mut shown: Option<usize> = None;
         let mut dlg = self.dlg.take().unwrap();
         let mut cancel = false;
+        let mut enter_add = false;
         Dialog::new("pp-primer", &title).width(720.0).show(ctx, &mut open, |ui| {
             ui.spacing_mut().item_spacing.y = 8.0;
             if is_new {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
-                    let r = kit::field_w(ui, &mut dlg.name, "Name, e.g. M13F", 200.0);
-                    let _ = r;
+                    let (name_id, seq_id) = (egui::Id::new("pp-new-name"), egui::Id::new("pp-new-seq"));
+                    let r = widgets::TextInput::new(&mut dlg.name).hint("Name, e.g. M13F").width(200.0).id(name_id).show(ui);
+                    // the name box has the keyboard when the window opens; Enter there moves on to the sequence
+                    if !dlg.focused_once { dlg.focused_once = true; r.request_focus(); }
+                    if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) { ui.memory_mut(|m| m.request_focus(seq_id)); }
                     let w = (ui.available_width()).max(200.0);
-                    if widgets::TextInput::new(&mut dlg.seq).hint("Sequence 5′→3′ (A C G T; ambiguity codes allowed)").mono().width(w).show(ui).changed() { reanalyse = true; }
+                    let rs = widgets::TextInput::new(&mut dlg.seq).hint("Sequence 5′→3′ (A C G T; ambiguity codes allowed)").mono().width(w).id(seq_id).show(ui);
+                    if rs.changed() { reanalyse = true; }
+                    if rs.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) { enter_add = true; }
                 });
                 if let Some((from, s)) = dlg.sel.clone() {
                     ui.horizontal_wrapped(|ui| {
@@ -754,6 +760,7 @@ impl PrimersPane {
             }
             widgets::dialog_buttons(ui, |ui| {
                 let can_add = !dlg.sites.is_empty() && (!dlg.checked.is_empty() || !is_new);
+                if enter_add && can_add { action = Some("add"); }
                 match mode {
                     DlgMode::View => {
                         if Btn::new("Close").primary().show(ui).clicked() { cancel = true; }

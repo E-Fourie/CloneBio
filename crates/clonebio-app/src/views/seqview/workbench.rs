@@ -94,6 +94,7 @@ impl SeqWorkbench {
 
     fn handle(&mut self, ev: PaneEvent, ctx: &mut AppCtx, ui: &Ui) {
         match ev {
+            PaneEvent::Step(_) => {}
             PaneEvent::Select(r) => { if self.selected_feature.is_some() { self.selected_feature = None } self.ed.set_sel(r); if r.is_none_or(|r| r.from == r.to) { self.map.marked.clear(); self.seq.marked.clear(); } }
             PaneEvent::Feature { id, range, .. } => { self.ed.set_sel(Some(range)); self.selected_feature = Some(id); self.seq.scroll_to_pos(range.from); }
             PaneEvent::Site { pos, name, shift } => self.visit_site(pos, name, shift, ctx, ui),

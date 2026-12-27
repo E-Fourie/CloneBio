@@ -464,7 +464,7 @@ pub fn run(app: &mut AppCtx, cmd: Cmd) {
 
 // ───────────────────────────────────────────────────────────── what the views ask for
 
-enum Ask { Gel { doc_name: String, enzymes: Vec<String>, partial: bool, singles: bool, from: TabId }, Sizes(String, Vec<f64>), Doc(Doc), Structure(Doc), Cells(Outgoing), CloneFiles(TabId), Align(TabId, AlignRequest), Record(TabId, Value, bool) }
+enum Ask { CloneSites((Doc, Vec<String>), (Doc, Vec<String>)), Gel { doc_name: String, enzymes: Vec<String>, partial: bool, singles: bool, from: TabId }, Sizes(String, Vec<f64>), Doc(Doc), Structure(Doc), Cells(Outgoing), CloneFiles(TabId), Align(TabId, AlignRequest), Record(TabId, Value, bool) }
 
 /// Answer what the open tabs queued: digests for the gel, products as tabs, file pickers and saves of the tools.
 pub fn pump(app: &mut AppCtx) {
@@ -479,6 +479,7 @@ pub fn pump(app: &mut AppCtx) {
             for r in w.take_requests() {
                 match r {
                     WbRequest::SendToGel { doc_name, enzymes, partial, singles } => asks.push(Ask::Gel { doc_name, enzymes, partial, singles, from: id }),
+                    WbRequest::CloneFromSites { vector, insert } => asks.push(Ask::CloneSites(vector, insert)),
                     WbRequest::SendSizes { label, sizes } => asks.push(Ask::Sizes(label, sizes)),
                     WbRequest::OpenDoc(d) => asks.push(Ask::Doc(d)),
                     WbRequest::ShowStructure(d) => asks.push(Ask::Structure(d)),
@@ -507,6 +508,12 @@ fn answer(app: &mut AppCtx, ask: Ask) {
     let Some(n) = native(app) else { return };
     match ask {
         Ask::Record(tab, run, quiet) => { runs::record(app, tab, run, quiet); }
+        Ask::CloneSites(vector, insert) => {
+            app.open_tool(ViewKind::Cloning);
+            let id = app.tabs.iter().find(|t| t.kind == ViewKind::Cloning).map(|t| t.id);
+            let all = crate::views::tools::cloning::tab_sources(app);
+            if let Some(id) = id { with_view::<crate::views::tools::cloning::CloningView, _>(app, id, |v| { v.use_preset(&all, Some(vector), Some(insert)); v.run(&all, "assemble"); }); }
+        }
         Ask::Doc(d) => { app.open_doc(d); }
         Ask::Structure(d) => { app.open(ViewKind::Structure, Some(d)); }
         Ask::Gel { doc_name, enzymes, partial, singles, from } => {
@@ -736,7 +743,9 @@ pub fn frame(ctx: &eframe::egui::Context, app: &mut AppCtx) {
     startup_cmd(app, now);
     // files dropped on the window
     let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
-    if !dropped.is_empty() { open_paths(app, &dropped); }
+    // the alignment, cell counter, gel image and cloning tabs take a drop on them for themselves; anywhere else it opens as a new tab
+    let claimed = app.active.and_then(|id| app.tabs.iter().find(|t| t.id == id)).is_some_and(|t| matches!(t.kind, ViewKind::Align | ViewKind::Cells | ViewKind::GelImage | ViewKind::Cloning));
+    if !dropped.is_empty() && !claimed { open_paths(app, &dropped); }
     menu::keys(ctx, app);
     #[cfg(target_os = "macos")]
     {
@@ -745,7 +754,7 @@ pub fn frame(ctx: &eframe::egui::Context, app: &mut AppCtx) {
         if !opened.is_empty() { open_paths(app, &opened); }
         let f = menu::facts(app);
         let recent: Vec<String> = app.glue.native.as_ref().map(|n| n.host.recent().into_iter().filter(|p| Path::new(p).exists()).collect()).unwrap_or_default();
-        crate::macmenu::sync(f, ctx.wants_keyboard_input(), &recent);
+        crate::macmenu::sync(f, crate::views::workbench::typing_in_a_box(ctx), &recent);
     }
     drain(ctx, app);
     // unsaved work is kept as files a moment after each change
