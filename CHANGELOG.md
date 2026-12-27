@@ -27,6 +27,7 @@ Each version lists what is new, what works better and what was fixed, in plain w
 - Cloning wizard: touching the vector or an insert moves the highlight in the step bar and the diagram to it.
 - New primer window: the name box has the keyboard when it opens, Enter moves to the sequence, and Enter in the sequence adds the primer.
 - Settings: Up and Down move between pages, and the window opens on the page you last looked at.
+- Hovering the status bar over a selection names the melting-temperature method. With a sidebar tab focused, Delete or Backspace closes it.
 - The map hover text now gives the location, and a primer reads "Primer name 100..120".
 
 ## Version 2.0.3 (2026-12-27)

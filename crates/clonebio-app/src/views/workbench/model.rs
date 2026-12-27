@@ -360,6 +360,13 @@ impl Model {
     }
 
     // ---- the status bar ----
+    /// The wording of the melting-temperature method for a selection (the status bar's tooltip), or nothing.
+    pub fn status_tip(&self) -> String {
+        match (self.selection, self.is_dna(), self.selected_text()) {
+            (Some((a, b)), true, Some(s)) if a != b => primers::dna_facts(&s, &primers::conditions(&serde_json::json!({}))).method,
+            _ => String::new(),
+        }
+    }
     pub fn status_text(&self) -> String {
         let n = self.n();
         let fmt = |k: i64| crate::fmt_int(k.max(0) as usize);

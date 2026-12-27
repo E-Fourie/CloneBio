@@ -1232,6 +1232,9 @@ impl WorkbenchView {
         let (txt, warn) = match &self.model.notice { Some((m, w)) => (m.clone(), *w), None => (self.model.status_text(), false) };
         let g = widgets::ellipsis(ui.painter(), &txt, if warn { theme::semibold(12.0) } else { theme::font(12.0) }, if warn { p.error } else { p.muted }, r.width() - 28.0);
         ui.painter().galley(pos2(r.min.x + 14.0, r.center().y - g.size().y / 2.0 + 0.5), g, Color32::PLACEHOLDER);
+        // the melting-temperature method, on hover
+        let tip = if self.model.notice.is_none() { self.model.status_tip() } else { String::new() };
+        if !tip.is_empty() { ui.interact(r, Id::new("wb-status-tip"), Sense::hover()).on_hover_text(tip); }
     }
 }
 
