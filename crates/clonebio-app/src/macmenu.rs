@@ -363,6 +363,14 @@ pub fn dialog_facts(title: &str) -> Option<(f64, f64, f64, bool, isize)> {
 
 /// Call first thing in `main`: the menu bar's first title and the Dock name come from the bundle's name, or the executable's when there is no
 /// bundle (a bare `target/release/clonebio-app` shows "clonebio-app"). Put "CloneBio" in the running process's Info.plist and process name.
+/// Hide the whole app, exactly as CloneBio > Hide CloneBio (Cmd+H) does; a click on the Dock icon brings it back.
+pub fn hide_app() {
+    use objc2_app_kit::NSApplication;
+    use objc2_foundation::MainThreadMarker;
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    unsafe { NSApplication::sharedApplication(mtm).hide(None) };
+}
+
 pub fn set_app_name(name: &str) {
     use objc2::{msg_send, msg_send_id, rc::Retained, runtime::AnyObject};
     use objc2_foundation::{NSBundle, NSProcessInfo, NSString};

@@ -750,11 +750,16 @@ pub fn frame(ctx: &eframe::egui::Context, app: &mut AppCtx) {
     update::tick(app);
     // closing the window (or Quit) asks once about existing files with unsaved edits; the rest is kept as drafts for the next start
     let close_asked = ctx.input(|i| i.viewport().close_requested());
-    // on a Mac the red close button only puts the window away (as the Electron app did): the app stays in the Dock and Cmd+Q quits
-    if close_asked && !app.glue.quitting && crate::shell::IS_MAC {
+    // on a Mac the red close button only hides the app (as the Electron app did): the app stays in the Dock and Cmd+Q quits
+    #[cfg(target_os = "macos")]
+    let hide_only = close_asked && !app.glue.quitting;
+    #[cfg(not(target_os = "macos"))]
+    let hide_only = false;
+    if hide_only {
         persist(app, now, true);
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::CancelClose);
-        ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Minimized(true));
+        #[cfg(target_os = "macos")]
+        crate::macmenu::hide_app();
     } else if close_asked || app.glue.quitting {
         let quit = app.glue.quitting;
         app.glue.quitting = false;
