@@ -743,7 +743,9 @@ pub fn frame(ctx: &eframe::egui::Context, app: &mut AppCtx) {
     startup_cmd(app, now);
     // files dropped on the window
     let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
-    if !dropped.is_empty() { open_paths(app, &dropped); }
+    // the alignment, cell counter, gel image and cloning tabs take a drop on them for themselves; anywhere else it opens as a new tab
+    let claimed = app.active.and_then(|id| app.tabs.iter().find(|t| t.id == id)).is_some_and(|t| matches!(t.kind, ViewKind::Align | ViewKind::Cells | ViewKind::GelImage | ViewKind::Cloning));
+    if !dropped.is_empty() && !claimed { open_paths(app, &dropped); }
     menu::keys(ctx, app);
     #[cfg(target_os = "macos")]
     {

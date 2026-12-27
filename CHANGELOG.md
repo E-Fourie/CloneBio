@@ -23,6 +23,10 @@ Each version lists what is new, what works better and what was fixed, in plain w
 - A notice that follows another within a few seconds now stays for its full time.
 - Restriction cloning by copy and paste is back: shift-click two cut sites to copy the stretch between them, shift-click two sites on another map, then paste, and the restriction cloning wizard opens with the vector and insert filled in and runs.
 - Hovering a primer (or any arc-shaped annotation) on the circular map no longer draws a long thin line across the ring: the hover outline was being closed on shapes that are open arcs.
+- A file dropped on the alignment, cell counter, gel image or cloning tab is taken by that tab and no longer also opens as a new tab. The cloning wizard adds dropped files to its list of sequences.
+- Cloning wizard: touching the vector or an insert moves the highlight in the step bar and the diagram to it.
+- New primer window: the name box has the keyboard when it opens, Enter moves to the sequence, and Enter in the sequence adds the primer.
+- Settings: Up and Down move between pages, and the window opens on the page you last looked at.
 - The map hover text now gives the location, and a primer reads "Primer name 100..120".
 
 ## Version 2.0.3 (2026-12-27)

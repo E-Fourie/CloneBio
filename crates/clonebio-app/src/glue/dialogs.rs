@@ -29,10 +29,11 @@ pub const PAGES: [(&str, &str, &str); 9] = [
     ("blast", "BLAST", "Searching NCBI from the BLAST tab."),
 ];
 
+static LAST_SETTINGS_PAGE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 pub struct SettingsState { pub page: usize, pub fields: HashMap<&'static str, String> }
 impl SettingsState {
     pub fn new(app: &AppCtx) -> Self {
-        let mut s = SettingsState { page: 0, fields: HashMap::new() };
+        let mut s = SettingsState { page: LAST_SETTINGS_PAGE.load(std::sync::atomic::Ordering::Relaxed), fields: HashMap::new() };
         let c = thermo::load_conditions(non_empty(&app.glue.settings["pcrConditions"]));
         s.fields.insert("mono", c.mono_mm.to_string()); s.fields.insert("mg", c.mg_mm.to_string());
         s.fields.insert("dntp", c.dntp_mm.to_string()); s.fields.insert("primer", c.primer_nm.to_string());
@@ -383,6 +384,13 @@ fn settings_window(ctx: &Context, app: &mut AppCtx, st: &mut SettingsState, p: &
             }
         });
     }, |ui| { if Btn::new("Done").primary().show(ui).clicked() { close = true; } });
+    // Up and Down walk the pages (unless a box is being typed in), and the page last looked at is the one the window opens on next time
+    if picked.get().is_none() && !ctx.wants_keyboard_input() {
+        let (up, down) = ctx.input(|i| (i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown)));
+        if up && st.page > 0 { picked.set(Some(st.page - 1)); }
+        if down && st.page + 1 < PAGES.len() { picked.set(Some(st.page + 1)); }
+    }
     if let Some(i) = picked.get() { st.page = i; }
+    LAST_SETTINGS_PAGE.store(st.page, std::sync::atomic::Ordering::Relaxed);
     open && !close
 }

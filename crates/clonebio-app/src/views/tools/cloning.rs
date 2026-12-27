@@ -553,8 +553,11 @@ impl CloningView {
                 let mut vector = self.vector.clone(); let mut v_enz = self.v_enz.clone();
                 let mut ins = self.inserts.clone();
                 let min = (ui.available_width() - 16.0) / cols as f32;
+                let mut role: Option<bool> = None;
                 kit::grid_rows(ui, min.max(240.0), 16.0, 16.0, &mut ids, |ui, k| {
                     Self::pane_box(ui, |ui| {
+                        // touching the vector or an insert moves the highlight in the step bar and the diagram to it (`focusRole`)
+                        if ui.input(|i| i.pointer.any_pressed()) && ui.rect_contains_pointer(ui.max_rect()) { role = Some(*k != 0); }
                         if *k == 0 {
                             kit::para(ui, "Vector", theme::semibold(12.5), p.muted, 18.0);
                             if self.seq_select(ui, "cl-vec", &mut vector, all, true) { reset = true; }
@@ -580,6 +583,7 @@ impl CloningView {
                     });
                 });
                 self.vector = vector; self.v_enz = v_enz; self.inserts = ins;
+                if let Some(r) = role { self.focus_insert = r; }
                 if let Some((i, d)) = action { match d { 2 => { self.inserts.remove(i); } d => { let j = (i as i32 + d) as usize; if j < self.inserts.len() { self.inserts.swap(i, j); } } } reset = true; }
                 if reset { self.v_pick = None; for i in self.inserts.iter_mut() { i.pick = None; } }
                 ui.add_space(14.0);
@@ -1014,6 +1018,13 @@ impl View for CloningView {
     fn ui(&mut self, ui: &mut Ui, ctx: &mut AppCtx) {
         let tabs = tab_sources(ctx);
         let mut open = vec![];
+        // files dropped on the wizard become sources (`addFiles`)
+        let dropped: Vec<(String, Vec<u8>)> = ui.ctx().input(|i| i.raw.dropped_files.iter().filter_map(|f| {
+            let name = f.path.as_ref().map(|p| p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()).unwrap_or_else(|| f.name.clone());
+            let bytes = match (&f.bytes, &f.path) { (Some(b), _) => Some(b.to_vec()), (None, Some(p)) => std::fs::read(p).ok(), _ => None }?;
+            Some((name, bytes))
+        }).collect());
+        if !dropped.is_empty() { self.add_files(&dropped); }
         self.show(ui, &tabs, &mut open);
         for d in open { ctx.open_doc(d); }
         for quiet in std::mem::take(&mut self.record_req) {
