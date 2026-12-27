@@ -139,6 +139,7 @@ impl MapPane {
         let mut pan: Vec2 = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(Vec2::ZERO);
         if zoom <= 1.0 { pan = Vec2::ZERO }
         let resp = ui.interact(area, ui.id().with("map"), Sense::click_and_drag());
+        crate::views::workbench::share_pane_response(resp.clone());
         let xf = Xform { origin: fit(area, c.bb, 0.0, zoom).origin + pan, scale: xf0.scale * zoom };
         let painter = ui.painter_at(area);
         paint_scene(&painter, xf, &c.scene, p, false);
@@ -237,7 +238,16 @@ impl MapPane {
             }
         }
         if resp.drag_stopped() || (resp.clicked() && under.is_none()) {
-            if let Some((_, moved)) = self.drag { if !moved { events.push(PaneEvent::Select(None)) } }
+            if let Some((start, moved)) = self.drag {
+                if !moved {
+                    // Shift-click on the bare map stretches the selection (or cursor) to that base; a plain click clears it
+                    if let (true, Some(_)) = (shift, ed.sel) {
+                        let a = ed.ends().0;
+                        let range = if ed.doc.is_circular() { let (f, b) = ((start - a).rem_euclid(n), (a - start).rem_euclid(n)); if f <= b { Range { from: a, to: start } } else { Range { from: start, to: a } } } else { Range { from: a.min(start), to: a.max(start) } };
+                        events.push(PaneEvent::Select(Some(range)));
+                    } else { events.push(PaneEvent::Select(None)) }
+                }
+            }
             self.drag = None;
         }
         // pan a zoomed map with the scroll wheel

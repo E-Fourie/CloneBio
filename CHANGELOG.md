@@ -4,6 +4,14 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+## Version 2.0.4 (2026-12-28)
+
+- Clicking the sequence or an annotation did nothing, because an invisible layer laid over the sequence took every click for the right-click menu. Clicks now place the cursor, select an annotation, and start a drag; right-click still opens the menu, on the map as well as the sequence. This is also why typing, Delete and Paste seemed dead (there was no cursor to act on).
+- Shift-click on the sequence now selects from the cursor to the click. Shift-click on an annotation or on the bare map stretches the selection to it.
+- After a typing, delete or paste window closes, the sequence keeps the keyboard, so the next key works without another click.
+- One typed base no longer goes in twice.
+- The little "In frame with ..." card is gone.
+
 ## Version 2.0.3 (2026-12-27)
 
 - On a Mac, the pop-up message boxes now show the CloneBio icon instead of the system's generic speech bubble.

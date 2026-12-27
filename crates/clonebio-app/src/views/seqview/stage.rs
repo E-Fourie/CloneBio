@@ -137,6 +137,9 @@ impl Bridge {
         if !shift { m.notify(format!("{} cuts after base {}. Shift-click another site to select and copy between them.", label, fmt_int(pos as usize)), true); }
     }
 
+    /// After a window closes the sequence takes the keyboard again, so the next key types or deletes without another click.
+    fn refocus_sequence(&mut self, ctx: &Context) { self.seq.want_focus = true; ctx.request_repaint(); }
+
     pub fn handle(&mut self, ev: PaneEvent, ctx: &Context, m: &mut Model) {
         match ev {
             PaneEvent::Select(r) => {
@@ -144,7 +147,16 @@ impl Bridge {
                 self.ed.set_sel(r);
                 if r.is_none_or(|r| r.from == r.to) { self.map.marked.clear(); self.seq.marked.clear(); }
             }
-            PaneEvent::Feature { id, range, .. } => { m.select_feature(id); self.seq.scroll_to_pos(range.from); }
+            PaneEvent::Feature { id, range, shift } => {
+                let before = m.selection;
+                let picked = m.select_feature(id);
+                // Shift-click an annotation to stretch the selection to it, taking in everything between
+                if let (true, Some(prev), Some(r)) = (shift, before, picked) {
+                    let hull = (prev.0.min(r.0), prev.1.max(r.1));
+                    m.select(Some(hull), Info::default());
+                }
+                self.seq.scroll_to_pos(range.from);
+            }
             PaneEvent::Site { pos, name, shift } => self.visit_site(pos, name, shift, ctx, m),
             PaneEvent::EditFeature(id) => self.open_feature(id),
             PaneEvent::Edit(a) => match a {
@@ -178,8 +190,8 @@ impl Bridge {
         if let Some(d) = &mut self.edit_dialog {
             match d.show(ctx, &self.ed) {
                 EditOutcome::Open => { if let Some(t) = d.toast.take() { m.notify(t, false) } }
-                EditOutcome::Cancel => self.edit_dialog = None,
-                EditOutcome::Apply(plan) => { self.edit_dialog = None; self.apply(&plan, m); }
+                EditOutcome::Cancel => { self.edit_dialog = None; self.refocus_sequence(ctx); }
+                EditOutcome::Apply(plan) => { self.edit_dialog = None; self.apply(&plan, m); self.refocus_sequence(ctx); }
             }
         }
         if let Some((d, id)) = &mut self.feature_dialog {

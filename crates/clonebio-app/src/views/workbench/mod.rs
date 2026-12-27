@@ -35,6 +35,13 @@ pub fn register(ctx: &mut AppCtx) {
     ctx.register_view(ViewKind::Sequence, |doc| Box::new(WorkbenchView::new(doc)));
 }
 
+thread_local! {
+    /// What the map and sequence panes drew this frame; the workbench hangs its right-click menu on them (see `WorkbenchView::ui`).
+    static PANE_RESPONSES: std::cell::RefCell<Vec<egui::Response>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+/// A pane hands over its response for the workbench's right-click menu.
+pub fn share_pane_response(r: egui::Response) { PANE_RESPONSES.with(|v| v.borrow_mut().push(r)); }
+
 /// What the map and the sequence panes (built by their own group) implement. They read and change the selection in [`Model`] (`select`,
 /// `select_feature`, `visit_next_site`, `map_sites()`, `doc`, `selection`) and draw into `ui`.
 pub trait StagePane {
@@ -385,10 +392,9 @@ impl WorkbenchView {
             let mut body = sr;
             if self.model.find.open { body = self.find_bar(ui, p, sr); }
             at(ui, body, |ui| match s_taken.as_mut() { Some(pane) => pane.ui(ui, &mut self.model), None => placeholder(ui, p, body, "Sequence") });
-            // right-click on the sequence or the map
-            let resp = ui.interact(body, Id::new("wb-ctx"), Sense::click());
-            self.context_menu(&resp);
         }
+        // right-click on the sequence or the map: the panes' own responses carry it (a catcher laid over them would take every click)
+        for r in PANE_RESPONSES.with(|v| std::mem::take(&mut *v.borrow_mut())) { self.context_menu(&r); }
         // what the panes ask of the workbench (double-click on a primer), and what the workbench asks of them (Insert bases, New annotation)
         for pane in [m_taken.as_mut(), s_taken.as_mut()].into_iter().flatten() { self.requests.extend(pane.take_requests()); }
         let mut rest = vec![];
@@ -443,13 +449,10 @@ impl WorkbenchView {
         used
     }
 
-    /// Details of what is selected float over the stage (`.wb-card`): a feature, a restriction site, the reading frame it sits in.
+    /// Details of what is selected float over the stage (`.wb-card`): a feature or a restriction site.
     fn card(&mut self, ui: &mut Ui, p: &'static Palette, stage: Rect) {
         let m = &mut self.model;
         let mut lines: Vec<(String, Vec<(String, String)>, Option<String>)> = vec![];
-        if let (Some((a, b)), true) = (m.selection, m.is_dna()) {
-            if a < b { if let Some((name, aa)) = in_frame(&m.doc, a, b) { lines.push((format!("In frame with {name}"), vec![], Some(aa))); } }
-        }
         if let Some(id) = m.info.feature {
             if let Some(f) = m.doc.features.iter().find(|f| model::feature_id(f) == id) {
                 let n = m.n();

@@ -360,3 +360,67 @@ fn bad_letters_are_ignored_and_nothing_to_insert_blocks_enter() {
     w.type_text("xz 123 jol");
     assert!(w.has_text("Nothing to insert yet"));
 }
+
+// ── usability audit: clicking, shift-clicking, typing, deleting and pasting, as a person does it ──
+impl Win {
+    fn click_at(&mut self, pos: egui::Pos2, mods: Modifiers) {
+        let mut mv = RawInput::default(); mv.modifiers = mods; mv.events.push(Event::PointerMoved(pos)); self.frame(mv);
+        let mut dn = RawInput::default(); dn.modifiers = mods; dn.events.push(Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, modifiers: mods }); self.frame(dn);
+        let mut up = RawInput::default(); up.modifiers = mods; up.events.push(Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: mods }); self.frame(up);
+        self.idle(3);
+    }
+    fn paste(&mut self, t: &str) { let mut raw = RawInput::default(); raw.events.push(Event::Paste(t.into())); self.frame(raw); self.idle(3); }
+}
+fn row_pos(w: &Win, row: usize, base_in_row: usize) -> egui::Pos2 {
+    let rows: Vec<_> = w.on_screen().into_iter().filter(|(t, r)| t.len() > 60 && t.chars().all(|c| "ACGTN ".contains(c)) && r.min.x > 300.0 && r.width() > 500.0).collect();
+    let (t, r) = &rows[row * 2]; let cw = r.width() / t.chars().count() as f32;
+    let col = base_in_row + base_in_row / 10;
+    egui::pos2(r.min.x + cw * (col as f32 + 0.5), r.center().y)
+}
+#[test]
+fn click_puts_the_cursor_shift_click_extends_typing_deleting_and_pasting_edit() {
+    let (mut w, _) = open();
+    let seq0 = doc_seq(&mut w);
+    w.click_text("Sequence"); w.idle(4);
+    w.click_at(row_pos(&w, 1, 15), Modifiers::NONE);
+    let a = w.selection().expect("a click puts the cursor on the sequence");
+    assert_eq!(a.0, a.1, "a cursor, not a range");
+    w.click_at(row_pos(&w, 3, 25), Modifiers::SHIFT);
+    let b = w.selection().unwrap();
+    assert!(b.0 == a.0 && b.1 > a.0 + 100, "shift-click selects from the cursor to the click: {a:?} -> {b:?}");
+    // back to a cursor, then type, delete, paste: each opens the check window, Enter applies it
+    w.click_at(row_pos(&w, 1, 15), Modifiers::NONE);
+    let c = w.selection().unwrap().0;
+    w.type_text("g");
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    let s1 = doc_seq(&mut w);
+    assert_eq!(s1.len(), seq0.len() + 1, "one typed base goes in");
+    assert_eq!(&s1[c as usize..c as usize + 1], "G");
+    w.key(Key::Backspace, Modifiers::NONE); w.idle(2);
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert_eq!(doc_seq(&mut w), seq0, "backspace takes the typed base out again");
+    w.key(Key::Delete, Modifiers::NONE); w.idle(2);
+    w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    assert_eq!(doc_seq(&mut w).len(), seq0.len() - 1, "delete takes the base after the cursor");
+    w.paste("TTTTAAAA"); w.key(Key::Enter, Modifiers::NONE); w.idle(3);
+    let s3 = doc_seq(&mut w);
+    assert_eq!(s3.len(), seq0.len() + 7, "paste puts 8 bases in");
+    assert!(s3.contains("TTTTAAAA"));
+}
+
+#[test]
+fn clicking_a_feature_selects_it_and_shift_click_stretches_to_the_next() {
+    let (mut w, _) = open();
+    let list = feats(&mut w);
+    let on = w.on_screen();
+    let mut shown: Vec<_> = list.iter().filter(|(n, _)| on.iter().any(|(t, _)| t == n)).collect();
+    shown.sort_by_key(|(_, l)| l[0].0);
+    assert!(shown.len() >= 2, "labels on the map: {:?}", on.iter().map(|x| x.0.clone()).filter(|t| t.len() < 14).collect::<Vec<_>>());
+    let (first, second) = (shown[0], shown[1]);
+    let at = |w: &Win, n: &str| w.on_screen().into_iter().find(|(t, _)| t == n).unwrap().1.center();
+    w.click_at(at(&w, &first.0), Modifiers::NONE);
+    assert_eq!(w.selection(), Some(first.1[0]), "a click on {} selects it", first.0);
+    w.click_at(at(&w, &second.0), Modifiers::SHIFT);
+    let s = w.selection().unwrap();
+    assert!(s.0 <= first.1[0].0 && s.1 >= second.1[0].1, "shift-click stretches over both: {s:?} vs {:?} {:?}", first.1[0], second.1[0]);
+}
