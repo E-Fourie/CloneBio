@@ -102,6 +102,8 @@ pub struct GlueState {
     last_settings: String,
     last_save: f64,
     quitting: bool,
+    /// A real quit is under way (the window has been told to close); the close request that follows must not be turned into a hide.
+    exiting: bool,
     pub started: bool,
     /// What the shell keeps about each tab beyond its file: the identifier, the draft, the pins (see `unsaved`).
     pub x: unsaved::Extra,
@@ -752,7 +754,7 @@ pub fn frame(ctx: &eframe::egui::Context, app: &mut AppCtx) {
     let close_asked = ctx.input(|i| i.viewport().close_requested());
     // on a Mac the red close button only hides the app (as the Electron app did): the app stays in the Dock and Cmd+Q quits
     #[cfg(target_os = "macos")]
-    let hide_only = close_asked && !app.glue.quitting;
+    let hide_only = close_asked && !app.glue.quitting && !app.glue.exiting;
     #[cfg(not(target_os = "macos"))]
     let hide_only = false;
     if hide_only {
@@ -760,10 +762,12 @@ pub fn frame(ctx: &eframe::egui::Context, app: &mut AppCtx) {
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::CancelClose);
         #[cfg(target_os = "macos")]
         crate::macmenu::hide_app();
+    } else if close_asked && app.glue.exiting {
+        // the Close sent by Quit comes back as a close request; let it through
     } else if close_asked || app.glue.quitting {
         let quit = app.glue.quitting;
         app.glue.quitting = false;
-        if unsaved::quit_question(app) { persist(app, now, true); if quit { ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Close); } }
+        if unsaved::quit_question(app) { persist(app, now, true); if quit { app.glue.exiting = true; ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Close); } }
         else if close_asked { ctx.send_viewport_cmd(eframe::egui::ViewportCommand::CancelClose); }
     }
     dialogs::show(ctx, app);
