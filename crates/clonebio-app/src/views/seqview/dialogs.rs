@@ -81,7 +81,10 @@ impl EditDialog {
         let mut row_h = 0.0f32;
         let origin = ui.cursor().min;
         for t in &d.tiles {
-            let tw = if t.wide { w } else { cell };
+            // a tile grows past the usual column when its value is wider (8,060 → 8,010 bp), rather than running out of its box
+            let font_for = match t.mono { Some(_) => theme::mono(14.0), None => theme::semibold(14.0) };
+            let need = ui.painter().layout_no_wrap(t.value.clone(), font_for, p.ink).size().x + 24.0 + 4.0;
+            let tw = if t.wide { w } else { cell.max(need).min(w) };
             if x > 0.0 && (t.wide || x + tw > w + 0.5) { y += row_h + 8.0; x = 0.0; row_h = 0.0 }
             let th = 8.0 * 2.0 + 14.0 + 20.0 + if t.extra.is_empty() { 0.0 } else { 16.0 };
             let rect = Rect::from_min_size(origin + vec2(x, y), vec2(tw, th));
