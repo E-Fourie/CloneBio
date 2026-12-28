@@ -23,7 +23,7 @@ fn items_are_enabled_from_the_state() {
     let mut app = demo::welcome();
     let f = menu::facts(&mut app);
     assert!(!menu::enabled(&Cmd::Save, &f, false), "nothing to save on the welcome page");
-    assert!(!menu::enabled(&Cmd::CloseTab, &f, false));
+    assert!(menu::enabled(&Cmd::CloseTab, &f, false), "Close is always on: with nothing open it hides or closes the window"); assert!(!menu::enabled(&Cmd::NextTab, &f, false));
     assert!(menu::enabled(&Cmd::New, &f, false) && menu::enabled(&Cmd::Open, &f, false) && menu::enabled(&Cmd::Settings, &f, false));
     let mut app = demo::workspace();
     let f = menu::facts(&mut app);

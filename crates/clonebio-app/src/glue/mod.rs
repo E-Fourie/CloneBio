@@ -713,7 +713,10 @@ fn drain(ctx: &eframe::egui::Context, app: &mut AppCtx) {
     if !acts.is_empty() { ctxmenus::run(app, acts); }
     let cmds = std::mem::take(&mut app.glue.queue);
     let any = !cmds.is_empty();
-    for c in cmds { if !menu::inject(ctx, &c, menu::system_clipboard) { run(app, c); } }
+    for c in cmds {
+        if matches!(c, Cmd::CloseTab) && app.active.is_none() { ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Close); continue; }
+        if !menu::inject(ctx, &c, menu::system_clipboard) { run(app, c); }
+    }
     pump(app);
     if any { ctx.request_repaint(); }
 }

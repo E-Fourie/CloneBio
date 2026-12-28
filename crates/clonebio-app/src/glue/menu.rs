@@ -145,7 +145,9 @@ pub fn enabled(cmd: &Cmd, f: &Facts, typing: bool) -> bool {
     use Cmd::*;
     match cmd {
         Save | SaveAs | ExportFasta | Export(_) => f.has_seq,
-        CloseTab | NextTab | PrevTab => f.has_tab,
+        // with nothing open, Close hides the app on a Mac (as the red button does) and closes the window elsewhere
+        CloseTab => true,
+        NextTab | PrevTab => f.has_tab,
         InsertBases | CopyRc | CopyAa1 | CopyAa3 | Find | DetectFeatures | NewAnnotation | NewPrimer | ToggleTopology | Blast | SetLayout(_) | DockTab(_) => f.has_seq,
         Ext(n) if n.starts_with("crispr-") => f.has_seq,
         Undo => typing || f.can_undo,
