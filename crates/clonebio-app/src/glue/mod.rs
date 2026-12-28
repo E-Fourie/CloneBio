@@ -349,16 +349,17 @@ pub fn close_tab(app: &mut AppCtx, id: TabId) -> bool {
     let file = unsaved::file_of(app, id);
     let draft = app.glue.x.tabs.get(&id).and_then(|x| x.draft.clone());
     let empty = kind == ViewKind::Sequence && file.is_none() && with_workbench_of(app, id, |w| w.model.doc.seq.is_empty() && w.model.doc.features.is_empty() && w.model.doc.primers.is_empty()).unwrap_or(false);
-    // Unsaved edits are asked about once ("Close it anyway?"); a copy of them is kept as a draft or a recovery copy, so nothing is thrown away unseen.
+    // Unsaved edits are asked about once ("Close it anyway?"); saying yes lets them go, draft and recovery copy included.
     if dirty && !empty {
         if let Some(n) = native(app) {
-            let b = MessageBox { kind: BoxKind::Warning, message: format!("\"{title}\" has changes that are not saved. Close it anyway?"), detail: if draft.is_some() { "A copy stays in your Drafts folder.".into() } else { String::new() }, buttons: vec!["Cancel".into(), "Close anyway".into()], default_id: 0, cancel_id: 0 };
+            let b = MessageBox { kind: BoxKind::Warning, message: format!("\"{title}\" has changes that are not saved. Close it anyway?"), detail: "The changes will be discarded.".into(), buttons: vec!["Cancel".into(), "Close anyway".into()], default_id: 0, cancel_id: 0 };
             if n.dialogs.message_box(&b) != 1 { return false }
         }
     }
     if let Some(n) = native(app) {
         if dirty { if let Some(f) = &file { n.drafts.clear_recovery(f); } }       // closed on purpose: the edits are let go
-        if let (Some(d), true) = (&draft, empty) { n.drafts.discard_draft(d); }  // nothing was left in it
+        // a draft the person has just agreed to throw away goes too (an empty one had nothing in it)
+        if let Some(d) = &draft { if empty || dirty { n.drafts.discard_draft(d); } }
     }
     app.glue.files.remove(&id);
     app.glue.x.tabs.remove(&id);

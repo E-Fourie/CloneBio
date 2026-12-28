@@ -131,19 +131,10 @@ pub fn write_unsaved(app: &mut AppCtx, id: TabId) {
     }
 }
 
-/// The first time a draft exists, its folder is shown beside the bench so the person sees it.
+/// Once, the first time a draft exists (kept for the next start; the folder is not shown in the sidebar).
 fn offer_drafts_folder(app: &mut AppCtx) {
-    if app.glue.x.drafts_offered { return }
+    // The Drafts folder is no longer added beside the bench: an ordinary bench stays an ordinary bench.
     app.glue.x.drafts_offered = true;
-    if let Some(n) = native(app) {
-        let dir = n.drafts.drafts_dir();
-        let b = app.active_bench;
-        let f = n.roots.add_folder(&dir);
-        n.folders.open(&f.root_id);
-        let list = app.glue.bench_folders.entry(b).or_default();
-        if !list.iter().any(|(r, _)| *r == f.root_id) { list.push((f.root_id.clone(), f.path.clone())); }
-        app.folder_open = true;
-    }
 }
 
 /// Once a frame: note which tabs have unsaved edits and write their copies a little after the last change (2 s after, at most every 10 s;

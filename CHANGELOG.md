@@ -4,6 +4,10 @@ Each version lists what is new, what works better and what was fixed, in plain w
 
 ## Unreleased
 
+- Closing a tab with unsaved changes and confirming now really discards them: the draft copy is thrown away too, and the question no longer says a copy stays in your Drafts folder.
+- The Drafts folder is no longer added to an ordinary bench (it showed a "Find a file…" box on a bench that was not an opened folder).
+- In the edit, insert and delete window, a tile such as "Length 8,060 → 8,010 bp" now widens to fit its value instead of running out of its box.
+
 ## Version 2.0.4 (2026-12-28)
 
 - Clicking the sequence or an annotation did nothing, because an invisible layer laid over the sequence took every click for the right-click menu. Clicks now place the cursor, select an annotation, and start a drag; right-click still opens the menu, on the map as well as the sequence. This is also why typing, Delete and Paste seemed dead (there was no cursor to act on).
